@@ -7,6 +7,13 @@
 #include <cassert>
 
 int main() {
+    const auto groups = recirculation::selective_groups(16);
+    for (size_t j = 0; j < 16; ++j) {
+        unsigned count = 0;
+        for (const auto & group : groups) count += group[j];
+        assert(count == 1);
+    }
+    for (const auto & group : groups) assert(std::accumulate(group.begin(), group.end(), 0) == 4);
     const auto random_mask = recirculation::selective_random_mask(8, 2, 101);
     assert(random_mask == recirculation::selective_random_mask(8, 2, 101));
     assert(std::accumulate(random_mask.begin(), random_mask.end(), 0) == 2);

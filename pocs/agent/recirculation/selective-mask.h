@@ -16,6 +16,17 @@ inline std::vector<uint8_t> selective_random_mask(size_t width, size_t count, ui
     return mask;
 }
 
+inline std::vector<std::vector<uint8_t>> selective_groups(size_t width) {
+    if (!width || width % 4) throw std::invalid_argument("group width must be divisible by four");
+    std::vector<size_t> indices(width);
+    std::iota(indices.begin(), indices.end(), 0);
+    std::mt19937 generator(41);
+    std::shuffle(indices.begin(), indices.end(), generator);
+    std::vector<std::vector<uint8_t>> groups(4, std::vector<uint8_t>(width, 0));
+    for (size_t i = 0; i < width; ++i) groups[i / (width / 4)][indices[i]] = 1;
+    return groups;
+}
+
 inline std::vector<uint8_t> selective_magnitude_mask(const std::vector<double> & magnitudes, size_t count) {
     if (magnitudes.empty() || !count || count > magnitudes.size()) throw std::invalid_argument("invalid mask density");
     std::vector<size_t> indices(magnitudes.size());
@@ -51,6 +62,7 @@ inline experiment_json selective_mask_case(llama_model * model, const experiment
             {"expected_token_logprobs", expected.token_logprobs},
             {"incorrect_token_logprobs", incorrect.token_logprobs},
             {"patch_norm", refined ? result.patch_displacement_norms.front() : 0},
+            {"sensitivity", refined ? result.downstream_change_norm / std::max(1e-20, result.patch_displacement_norms.front()) : 0},
             {"replay_wall_us", result.replay_wall_us}};
     };
     const double ordinary_norm = ordinary.patch_displacement_norms.front();

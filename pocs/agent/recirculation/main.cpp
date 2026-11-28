@@ -266,7 +266,7 @@ int main(int argc, char ** argv) {
         }
         if (opt.model.empty()) { std::cout << "SKIP: supply --model for model smoke; run CTests for model-free contracts\n"; return 77; }
         if (opt.trace.empty() || (opt.experiment_mode.empty() && (opt.steps < 128 || opt.steps > 512))) throw std::runtime_error("require --trace and 128 <= --steps <= 512 outside experiment mode");
-        if (!opt.experiment_mode.empty() && opt.experiment_mode != "tune" && opt.experiment_mode != "evaluate" && opt.experiment_mode != "repair" && opt.experiment_mode != "target-evaluate" && opt.experiment_mode != "window-smoke" && opt.experiment_mode != "historical-window" && opt.experiment_mode != "alternative-direction" && opt.experiment_mode != "selective-mask") throw std::runtime_error("invalid experiment mode");
+        if (!opt.experiment_mode.empty() && opt.experiment_mode != "tune" && opt.experiment_mode != "evaluate" && opt.experiment_mode != "repair" && opt.experiment_mode != "target-evaluate" && opt.experiment_mode != "window-smoke" && opt.experiment_mode != "historical-window" && opt.experiment_mode != "alternative-direction" && opt.experiment_mode != "selective-mask" && opt.experiment_mode != "availability") throw std::runtime_error("invalid experiment mode");
         if (!std::isfinite(opt.novelty_threshold) || opt.novelty_threshold < 0 || opt.novelty_threshold > 2) throw std::runtime_error("invalid novelty threshold");
         if (opt.experiment_mode == "tune" && (opt.dev_cases_file.empty() || opt.selection_file.empty())) throw std::runtime_error("tune mode requires --dev-cases-file and --selection-file");
         if ((opt.experiment_mode == "evaluate" || opt.experiment_mode == "repair" || opt.experiment_mode == "target-evaluate") && (opt.eval_cases_file.empty() || opt.selection_file.empty())) throw std::runtime_error("evaluation requires --eval-cases-file and --selection-file");
@@ -305,6 +305,29 @@ int main(int argc, char ** argv) {
         auto params = llama_model_default_params(); params.n_gpu_layers = 0;
         std::unique_ptr<llama_model, decltype(&llama_model_free)> model(llama_model_load_from_file(opt.model.c_str(), params), llama_model_free);
         if (!model) throw std::runtime_error("model load failed");
+        if (opt.experiment_mode == "availability") {
+            if (opt.eval_cases_file.empty()) throw std::runtime_error("availability requires cases");
+            for (const auto & item : read_experiment_cases(model.get(), opt.eval_cases_file)) {
+                if (item.task_type != "object_location") continue;
+                const auto layers = alternative_capture_layers(model.get(), opt.config, item.prompt_tokens);
+                auto update_tokens = item.prompt_tokens;
+                update_tokens.resize(size_t(item.target_position) + 2);
+                const auto update_layers = alternative_capture_layers(model.get(), opt.config, update_tokens);
+                const auto [prefix, window] = selective_window(item);
+                const auto replay = run_window(model.get(), opt.config, prefix, window, 4, 1);
+                const auto margin = [&](bool refined) {
+                    return historical_window_continuation_score(model.get(), item, item.expected, opt.config,
+                        replay, item.prompt_tokens.size(), refined).total -
+                        historical_window_continuation_score(model.get(), item, item.incorrect, opt.config,
+                        replay, item.prompt_tokens.size(), refined).total;
+                };
+                trace << json{{"event", "availability"}, {"id", item.id}, {"expected", item.expected},
+                    {"destination", layers.destination}, {"source", layers.downstream}, {"update_destination", update_layers.destination},
+                    {"update_source", update_layers.downstream}, {"margin_gain", margin(true) - margin(false)}}.dump() << std::endl;
+            }
+            std::cout << "PASS: availability export\n";
+            return 0;
+        }
         if (opt.experiment_mode == "selective-mask") {
             const auto development = read_experiment_cases(model.get(), opt.dev_cases_file);
             const auto evaluation = read_experiment_cases(model.get(), opt.eval_cases_file);
@@ -325,21 +348,29 @@ int main(int argc, char ** argv) {
             if (dev_cases.size() < 2) throw std::runtime_error("insufficient development mask cases");
             for (const auto & item : evaluation) if (dev_ids.count(item.id))
                 throw std::runtime_error("development and evaluation case IDs overlap");
-            std::vector<std::vector<uint8_t>> candidates{selective_magnitude_mask(magnitudes, count)};
-            for (uint32_t seed : {11u, 23u, 37u}) candidates.push_back(selective_random_mask(width, count, seed));
-            std::vector<double> dev_mean(candidates.size(), 0);
+            const auto candidates = selective_groups(width);
+            std::vector<double> dev_mean(4, 0), sensitivity(4, 0), magnitude(4, 0);
+            for (size_t g = 0; g < 4; ++g)
+                for (size_t j = 0; j < width; ++j) if (candidates[g][j]) magnitude[g] += magnitudes[j];
             for (const auto * item : dev_cases) {
-                for (size_t i = 0; i < candidates.size(); ++i) {
-                    const auto result = selective_mask_case(model.get(), *item, opt.config, candidates[i], {});
-                    dev_mean[i] += result.at("selected_mask").at("margin").get<double>() -
-                        result.at("baseline").at("margin").get<double>();
+                const auto result = selective_mask_case(model.get(), *item, opt.config, candidates[0],
+                    {candidates[1], candidates[2], candidates[3]});
+                for (size_t i = 0; i < 4; ++i) {
+                    const auto & arm = i == 0 ? result.at("selected_mask") : result.at("random_controls").at(i - 1);
+                    dev_mean[i] += arm.at("margin").get<double>() - result.at("baseline").at("margin").get<double>();
+                    sensitivity[i] += arm.at("sensitivity").get<double>();
                 }
             }
             for (double & value : dev_mean) value /= dev_cases.size();
-            const size_t chosen = size_t(std::max_element(dev_mean.begin(), dev_mean.end()) - dev_mean.begin());
+            for (double & value : sensitivity) value /= dev_cases.size();
+            const auto best = [](const std::vector<double> & values) {
+                return size_t(std::max_element(values.begin(), values.end()) - values.begin());
+            };
+            const size_t chosen = best(dev_mean);
+            const std::vector<size_t> methods{best(magnitude), best(sensitivity), chosen};
             std::vector<size_t> selected_indices;
             for (size_t i = 0; i < width; ++i) if (candidates[chosen][i]) selected_indices.push_back(i);
-            trace << json{{"event", "selective_mask_selection"}, {"candidate_names", {"source_magnitude", "random_11", "random_23", "random_37"}},
+            trace << json{{"event", "selective_mask_selection"}, {"candidate_names", {"group_0", "group_1", "group_2", "group_3"}}, {"method_names", {"magnitude", "sensitivity", "outcome"}}, {"method_groups", methods}, {"development_sensitivity", sensitivity}, {"development_magnitude", magnitude},
                 {"development_mean_margin_changes", dev_mean}, {"selected_candidate", chosen},
                 {"selected_indices", selected_indices}, {"development_cases", dev_cases.size()},
                 {"mask_density", count}, {"selection_rule", "maximum_mean_development_margin_change"},
@@ -351,7 +382,9 @@ int main(int argc, char ** argv) {
             for (const auto & item : evaluation) {
                 if (!requested.count(item.id)) continue;
                 if (item.task_type != "object_location") throw std::runtime_error("selective mask requires object-location cases");
-                const auto result = selective_mask_case(model.get(), item, opt.config, candidates[chosen], controls);
+                auto evaluation_masks = controls;
+                for (size_t method : methods) evaluation_masks.push_back(candidates[method]);
+                const auto result = selective_mask_case(model.get(), item, opt.config, candidates[chosen], evaluation_masks);
                 trace << json{{"event", "selective_mask_case"}, {"result", result}}.dump() << '\n';
                 ++completed;
             }

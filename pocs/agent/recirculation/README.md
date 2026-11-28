@@ -1,5 +1,85 @@
 # Tokenwise recirculation PoC
 
+## Representation availability diagnostic
+
+`availability.py generate cases.jsonl` produces 16 training, 8 calibration,
+and 8 test object-location cases, plus a required cross-task fixture control.
+Current location (box/bag), previous location, and change/no-change are balanced.
+Objects and sentence templates differ between splits. Locations remain shared:
+this tests two-label decoding across objects and formulations, not unseen locations.
+
+Run the PoC with `--experiment-mode availability --eval-cases-file cases.jsonl`
+and the existing model/source/destination/alpha/beta/trace flags. Exported rows
+contain frozen, unpatched layer-input vectors at the second-to-last prompt token
+and at the beginning of the update sentence (before the new location), plus
+one-round scalar recirculation answer-margin gain. The fixture control is skipped.
+The intervention remains at the second-to-last prompt token.
+
+`python3 availability.py analyze trace.jsonl` fits one L2-regularized linear
+logistic probe per site/layer with identical fixed optimization (200 iterations,
+step 0.5, penalty 0.01) and per-vector L2 normalization. Only training rows fit
+weights. Calibration rows are reported without tuning. Raw correct-label score
+gaps are correlated with margin gains on test rows; scores are not calibrated
+probabilities, and separate probe scales can affect gap comparisons.
+Decodability and correlation do not demonstrate causal use of information.
+This initial diagnostic captures one shallow/deep pair (2/7), not a layer sweep.
+
+The initial Qwen3 0.6B Q8_0 run (source 7, destination 2, alpha 0.03,
+beta 1) exported all 32 cases and exited 0. Seven CTests passed. At the
+answer-point capture, both layer probes classified 5/8 test cases correctly
+(62.5%). Calibration accuracy was 62.5% shallow and 50% deep. The pre-location
+control produced zero scores (8/8 ties in calibration and test), reported as
+50% tie-adjusted accuracy. No information about the future location was decoded
+there. The test score-gap/margin-gain Pearson correlation was 0.1243.
+Recirculation increased mean test margin by +0.02572 (median +0.02609), with
+5 improvements and 3 regressions. These eight balanced but closely related
+cases do not show a deep-layer decoding advantage or a useful gap-based trigger.
+Low probe accuracy also limits any conclusion about information absence.
+Artifacts: `/tmp/availability-cases.jsonl`, `/tmp/availability-qwen3.jsonl`,
+`/tmp/availability-qwen3.log`, `/tmp/availability-report.json`.
+
+## Group selection diagnostic (current selective-mask mode)
+
+The current `selective-mask` mode uses four disjoint equal-size coordinate
+groups from a deterministic shuffled partition (seed 41). All methods choose
+from these same groups. Magnitude ranks total absolute source activations;
+sensitivity ranks mean full-source-layer displacement divided by actual
+injection norm; outcome ranks mean answer-margin gain. All rankings use only
+object-location development cases, and are locked before evaluation.
+
+The trace selection event records all three score arrays and `method_groups`
+in magnitude/sensitivity/outcome order. In each case event, `selected_mask`
+is the outcome-selected group. `random_controls[0:3]` are the independent
+seed-101/103/107 controls, and entries 3, 4, 5 are the magnitude, sensitivity,
+and outcome arms. Duplicate choices are valid. Every masked arm is explicitly
+checked against the scalar injection norm. Each arm reports separate expected
+and incorrect continuation log probabilities and total replay time.
+
+This is a diagnostic on reused authored fixtures. It does not provide a fresh
+independent generalization test. The prior single-case mask experiment below
+is retained as historical evidence; its candidate set has been superseded.
+
+Qwen3 0.6B Q8_0 diagnostic run (source 7, destination 2, alpha 0.03,
+beta 1; evaluation object cases 1, 2, 3) exited 0. Magnitude selected group 1;
+sensitivity and outcome both selected group 2. Mean development margin gains
+for groups 0-3 were -0.02237, +0.02624, +0.04483, -0.04039.
+
+| Arm | Mean evaluation margin change | Median | Improved cases |
+| --- | ---: | ---: | ---: |
+| Scalar | -0.00378 | -0.03962 | 1/3 |
+| Magnitude | -0.10936 | -0.05406 | 0/3 |
+| Sensitivity / outcome | +0.03121 | -0.00103 | 1/3 |
+| Random seed 101 | -0.05429 | -0.05363 | 0/3 |
+| Random seed 103 | +0.00593 | +0.01754 | 2/3 |
+| Random seed 107 | +0.05945 | +0.11293 | 2/3 |
+
+Sensitivity and outcome coincide here, so their efficacy cannot be distinguished.
+Their positive mean comes from one improvement against two regressions. A random
+control has a larger positive mean, so this run does not establish superiority
+of the selection rule. All norm checks and six model-free CTests passed.
+Raw trace: `/tmp/recirculation-groups-qwen3.jsonl`; process log:
+`/tmp/recirculation-groups-qwen3.log` (temporary local artifacts).
+
 ## Component-selective source feedback experiment
 
 `--experiment-mode selective-mask` compares the scalar source patch with one

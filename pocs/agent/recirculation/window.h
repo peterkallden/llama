@@ -17,6 +17,7 @@ struct window_result {
     std::vector<std::optional<double>> patch_direction_cosines;
     std::vector<std::optional<double>> patch_norm_ratios;
     std::vector<std::optional<double>> downstream_projection_deltas;
+    double downstream_change_norm = 0;
     double original_destination_norm = 0;
     int64_t replay_wall_us = 0;
     double baseline_entropy = 0;
@@ -307,6 +308,13 @@ inline window_result run_window(llama_model * model, const recirculation_config 
         result.refined_sequence_state = window_sequence_state(trial.context());
         result.refined_entropy = window_entropy(result.refined_logits);
         result.completed_rounds = round + 1;
+        double downstream_squared = 0;
+        if (patched.source.size() != original.source.size()) throw std::runtime_error("downstream capture width changed");
+        for (size_t j = 0; j < original.source.size(); ++j) {
+            const double delta = double(patched.source[j]) - original.source[j];
+            downstream_squared += delta * delta;
+        }
+        result.downstream_change_norm = std::sqrt(downstream_squared);
         if (!patch_options.downstream_reference.empty())
             result.downstream_projection_deltas.push_back(window_downstream_projection_delta(
                 original.source, patched.source, patch_options.downstream_reference));
