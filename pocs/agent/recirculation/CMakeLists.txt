@@ -68,3 +68,9 @@ if (BUILD_TESTING)
         set_tests_properties(llama-agent-recirculation-attention-data-ctest PROPERTIES LABELS "agent;recirculation;model-free")
     endif()
 endif()
+
+if (BUILD_TESTING AND Python3_Interpreter_FOUND)
+    add_test(NAME llama-agent-recirculation-retrieval-replication-ctest
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test-retrieval-replication.py)
+    set_tests_properties(llama-agent-recirculation-retrieval-replication-ctest PROPERTIES LABELS "agent;recirculation;model-free")
+endif()

@@ -1,0 +1,44 @@
+{
+  "schema": "retrieval-replication-verification.v1",
+  "base_commit": "00e0d1d29f0b2de09aedba628cd5d9924f4e1db5",
+  "manifest_sha256": "64c55af22f7062f28a50ec481a8146956f05594e3807676dfd3c1129a30bb774",
+  "new_scenarios": 12,
+  "evaluated_cases": 36,
+  "case_head_rows": 576,
+  "model_exit_code": 0,
+  "report_exit_code": 0,
+  "ctests_passed": 14,
+  "historical_smoke_exit_code": 0,
+  "identity_max_token_score_difference": 0.0,
+  "max_actual_patch_norm_difference": 2.0979980269730802e-07,
+  "observer_neutrality_checked_in_every_cell": true,
+  "original_mechanism_preserved": true,
+  "retuning": false,
+  "summed_cell_wall_seconds": 1338.513976,
+  "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+  "binary_sha256": "670a3ee8466b351bff7e48c5b361d9e6ab05db87d4327af547827b9898c77c5e",
+  "primary": {
+    "G": {
+      "mean": 0.006192855197091045,
+      "bootstrap_95": [
+        -0.10342243955689649,
+        0.10401547859453686
+      ],
+      "positives": 6,
+      "supported": false
+    },
+    "E_K": {
+      "mean": -0.05541919030104777,
+      "bootstrap_95": [
+        -0.12286220487277433,
+        0.006994977412006165
+      ],
+      "positives": 4,
+      "supported": false
+    }
+  },
+  "joint_pattern_supported": false,
+  "source_and_inputs_remained_sealed": true,
+  "archived_trace_report_reproduced_byte_for_byte": true,
+  "classification_raw_sign_and_epsilon_consistent_on_this_batch": true
+}

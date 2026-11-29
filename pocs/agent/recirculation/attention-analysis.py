@@ -242,11 +242,11 @@ def mechanism_effects(margins):
     return result
 
 
-def mechanism_cases(records, metadata, inventories):
+def mechanism_cases(records, metadata, inventories, expected_cases=12):
     """Describe every frozen 7->2/write case; endpoints never stand in for full spans."""
     selected = [r for r in records if (r["source"],r["destination"],r["anchor"]) == (7,2,"write")]
-    if len(selected) != 12 or {r["case_id"] for r in selected} != set(metadata):
-        raise ValueError("Expected the twelve frozen 7->2/write cases")
+    if len(selected) != expected_cases or {r["case_id"] for r in selected} != set(metadata):
+        raise ValueError("Unexpected fixed 7->2/write case coverage")
     cases,heads = [],[]
     for r in selected:
         case_id = r["case_id"]

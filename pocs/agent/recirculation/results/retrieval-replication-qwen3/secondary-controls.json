@@ -1,0 +1,26 @@
+{
+  "status": "Descriptive existing control contrasts, not another primary test",
+  "groups": {
+    "retrieval": {
+      "n": 12,
+      "mean_R_minus_control": 0.03218019469354694,
+      "median_R_minus_control": 0.06474884561866645,
+      "positive_outside_epsilon": 7,
+      "mean_control_gain": -0.025987339496455892
+    },
+    "update": {
+      "n": 12,
+      "mean_R_minus_control": 0.08623236127964222,
+      "median_R_minus_control": 0.12994883013449865,
+      "positive_outside_epsilon": 10,
+      "mean_control_gain": -0.06094079611274594
+    },
+    "distractor": {
+      "n": 12,
+      "mean_R_minus_control": -0.09382580231171052,
+      "median_R_minus_control": -0.06469476575231425,
+      "positive_outside_epsilon": 3,
+      "mean_control_gain": 0.0789682200912889
+    }
+  }
+}

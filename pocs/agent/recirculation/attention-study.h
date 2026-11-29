@@ -14,7 +14,7 @@ inline size_t attention_token(llama_model * model,const experiment_case & item,s
     return token;
 }
 inline void attention_study(llama_model * model,const std::vector<experiment_case> & cases,
-        const experiment_json & specs,recirculation_config config,std::ostream & trace,bool observe_only=false,bool question_start_rule=false) {
+        const experiment_json & specs,recirculation_config config,std::ostream & trace,bool observe_only=false,bool question_start_rule=false,bool fixed_write_only=false) {
     if (config.alpha!=.03f || config.beta!=1 || llama_model_n_layer(model)<=16)
         throw std::invalid_argument("attention study requires alpha=.03 beta=1 and attention layer 16");
     for (const auto & item:cases) {
@@ -41,10 +41,10 @@ inline void attention_study(llama_model * model,const std::vector<experiment_cas
         const size_t read=question_start_rule?question_start:entity_position;
         const size_t write=size_t(item.target_position),late=item.prompt_tokens.size()-2;
         if (!(write<question_start && question_start<=read && read<late)) throw std::runtime_error("invalid ordered attention anchors");
-        const std::vector<std::pair<size_t,size_t>> pairs=observe_only?std::vector<std::pair<size_t,size_t>>{{7,2}}:std::vector<std::pair<size_t,size_t>>{{7,2},{11,4}};
+        const std::vector<std::pair<size_t,size_t>> pairs=(observe_only || fixed_write_only)?std::vector<std::pair<size_t,size_t>>{{7,2}}:std::vector<std::pair<size_t,size_t>>{{7,2},{11,4}};
         for (auto pair:pairs) {
             config.source_layer_input=pair.first;config.destination_layer_input=pair.second;config.alpha=.03f;config.beta=1;
-            const std::vector<std::string> anchors=observe_only?std::vector<std::string>{"write"}:std::vector<std::string>{"write","read","late"};
+            const std::vector<std::string> anchors=(observe_only || fixed_write_only)?std::vector<std::string>{"write"}:std::vector<std::string>{"write","read","late"};
             for (const std::string & anchor:anchors) {
                 const auto started=std::chrono::steady_clock::now();
                 const size_t target=anchor=="write"?write:anchor=="read"?read:late;

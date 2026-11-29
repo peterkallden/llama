@@ -1,5 +1,17 @@
 # Tokenwise recirculation PoC
 
+## Independent retrieval replication
+
+The locked 36-case replication is complete: the earlier retrieval pattern did
+not reproduce. Retrieval mean G was +0.0062 (6/12 positive) and mean E_K -0.0554
+(4/12 positive); both primary intervals include zero. K-restored mean G_K was
++0.0616. The four retrieval categories are 2/4/2/4, with no near-zero cases.
+See the [complete findings and evidence](results/retrieval-replication-qwen3/README.md)
+and [frozen replication protocol](retrieval-replication.md). This supersedes the
+earlier broader prospective proposal as the completed next experiment, preserves
+all historical results and does not introduce a FlyDelta policy.
+
+
 ## Offline K/V mechanism reanalysis
 
 The frozen 7 -> 2/write arm has been reanalyzed without new inference. See the

@@ -1,0 +1,37 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-merge
+      Start 225: test-agent-flydelta-recirculation-memory
+ 1/13 Test #225: test-agent-flydelta-recirculation-memory ................   Passed    0.15 sec
+      Start 328: llama-agent-recirculation-contract-ctest
+ 2/13 Test #328: llama-agent-recirculation-contract-ctest ................   Passed    0.01 sec
+      Start 329: llama-agent-recirculation-runner-ctest
+ 3/13 Test #329: llama-agent-recirculation-runner-ctest ..................   Passed    0.01 sec
+      Start 330: llama-agent-recirculation-memory-ctest
+ 4/13 Test #330: llama-agent-recirculation-memory-ctest ..................   Passed    0.14 sec
+      Start 331: llama-agent-recirculation-window-ctest
+ 5/13 Test #331: llama-agent-recirculation-window-ctest ..................   Passed    0.01 sec
+      Start 332: llama-agent-recirculation-historical-window-ctest
+ 6/13 Test #332: llama-agent-recirculation-historical-window-ctest .......   Passed    0.01 sec
+      Start 333: llama-agent-recirculation-kv-functional-ctest
+ 7/13 Test #333: llama-agent-recirculation-kv-functional-ctest ...........   Passed    0.17 sec
+      Start 334: llama-agent-recirculation-causal-map-ctest
+ 8/13 Test #334: llama-agent-recirculation-causal-map-ctest ..............   Passed    0.71 sec
+      Start 335: llama-agent-recirculation-availability-ctest
+ 9/13 Test #335: llama-agent-recirculation-availability-ctest ............   Passed    0.20 sec
+      Start 336: llama-agent-recirculation-analysis-ctest
+10/13 Test #336: llama-agent-recirculation-analysis-ctest ................   Passed    1.15 sec
+      Start 337: llama-agent-recirculation-attention-ctest
+11/13 Test #337: llama-agent-recirculation-attention-ctest ...............   Passed    0.19 sec
+      Start 338: llama-agent-recirculation-attention-data-ctest
+12/13 Test #338: llama-agent-recirculation-attention-data-ctest ..........   Passed    4.98 sec
+      Start 339: llama-agent-recirculation-retrieval-replication-ctest
+13/13 Test #339: llama-agent-recirculation-retrieval-replication-ctest ...   Passed    3.52 sec
+
+100% tests passed, 0 tests failed out of 13
+
+Label Time Summary:
+agent            =  11.22 sec*proc (13 tests)
+flydelta         =   0.15 sec*proc (1 test)
+model-free       =   8.82 sec*proc (4 tests)
+recirculation    =  11.22 sec*proc (13 tests)
+
+Total Test time (real) =  11.25 sec

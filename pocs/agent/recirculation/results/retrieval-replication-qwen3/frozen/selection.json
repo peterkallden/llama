@@ -1,0 +1,27 @@
+{
+  "schema": "attention-selection.v1",
+  "read_anchor": "entity",
+  "candidate_scores": {
+    "entity": 0.029003849704072087,
+    "question_start": 0.025509565224876914
+  },
+  "selection_signal": "baseline attention only",
+  "holdout_used": false,
+  "case_ids": [
+    "attn-development-0-0-distractor",
+    "attn-development-0-0-retrieval",
+    "attn-development-0-0-update",
+    "attn-development-0-1-distractor",
+    "attn-development-0-1-retrieval",
+    "attn-development-0-1-update",
+    "attn-development-1-0-distractor",
+    "attn-development-1-0-retrieval",
+    "attn-development-1-0-update",
+    "attn-development-1-1-distractor",
+    "attn-development-1-1-retrieval",
+    "attn-development-1-1-update"
+  ],
+  "data_sha256": "7d1e5b36957cbf2715285eeb0585d5471dcf7a315067558c1d0603d5d059edac",
+  "manifest_sha256": "eeb818734ed5b64cefc349b17f64d4eea1972bfa4a8c7d843bdc0d855c541e41",
+  "trace_sha256": "9137302ce377f1afe315e9258e6c59bdef7e8bd4438a0eb29661232d4b0ba549"
+}

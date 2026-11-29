@@ -155,3 +155,13 @@ operation and outcome group, checks identical query/head/endpoint masks, and
 records unavailable full-span masks. No new inference or intervention was run.
 The [prospective protocol](attention-mechanism-protocol.md) defines two independent
 replication hypotheses; these historical cases do not verify a trigger.
+
+
+## Independent inspection-end replication
+
+The [new 36-case replication](results/retrieval-replication-qwen3/README.md)
+retains the mechanism and restricts execution to 7 -> 2/write. Its retrieval
+signal did not reproduce under the predeclared criteria. The earlier 4/4 finding
+is historical hypothesis-generating evidence; it is not a trigger validation.
+See the sealed [protocol](retrieval-replication.md), all cases, uncertainty,
+G_K and the four-category outcome table in the replication artifacts.
