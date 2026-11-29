@@ -2183,6 +2183,24 @@ Clang/clangd is an optional host capability: its absence does not disable the
 code-analysis contracts, but limits symbol and reference results to the
 explicit text-fallback backend; call hierarchy remains unavailable.
 
+For location-based code queries, an omitted column remains unspecified through
+`code.change_impact`, `code.references`, and `code.impact`. The provider may infer
+a unique symbol location on the requested line. An explicit column is a
+one-based UTF-16 position and is still validated; an incorrect column is not
+silently repaired. Change-impact knowledge gaps preserve bounded child failure
+`code`, `class`, `retryable`, and safe `summary` fields. Raw provider diagnostics
+are never copied into the brief.
+
+The clangd provider declares its C-family `supported_file_extensions` in status.
+It rejects other file languages with `tool.code.unsupported_language` rather
+than opening them as C++. `code.inspect` reports `source_language_supported`
+and path-specific `unsupported_language` capabilities when the provider declares
+this metadata. Unknown capability metadata remains null, not inferred support.
+An unsupported language does not trigger a silent semantic-to-text fallback;
+text fallback remains explicitly labeled and available when no semantic callback
+is configured. Compile-command coverage and index completeness remain separate
+from language support; these checks do not change compilation-database selection.
+
 ### Native crash diagnostics
 
 `diagnostics.native_crash` is a backend-neutral post-mortem contract. The model

@@ -809,6 +809,18 @@ bool common_try_register_code_tool_adapter(
                     if (parsed.is_object()) provider_status = std::move(parsed);
                 }
             }
+            json source_language_supported = nullptr;
+            std::error_code language_error;
+            if (!requested.empty() && std::filesystem::is_regular_file(requested, language_error) && !language_error &&
+                    provider_status.is_object() && provider_status.contains("supported_file_extensions") &&
+                    provider_status["supported_file_extensions"].is_array()) {
+                const auto extension = requested.extension().string();
+                const auto & extensions = provider_status["supported_file_extensions"];
+                source_language_supported = std::any_of(extensions.begin(), extensions.end(), [&](const auto & value) {
+                    return value.is_string() && value.template get<std::string>() == extension;
+                });
+            }
+            const bool unsupported = source_language_supported.is_boolean() && !source_language_supported.get<bool>();
             const json watcher_status = provider_status.is_object() && provider_status.contains("file_watcher")
                 ? provider_status["file_watcher"] : json(nullptr);
             return common_adapter_success_json({{"schema", "code-capabilities.v1"},
@@ -816,6 +828,7 @@ bool common_try_register_code_tool_adapter(
                 {"backend", semantic_provider ? "semantic_provider" : "bounded_text"},
                 {"compile_commands", bindings.code_compile_commands.empty() ? json(nullptr) : json(bindings.code_compile_commands)},
                 {"compilation_database_status", database_status}, {"source_in_database", source_in_database},
+                {"source_language_supported", source_language_supported},
                 {"compilation_database_unique_sources", database_source_count}, {"compilation_database_invalid_entries", database_entries_invalid},
                 {"file_watcher", watcher_status},
                 {"latest_change_generation", watcher_status.is_object() ? watcher_status.value("latest_change_generation", json(nullptr)) : json(nullptr)},
@@ -823,10 +836,10 @@ bool common_try_register_code_tool_adapter(
                 {"reconciliation_required", watcher_status.is_object() ? watcher_status.value("needs_reconciliation", json(nullptr)) : json(nullptr)},
                 {"provider_status", provider_status},
                 {"index_coverage", semantic_provider ? "unknown" : "unavailable"},
-                {"capabilities", {{"symbols", repository_available ? (symbols_semantic ? "semantic" : "text_fallback") : "unavailable"},
-                    {"references", repository_available ? (references_semantic ? "semantic" : "text_fallback") : "unavailable"},
-                    {"calls", repository_available && calls_semantic ? "semantic" : "unavailable"},
-                    {"impact", repository_available && calls_semantic ? "bounded_semantic" : "unavailable"}}},
+                {"capabilities", {{"symbols", repository_available ? (symbols_semantic ? (unsupported ? "unsupported_language" : "semantic") : "text_fallback") : "unavailable"},
+                    {"references", repository_available ? (references_semantic ? (unsupported ? "unsupported_language" : "semantic") : "text_fallback") : "unavailable"},
+                    {"calls", repository_available && calls_semantic ? (unsupported ? "unsupported_language" : "semantic") : "unavailable"},
+                    {"impact", repository_available && calls_semantic ? (unsupported ? "unsupported_language" : "bounded_semantic") : "unavailable"}}},
                 {"execution", "read_only"},
                 {"limitations", json::array({
                     "Text fallback finds text occurrences only; it does not resolve code semantics.",

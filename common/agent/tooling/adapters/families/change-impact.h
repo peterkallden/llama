@@ -1,6 +1,7 @@
 #pragma once
 
 #include "agent/tooling/adapters/families/graph-adapters.h"
+#include "utf8-bounds.h"
 #include <memory>
 
 // Compose existing read adapters with the same host scope and repository binding.
@@ -33,7 +34,14 @@ inline common_tool_execution_result common_change_impact(const common_native_too
         const auto query_started = std::chrono::steady_clock::now();
         const auto result = tools.execute({name, input.dump()});
         if (!result.ok) {
-            gaps.push_back({{"tool", name}, {"reason", "unavailable_or_failed"}}); return nullptr;
+            json gap = {{"tool", name}, {"reason", "unavailable_or_failed"},
+                {"failure", {{"code", result.failure_code.substr(0, common_utf8_prefix_bytes(result.failure_code, 256))},
+                    {"class", common_tool_failure_class_name(result.failure_class)},
+                    {"retryable", result.retryable}, {"summary", result.safe_summary.substr(0, common_utf8_prefix_bytes(result.safe_summary, 512))}}}};
+            const size_t bytes = gap.dump().size();
+            if (bytes <= 48000 - retained) { retained += bytes; gaps.push_back(std::move(gap)); }
+            else gaps.push_back({{"tool", name}, {"reason", "child_failure_output_budget"}});
+            return nullptr;
         }
         const auto output = json::parse(result.output, nullptr, false);
         if (!output.is_object() || result.output.size() > 48000 - retained) {
@@ -55,14 +63,16 @@ inline common_tool_execution_result common_change_impact(const common_native_too
     auto definitions = query("code.symbols", {{"symbol", symbol}, {"path_hint", path}, {"max_results", 16}});
     json target = {{"path", path}, {"symbol", symbol}, {"resolution", "unresolved"}};
     if (args.contains("line")) {
-        target["line"] = args["line"]; target["column"] = args.value("column", 1);
+        target["line"] = args["line"];
+        if (args.contains("column")) target["column"] = args["column"];
         target["resolution"] = "explicit_location";
     } else if (definitions.is_object() && definitions.value("semantic", false) && definitions.contains("items")) {
         json matches = json::array();
         for (const auto & item : definitions["items"])
             if (item.value("path", std::string{}) == path && item.value("name", std::string{}) == symbol) matches.push_back(item);
         if (matches.size() == 1 && matches[0].contains("line") && definitions.value("complete", false) && !definitions.value("truncated", true)) {
-            target["line"] = matches[0]["line"]; target["column"] = matches[0].value("column", 1);
+            target["line"] = matches[0]["line"];
+            if (matches[0].contains("column")) target["column"] = matches[0]["column"];
             target["resolution"] = "unique_semantic_definition";
         } else { target["candidates"] = matches; gaps.push_back({{"reason", "ambiguous_or_incomplete_symbol_resolution"}}); }
     }
@@ -71,7 +81,8 @@ inline common_tool_execution_result common_change_impact(const common_native_too
     const auto source = query("repository.read", read_args);
     json affected = json::array(), referenced_tests = json::array();
     if (collect_impact && target.contains("line")) {
-        const json location = {{"symbol", symbol}, {"path_hint", path}, {"line", target["line"]}, {"column", target["column"]}};
+        json location = {{"symbol", symbol}, {"path_hint", path}, {"line", target["line"]}};
+        if (target.contains("column")) location["column"] = target["column"];
         auto refs = location; refs["max_results"] = 16; refs["include_context"] = true;
         const auto references = query("code.references", refs);
         if (references.is_object() && references.value("semantic", false))

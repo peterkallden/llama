@@ -6,6 +6,7 @@
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
+#include <algorithm>
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
@@ -211,6 +212,17 @@ int main(int argc, char ** argv) {
 #endif
         {
             agent_clangd_code_provider provider({fs::absolute(argv[0]).string(), root.string(), "", 5000, 1000, "", "", {}});
+            { std::ofstream file(root / "source.py"); file << "def fixture():\n    return fixture()\n"; }
+            const auto unsupported_symbol = provider.symbol(R"({"symbol":"fixture","path_hint":"source.py"})");
+            const auto unsupported_refs = provider.references(R"({"symbol":"fixture","path_hint":"source.py","line":1})");
+            const auto unsupported_calls = provider.call_hierarchy(R"({"symbol":"fixture","path_hint":"source.py","line":1})");
+            for (const auto & result : {unsupported_symbol, unsupported_refs, unsupported_calls}) {
+                assert(!result.ok && result.failure_code == "tool.code.unsupported_language" && !result.retryable);
+            }
+            const auto capabilities = provider.status_snapshot();
+            assert(capabilities["backend"] == "clangd");
+            assert(std::find(capabilities["supported_file_extensions"].begin(), capabilities["supported_file_extensions"].end(), ".cpp") != capabilities["supported_file_extensions"].end());
+            assert(std::find(capabilities["supported_file_extensions"].begin(), capabilities["supported_file_extensions"].end(), ".py") == capabilities["supported_file_extensions"].end());
             const auto compact = provider.references(R"({"symbol":"fixture","path_hint":"source.cpp","line":2})");
             assert(compact.ok && !agent_clangd_json::parse(compact.output)["results"][0].contains("context"));
             const auto contextual = provider.references(R"({"symbol":"fixture","path_hint":"source.cpp","line":2,"include_context":true})");

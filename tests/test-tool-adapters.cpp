@@ -1660,6 +1660,59 @@ int main() {
         output = nlohmann::json::parse(brief.output);
         assert(output["target"]["resolution"] == "unresolved" && output["target"]["candidates"].size() == 2);
         assert(output["affected_symbols"].empty());
+        // Missing columns stay unspecified so the provider can resolve UTF-16 positions.
+        std::vector<nlohmann::json> child_locations;
+        auto location_bindings = semantic_bindings;
+        location_bindings.code_references = [&](const std::string & input) {
+            child_locations.push_back(nlohmann::json::parse(input));
+            return common_tool_execution_result::success(R"({"backend":"clangd","semantic":true,"results":[],"count":0,"complete":false,"truncated":false})");
+        };
+        location_bindings.code_calls = [&](const std::string & input) {
+            child_locations.push_back(nlohmann::json::parse(input));
+            return common_tool_execution_result::success(R"({"backend":"clangd","semantic":true,"callers":[],"callees":[],"count":0,"complete":false,"truncated":false})");
+        };
+        common_tool_registry location_registry;
+        assert(common_try_register_code_tool_adapter(*foundation_catalog.find_definition("code.change_impact"),
+            location_bindings, location_registry, brief_installed, error) && brief_installed);
+        brief = location_registry.execute({"code.change_impact", R"({"path":"src/sample.txt","symbol":"needle","line":1})"});
+        assert(brief.ok && child_locations.size() == 3);
+        output = nlohmann::json::parse(brief.output);
+        assert(!output["target"].contains("column"));
+        for (const auto & request : child_locations) assert(!request.contains("column") && !request.contains("definition_column"));
+        child_locations.clear();
+        brief = location_registry.execute({"code.change_impact", R"({"path":"src/sample.txt","symbol":"needle","line":1,"column":13})"});
+        assert(brief.ok && child_locations.size() == 3);
+        for (const auto & request : child_locations) assert(request.at(request.contains("definition_path") ? "definition_column" : "column") == 13);
+
+        // Preserve safe typed failures, never provider raw diagnostics.
+        auto failing_bindings = semantic_bindings;
+        failing_bindings.code_references = [](const std::string &) {
+            return common_tool_execution_result::failure("tool.code.semantic.invalid_arguments",
+                common_tool_failure_class::validation, false, "Symbol does not match the explicit UTF-16 column.", "PRIVATE_RAW_DIAGNOSTIC");
+        };
+        failing_bindings.code_calls = [](const std::string &) {
+            return common_tool_execution_result::failure("tool.code.clangd_timeout",
+                common_tool_failure_class::timeout, true, "Clangd request timed out.", "PRIVATE_RAW_DIAGNOSTIC");
+        };
+        common_tool_registry failing_registry;
+        assert(common_try_register_code_tool_adapter(*foundation_catalog.find_definition("code.change_impact"),
+            failing_bindings, failing_registry, brief_installed, error) && brief_installed);
+        brief = failing_registry.execute({"code.change_impact", R"({"path":"src/sample.txt","symbol":"needle","line":1,"column":13})"});
+        assert(brief.ok && brief.output.find("PRIVATE_RAW_DIAGNOSTIC") == std::string::npos);
+        output = nlohmann::json::parse(brief.output);
+        size_t child_failures = 0;
+        for (const auto & gap : output["knowledge_gaps"]) {
+            if (!gap.contains("failure") || (gap.value("tool", std::string{}) != "code.references" &&
+                    gap.value("tool", std::string{}) != "code.impact")) continue;
+            ++child_failures;
+            const auto & failure = gap["failure"];
+            if (gap["tool"] == "code.references") {
+                assert(failure["code"] == "tool.code.semantic.invalid_arguments" && failure["class"] == "validation" && failure["retryable"] == false);
+                assert(failure["summary"] == "Symbol does not match the explicit UTF-16 column.");
+            } else assert(failure["code"] == "tool.code.clangd_timeout" && failure["class"] == "timeout" && failure["retryable"] == true);
+        }
+        assert(child_failures == 3);
+
         std::vector<std::string> brief_directions;
         semantic_bindings.code_calls = [&](const std::string & input) {
             brief_directions.push_back(nlohmann::json::parse(input).at("direction").get<std::string>());
@@ -1918,6 +1971,19 @@ int main() {
         assert(info["source"]["type"] == "git" && info["source"]["status"] == "observed");
         assert(info["source"].contains("id") && info["source"].contains("revision") && info["source"].contains("local_changes"));
         assert(info["revision_unchanged_during_query"] == true);
+        code_bindings.code_status = []() { return common_tool_execution_result::success(
+            R"({"backend":"clangd","supported_file_extensions":[".cpp",".h"],"session":"initialized"})"); };
+        common_tool_registry language_registry;
+        assert(common_try_register_code_tool_adapter(*foundation_catalog.find_definition("code.inspect"),
+            code_bindings, language_registry, installed, error) && installed);
+        const auto unsupported_info = language_registry.execute({"code.inspect", R"({"path":"src/sample.txt"})"});
+        assert(unsupported_info.ok);
+        const auto unsupported_status = nlohmann::json::parse(unsupported_info.output);
+        assert(unsupported_status["source_language_supported"] == false);
+        assert(unsupported_status["capabilities"]["symbols"] == "unsupported_language" &&
+            unsupported_status["capabilities"]["references"] == "text_fallback" &&
+            unsupported_status["capabilities"]["impact"] == "unsupported_language");
+
         std::filesystem::remove(compile_db);
         common_tool_registry missing_db_registry;
         code_bindings.code_status = {};

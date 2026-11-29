@@ -22,13 +22,28 @@ common_tool_execution_result provider_error(const std::string & code, const std:
     return common_tool_execution_result::failure(code, common_tool_failure_class::execution, false, "Clangd semantic code analysis is unavailable.", detail);
 }
 
+const std::vector<std::string> & supported_file_extensions() {
+    static const std::vector<std::string> extensions = {
+        ".c", ".m", ".mm", ".C", ".H", ".h", ".cc", ".cp", ".cpp", ".cxx", ".c++",
+        ".hh", ".hpp", ".hxx", ".h++", ".inc", ".inl", ".ipp", ".tpp", ".def",
+        ".ixx", ".cppm", ".ccm", ".cxxm", ".c++m", ".cu", ".cuh", ".hip", ".hiph"};
+    return extensions;
+}
+
 std::string language_id(const std::filesystem::path & path) {
     const auto extension = path.extension().string();
     if (extension == ".c") return "c";
-    if (extension == ".h") return "cpp";
     if (extension == ".m") return "objective-c";
     if (extension == ".mm") return "objective-cpp";
-    return "cpp";
+    const auto & extensions = supported_file_extensions();
+    // CUDA/HIP retain the existing C++ LSP identifier; compile commands select dialect flags.
+    return std::find(extensions.begin(), extensions.end(), extension) != extensions.end() ? "cpp" : "";
+}
+
+common_tool_execution_result unsupported_language() {
+    return common_tool_execution_result::failure("tool.code.unsupported_language",
+        common_tool_failure_class::execution, false,
+        "Clangd semantic analysis does not support this file language. Use a language-specific provider or explicitly labeled text search.");
 }
 
 size_t utf16_units(const std::string & utf8, size_t byte_count) {
@@ -136,6 +151,8 @@ agent_clangd_json agent_clangd_code_provider::status_snapshot() {
     std::string watch_error;
     const bool watching = ensure_watcher(watch_error);
     auto status = session_->status_snapshot();
+    status["backend"] = "clangd";
+    status["supported_file_extensions"] = supported_file_extensions();
     const auto latest = watching ? file_watch_service_->latest_generation(watch_subscription_id_) : 0;
     const auto delivered = watching ? file_watch_service_->delivered_generation(watch_subscription_id_) : 0;
     status["project_index_requested"] = project_index_started_.load() && status.value("session", std::string{}) == "initialized";
@@ -379,6 +396,7 @@ bool agent_clangd_code_provider::start_project_index(std::string & error) {
         const auto path = std::filesystem::path(entry["directory"].get<std::string>()) /
             std::filesystem::path(entry["file"].get<std::string>());
         if (!agent_clangd_repository_path(repository_root_, path, source, location_error)) continue;
+        if (language_id(source).empty()) continue;
         const auto bytes = std::filesystem::file_size(source, ec);
         if (ec || bytes > 4 * 1024 * 1024) { ec.clear(); continue; }
         std::ifstream file(source, std::ios::binary);
@@ -420,6 +438,7 @@ common_tool_execution_result agent_clangd_code_provider::workspace_symbol(const 
         return provider_error("tool.diagnostics.symbol.provider_unavailable", error);
     std::error_code fs_error;
     if (!hint.empty() && std::filesystem::is_regular_file(hint, fs_error) && !fs_error) {
+        if (language_id(hint).empty()) return unsupported_language();
         constexpr size_t source_limit = 4 * 1024 * 1024;
         std::ifstream input(hint, std::ios::binary);
         if (!input) return provider_error("tool.diagnostics.symbol.provider_unavailable", "could not open the hinted source file");
@@ -486,6 +505,7 @@ common_tool_execution_result agent_clangd_code_provider::workspace_symbol(const 
                 !agent_clangd_project_location(item["location"], repository_root_, definition, error)) {
             incomplete = true; continue;
         }
+        if (language_id(std::filesystem::u8path(definition["path"].get<std::string>())).empty()) { incomplete = true; continue; }
         if (!hint.empty()) {
             std::filesystem::path candidate;
             if (!agent_clangd_repository_path(repository_root_, definition["path"].get<std::string>(), candidate, error)) {
@@ -597,6 +617,7 @@ common_tool_execution_result agent_clangd_code_provider::location_query(const js
     // resolve_location and repository-path validation return fixed diagnostics;
     // they never include source contents or caller-supplied paths.
     if (!resolve_location(arguments, location, error)) return common_tool_execution_result::failure("tool.diagnostics.semantic.invalid_arguments", common_tool_failure_class::validation, false, error, error);
+    if (language_id(location.path).empty()) return unsupported_language();
     if (!open_location(location, error)) return provider_error("tool.diagnostics.semantic.provider_unavailable", error);
     json response;
     auto params = json{{"textDocument", {{"uri", location.uri}}}, {"position", {{"line", location.line}, {"character", location.column}}}};
@@ -612,6 +633,7 @@ common_tool_execution_result agent_clangd_code_provider::location_query(const js
         if (entries.size() >= limit) break;
         json entry;
         if (!agent_clangd_project_location(item, repository_root_, entry, error)) { incomplete = true; continue; }
+        if (language_id(std::filesystem::u8path(entry["path"].get<std::string>())).empty()) { incomplete = true; continue; }
         if (arguments.value("include_context", false)) {
             const auto path = entry["path"].get<std::string>();
             std::filesystem::path resolved;
@@ -671,6 +693,7 @@ common_tool_execution_result agent_clangd_code_provider::call_hierarchy(const st
     source_location location;
     std::string error;
     if (!resolve_location(arguments, location, error)) return common_tool_execution_result::failure("tool.diagnostics.call_hierarchy.invalid_arguments", common_tool_failure_class::validation, false, error, error);
+    if (language_id(location.path).empty()) return unsupported_language();
     if (!open_location(location, error)) return provider_error("tool.diagnostics.call_hierarchy.provider_unavailable", error);
     json prepared;
     if (!session_->request("textDocument/prepareCallHierarchy", {{"textDocument", {{"uri", location.uri}}}, {"position", {{"line", location.line}, {"character", location.column}}}}, prepared, error)) return provider_error("tool.diagnostics.call_hierarchy.provider_unavailable", error);
@@ -708,6 +731,10 @@ common_tool_execution_result agent_clangd_code_provider::call_hierarchy(const st
                 if (callers.size() + callees.size() >= limit) { truncated = true; break; }
                 json normalized;
                 if (!agent_clangd_project_call(entry, item, incoming, repository_root_, normalized, error)) {
+                    incomplete = true; continue;
+                }
+                if (language_id(std::filesystem::u8path(normalized["from"]["path"].get<std::string>())).empty() ||
+                        language_id(std::filesystem::u8path(normalized["to"]["path"].get<std::string>())).empty()) {
                     incomplete = true; continue;
                 }
                 output.push_back(std::move(normalized));
