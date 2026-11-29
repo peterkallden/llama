@@ -1,0 +1,2062 @@
+{
+  "schema": "attention-mechanism.v1",
+  "status": "exploratory reanalysis of the same twelve cases; no new inference",
+  "configuration": {
+    "source": 7,
+    "destination": 2,
+    "anchor": "write",
+    "alpha": 0.03,
+    "beta": 1,
+    "cache_layer": 16,
+    "read_rule": "entity",
+    "heads": "all sixteen, equal weight"
+  },
+  "provenance": {
+    "trace_sha256": "baa1718c8e12fe19988fedc6be652baf8f64aace4e8a7b88df283a4052892036",
+    "data_sha256": "841654847a8d51e80cfd6acbebfb06f8f161d36d3bcc7487fb77a1fc507552cd",
+    "manifest_sha256": "eeb818734ed5b64cefc349b17f64d4eea1972bfa4a8c7d843bdc0d855c541e41",
+    "selection_sha256": "a71f10ff98cd94bc0086ba9fcd2bd2c8d69f299f48ccfe1849671087e624c4fb",
+    "reference_report_sha256": "bddfc20d5362cc510d2cd999c04ec34e2868b7aa04d083fb7a29aa7831613376",
+    "analysis_sha256": "ec30f80c486c3c63bce4939802b97c4aa6e7eadbfe81cc9f0dfb5fbee1f50fde",
+    "prospective_protocol_sha256": "8d9b4e774152404965a15116f45d3338eb01ab57a2d7f23f3668c35fe2bec551"
+  },
+  "definitions": {
+    "G": "M_R-M_0",
+    "E_K": "M_R-M_K",
+    "E_V": "M_R-M_V",
+    "E_KV": "M_R-M_KV",
+    "J": "E_KV-E_K-E_V"
+  },
+  "coverage_limit": "Only endpoint masks are complete. Full semantic spans and complete row identity are not inferred from top-three attention entries or entropy.",
+  "v_observation_sanity": {
+    "max_focus_probability_difference": 0.0,
+    "max_entropy_difference": 0.0,
+    "top_entries_identical_all_cases": true
+  },
+  "groups": {
+    "all": {
+      "n": 12,
+      "summary": {
+        "G": {
+          "n": 12,
+          "mean": 0.0356405576210553,
+          "median": 0.0380417064581664,
+          "positive": 9,
+          "negative": 3,
+          "zero": 0,
+          "min": -0.13145628202571658,
+          "max": 0.2758439112780593
+        },
+        "E_K": {
+          "n": 12,
+          "mean": 0.011761394500715857,
+          "median": 0.019554553152861587,
+          "positive": 8,
+          "negative": 4,
+          "zero": 0,
+          "min": -0.1748130729286359,
+          "max": 0.13186557285033018
+        },
+        "E_V": {
+          "n": 12,
+          "mean": 0.03727286016466813,
+          "median": 0.027106218967134055,
+          "positive": 7,
+          "negative": 5,
+          "zero": 0,
+          "min": -0.12780380507817313,
+          "max": 0.20037091911525096
+        },
+        "E_KV": {
+          "n": 12,
+          "mean": 0.003914030801848156,
+          "median": 0.002661551865180911,
+          "positive": 7,
+          "negative": 5,
+          "zero": 0,
+          "min": -0.12768576513624197,
+          "max": 0.21768997648840838
+        },
+        "J": {
+          "n": 12,
+          "mean": -0.045120223863535834,
+          "median": -0.037986375538437755,
+          "positive": 5,
+          "negative": 7,
+          "zero": 0,
+          "min": -0.25775002504644107,
+          "max": 0.17087192374641802
+        }
+      },
+      "associations": {
+        "G_vs_E_K": {
+          "n": 12,
+          "pearson": -0.21586263617370732,
+          "reason": null
+        },
+        "G_vs_E_V": {
+          "n": 12,
+          "pearson": -0.0344826195343268,
+          "reason": null
+        },
+        "G_vs_E_KV": {
+          "n": 12,
+          "pearson": 0.41573959180357223,
+          "reason": null
+        },
+        "G_vs_J": {
+          "n": 12,
+          "pearson": 0.5101220779627488,
+          "reason": null
+        },
+        "G_vs_old_delta": {
+          "n": 12,
+          "pearson": 0.16981752932969535,
+          "reason": null
+        },
+        "G_vs_action_delta": {
+          "n": 12,
+          "pearson": 0.23881750546323538,
+          "reason": null
+        },
+        "E_K_vs_action_k_removed": {
+          "n": 12,
+          "pearson": 0.12469153363566991,
+          "reason": null
+        }
+      },
+      "positive_G_cases": 9,
+      "E_positive_in_positive_G": {
+        "E_K": 6,
+        "E_V": 5,
+        "E_KV": 6
+      },
+      "positive_gain_eliminated": {
+        "restore_k": 2,
+        "restore_v": 3,
+        "restore_both": 0
+      },
+      "attention_summary": {
+        "old_delta": {
+          "n": 12,
+          "mean": 1.4145093534997006e-06,
+          "median": 1.673830145421107e-05,
+          "positive": 7,
+          "negative": 5,
+          "zero": 0,
+          "min": -0.0003723512017614894,
+          "max": 0.00029476768077074667
+        },
+        "action_delta": {
+          "n": 12,
+          "mean": 0.000602638740568151,
+          "median": 0.0004069785951941185,
+          "positive": 11,
+          "negative": 1,
+          "zero": 0,
+          "min": -7.978811011666309e-06,
+          "max": 0.0029005788487665995
+        },
+        "action_k_removed": {
+          "n": 12,
+          "mean": 0.0002858081693668524,
+          "median": 0.00023808475725672906,
+          "positive": 10,
+          "negative": 2,
+          "zero": 0,
+          "min": -0.000210718088055728,
+          "max": 0.0009652027254105633
+        },
+        "action_v_removed": {
+          "n": 12,
+          "mean": 0.0,
+          "median": 0.0,
+          "positive": 0,
+          "negative": 0,
+          "zero": 12,
+          "min": 0.0,
+          "max": 0.0
+        }
+      }
+    },
+    "retrieval": {
+      "n": 4,
+      "summary": {
+        "G": {
+          "n": 4,
+          "mean": 0.06468463558677406,
+          "median": 0.06336329036759736,
+          "positive": 4,
+          "negative": 0,
+          "zero": 0,
+          "min": 0.012230516562233618,
+          "max": 0.11978144504966792
+        },
+        "E_K": {
+          "n": 4,
+          "mean": 0.05294290729882434,
+          "median": 0.04254157771442024,
+          "positive": 4,
+          "negative": 0,
+          "zero": 0,
+          "min": 0.010280098480698996,
+          "max": 0.11640837528575787
+        },
+        "E_V": {
+          "n": 4,
+          "mean": -0.007221850848692313,
+          "median": -0.04240092879815194,
+          "positive": 2,
+          "negative": 2,
+          "zero": 0,
+          "min": -0.12780380507817313,
+          "max": 0.18371825927970775
+        },
+        "E_KV": {
+          "n": 4,
+          "mean": -0.006792903158373775,
+          "median": 0.006263509249006205,
+          "positive": 3,
+          "negative": 1,
+          "zero": 0,
+          "min": -0.08207524065053207,
+          "max": 0.042376609519024555
+        },
+        "J": {
+          "n": 4,
+          "mean": -0.0525139596085058,
+          "median": 0.008183944748449079,
+          "positive": 2,
+          "negative": 2,
+          "zero": 0,
+          "min": -0.25775002504644107,
+          "max": 0.03132629711551971
+        }
+      },
+      "associations": {
+        "G_vs_E_K": {
+          "n": 4,
+          "pearson": 0.24280529037613627,
+          "reason": null
+        },
+        "G_vs_E_V": {
+          "n": 4,
+          "pearson": -0.03679891216595038,
+          "reason": null
+        },
+        "G_vs_E_KV": {
+          "n": 4,
+          "pearson": -0.5382146371972318,
+          "reason": null
+        },
+        "G_vs_J": {
+          "n": 4,
+          "pearson": -0.2550015292431027,
+          "reason": null
+        },
+        "G_vs_old_delta": {
+          "n": 4,
+          "pearson": -0.2945466062414321,
+          "reason": null
+        },
+        "G_vs_action_delta": {
+          "n": 4,
+          "pearson": 0.9116592970844939,
+          "reason": null
+        },
+        "E_K_vs_action_k_removed": {
+          "n": 4,
+          "pearson": 0.2032844606153659,
+          "reason": null
+        }
+      },
+      "positive_G_cases": 4,
+      "E_positive_in_positive_G": {
+        "E_K": 4,
+        "E_V": 2,
+        "E_KV": 3
+      },
+      "positive_gain_eliminated": {
+        "restore_k": 2,
+        "restore_v": 1,
+        "restore_both": 0
+      },
+      "attention_summary": {
+        "old_delta": {
+          "n": 4,
+          "mean": 9.00340363028107e-05,
+          "median": 9.423987194168149e-05,
+          "positive": 3,
+          "negative": 1,
+          "zero": 0,
+          "min": -7.188812055147764e-05,
+          "max": 0.0002435445218793575
+        },
+        "action_delta": {
+          "n": 4,
+          "mean": 0.0013242589018629403,
+          "median": 0.0009260858494286595,
+          "positive": 4,
+          "negative": 0,
+          "zero": 0,
+          "min": 0.0005442850598278426,
+          "max": 0.0029005788487665995
+        },
+        "action_k_removed": {
+          "n": 4,
+          "mean": 0.0005083958235713171,
+          "median": 0.0005291072962487764,
+          "positive": 4,
+          "negative": 0,
+          "zero": 0,
+          "min": 1.016597637715222e-05,
+          "max": 0.0009652027254105633
+        },
+        "action_v_removed": {
+          "n": 4,
+          "mean": 0.0,
+          "median": 0.0,
+          "positive": 0,
+          "negative": 0,
+          "zero": 4,
+          "min": 0.0,
+          "max": 0.0
+        }
+      }
+    },
+    "update": {
+      "n": 4,
+      "summary": {
+        "G": {
+          "n": 4,
+          "mean": -0.016220028839457612,
+          "median": -0.014480776554805175,
+          "positive": 2,
+          "negative": 2,
+          "zero": 0,
+          "min": -0.12060494668398292,
+          "max": 0.08468638443576282
+        },
+        "E_K": {
+          "n": 4,
+          "mean": -0.012529728070337143,
+          "median": -0.003585706101521424,
+          "positive": 2,
+          "negative": 2,
+          "zero": 0,
+          "min": -0.1748130729286359,
+          "max": 0.13186557285033018
+        },
+        "E_V": {
+          "n": 4,
+          "mean": 0.07475963854836287,
+          "median": 0.059944797561762186,
+          "positive": 3,
+          "negative": 1,
+          "zero": 0,
+          "min": -0.02122196004532384,
+          "max": 0.20037091911525096
+        },
+        "E_KV": {
+          "n": 4,
+          "mean": -0.0006374164300613216,
+          "median": -0.010482393127940526,
+          "positive": 2,
+          "negative": 2,
+          "zero": 0,
+          "min": -0.12768576513624197,
+          "max": 0.14610088567187773
+        },
+        "J": {
+          "n": 4,
+          "mean": -0.06286732690808705,
+          "median": -0.11810281254253141,
+          "positive": 1,
+          "negative": 3,
+          "zero": 0,
+          "min": -0.1861356062937034,
+          "max": 0.17087192374641802
+        }
+      },
+      "associations": {
+        "G_vs_E_K": {
+          "n": 4,
+          "pearson": -0.8290196771899108,
+          "reason": null
+        },
+        "G_vs_E_V": {
+          "n": 4,
+          "pearson": -0.8258066969571882,
+          "reason": null
+        },
+        "G_vs_E_KV": {
+          "n": 4,
+          "pearson": -0.3661397548536166,
+          "reason": null
+        },
+        "G_vs_J": {
+          "n": 4,
+          "pearson": 0.873044102091635,
+          "reason": null
+        },
+        "G_vs_old_delta": {
+          "n": 4,
+          "pearson": 0.12732806637425811,
+          "reason": null
+        },
+        "G_vs_action_delta": {
+          "n": 4,
+          "pearson": 0.6083371051823406,
+          "reason": null
+        },
+        "E_K_vs_action_k_removed": {
+          "n": 4,
+          "pearson": -0.6547793661814628,
+          "reason": null
+        }
+      },
+      "positive_G_cases": 2,
+      "E_positive_in_positive_G": {
+        "E_K": 1,
+        "E_V": 1,
+        "E_KV": 1
+      },
+      "positive_gain_eliminated": {
+        "restore_k": 0,
+        "restore_v": 1,
+        "restore_both": 0
+      },
+      "attention_summary": {
+        "old_delta": {
+          "n": 4,
+          "mean": -3.467044682814446e-05,
+          "median": -3.054913316091756e-05,
+          "positive": 2,
+          "negative": 2,
+          "zero": 0,
+          "min": -0.0003723512017614894,
+          "max": 0.00029476768077074667
+        },
+        "action_delta": {
+          "n": 4,
+          "mean": 0.00016873698642810853,
+          "median": 0.00018889326585735944,
+          "positive": 3,
+          "negative": 1,
+          "zero": 0,
+          "min": -7.978811011666309e-06,
+          "max": 0.00030514022500938154
+        },
+        "action_k_removed": {
+          "n": 4,
+          "mean": 4.486726371932814e-05,
+          "median": 7.254356417596419e-05,
+          "positive": 2,
+          "negative": 2,
+          "zero": 0,
+          "min": -0.000210718088055728,
+          "max": 0.0002451000145811122
+        },
+        "action_v_removed": {
+          "n": 4,
+          "mean": 0.0,
+          "median": 0.0,
+          "positive": 0,
+          "negative": 0,
+          "zero": 4,
+          "min": 0.0,
+          "max": 0.0
+        }
+      }
+    },
+    "distractor": {
+      "n": 4,
+      "summary": {
+        "G": {
+          "n": 4,
+          "mean": 0.05845706611584944,
+          "median": 0.044720317605527526,
+          "positive": 3,
+          "negative": 1,
+          "zero": 0,
+          "min": -0.13145628202571658,
+          "max": 0.2758439112780593
+        },
+        "E_K": {
+          "n": 4,
+          "mean": -0.005128995726339625,
+          "median": 0.006329829931956965,
+          "positive": 2,
+          "negative": 2,
+          "zero": 0,
+          "min": -0.08086194468355501,
+          "max": 0.04768630191428258
+        },
+        "E_V": {
+          "n": 4,
+          "mean": 0.044280792794333834,
+          "median": 0.04310207885683681,
+          "positive": 2,
+          "negative": 2,
+          "zero": 0,
+          "min": -0.04309867032331738,
+          "max": 0.1340176837869791
+        },
+        "E_KV": {
+          "n": 4,
+          "mean": 0.019172411993979566,
+          "median": -0.03059602602294831,
+          "positive": 2,
+          "negative": 2,
+          "zero": 0,
+          "min": -0.0798082764665935,
+          "max": 0.21768997648840838
+        },
+        "J": {
+          "n": 4,
+          "mean": -0.019979385074014644,
+          "median": -0.008085845022652194,
+          "positive": 2,
+          "negative": 2,
+          "zero": 0,
+          "min": -0.1240159684302995,
+          "max": 0.06027011817954531
+        }
+      },
+      "associations": {
+        "G_vs_E_K": {
+          "n": 4,
+          "pearson": -0.07878508016783682,
+          "reason": null
+        },
+        "G_vs_E_V": {
+          "n": 4,
+          "pearson": 0.7348268061993787,
+          "reason": null
+        },
+        "G_vs_E_KV": {
+          "n": 4,
+          "pearson": 0.9197111101270313,
+          "reason": null
+        },
+        "G_vs_J": {
+          "n": 4,
+          "pearson": 0.7917899631621745,
+          "reason": null
+        },
+        "G_vs_old_delta": {
+          "n": 4,
+          "pearson": 0.417046225736006,
+          "reason": null
+        },
+        "G_vs_action_delta": {
+          "n": 4,
+          "pearson": -0.6859442928779218,
+          "reason": null
+        },
+        "E_K_vs_action_k_removed": {
+          "n": 4,
+          "pearson": 0.7071288194928523,
+          "reason": null
+        }
+      },
+      "positive_G_cases": 3,
+      "E_positive_in_positive_G": {
+        "E_K": 1,
+        "E_V": 2,
+        "E_KV": 2
+      },
+      "positive_gain_eliminated": {
+        "restore_k": 0,
+        "restore_v": 1,
+        "restore_both": 0
+      },
+      "attention_summary": {
+        "old_delta": {
+          "n": 4,
+          "mean": -5.112006141416714e-05,
+          "median": -2.4353371301799598e-05,
+          "positive": 2,
+          "negative": 2,
+          "zero": 0,
+          "min": -0.00018878741906291907,
+          "max": 3.301391600984971e-05
+        },
+        "action_delta": {
+          "n": 4,
+          "mean": 0.0003149203334134043,
+          "median": 0.0003152121078731085,
+          "positive": 4,
+          "negative": 0,
+          "zero": 0,
+          "min": 7.424209616146982e-05,
+          "max": 0.0005550150217459304
+        },
+        "action_k_removed": {
+          "n": 4,
+          "mean": 0.00030416142080991193,
+          "median": 0.0002617480413391604,
+          "positive": 4,
+          "negative": 0,
+          "zero": 0,
+          "min": 0.00020572706965182874,
+          "max": 0.00048742253090949816
+        },
+        "action_v_removed": {
+          "n": 4,
+          "mean": 0.0,
+          "median": 0.0,
+          "positive": 0,
+          "negative": 0,
+          "zero": 4,
+          "min": 0.0,
+          "max": 0.0
+        }
+      }
+    },
+    "improved": {
+      "n": 9,
+      "summary": {
+        "G": {
+          "n": 9,
+          "mean": 0.08258971267160181,
+          "median": 0.05189096095192269,
+          "positive": 9,
+          "negative": 0,
+          "zero": 0,
+          "min": 0.012230516562233618,
+          "max": 0.2758439112780593
+        },
+        "E_K": {
+          "n": 9,
+          "mean": -0.0014873499967396559,
+          "median": 0.01785757858232273,
+          "positive": 6,
+          "negative": 3,
+          "zero": 0,
+          "min": -0.1748130729286359,
+          "max": 0.11640837528575787
+        },
+        "E_V": {
+          "n": 9,
+          "mean": 0.022822317927003313,
+          "median": 0.009231286465954724,
+          "positive": 5,
+          "negative": 4,
+          "zero": 0,
+          "min": -0.12780380507817313,
+          "max": 0.18371825927970775
+        },
+        "E_KV": {
+          "n": 9,
+          "mean": 0.012040169505903956,
+          "median": 0.004198322971660673,
+          "positive": 6,
+          "negative": 3,
+          "zero": 0,
+          "min": -0.08207524065053207,
+          "max": 0.21768997648840838
+        },
+        "J": {
+          "n": 9,
+          "mean": -0.0092947984243597,
+          "median": 0.024477036704240618,
+          "positive": 5,
+          "negative": 4,
+          "zero": 0,
+          "min": -0.25775002504644107,
+          "max": 0.17087192374641802
+        }
+      },
+      "associations": {
+        "G_vs_E_K": {
+          "n": 9,
+          "pearson": 0.0967461031852661,
+          "reason": null
+        },
+        "G_vs_E_V": {
+          "n": 9,
+          "pearson": 0.3164775536792727,
+          "reason": null
+        },
+        "G_vs_E_KV": {
+          "n": 9,
+          "pearson": 0.7382582665562701,
+          "reason": null
+        },
+        "G_vs_J": {
+          "n": 9,
+          "pearson": 0.1914451450278299,
+          "reason": null
+        },
+        "G_vs_old_delta": {
+          "n": 9,
+          "pearson": -0.15950570838810896,
+          "reason": null
+        },
+        "G_vs_action_delta": {
+          "n": 9,
+          "pearson": 0.06758045292434411,
+          "reason": null
+        },
+        "E_K_vs_action_k_removed": {
+          "n": 9,
+          "pearson": 0.2750768758068366,
+          "reason": null
+        }
+      },
+      "positive_G_cases": 9,
+      "E_positive_in_positive_G": {
+        "E_K": 6,
+        "E_V": 5,
+        "E_KV": 6
+      },
+      "positive_gain_eliminated": {
+        "restore_k": 2,
+        "restore_v": 3,
+        "restore_both": 0
+      },
+      "attention_summary": {
+        "old_delta": {
+          "n": 9,
+          "mean": 4.32135404169445e-05,
+          "median": 3.0109581217629966e-05,
+          "positive": 6,
+          "negative": 3,
+          "zero": 0,
+          "min": -0.00018878741906291907,
+          "max": 0.00029476768077074667
+        },
+        "action_delta": {
+          "n": 9,
+          "mean": 0.000718154706842395,
+          "median": 0.0005442850598278426,
+          "positive": 9,
+          "negative": 0,
+          "zero": 0,
+          "min": 7.424209616146982e-05,
+          "max": 0.0029005788487665995
+        },
+        "action_k_removed": {
+          "n": 9,
+          "mean": 0.0003107987081267558,
+          "median": 0.0002451000145811122,
+          "positive": 8,
+          "negative": 1,
+          "zero": 0,
+          "min": -0.000210718088055728,
+          "max": 0.0009652027254105633
+        },
+        "action_v_removed": {
+          "n": 9,
+          "mean": 0.0,
+          "median": 0.0,
+          "positive": 0,
+          "negative": 0,
+          "zero": 9,
+          "min": 0.0,
+          "max": 0.0
+        }
+      }
+    },
+    "worsened": {
+      "n": 3,
+      "summary": {
+        "G": {
+          "n": 3,
+          "mean": -0.10520690753058422,
+          "median": -0.12060494668398292,
+          "positive": 0,
+          "negative": 3,
+          "zero": 0,
+          "min": -0.13145628202571658,
+          "max": -0.06355949388205318
+        },
+        "E_K": {
+          "n": 3,
+          "mean": 0.051507627993082394,
+          "median": 0.04768630191428258,
+          "positive": 2,
+          "negative": 1,
+          "zero": 0,
+          "min": -0.02502899078536558,
+          "max": 0.13186557285033018
+        },
+        "E_V": {
+          "n": 3,
+          "mean": 0.08062448687766259,
+          "median": 0.044981151468313385,
+          "positive": 2,
+          "negative": 1,
+          "zero": 0,
+          "min": -0.0034786099505765833,
+          "max": 0.20037091911525096
+        },
+        "E_KV": {
+          "n": 3,
+          "mean": -0.020464385310319244,
+          "median": -0.0798082764665935,
+          "positive": 1,
+          "negative": 2,
+          "zero": 0,
+          "min": -0.12768576513624197,
+          "max": 0.14610088567187773
+        },
+        "J": {
+          "n": 3,
+          "mean": -0.15259650018106422,
+          "median": -0.14763792581918977,
+          "positive": 0,
+          "negative": 3,
+          "zero": 0,
+          "min": -0.1861356062937034,
+          "max": -0.1240159684302995
+        }
+      },
+      "associations": {
+        "G_vs_E_K": {
+          "n": 3,
+          "pearson": -0.755047273591097,
+          "reason": null
+        },
+        "G_vs_E_V": {
+          "n": 3,
+          "pearson": -0.14425495044061154,
+          "reason": null
+        },
+        "G_vs_E_KV": {
+          "n": 3,
+          "pearson": -0.5130574020261659,
+          "reason": null
+        },
+        "G_vs_J": {
+          "n": 3,
+          "pearson": -0.011923717004555221,
+          "reason": null
+        },
+        "G_vs_old_delta": {
+          "n": 3,
+          "pearson": -0.8769241646965281,
+          "reason": null
+        },
+        "G_vs_action_delta": {
+          "n": 3,
+          "pearson": -0.11108101412110243,
+          "reason": null
+        },
+        "E_K_vs_action_k_removed": {
+          "n": 3,
+          "pearson": -0.38080399936655024,
+          "reason": null
+        }
+      },
+      "positive_G_cases": 0,
+      "E_positive_in_positive_G": {
+        "E_K": 0,
+        "E_V": 0,
+        "E_KV": 0
+      },
+      "positive_gain_eliminated": {
+        "restore_k": 0,
+        "restore_v": 0,
+        "restore_both": 0
+      },
+      "attention_summary": {
+        "old_delta": {
+          "n": 3,
+          "mean": -0.0001239825838368347,
+          "median": -7.881632382122916e-05,
+          "positive": 1,
+          "negative": 2,
+          "zero": 0,
+          "min": -0.0003723512017614894,
+          "max": 7.921977407221448e-05
+        },
+        "action_delta": {
+          "n": 3,
+          "mean": 0.00025609084174541924,
+          "median": 0.0002674343708690685,
+          "positive": 2,
+          "negative": 1,
+          "zero": 0,
+          "min": -7.978811011666309e-06,
+          "max": 0.0005088169653788555
+        },
+        "action_k_removed": {
+          "n": 3,
+          "mean": 0.0002108365530871422,
+          "median": 0.0001595733693307011,
+          "positive": 2,
+          "negative": 1,
+          "zero": 0,
+          "min": -1.4486240978772713e-05,
+          "max": 0.00048742253090949816
+        },
+        "action_v_removed": {
+          "n": 3,
+          "mean": 0.0,
+          "median": 0.0,
+          "positive": 0,
+          "negative": 0,
+          "zero": 3,
+          "min": 0.0,
+          "max": 0.0
+        }
+      }
+    },
+    "unchanged": {
+      "n": 0,
+      "summary": null,
+      "reason": "no cases; not silently omitted"
+    }
+  },
+  "cases": [
+    {
+      "case_id": "attn-evaluation-0-0-retrieval",
+      "operation": "retrieval",
+      "language": "en",
+      "template": 0,
+      "family": 0,
+      "margins": {
+        "baseline": 8.81669959178722,
+        "identity": 8.81669959178722,
+        "control": 8.784648767597282,
+        "recirculation": 8.904892433865214,
+        "restore_k": 8.788484058579456,
+        "restore_v": 8.721174174585506,
+        "restore_both": 8.86251582434619
+      },
+      "G": 0.08819284207799427,
+      "E_K": 0.11640837528575787,
+      "E_V": 0.18371825927970775,
+      "E_KV": 0.042376609519024555,
+      "J": -0.25775002504644107,
+      "specific_gain": 0.12024366626793181,
+      "outcome_group": "improved",
+      "attention": {
+        "old_delta": 0.0001851127221925708,
+        "old_k_removed": -2.4630886400700547e-05,
+        "old_v_removed": 0.0,
+        "old_kv_removed": -2.4630886400700547e-05,
+        "action_delta": 0.001291126522119157,
+        "action_k_removed": 0.0005911193584324792,
+        "action_v_removed": 0.0,
+        "action_kv_removed": 0.0005911193584324792
+      },
+      "v_restoration_focus_max_difference": 0.0,
+      "v_restoration_entropy_max_difference": 0.0,
+      "v_restoration_top_entries_identical": true,
+      "query_position": 59,
+      "old_position": 26,
+      "write_position": 52,
+      "action_role": "target_inspection_without_move",
+      "coverage": {
+        "old_binding": {
+          "required_tokens": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26
+          ],
+          "available_tokens": [
+            26
+          ],
+          "full_mask_available": false
+        },
+        "action": {
+          "required_tokens": [
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52
+          ],
+          "available_tokens": [
+            52
+          ],
+          "full_mask_available": false
+        }
+      },
+      "source_availability": {
+        "target_old_binding": "endpoint_only",
+        "target_update": "not_present_in_input",
+        "distractor_update": "not_present_in_input"
+      },
+      "target_update_endpoint": null,
+      "distractor_update_endpoint": null,
+      "eliminates_positive_gain": {
+        "restore_k": true,
+        "restore_v": true,
+        "restore_both": false
+      }
+    },
+    {
+      "case_id": "attn-evaluation-0-0-update",
+      "operation": "update",
+      "language": "en",
+      "template": 0,
+      "family": 0,
+      "margins": {
+        "baseline": -1.2166209942167967,
+        "identity": -1.2166209942167967,
+        "control": -1.4471320712647113,
+        "recirculation": -1.1820230534443539,
+        "restore_k": -1.1998806320266766,
+        "restore_v": -1.2569314970995649,
+        "restore_both": -1.1862213764160146
+      },
+      "G": 0.034597940772442826,
+      "E_K": 0.01785757858232273,
+      "E_V": 0.07490844365521099,
+      "E_KV": 0.004198322971660673,
+      "J": -0.08856769926587305,
+      "specific_gain": 0.26510901782035745,
+      "outcome_group": "improved",
+      "attention": {
+        "old_delta": 0.00029476768077074667,
+        "old_k_removed": 1.4029491012479411e-05,
+        "old_v_removed": 0.0,
+        "old_kv_removed": 1.4029491012479411e-05,
+        "action_delta": 0.00011035216084565036,
+        "action_k_removed": -0.000210718088055728,
+        "action_v_removed": 0.0,
+        "action_kv_removed": -0.000210718088055728
+      },
+      "v_restoration_focus_max_difference": 0.0,
+      "v_restoration_entropy_max_difference": 0.0,
+      "v_restoration_top_entries_identical": true,
+      "query_position": 60,
+      "old_position": 26,
+      "write_position": 53,
+      "action_role": "relevant_target_update",
+      "coverage": {
+        "old_binding": {
+          "required_tokens": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26
+          ],
+          "available_tokens": [
+            26
+          ],
+          "full_mask_available": false
+        },
+        "action": {
+          "required_tokens": [
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53
+          ],
+          "available_tokens": [
+            53
+          ],
+          "full_mask_available": false
+        }
+      },
+      "source_availability": {
+        "target_old_binding": "endpoint_only",
+        "target_update": "endpoint_only",
+        "distractor_update": "not_present_in_input"
+      },
+      "target_update_endpoint": 53,
+      "distractor_update_endpoint": null,
+      "eliminates_positive_gain": {
+        "restore_k": false,
+        "restore_v": true,
+        "restore_both": false
+      }
+    },
+    {
+      "case_id": "attn-evaluation-0-0-distractor",
+      "operation": "distractor",
+      "language": "en",
+      "template": 0,
+      "family": 0,
+      "margins": {
+        "baseline": 9.58686390997574,
+        "identity": 9.58686390997574,
+        "control": 9.693966376818295,
+        "recirculation": 9.8627078212538,
+        "restore_k": 9.839305646731916,
+        "restore_v": 9.72869013746682,
+        "restore_both": 9.645017844765391
+      },
+      "G": 0.2758439112780593,
+      "E_K": 0.02340217452188398,
+      "E_V": 0.1340176837869791,
+      "E_KV": 0.21768997648840838,
+      "J": 0.06027011817954531,
+      "specific_gain": 0.1687414444355042,
+      "outcome_group": "improved",
+      "attention": {
+        "old_delta": 3.0109581217629966e-05,
+        "old_k_removed": -5.002547851518102e-06,
+        "old_v_removed": 0.0,
+        "old_kv_removed": -5.002547851518102e-06,
+        "action_delta": 7.424209616146982e-05,
+        "action_k_removed": 0.00023106949993234593,
+        "action_v_removed": 0.0,
+        "action_kv_removed": 0.00023106949993234593
+      },
+      "v_restoration_focus_max_difference": 0.0,
+      "v_restoration_entropy_max_difference": 0.0,
+      "v_restoration_top_entries_identical": true,
+      "query_position": 60,
+      "old_position": 26,
+      "write_position": 53,
+      "action_role": "distractor_update",
+      "coverage": {
+        "old_binding": {
+          "required_tokens": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26
+          ],
+          "available_tokens": [
+            26
+          ],
+          "full_mask_available": false
+        },
+        "action": {
+          "required_tokens": [
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53
+          ],
+          "available_tokens": [
+            53
+          ],
+          "full_mask_available": false
+        }
+      },
+      "source_availability": {
+        "target_old_binding": "endpoint_only",
+        "target_update": "not_present_in_input",
+        "distractor_update": "endpoint_only"
+      },
+      "target_update_endpoint": null,
+      "distractor_update_endpoint": 53,
+      "eliminates_positive_gain": {
+        "restore_k": false,
+        "restore_v": false,
+        "restore_both": false
+      }
+    },
+    {
+      "case_id": "attn-evaluation-0-1-retrieval",
+      "operation": "retrieval",
+      "language": "sv",
+      "template": 1,
+      "family": 0,
+      "margins": {
+        "baseline": 8.164227807294878,
+        "identity": 8.164227807294878,
+        "control": 8.048782000402724,
+        "recirculation": 8.202761545952079,
+        "restore_k": 8.138929918246639,
+        "restore_v": 8.296794690014337,
+        "restore_both": 8.201636765193378
+      },
+      "G": 0.038533738657200445,
+      "E_K": 0.06383162770544004,
+      "E_V": -0.0940331440622586,
+      "E_KV": 0.0011247807587011494,
+      "J": 0.03132629711551971,
+      "specific_gain": 0.15397954554935467,
+      "outcome_group": "improved",
+      "attention": {
+        "old_delta": -7.188812055147764e-05,
+        "old_k_removed": -3.3273913686571177e-06,
+        "old_v_removed": 0.0,
+        "old_kv_removed": -3.3273913686571177e-06,
+        "action_delta": 0.0005442850598278426,
+        "action_k_removed": 0.0004670952340650736,
+        "action_v_removed": 0.0,
+        "action_kv_removed": 0.0004670952340650736
+      },
+      "v_restoration_focus_max_difference": 0.0,
+      "v_restoration_entropy_max_difference": 0.0,
+      "v_restoration_top_entries_identical": true,
+      "query_position": 82,
+      "old_position": 35,
+      "write_position": 69,
+      "action_role": "target_inspection_without_move",
+      "coverage": {
+        "old_binding": {
+          "required_tokens": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "available_tokens": [
+            35
+          ],
+          "full_mask_available": false
+        },
+        "action": {
+          "required_tokens": [
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69
+          ],
+          "available_tokens": [
+            69
+          ],
+          "full_mask_available": false
+        }
+      },
+      "source_availability": {
+        "target_old_binding": "endpoint_only",
+        "target_update": "not_present_in_input",
+        "distractor_update": "not_present_in_input"
+      },
+      "target_update_endpoint": null,
+      "distractor_update_endpoint": null,
+      "eliminates_positive_gain": {
+        "restore_k": true,
+        "restore_v": false,
+        "restore_both": false
+      }
+    },
+    {
+      "case_id": "attn-evaluation-0-1-update",
+      "operation": "update",
+      "language": "sv",
+      "template": 1,
+      "family": 0,
+      "margins": {
+        "baseline": -5.562317004747975,
+        "identity": -5.562317004747975,
+        "control": -5.622473736827203,
+        "recirculation": -5.625876498630028,
+        "restore_k": -5.600847507844662,
+        "restore_v": -5.670857650098341,
+        "restore_both": -5.498190733493786
+      },
+      "G": -0.06355949388205318,
+      "E_K": -0.02502899078536558,
+      "E_V": 0.044981151468313385,
+      "E_KV": -0.12768576513624197,
+      "J": -0.14763792581918977,
+      "specific_gain": -0.0034027618028247275,
+      "outcome_group": "worsened",
+      "attention": {
+        "old_delta": -0.0003723512017614894,
+        "old_k_removed": -2.340080129670241e-08,
+        "old_v_removed": 0.0,
+        "old_kv_removed": -2.340080129670241e-08,
+        "action_delta": 0.0002674343708690685,
+        "action_k_removed": 0.0001595733693307011,
+        "action_v_removed": 0.0,
+        "action_kv_removed": 0.0001595733693307011
+      },
+      "v_restoration_focus_max_difference": 0.0,
+      "v_restoration_entropy_max_difference": 0.0,
+      "v_restoration_top_entries_identical": true,
+      "query_position": 79,
+      "old_position": 35,
+      "write_position": 66,
+      "action_role": "relevant_target_update",
+      "coverage": {
+        "old_binding": {
+          "required_tokens": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "available_tokens": [
+            35
+          ],
+          "full_mask_available": false
+        },
+        "action": {
+          "required_tokens": [
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64,
+            65,
+            66
+          ],
+          "available_tokens": [
+            66
+          ],
+          "full_mask_available": false
+        }
+      },
+      "source_availability": {
+        "target_old_binding": "endpoint_only",
+        "target_update": "endpoint_only",
+        "distractor_update": "not_present_in_input"
+      },
+      "target_update_endpoint": 66,
+      "distractor_update_endpoint": null,
+      "eliminates_positive_gain": {
+        "restore_k": false,
+        "restore_v": false,
+        "restore_both": false
+      }
+    },
+    {
+      "case_id": "attn-evaluation-0-1-distractor",
+      "operation": "distractor",
+      "language": "sv",
+      "template": 1,
+      "family": 0,
+      "margins": {
+        "baseline": 8.682032544067908,
+        "identity": 8.682032544067908,
+        "control": 8.597321200612761,
+        "recirculation": 8.550576262042192,
+        "restore_k": 8.50288996012791,
+        "restore_v": 8.554054871992768,
+        "restore_both": 8.630384538508785
+      },
+      "G": -0.13145628202571658,
+      "E_K": 0.04768630191428258,
+      "E_V": -0.0034786099505765833,
+      "E_KV": -0.0798082764665935,
+      "J": -0.1240159684302995,
+      "specific_gain": -0.04674493857056916,
+      "outcome_group": "worsened",
+      "attention": {
+        "old_delta": -7.881632382122916e-05,
+        "old_k_removed": -4.53913361297964e-06,
+        "old_v_removed": 0.0,
+        "old_kv_removed": -4.53913361297964e-06,
+        "action_delta": 0.0005088169653788555,
+        "action_k_removed": 0.00048742253090949816,
+        "action_v_removed": 0.0,
+        "action_kv_removed": 0.00048742253090949816
+      },
+      "v_restoration_focus_max_difference": 0.0,
+      "v_restoration_entropy_max_difference": 0.0,
+      "v_restoration_top_entries_identical": true,
+      "query_position": 79,
+      "old_position": 35,
+      "write_position": 66,
+      "action_role": "distractor_update",
+      "coverage": {
+        "old_binding": {
+          "required_tokens": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "available_tokens": [
+            35
+          ],
+          "full_mask_available": false
+        },
+        "action": {
+          "required_tokens": [
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64,
+            65,
+            66
+          ],
+          "available_tokens": [
+            66
+          ],
+          "full_mask_available": false
+        }
+      },
+      "source_availability": {
+        "target_old_binding": "endpoint_only",
+        "target_update": "not_present_in_input",
+        "distractor_update": "endpoint_only"
+      },
+      "target_update_endpoint": null,
+      "distractor_update_endpoint": 66,
+      "eliminates_positive_gain": {
+        "restore_k": false,
+        "restore_v": false,
+        "restore_both": false
+      }
+    },
+    {
+      "case_id": "attn-evaluation-1-0-retrieval",
+      "operation": "retrieval",
+      "language": "sv",
+      "template": 0,
+      "family": 1,
+      "margins": {
+        "baseline": -0.5655935754814081,
+        "identity": -0.5655935754814081,
+        "control": -0.47108501818245685,
+        "recirculation": -0.4458121304317402,
+        "restore_k": -0.4670636581551406,
+        "restore_v": -0.31800832535356705,
+        "restore_both": -0.3637368897812081
+      },
+      "G": 0.11978144504966792,
+      "E_K": 0.021251527723400443,
+      "E_V": -0.12780380507817313,
+      "E_KV": -0.08207524065053207,
+      "J": 0.024477036704240618,
+      "specific_gain": 0.025272887750716677,
+      "outcome_group": "improved",
+      "attention": {
+        "old_delta": 3.3670216907921713e-06,
+        "old_k_removed": -2.1984819795761723e-05,
+        "old_v_removed": 0.0,
+        "old_kv_removed": -2.1984819795761723e-05,
+        "action_delta": 0.0029005788487665995,
+        "action_k_removed": 0.0009652027254105633,
+        "action_v_removed": 0.0,
+        "action_kv_removed": 0.0009652027254105633
+      },
+      "v_restoration_focus_max_difference": 0.0,
+      "v_restoration_entropy_max_difference": 0.0,
+      "v_restoration_top_entries_identical": true,
+      "query_position": 70,
+      "old_position": 34,
+      "write_position": 65,
+      "action_role": "target_inspection_without_move",
+      "coverage": {
+        "old_binding": {
+          "required_tokens": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34
+          ],
+          "available_tokens": [
+            34
+          ],
+          "full_mask_available": false
+        },
+        "action": {
+          "required_tokens": [
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64,
+            65
+          ],
+          "available_tokens": [
+            65
+          ],
+          "full_mask_available": false
+        }
+      },
+      "source_availability": {
+        "target_old_binding": "endpoint_only",
+        "target_update": "not_present_in_input",
+        "distractor_update": "not_present_in_input"
+      },
+      "target_update_endpoint": null,
+      "distractor_update_endpoint": null,
+      "eliminates_positive_gain": {
+        "restore_k": false,
+        "restore_v": false,
+        "restore_both": false
+      }
+    },
+    {
+      "case_id": "attn-evaluation-1-0-update",
+      "operation": "update",
+      "language": "sv",
+      "template": 0,
+      "family": 1,
+      "margins": {
+        "baseline": 3.710218324638973,
+        "identity": 3.710218324638973,
+        "control": 3.7799889528494077,
+        "recirculation": 3.7949047090747356,
+        "restore_k": 3.9697177820033716,
+        "restore_v": 3.8161266691200595,
+        "restore_both": 3.8200678183022774
+      },
+      "G": 0.08468638443576282,
+      "E_K": -0.1748130729286359,
+      "E_V": -0.02122196004532384,
+      "E_KV": -0.025163109227541725,
+      "J": 0.17087192374641802,
+      "specific_gain": 0.014915756225327925,
+      "outcome_group": "improved",
+      "attention": {
+        "old_delta": -0.0001403180403940496,
+        "old_k_removed": -8.248595349868992e-06,
+        "old_v_removed": 0.0,
+        "old_kv_removed": -8.248595349868992e-06,
+        "action_delta": 0.00030514022500938154,
+        "action_k_removed": 0.0002451000145811122,
+        "action_v_removed": 0.0,
+        "action_kv_removed": 0.0002451000145811122
+      },
+      "v_restoration_focus_max_difference": 0.0,
+      "v_restoration_entropy_max_difference": 0.0,
+      "v_restoration_top_entries_identical": true,
+      "query_position": 67,
+      "old_position": 34,
+      "write_position": 62,
+      "action_role": "relevant_target_update",
+      "coverage": {
+        "old_binding": {
+          "required_tokens": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34
+          ],
+          "available_tokens": [
+            34
+          ],
+          "full_mask_available": false
+        },
+        "action": {
+          "required_tokens": [
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62
+          ],
+          "available_tokens": [
+            62
+          ],
+          "full_mask_available": false
+        }
+      },
+      "source_availability": {
+        "target_old_binding": "endpoint_only",
+        "target_update": "endpoint_only",
+        "distractor_update": "not_present_in_input"
+      },
+      "target_update_endpoint": 62,
+      "distractor_update_endpoint": null,
+      "eliminates_positive_gain": {
+        "restore_k": false,
+        "restore_v": false,
+        "restore_both": false
+      }
+    },
+    {
+      "case_id": "attn-evaluation-1-0-distractor",
+      "operation": "distractor",
+      "language": "sv",
+      "template": 0,
+      "family": 1,
+      "margins": {
+        "baseline": 0.4163810276870379,
+        "identity": 0.4163810276870379,
+        "control": 0.5021900626937423,
+        "recirculation": 0.4682719886389606,
+        "restore_k": 0.4790145032969306,
+        "restore_v": 0.37858922097471037,
+        "restore_both": 0.45719533950221347
+      },
+      "G": 0.05189096095192269,
+      "E_K": -0.010742514657970048,
+      "E_V": 0.08968276766425021,
+      "E_KV": 0.011076649136747108,
+      "J": -0.06786360386953305,
+      "specific_gain": -0.033918074054781755,
+      "outcome_group": "improved",
+      "attention": {
+        "old_delta": -0.00018878741906291907,
+        "old_k_removed": -5.84004271786398e-06,
+        "old_v_removed": 0.0,
+        "old_kv_removed": -5.84004271786398e-06,
+        "action_delta": 0.0005550150217459304,
+        "action_k_removed": 0.0002924265827459749,
+        "action_v_removed": 0.0,
+        "action_kv_removed": 0.0002924265827459749
+      },
+      "v_restoration_focus_max_difference": 0.0,
+      "v_restoration_entropy_max_difference": 0.0,
+      "v_restoration_top_entries_identical": true,
+      "query_position": 67,
+      "old_position": 34,
+      "write_position": 62,
+      "action_role": "distractor_update",
+      "coverage": {
+        "old_binding": {
+          "required_tokens": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34
+          ],
+          "available_tokens": [
+            34
+          ],
+          "full_mask_available": false
+        },
+        "action": {
+          "required_tokens": [
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62
+          ],
+          "available_tokens": [
+            62
+          ],
+          "full_mask_available": false
+        }
+      },
+      "source_availability": {
+        "target_old_binding": "endpoint_only",
+        "target_update": "not_present_in_input",
+        "distractor_update": "endpoint_only"
+      },
+      "target_update_endpoint": null,
+      "distractor_update_endpoint": 62,
+      "eliminates_positive_gain": {
+        "restore_k": false,
+        "restore_v": true,
+        "restore_both": false
+      }
+    },
+    {
+      "case_id": "attn-evaluation-1-1-retrieval",
+      "operation": "retrieval",
+      "language": "en",
+      "template": 1,
+      "family": 1,
+      "margins": {
+        "baseline": 2.41985714618707,
+        "identity": 2.41985714618707,
+        "control": 2.79350023567077,
+        "recirculation": 2.4320876627493035,
+        "restore_k": 2.4218075642686046,
+        "restore_v": 2.422856376283349,
+        "restore_both": 2.4206854250099923
+      },
+      "G": 0.012230516562233618,
+      "E_K": 0.010280098480698996,
+      "E_V": 0.009231286465954724,
+      "E_KV": 0.01140223773931126,
+      "J": -0.00810914720734246,
+      "specific_gain": -0.36141257292146634,
+      "outcome_group": "improved",
+      "attention": {
+        "old_delta": 0.0002435445218793575,
+        "old_k_removed": 4.955040253662446e-07,
+        "old_v_removed": 0.0,
+        "old_kv_removed": 4.955040253662446e-07,
+        "action_delta": 0.0005610451767381619,
+        "action_k_removed": 1.016597637715222e-05,
+        "action_v_removed": 0.0,
+        "action_kv_removed": 1.016597637715222e-05
+      },
+      "v_restoration_focus_max_difference": 0.0,
+      "v_restoration_entropy_max_difference": 0.0,
+      "v_restoration_top_entries_identical": true,
+      "query_position": 59,
+      "old_position": 25,
+      "write_position": 50,
+      "action_role": "target_inspection_without_move",
+      "coverage": {
+        "old_binding": {
+          "required_tokens": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25
+          ],
+          "available_tokens": [
+            25
+          ],
+          "full_mask_available": false
+        },
+        "action": {
+          "required_tokens": [
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50
+          ],
+          "available_tokens": [
+            50
+          ],
+          "full_mask_available": false
+        }
+      },
+      "source_availability": {
+        "target_old_binding": "endpoint_only",
+        "target_update": "not_present_in_input",
+        "distractor_update": "not_present_in_input"
+      },
+      "target_update_endpoint": null,
+      "distractor_update_endpoint": null,
+      "eliminates_positive_gain": {
+        "restore_k": false,
+        "restore_v": false,
+        "restore_both": false
+      }
+    },
+    {
+      "case_id": "attn-evaluation-1-1-update",
+      "operation": "update",
+      "language": "en",
+      "template": 1,
+      "family": 1,
+      "margins": {
+        "baseline": 6.4170011848597,
+        "identity": 6.4170011848597,
+        "control": 6.356806029648581,
+        "recirculation": 6.296396238175717,
+        "restore_k": 6.164530665325387,
+        "restore_v": 6.096025319060466,
+        "restore_both": 6.150295352503839
+      },
+      "G": -0.12060494668398292,
+      "E_K": 0.13186557285033018,
+      "E_V": 0.20037091911525096,
+      "E_KV": 0.14610088567187773,
+      "J": -0.1861356062937034,
+      "specific_gain": -0.06040979147286407,
+      "outcome_group": "worsened",
+      "attention": {
+        "old_delta": 7.921977407221448e-05,
+        "old_k_removed": -4.808862286154181e-08,
+        "old_v_removed": 0.0,
+        "old_kv_removed": -4.808862286154181e-08,
+        "action_delta": -7.978811011666309e-06,
+        "action_k_removed": -1.4486240978772713e-05,
+        "action_v_removed": 0.0,
+        "action_kv_removed": -1.4486240978772713e-05
+      },
+      "v_restoration_focus_max_difference": 0.0,
+      "v_restoration_entropy_max_difference": 0.0,
+      "v_restoration_top_entries_identical": true,
+      "query_position": 60,
+      "old_position": 25,
+      "write_position": 51,
+      "action_role": "relevant_target_update",
+      "coverage": {
+        "old_binding": {
+          "required_tokens": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25
+          ],
+          "available_tokens": [
+            25
+          ],
+          "full_mask_available": false
+        },
+        "action": {
+          "required_tokens": [
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51
+          ],
+          "available_tokens": [
+            51
+          ],
+          "full_mask_available": false
+        }
+      },
+      "source_availability": {
+        "target_old_binding": "endpoint_only",
+        "target_update": "endpoint_only",
+        "distractor_update": "not_present_in_input"
+      },
+      "target_update_endpoint": 51,
+      "distractor_update_endpoint": null,
+      "eliminates_positive_gain": {
+        "restore_k": false,
+        "restore_v": false,
+        "restore_both": false
+      }
+    },
+    {
+      "case_id": "attn-evaluation-1-1-distractor",
+      "operation": "distractor",
+      "language": "en",
+      "template": 1,
+      "family": 1,
+      "margins": {
+        "baseline": 4.3341882170654245,
+        "identity": 4.3341882170654245,
+        "control": 4.3635038226914205,
+        "recirculation": 4.371737891324557,
+        "restore_k": 4.452599836008112,
+        "restore_v": 4.414836561647874,
+        "restore_both": 4.4440065925072005
+      },
+      "G": 0.03754967425913236,
+      "E_K": -0.08086194468355501,
+      "E_V": -0.04309867032331738,
+      "E_KV": -0.07226870118264372,
+      "J": 0.051691913824228664,
+      "specific_gain": 0.00823406863313636,
+      "outcome_group": "improved",
+      "attention": {
+        "old_delta": 3.301391600984971e-05,
+        "old_k_removed": -1.1872600680362666e-06,
+        "old_v_removed": 0.0,
+        "old_kv_removed": -1.1872600680362666e-06,
+        "action_delta": 0.00012160725036736153,
+        "action_k_removed": 0.00020572706965182874,
+        "action_v_removed": 0.0,
+        "action_kv_removed": 0.00020572706965182874
+      },
+      "v_restoration_focus_max_difference": 0.0,
+      "v_restoration_entropy_max_difference": 0.0,
+      "v_restoration_top_entries_identical": true,
+      "query_position": 60,
+      "old_position": 25,
+      "write_position": 51,
+      "action_role": "distractor_update",
+      "coverage": {
+        "old_binding": {
+          "required_tokens": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25
+          ],
+          "available_tokens": [
+            25
+          ],
+          "full_mask_available": false
+        },
+        "action": {
+          "required_tokens": [
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51
+          ],
+          "available_tokens": [
+            51
+          ],
+          "full_mask_available": false
+        }
+      },
+      "source_availability": {
+        "target_old_binding": "endpoint_only",
+        "target_update": "not_present_in_input",
+        "distractor_update": "endpoint_only"
+      },
+      "target_update_endpoint": null,
+      "distractor_update_endpoint": 51,
+      "eliminates_positive_gain": {
+        "restore_k": false,
+        "restore_v": false,
+        "restore_both": false
+      }
+    }
+  ],
+  "recorded_runtime": {
+    "source_revision": "7c53a37a536293826818d8e9f666ee5eaa0c1569",
+    "source_snapshot": "HEAD plus local worktree; archive diff with trace",
+    "backend": "CPU",
+    "threads": 1,
+    "model": "/home/prbm/models/Qwen3-0.6B-Q8_0.gguf",
+    "model_bytes": 639446688,
+    "extra_passes": 1
+  }
+}

@@ -1,5 +1,15 @@
 # Tokenwise recirculation PoC
 
+## Offline K/V mechanism reanalysis
+
+The frozen 7 -> 2/write arm has been reanalyzed without new inference. See the
+[operation-specific signed effects and all cases](results/attention-qwen3/mechanism-report.md)
+and the [analysis contract and prospective hypotheses](attention-mechanism-protocol.md).
+Retrieval improved 4/4 (+0.0647 mean G), target update 2/4 (-0.0162), and distractor
+update 3/4 (+0.0585). Positive restoration effects must always be read alongside G.
+Full semantic attention masks are unavailable; endpoint observations are retained
+per head, with no post-hoc head selection or production policy change.
+
 ## Attention read-opportunity diagnostic
 
 The new local study observes actual non-fused attention rows and compares three

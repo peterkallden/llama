@@ -145,3 +145,13 @@ See [the complete result table](results/attention-qwen3/evaluation-report.md),
 raw/per-head artifacts beside them. Summed cell wall time was 1273 seconds,
 including instrumentation and validation. Early contract builds overlapped a
 small part of the run; these timings are not an isolated performance benchmark.
+
+
+## Offline mechanism follow-up
+
+The [K/V reanalysis](results/attention-qwen3/mechanism-report.md) reuses the same
+twelve 7 -> 2/write cases and raw trace. It separates G, E_K, E_V, E_KV and J by
+operation and outcome group, checks identical query/head/endpoint masks, and
+records unavailable full-span masks. No new inference or intervention was run.
+The [prospective protocol](attention-mechanism-protocol.md) defines two independent
+replication hypotheses; these historical cases do not verify a trigger.

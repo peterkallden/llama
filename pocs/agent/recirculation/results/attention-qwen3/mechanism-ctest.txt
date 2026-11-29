@@ -1,0 +1,20 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-merge
+    Start 333: llama-agent-recirculation-kv-functional-ctest
+1/5 Test #333: llama-agent-recirculation-kv-functional-ctest ....   Passed    0.06 sec
+    Start 334: llama-agent-recirculation-causal-map-ctest
+2/5 Test #334: llama-agent-recirculation-causal-map-ctest .......   Passed    0.25 sec
+    Start 335: llama-agent-recirculation-availability-ctest
+3/5 Test #335: llama-agent-recirculation-availability-ctest .....   Passed    0.07 sec
+    Start 336: llama-agent-recirculation-analysis-ctest
+4/5 Test #336: llama-agent-recirculation-analysis-ctest .........   Passed    0.46 sec
+    Start 338: llama-agent-recirculation-attention-data-ctest
+5/5 Test #338: llama-agent-recirculation-attention-data-ctest ...   Passed    1.94 sec
+
+100% tests passed, 0 tests failed out of 5
+
+Label Time Summary:
+agent            =   2.78 sec*proc (5 tests)
+model-free       =   2.00 sec*proc (2 tests)
+recirculation    =   2.78 sec*proc (5 tests)
+
+Total Test time (real) =   2.79 sec

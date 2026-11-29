@@ -1,0 +1,33 @@
+{
+  "schema": "attention-mechanism-verification.v1",
+  "analysis_base_commit": "f1a4b3a05daa8d4ce3102f4b84dde7adce63eb6f",
+  "new_model_runs": 0,
+  "builds": 0,
+  "production_changes": false,
+  "ctests_passed": 5,
+  "attention_unit_contracts": 7,
+  "original_trace_hash_matches_original_report": true,
+  "original_data_manifest_selection_hashes_match": true,
+  "restoration_and_attention_same_experiment_records": true,
+  "original_per_case_G_and_restoration_effects_reproduced": true,
+  "selected_cells": 12,
+  "case_head_rows": 192,
+  "heads_selected": false,
+  "query_rule_changed": false,
+  "full_semantic_masks_available": false,
+  "v_restoration_observation_sanity": {
+    "max_focus_probability_difference": 0.0,
+    "max_entropy_difference": 0.0,
+    "top_entries_identical_all_cases": true
+  },
+  "hashes": {
+    "pocs/agent/recirculation/attention-analysis.py": "ec30f80c486c3c63bce4939802b97c4aa6e7eadbfe81cc9f0dfb5fbee1f50fde",
+    "pocs/agent/recirculation/attention-mechanism-protocol.md": "8d9b4e774152404965a15116f45d3338eb01ab57a2d7f23f3668c35fe2bec551",
+    "pocs/agent/recirculation/test-attention.py": "8579965788b0d8e21fc41743063eee139d583c7d895ed5fa57b5cfa2f63d30dc",
+    "pocs/agent/recirculation/results/attention-qwen3/mechanism-report.json": "4479b9365e9bcec67475cd1a7b554b62ba37baf9fd1eb45b5c2d9b7005d794a0",
+    "pocs/agent/recirculation/results/attention-qwen3/mechanism-report.md": "a9b52ab634af9d192713170ca9ee0ad849658be2fedb1b3684216058798b2827",
+    "pocs/agent/recirculation/results/attention-qwen3/mechanism-report.cases.csv": "5f1c452f54536d2ac2962a491ec66e7603c6467ecf5ddaeccddbd77e3c7f31dc",
+    "pocs/agent/recirculation/results/attention-qwen3/mechanism-report.heads.csv": "c04d8efcd4b038f3d77e72e9b95d0a8f969d3f1d405221627c6534a10bcc0bf1",
+    "pocs/agent/recirculation/results/attention-qwen3/mechanism-ctest.txt": "e1de2b62777bb11573690d61705767c4444a9e566eb9aef8afa0d595d75def9f"
+  }
+}
