@@ -1,0 +1,8 @@
+{
+  "model": "/home/prbm/models/Qwen3-0.6B-Q8_0.gguf",
+  "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+  "binary": "/home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-merge/bin/llama-recirculation-poc",
+  "binary_sha256": "2a0adba72db155da561420d7b888800f3fa71f31b81a46b007dc3bc76849974d",
+  "manifest_sha256": "964c20d0fbcf54fcc1351d97c2252f8eb9ae6946fadba7411d40ff2f2ac89dad",
+  "base_commit": "c39d3214819905377dbdda1ae4ef0cfc311cd821"
+}

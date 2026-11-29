@@ -1,0 +1,78 @@
+{
+  "schema": "oracle-opportunity.v1",
+  "purpose": "mechanical_smoke",
+  "data_file": "cases.jsonl",
+  "data_sha256": "87e009bd47714ebb52e0b9f292d6410566bfed44d74be74646f1d3c81172a052",
+  "selection_file": "selection.json",
+  "selection_sha256": "a71f10ff98cd94bc0086ba9fcd2bd2c8d69f299f48ccfe1849671087e624c4fb",
+  "cases": [
+    "oracle-smoke-A",
+    "oracle-smoke-B"
+  ],
+  "scenarios": [
+    "oracle-smoke"
+  ],
+  "units": [
+    "oracle-smoke-retrieval"
+  ],
+  "candidates": [
+    [
+      7,
+      2,
+      "write"
+    ],
+    [
+      7,
+      2,
+      "read"
+    ],
+    [
+      11,
+      4,
+      "write"
+    ],
+    [
+      11,
+      4,
+      "read"
+    ]
+  ],
+  "arms": [
+    "baseline",
+    "identity",
+    "control",
+    "recirculation"
+  ],
+  "case_budget": 160,
+  "alpha": 0.03,
+  "beta": 1,
+  "cache_layer": 16,
+  "read_rule": "entity",
+  "extra_passes": 1,
+  "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+  "backend": "CPU",
+  "threads": 1,
+  "flash_attention": false,
+  "epsilon": 0.0001,
+  "minimum_gain": 0.02,
+  "bootstrap_draws": 10000,
+  "bootstrap_seed": 20261129,
+  "bootstrap_unit": "whole scenario including every operation and both formulations",
+  "selection": "Exact maximum on A only; abstain if maximum <= epsilon; exact ties follow fixed candidate order; B outcomes never affect the choice",
+  "expected_cells": 8,
+  "expected_scored_arms": 32,
+  "sources": {
+    "oracle-opportunity.py": "23b8ee3d0bb5e57872fee1ee13d9f710ddb5793d9d71a523e8aca85c8e8f62ac",
+    "oracle-opportunity.md": "236f054999a4ccf109a5a04cbc5aa5c51fd639e1fad0ee38054db1df186b6e2e",
+    "run-oracle-opportunity.sh": "b55ddf2a8420b6c8c0eaa5ea17d76cef5d31cc31abba3829352714044f6646c2",
+    "attention-analysis.py": "bc77b41a7f2189726e7980721037eeaab3e1186cd1ce3c3ebf7e5f0d05712cef",
+    "attention-study.h": "1e0863a271b0949b1de2af6086052ebc9d7fd65c0cf4317baf33876a5107cfe0",
+    "attention-observer.h": "0117c348c4034636c3a8f3bed4a8dab0a934fc6927952ae3a0e7908a73827973",
+    "llama-backend.h": "536ebe8644c3dbf689a421b232fe8ccd3cfc919eab23cc78e1b183aca6bdf41a",
+    "main.cpp": "455967382cb3ca81d5898d3122790cdf96c0aaa8177d0271fa7f1c683a8a7cf8",
+    "experiment.h": "08ab7b5881850566e53786d2dde29257b09765030eec02ada3fdf04487ba1cbe",
+    "runner.h": "99658370f5766504d87c9d5adaa84bccf953aa3f65653b5724bd7c7bddfefab8",
+    "window.h": "bb83cc59577a43fa3cfde766a3578c1442ae1e226a38123aeaf0009ed6632f0c",
+    "transfer-map.h": "2b1c387bb091fa3c8535d9ba02b64f7e00c1cf1020bced1a261b3aa07bf29fdf"
+  }
+}

@@ -1,0 +1,595 @@
+{
+  "schema": "oracle-opportunity-report.v1",
+  "purpose": "mechanical_smoke",
+  "manifest_sha256": "964c20d0fbcf54fcc1351d97c2252f8eb9ae6946fadba7411d40ff2f2ac89dad",
+  "trace_sha256": "d352305d6a6fd9c6046153df4ee48c81263080cd1ea8b3d24442eaf58e0382de",
+  "candidates": [
+    [
+      7,
+      2,
+      "write"
+    ],
+    [
+      7,
+      2,
+      "read"
+    ],
+    [
+      11,
+      4,
+      "write"
+    ],
+    [
+      11,
+      4,
+      "read"
+    ]
+  ],
+  "gates": {
+    "max_baseline_token_difference": 0.0,
+    "max_identity_token_difference": 0.0,
+    "max_patch_norm_difference": 3.5870638015467193e-07
+  },
+  "groups": {
+    "all": {
+      "scenarios": 1,
+      "pairs": 1,
+      "metrics": {
+        "oracle_R": {
+          "n_pairs": 1,
+          "mean": 0.11037539453593226,
+          "median": 0.11037539453593226,
+          "bootstrap_95": [
+            0.11037539453593226,
+            0.11037539453593226
+          ],
+          "positive": 1,
+          "negative": 0,
+          "near_zero": 0,
+          "above_reporting_threshold": 1
+        },
+        "oracle_control": {
+          "n_pairs": 1,
+          "mean": 0.009116342611232398,
+          "median": 0.009116342611232398,
+          "bootstrap_95": [
+            0.009116342611232398,
+            0.009116342611232398
+          ],
+          "positive": 1,
+          "negative": 0,
+          "near_zero": 0,
+          "above_reporting_threshold": 0
+        },
+        "oracle_gap": {
+          "n_pairs": 1,
+          "mean": 0.10125905192469986,
+          "median": 0.10125905192469986,
+          "bootstrap_95": [
+            0.10125905192469986,
+            0.10125905192469986
+          ],
+          "positive": 1,
+          "negative": 0,
+          "near_zero": 0,
+          "above_reporting_threshold": 1
+        },
+        "transfer_R": {
+          "n_pairs": 1,
+          "mean": 0.03537290500417356,
+          "median": 0.03537290500417356,
+          "bootstrap_95": [
+            0.03537290500417356,
+            0.03537290500417356
+          ],
+          "positive": 1,
+          "negative": 0,
+          "near_zero": 0,
+          "above_reporting_threshold": 1
+        },
+        "transfer_control": {
+          "n_pairs": 1,
+          "mean": 0.0,
+          "median": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "positive": 0,
+          "negative": 0,
+          "near_zero": 1,
+          "above_reporting_threshold": 0
+        },
+        "transfer_gap": {
+          "n_pairs": 1,
+          "mean": 0.03537290500417356,
+          "median": 0.03537290500417356,
+          "bootstrap_95": [
+            0.03537290500417356,
+            0.03537290500417356
+          ],
+          "positive": 1,
+          "negative": 0,
+          "near_zero": 0,
+          "above_reporting_threshold": 1
+        },
+        "fixed_R_0": {
+          "n_pairs": 1,
+          "mean": 0.061782873541083916,
+          "median": 0.061782873541083916,
+          "bootstrap_95": [
+            0.061782873541083916,
+            0.061782873541083916
+          ],
+          "positive": 1,
+          "negative": 0,
+          "near_zero": 0,
+          "above_reporting_threshold": 1
+        },
+        "fixed_R_1": {
+          "n_pairs": 1,
+          "mean": -0.030682711958565534,
+          "median": -0.030682711958565534,
+          "bootstrap_95": [
+            -0.030682711958565534,
+            -0.030682711958565534
+          ],
+          "positive": 0,
+          "negative": 1,
+          "near_zero": 0,
+          "above_reporting_threshold": 0
+        },
+        "fixed_R_2": {
+          "n_pairs": 1,
+          "mean": -0.03848378601697533,
+          "median": -0.03848378601697533,
+          "bootstrap_95": [
+            -0.03848378601697533,
+            -0.03848378601697533
+          ],
+          "positive": 0,
+          "negative": 1,
+          "near_zero": 0,
+          "above_reporting_threshold": 0
+        },
+        "fixed_R_3": {
+          "n_pairs": 1,
+          "mean": -0.23868708761869684,
+          "median": -0.23868708761869684,
+          "bootstrap_95": [
+            -0.23868708761869684,
+            -0.23868708761869684
+          ],
+          "positive": 0,
+          "negative": 1,
+          "near_zero": 0,
+          "above_reporting_threshold": 0
+        },
+        "fixed_control_0": {
+          "n_pairs": 1,
+          "mean": -0.08638570874893858,
+          "median": -0.08638570874893858,
+          "bootstrap_95": [
+            -0.08638570874893858,
+            -0.08638570874893858
+          ],
+          "positive": 0,
+          "negative": 1,
+          "near_zero": 0,
+          "above_reporting_threshold": 0
+        },
+        "fixed_control_1": {
+          "n_pairs": 1,
+          "mean": -0.0710974505870503,
+          "median": -0.0710974505870503,
+          "bootstrap_95": [
+            -0.0710974505870503,
+            -0.0710974505870503
+          ],
+          "positive": 0,
+          "negative": 1,
+          "near_zero": 0,
+          "above_reporting_threshold": 0
+        },
+        "fixed_control_2": {
+          "n_pairs": 1,
+          "mean": -0.0658788318757253,
+          "median": -0.0658788318757253,
+          "bootstrap_95": [
+            -0.0658788318757253,
+            -0.0658788318757253
+          ],
+          "positive": 0,
+          "negative": 1,
+          "near_zero": 0,
+          "above_reporting_threshold": 0
+        },
+        "fixed_control_3": {
+          "n_pairs": 1,
+          "mean": -0.16403915952056636,
+          "median": -0.16403915952056636,
+          "bootstrap_95": [
+            -0.16403915952056636,
+            -0.16403915952056636
+          ],
+          "positive": 0,
+          "negative": 1,
+          "near_zero": 0,
+          "above_reporting_threshold": 0
+        }
+      },
+      "selected_R_A": 1,
+      "selected_control_A": 0,
+      "selected_R_B_negative": 0
+    },
+    "retrieval": {
+      "scenarios": 1,
+      "pairs": 1,
+      "metrics": {
+        "oracle_R": {
+          "n_pairs": 1,
+          "mean": 0.11037539453593226,
+          "median": 0.11037539453593226,
+          "bootstrap_95": [
+            0.11037539453593226,
+            0.11037539453593226
+          ],
+          "positive": 1,
+          "negative": 0,
+          "near_zero": 0,
+          "above_reporting_threshold": 1
+        },
+        "oracle_control": {
+          "n_pairs": 1,
+          "mean": 0.009116342611232398,
+          "median": 0.009116342611232398,
+          "bootstrap_95": [
+            0.009116342611232398,
+            0.009116342611232398
+          ],
+          "positive": 1,
+          "negative": 0,
+          "near_zero": 0,
+          "above_reporting_threshold": 0
+        },
+        "oracle_gap": {
+          "n_pairs": 1,
+          "mean": 0.10125905192469986,
+          "median": 0.10125905192469986,
+          "bootstrap_95": [
+            0.10125905192469986,
+            0.10125905192469986
+          ],
+          "positive": 1,
+          "negative": 0,
+          "near_zero": 0,
+          "above_reporting_threshold": 1
+        },
+        "transfer_R": {
+          "n_pairs": 1,
+          "mean": 0.03537290500417356,
+          "median": 0.03537290500417356,
+          "bootstrap_95": [
+            0.03537290500417356,
+            0.03537290500417356
+          ],
+          "positive": 1,
+          "negative": 0,
+          "near_zero": 0,
+          "above_reporting_threshold": 1
+        },
+        "transfer_control": {
+          "n_pairs": 1,
+          "mean": 0.0,
+          "median": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "positive": 0,
+          "negative": 0,
+          "near_zero": 1,
+          "above_reporting_threshold": 0
+        },
+        "transfer_gap": {
+          "n_pairs": 1,
+          "mean": 0.03537290500417356,
+          "median": 0.03537290500417356,
+          "bootstrap_95": [
+            0.03537290500417356,
+            0.03537290500417356
+          ],
+          "positive": 1,
+          "negative": 0,
+          "near_zero": 0,
+          "above_reporting_threshold": 1
+        },
+        "fixed_R_0": {
+          "n_pairs": 1,
+          "mean": 0.061782873541083916,
+          "median": 0.061782873541083916,
+          "bootstrap_95": [
+            0.061782873541083916,
+            0.061782873541083916
+          ],
+          "positive": 1,
+          "negative": 0,
+          "near_zero": 0,
+          "above_reporting_threshold": 1
+        },
+        "fixed_R_1": {
+          "n_pairs": 1,
+          "mean": -0.030682711958565534,
+          "median": -0.030682711958565534,
+          "bootstrap_95": [
+            -0.030682711958565534,
+            -0.030682711958565534
+          ],
+          "positive": 0,
+          "negative": 1,
+          "near_zero": 0,
+          "above_reporting_threshold": 0
+        },
+        "fixed_R_2": {
+          "n_pairs": 1,
+          "mean": -0.03848378601697533,
+          "median": -0.03848378601697533,
+          "bootstrap_95": [
+            -0.03848378601697533,
+            -0.03848378601697533
+          ],
+          "positive": 0,
+          "negative": 1,
+          "near_zero": 0,
+          "above_reporting_threshold": 0
+        },
+        "fixed_R_3": {
+          "n_pairs": 1,
+          "mean": -0.23868708761869684,
+          "median": -0.23868708761869684,
+          "bootstrap_95": [
+            -0.23868708761869684,
+            -0.23868708761869684
+          ],
+          "positive": 0,
+          "negative": 1,
+          "near_zero": 0,
+          "above_reporting_threshold": 0
+        },
+        "fixed_control_0": {
+          "n_pairs": 1,
+          "mean": -0.08638570874893858,
+          "median": -0.08638570874893858,
+          "bootstrap_95": [
+            -0.08638570874893858,
+            -0.08638570874893858
+          ],
+          "positive": 0,
+          "negative": 1,
+          "near_zero": 0,
+          "above_reporting_threshold": 0
+        },
+        "fixed_control_1": {
+          "n_pairs": 1,
+          "mean": -0.0710974505870503,
+          "median": -0.0710974505870503,
+          "bootstrap_95": [
+            -0.0710974505870503,
+            -0.0710974505870503
+          ],
+          "positive": 0,
+          "negative": 1,
+          "near_zero": 0,
+          "above_reporting_threshold": 0
+        },
+        "fixed_control_2": {
+          "n_pairs": 1,
+          "mean": -0.0658788318757253,
+          "median": -0.0658788318757253,
+          "bootstrap_95": [
+            -0.0658788318757253,
+            -0.0658788318757253
+          ],
+          "positive": 0,
+          "negative": 1,
+          "near_zero": 0,
+          "above_reporting_threshold": 0
+        },
+        "fixed_control_3": {
+          "n_pairs": 1,
+          "mean": -0.16403915952056636,
+          "median": -0.16403915952056636,
+          "bootstrap_95": [
+            -0.16403915952056636,
+            -0.16403915952056636
+          ],
+          "positive": 0,
+          "negative": 1,
+          "near_zero": 0,
+          "above_reporting_threshold": 0
+        }
+      },
+      "selected_R_A": 1,
+      "selected_control_A": 0,
+      "selected_R_B_negative": 0
+    }
+  },
+  "pairs": [
+    {
+      "unit": "oracle-smoke-retrieval",
+      "scenario": "oracle-smoke",
+      "operation": "retrieval",
+      "oracle_R": 0.11037539453593226,
+      "oracle_control": 0.009116342611232398,
+      "oracle_gap": 0.10125905192469986,
+      "oracle_R_A": 0.08819284207799427,
+      "oracle_R_B": 0.13255794699387025,
+      "oracle_control_A": 0.0,
+      "oracle_control_B": 0.018232685222464795,
+      "transfer_R": 0.03537290500417356,
+      "transfer_control": 0.0,
+      "transfer_gap": 0.03537290500417356,
+      "choice_R_A": 0,
+      "choice_control_A": null,
+      "choice_R_B": 1,
+      "selected_R_A": true,
+      "selected_control_A": false,
+      "fixed_R": [
+        0.061782873541083916,
+        -0.030682711958565534,
+        -0.03848378601697533,
+        -0.23868708761869684
+      ],
+      "fixed_control": [
+        -0.08638570874893858,
+        -0.0710974505870503,
+        -0.0658788318757253,
+        -0.16403915952056636
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "oracle-smoke-A",
+      "unit": "oracle-smoke-retrieval",
+      "scenario": "oracle-smoke",
+      "operation": "retrieval",
+      "form": "A",
+      "candidate": 0,
+      "source": 7,
+      "destination": 2,
+      "anchor": "write",
+      "M_0": 8.81669959178722,
+      "M_R": 8.904892433865214,
+      "M_control": 8.784648767597282,
+      "G": 0.08819284207799427,
+      "G_control": -0.03205082418993754,
+      "wall_us": 16675753
+    },
+    {
+      "case_id": "oracle-smoke-A",
+      "unit": "oracle-smoke-retrieval",
+      "scenario": "oracle-smoke",
+      "operation": "retrieval",
+      "form": "A",
+      "candidate": 1,
+      "source": 7,
+      "destination": 2,
+      "anchor": "read",
+      "M_0": 8.81669959178722,
+      "M_R": 8.622776220876219,
+      "M_control": 8.688524658369886,
+      "G": -0.1939233709110013,
+      "G_control": -0.1281749334173341,
+      "wall_us": 15225050
+    },
+    {
+      "case_id": "oracle-smoke-A",
+      "unit": "oracle-smoke-retrieval",
+      "scenario": "oracle-smoke",
+      "operation": "retrieval",
+      "form": "A",
+      "candidate": 2,
+      "source": 11,
+      "destination": 4,
+      "anchor": "write",
+      "M_0": 8.81669959178722,
+      "M_R": 8.717382514120985,
+      "M_control": 8.666709242813305,
+      "G": -0.09931707766623532,
+      "G_control": -0.1499903489739154,
+      "wall_us": 17267245
+    },
+    {
+      "case_id": "oracle-smoke-A",
+      "unit": "oracle-smoke-retrieval",
+      "scenario": "oracle-smoke",
+      "operation": "retrieval",
+      "form": "A",
+      "candidate": 3,
+      "source": 11,
+      "destination": 4,
+      "anchor": "read",
+      "M_0": 8.81669959178722,
+      "M_R": 8.574740422139634,
+      "M_control": 8.69960972600392,
+      "G": -0.24195916964758624,
+      "G_control": -0.11708986578329927,
+      "wall_us": 16241208
+    },
+    {
+      "case_id": "oracle-smoke-B",
+      "unit": "oracle-smoke-retrieval",
+      "scenario": "oracle-smoke",
+      "operation": "retrieval",
+      "form": "B",
+      "candidate": 0,
+      "source": 7,
+      "destination": 2,
+      "anchor": "write",
+      "M_0": 7.987379937380098,
+      "M_R": 8.022752842384271,
+      "M_control": 7.846659344072158,
+      "G": 0.03537290500417356,
+      "G_control": -0.14072059330793962,
+      "wall_us": 16946415
+    },
+    {
+      "case_id": "oracle-smoke-B",
+      "unit": "oracle-smoke-retrieval",
+      "scenario": "oracle-smoke",
+      "operation": "retrieval",
+      "form": "B",
+      "candidate": 1,
+      "source": 7,
+      "destination": 2,
+      "anchor": "read",
+      "M_0": 7.987379937380098,
+      "M_R": 8.119937884373968,
+      "M_control": 7.973359969623331,
+      "G": 0.13255794699387025,
+      "G_control": -0.014019967756766505,
+      "wall_us": 15193813
+    },
+    {
+      "case_id": "oracle-smoke-B",
+      "unit": "oracle-smoke-retrieval",
+      "scenario": "oracle-smoke",
+      "operation": "retrieval",
+      "form": "B",
+      "candidate": 2,
+      "source": 11,
+      "destination": 4,
+      "anchor": "write",
+      "M_0": 7.987379937380098,
+      "M_R": 8.009729443012382,
+      "M_control": 8.005612622602563,
+      "G": 0.02234950563228466,
+      "G_control": 0.018232685222464795,
+      "wall_us": 17151681
+    },
+    {
+      "case_id": "oracle-smoke-B",
+      "unit": "oracle-smoke-retrieval",
+      "scenario": "oracle-smoke",
+      "operation": "retrieval",
+      "form": "B",
+      "candidate": 3,
+      "source": 11,
+      "destination": 4,
+      "anchor": "read",
+      "M_0": 7.987379937380098,
+      "M_R": 7.75196493179029,
+      "M_control": 7.776391484122264,
+      "G": -0.23541500558980744,
+      "G_control": -0.21098845325783344,
+      "wall_us": 16771587
+    }
+  ],
+  "interpretation": "In-sample label-based opportunity and A-label-assisted transfer, not a deployable predictor or generalization proof.",
+  "cost": {
+    "cells": 8,
+    "scored_arms": 32,
+    "summed_cell_wall_seconds": 131.472752
+  }
+}

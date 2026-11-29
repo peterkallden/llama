@@ -4,6 +4,16 @@
 #include <cassert>
 int main() {
     using namespace recirculation;
+    assert(attention_pairs(false,attention_profile::oracle_opportunity)==(std::vector<std::pair<size_t,size_t>>{{7,2},{11,4}}));
+    assert(attention_anchors(false,attention_profile::oracle_opportunity)==(std::vector<std::string>{"write","read"}));
+    assert(attention_anchors(false,attention_profile::full_map)==(std::vector<std::string>{"write","read","late"}));
+    assert(attention_anchors(false,attention_profile::fixed_write)==(std::vector<std::string>{"write"}));
+    for (const size_t limit:{size_t(0),size_t(257)}) {
+        bool rejected=false;
+        try { read_experiment_cases(nullptr,"unused",limit); }
+        catch (const std::invalid_argument &) { rejected=true; }
+        assert(rejected);
+    }
     recirculation_config config;
     config.alpha=.5f;
     std::ostringstream trace;

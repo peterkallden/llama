@@ -74,3 +74,9 @@ if (BUILD_TESTING AND Python3_Interpreter_FOUND)
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test-retrieval-replication.py)
     set_tests_properties(llama-agent-recirculation-retrieval-replication-ctest PROPERTIES LABELS "agent;recirculation;model-free")
 endif()
+
+if (BUILD_TESTING AND Python3_Interpreter_FOUND)
+    add_test(NAME llama-agent-recirculation-oracle-opportunity-ctest
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test-oracle-opportunity.py)
+    set_tests_properties(llama-agent-recirculation-oracle-opportunity-ctest PROPERTIES LABELS "agent;recirculation;model-free")
+endif()

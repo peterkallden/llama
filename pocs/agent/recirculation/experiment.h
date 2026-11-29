@@ -67,7 +67,8 @@ inline std::vector<size_t> experiment_token_byte_lengths(llama_model * model,
     return lengths;
 }
 
-inline std::vector<experiment_case> read_experiment_cases(llama_model * model, const std::string & path) {
+inline std::vector<experiment_case> read_experiment_cases(llama_model * model, const std::string & path, size_t max_cases=64) {
+    if (!max_cases || max_cases>256) throw std::invalid_argument("invalid experiment case budget");
     std::ifstream input(path);
     if (!input) throw std::runtime_error("cannot open experiment cases: " + path);
     std::vector<experiment_case> cases;
@@ -75,7 +76,7 @@ inline std::vector<experiment_case> read_experiment_cases(llama_model * model, c
     std::string line;
     while (std::getline(input, line)) {
         if (line.empty()) continue;
-        if (line.size() > 65536 || cases.size() >= 64) throw std::runtime_error("experiment case budget exceeded");
+        if (line.size() > 65536 || cases.size() >= max_cases) throw std::runtime_error("experiment case budget exceeded");
         const auto data = experiment_json::parse(line);
         experiment_case item;
         item.id = data.at("id").get<std::string>();

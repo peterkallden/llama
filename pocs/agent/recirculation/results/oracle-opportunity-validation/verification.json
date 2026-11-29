@@ -1,0 +1,32 @@
+{
+  "schema": "oracle-opportunity-verification.v1",
+  "ctests_passed": 15,
+  "oracle_unit_contracts": 5,
+  "full_batch_scenarios": 24,
+  "full_batch_formulations": 144,
+  "full_batch_paired_units": 72,
+  "full_batch_candidate_cells": 576,
+  "full_batch_tokenization_preflight_exit_code": 0,
+  "full_batch_preflight_cases": 144,
+  "full_batch_inference_run": false,
+  "model_smoke_exit_code": 0,
+  "model_smoke_cases": 2,
+  "model_smoke_candidate_cells": 8,
+  "model_smoke_scored_arms": 32,
+  "historical_comparison_candidates": 4,
+  "historical_max_token_score_difference": 0.0,
+  "historical_attention_identical": true,
+  "smoke_gates": {
+    "max_baseline_token_difference": 0.0,
+    "max_identity_token_difference": 0.0,
+    "max_patch_norm_difference": 3.5870638015467193e-07
+  },
+  "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+  "binary_sha256": "2a0adba72db155da561420d7b888800f3fa71f31b81a46b007dc3bc76849974d",
+  "full_manifest_sha256": "a6180494cbb75c10bc86c6374919b2ad2d9f9440d96f3cd3e07e9df698cc6aa0",
+  "streaming_report": true,
+  "public_cache_interfaces_changed": false,
+  "production_policy_added": false,
+  "note": "Only implementation smoke and real-tokenizer preflight completed. No independent oracle opportunity quality result exists yet.",
+  "archived_smoke_report_reproduced_byte_for_byte": true
+}

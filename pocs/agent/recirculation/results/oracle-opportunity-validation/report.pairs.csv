@@ -1,0 +1,2 @@
+unit,scenario,operation,oracle_R,oracle_control,oracle_gap,oracle_R_A,oracle_R_B,oracle_control_A,oracle_control_B,transfer_R,transfer_control,transfer_gap,choice_R_A,choice_control_A,choice_R_B,selected_R_A,selected_control_A
+oracle-smoke-retrieval,oracle-smoke,retrieval,0.11037539453593226,0.009116342611232398,0.10125905192469986,0.08819284207799427,0.13255794699387025,0.0,0.018232685222464795,0.03537290500417356,0.0,0.03537290500417356,0,,1,True,False

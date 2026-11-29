@@ -13,8 +13,61 @@ inline size_t attention_token(llama_model * model,const experiment_case & item,s
     if (text!=item.prompt || !recirculation_token_for_span(lengths,start,length,token)) throw std::runtime_error("invalid attention token anchor");
     return token;
 }
+struct attention_anchor_set { size_t old_position,question_start,entity_position,read,write,late; };
+
+inline attention_anchor_set resolve_attention_anchors(llama_model * model,const experiment_case & item,
+        const experiment_json & spec,bool question_start_rule=false) {
+    if (item.prompt_tokens.size()<2) throw std::invalid_argument("attention prompt too short");
+    const auto question=spec.at("question_text").get<std::string>(),entity=spec.at("entity_text").get<std::string>();
+    if (question.empty() || entity.empty()) throw std::invalid_argument("empty attention anchor span");
+    const size_t qbyte=item.prompt.find(question);
+    if (qbyte==std::string::npos || item.prompt.find(question,qbyte+question.size())!=std::string::npos) throw std::runtime_error("ambiguous question span");
+    const size_t ebyte=item.prompt.find(entity,qbyte);
+    if (ebyte==std::string::npos || ebyte+entity.size()>qbyte+question.size()) throw std::runtime_error("query entity missing");
+    if (item.prompt.find(entity,ebyte+entity.size())<qbyte+question.size()) throw std::runtime_error("ambiguous query entity");
+    const auto old_span=spec.at("old_state_text").get<std::string>();
+    const size_t old_byte=item.prompt.find(old_span);
+    if (old_byte==std::string::npos || item.prompt.find(old_span,old_byte+old_span.size())!=std::string::npos) throw std::runtime_error("ambiguous old-state span");
+    const size_t old_position=attention_token(model,item,old_byte,old_span.size());
+    const size_t question_start=attention_token(model,item,qbyte,1);
+    const size_t entity_position=attention_token(model,item,ebyte,entity.size());
+    const size_t read=question_start_rule?question_start:entity_position;
+    const size_t write=size_t(item.target_position),late=item.prompt_tokens.size()-2;
+    if (!(write<question_start && question_start<=read && read<late)) throw std::runtime_error("invalid ordered attention anchors");
+    return {old_position,question_start,entity_position,read,write,late};
+}
+
+// Tokenization-only preflight shares all anchor rules with real execution.
+inline void attention_preflight(llama_model * model,const std::vector<experiment_case> & cases,
+        const experiment_json & specs,std::ostream & trace) {
+    for (const auto & item:cases) {
+        if (item.task_type!="object_location") continue;
+        const auto anchors=resolve_attention_anchors(model,item,specs.at(item.id));
+        for (const auto & answer:{item.expected,item.incorrect}) {
+            const auto tokens=experiment_tokenize(model,item.prompt+answer);
+            if (tokens.size()<=item.prompt_tokens.size() || tokens.size()>640 ||
+                    !std::equal(item.prompt_tokens.begin(),item.prompt_tokens.end(),tokens.begin()))
+                throw std::runtime_error("invalid oracle continuation token prefix/budget");
+        }
+        trace << experiment_json{{"event","oracle_preflight"},{"case_id",item.id},{"prompt_tokens",item.prompt_tokens.size()},
+            {"write_position",anchors.write},{"read_position",anchors.read},{"inference",false}}.dump()<<std::endl;
+    }
+}
+
+enum class attention_profile { full_map, fixed_write, oracle_opportunity };
+
+inline std::vector<std::pair<size_t,size_t>> attention_pairs(bool observe_only,attention_profile profile) {
+    return observe_only || profile==attention_profile::fixed_write ?
+        std::vector<std::pair<size_t,size_t>>{{7,2}} : std::vector<std::pair<size_t,size_t>>{{7,2},{11,4}};
+}
+inline std::vector<std::string> attention_anchors(bool observe_only,attention_profile profile) {
+    if (observe_only || profile==attention_profile::fixed_write) return {"write"};
+    if (profile==attention_profile::oracle_opportunity) return {"write","read"};
+    return {"write","read","late"};
+}
+
 inline void attention_study(llama_model * model,const std::vector<experiment_case> & cases,
-        const experiment_json & specs,recirculation_config config,std::ostream & trace,bool observe_only=false,bool question_start_rule=false,bool fixed_write_only=false) {
+        const experiment_json & specs,recirculation_config config,std::ostream & trace,bool observe_only=false,bool question_start_rule=false,attention_profile profile=attention_profile::full_map) {
     if (config.alpha!=.03f || config.beta!=1 || llama_model_n_layer(model)<=16)
         throw std::invalid_argument("attention study requires alpha=.03 beta=1 and attention layer 16");
     for (const auto & item:cases) {
@@ -24,27 +77,12 @@ inline void attention_study(llama_model * model,const std::vector<experiment_cas
         const auto lengths=experiment_token_byte_lengths(model,item.prompt_tokens,rendered);
         trace << experiment_json{{"event","attention_tokens"},{"case_id",item.id},{"prompt",rendered},
             {"token_ids",item.prompt_tokens},{"token_byte_lengths",lengths}}.dump()<<std::endl;
-        const auto & spec=specs.at(item.id);
-        const auto question=spec.at("question_text").get<std::string>(),entity=spec.at("entity_text").get<std::string>();
-        if (question.empty() || entity.empty()) throw std::invalid_argument("empty attention anchor span");
-        const size_t qbyte=item.prompt.find(question);
-        if (qbyte==std::string::npos || item.prompt.find(question,qbyte+question.size())!=std::string::npos) throw std::runtime_error("ambiguous question span");
-        const size_t ebyte=item.prompt.find(entity,qbyte);
-        if (ebyte==std::string::npos || ebyte+entity.size()>qbyte+question.size()) throw std::runtime_error("query entity missing");
-        if (item.prompt.find(entity,ebyte+entity.size())<qbyte+question.size()) throw std::runtime_error("ambiguous query entity");
-        const auto old_span=spec.at("old_state_text").get<std::string>();
-        const size_t old_byte=item.prompt.find(old_span);
-        if (old_byte==std::string::npos || item.prompt.find(old_span,old_byte+old_span.size())!=std::string::npos) throw std::runtime_error("ambiguous old-state span");
-        const size_t old_position=attention_token(model,item,old_byte,old_span.size());
-        const size_t question_start=attention_token(model,item,qbyte,1);
-        const size_t entity_position=attention_token(model,item,ebyte,entity.size());
-        const size_t read=question_start_rule?question_start:entity_position;
-        const size_t write=size_t(item.target_position),late=item.prompt_tokens.size()-2;
-        if (!(write<question_start && question_start<=read && read<late)) throw std::runtime_error("invalid ordered attention anchors");
-        const std::vector<std::pair<size_t,size_t>> pairs=(observe_only || fixed_write_only)?std::vector<std::pair<size_t,size_t>>{{7,2}}:std::vector<std::pair<size_t,size_t>>{{7,2},{11,4}};
+        const auto [old_position,question_start,entity_position,read,write,late]=
+            resolve_attention_anchors(model,item,specs.at(item.id),question_start_rule);
+        const auto pairs=attention_pairs(observe_only,profile);
         for (auto pair:pairs) {
             config.source_layer_input=pair.first;config.destination_layer_input=pair.second;config.alpha=.03f;config.beta=1;
-            const std::vector<std::string> anchors=(observe_only || fixed_write_only)?std::vector<std::string>{"write"}:std::vector<std::string>{"write","read","late"};
+            const auto anchors=attention_anchors(observe_only,profile);
             for (const std::string & anchor:anchors) {
                 const auto started=std::chrono::steady_clock::now();
                 const size_t target=anchor=="write"?write:anchor=="read"?read:late;
@@ -69,7 +107,7 @@ inline void attention_study(llama_model * model,const std::vector<experiment_cas
                 experiment_json arms=experiment_json::array();
                 std::vector<std::string> arm_names={"baseline"};
                 if (!observe_only) arm_names={"baseline","identity","control","recirculation"};
-                if (!observe_only && anchor=="write") arm_names.insert(arm_names.end(),{"restore_k","restore_v","restore_both"});
+                if (!observe_only && anchor=="write" && profile!=attention_profile::oracle_opportunity) arm_names.insert(arm_names.end(),{"restore_k","restore_v","restore_both"});
                 for (const std::string & arm:arm_names) {
                     attention_observer observation;observation.focus=observer.focus;
                     llama_backend trial(model,config,640,1,1,1,attention_observer::callback,&observation,true);

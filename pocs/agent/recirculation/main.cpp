@@ -270,7 +270,7 @@ int main(int argc, char ** argv) {
         }
         if (opt.model.empty()) { std::cout << "SKIP: supply --model for model smoke; run CTests for model-free contracts\n"; return 77; }
         if (opt.trace.empty() || (opt.experiment_mode.empty() && (opt.steps < 128 || opt.steps > 512))) throw std::runtime_error("require --trace and 128 <= --steps <= 512 outside experiment mode");
-        if (!opt.experiment_mode.empty() && opt.experiment_mode != "tune" && opt.experiment_mode != "evaluate" && opt.experiment_mode != "repair" && opt.experiment_mode != "target-evaluate" && opt.experiment_mode != "window-smoke" && opt.experiment_mode != "historical-window" && opt.experiment_mode != "alternative-direction" && opt.experiment_mode != "selective-mask" && opt.experiment_mode != "availability" && opt.experiment_mode != "causal-localization" && opt.experiment_mode != "transfer-map" && opt.experiment_mode != "kv-functional-trace" && opt.experiment_mode != "attention-study" && opt.experiment_mode != "attention-observe" && opt.experiment_mode != "attention-replication") throw std::runtime_error("invalid experiment mode");
+        if (!opt.experiment_mode.empty() && opt.experiment_mode != "tune" && opt.experiment_mode != "evaluate" && opt.experiment_mode != "repair" && opt.experiment_mode != "target-evaluate" && opt.experiment_mode != "window-smoke" && opt.experiment_mode != "historical-window" && opt.experiment_mode != "alternative-direction" && opt.experiment_mode != "selective-mask" && opt.experiment_mode != "availability" && opt.experiment_mode != "causal-localization" && opt.experiment_mode != "transfer-map" && opt.experiment_mode != "kv-functional-trace" && opt.experiment_mode != "attention-study" && opt.experiment_mode != "attention-observe" && opt.experiment_mode != "attention-replication" && opt.experiment_mode != "oracle-opportunity" && opt.experiment_mode != "oracle-preflight") throw std::runtime_error("invalid experiment mode");
         if (!std::isfinite(opt.novelty_threshold) || opt.novelty_threshold < 0 || opt.novelty_threshold > 2) throw std::runtime_error("invalid novelty threshold");
         if (opt.experiment_mode == "tune" && (opt.dev_cases_file.empty() || opt.selection_file.empty())) throw std::runtime_error("tune mode requires --dev-cases-file and --selection-file");
         if ((opt.experiment_mode == "evaluate" || opt.experiment_mode == "repair" || opt.experiment_mode == "target-evaluate") && (opt.eval_cases_file.empty() || opt.selection_file.empty())) throw std::runtime_error("evaluation requires --eval-cases-file and --selection-file");
@@ -309,19 +309,25 @@ int main(int argc, char ** argv) {
         auto params = llama_model_default_params(); params.n_gpu_layers = 0;
         std::unique_ptr<llama_model, decltype(&llama_model_free)> model(llama_model_load_from_file(opt.model.c_str(), params), llama_model_free);
         if (!model) throw std::runtime_error("model load failed");
-        if (opt.experiment_mode == "attention-study" || opt.experiment_mode == "attention-observe" || opt.experiment_mode == "attention-replication") {
+        if (opt.experiment_mode == "attention-study" || opt.experiment_mode == "attention-observe" || opt.experiment_mode == "attention-replication" || opt.experiment_mode == "oracle-opportunity" || opt.experiment_mode == "oracle-preflight") {
             json specs=json::object();std::ifstream input(opt.eval_cases_file);std::string line;
             while(std::getline(input,line)) {auto row=json::parse(line);specs[row.at("id").get<std::string>()]=row;}
             bool question_start_rule=false;
-            if (opt.experiment_mode=="attention-study" || opt.experiment_mode=="attention-replication") {
+            if (opt.experiment_mode=="attention-study" || opt.experiment_mode=="attention-replication" || opt.experiment_mode=="oracle-opportunity" || opt.experiment_mode=="oracle-preflight") {
                 if(opt.selection_file.empty()) throw std::runtime_error("attention evaluation requires locked selection");
                 std::ifstream selected(opt.selection_file);json choice;selected>>choice;
                 const auto rule=choice.at("read_anchor").get<std::string>();
                 if(rule!="entity" && rule!="question_start") throw std::runtime_error("invalid locked read anchor");
-                if(opt.experiment_mode=="attention-replication" && rule!="entity") throw std::runtime_error("replication requires the frozen entity read rule");
+                if((opt.experiment_mode=="attention-replication" || opt.experiment_mode=="oracle-opportunity" || opt.experiment_mode=="oracle-preflight") && rule!="entity") throw std::runtime_error("fixed profile requires the frozen entity read rule");
                 question_start_rule=rule=="question_start";
             }
-            attention_study(model.get(),read_experiment_cases(model.get(),opt.eval_cases_file),specs,opt.config,trace,opt.experiment_mode=="attention-observe",question_start_rule,opt.experiment_mode=="attention-replication");
+            const bool oracle=opt.experiment_mode=="oracle-opportunity" || opt.experiment_mode=="oracle-preflight";
+            const auto cases=read_experiment_cases(model.get(),opt.eval_cases_file,oracle?160:64);
+            if(opt.experiment_mode=="oracle-preflight") {
+                attention_preflight(model.get(),cases,specs,trace);
+                std::cout << "PASS: oracle tokenization preflight (no inference)\n";return 0;
+            }
+            attention_study(model.get(),cases,specs,opt.config,trace,opt.experiment_mode=="attention-observe",question_start_rule,opt.experiment_mode=="attention-replication"?attention_profile::fixed_write:opt.experiment_mode=="oracle-opportunity"?attention_profile::oracle_opportunity:attention_profile::full_map);
             std::cout << "PASS: attention study\n";return 0;
         }
         if (opt.experiment_mode == "kv-functional-trace") {

@@ -1,5 +1,24 @@
 # Tokenwise recirculation PoC
 
+## Oracle Opportunity Test (ready to run)
+
+The next bounded experiment compares four fixed candidates, treatment/control
+oracles with abstention, and label-assisted choice on A transferred unchanged to
+B. Negative B effects and all abstentions are retained; no predictor is added.
+See the [protocol and commands](oracle-opportunity.md),
+[sealed full inputs](data/oracle-opportunity/manifest.json) and
+[implementation verification](results/oracle-opportunity-validation/README.md).
+
+All 144 formulations passed real-tokenizer preflight; 15 CTests and the separate
+eight-cell historical model smoke passed. The 576-cell scientific full evaluation
+has not been run. From the repository root, start it explicitly with:
+
+```bash
+pocs/agent/recirculation/run-oracle-opportunity.sh \
+  /home/prbm/models/Qwen3-0.6B-Q8_0.gguf /tmp/oracle-opportunity-full
+```
+
+
 ## Independent retrieval replication
 
 The locked 36-case replication is complete: the earlier retrieval pattern did
