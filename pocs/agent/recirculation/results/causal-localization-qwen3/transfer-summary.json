@@ -1,0 +1,179 @@
+{
+  "14": {
+    "mean_margin_gain": -0.0393850724761613,
+    "cases": [
+      {
+        "event": "availability",
+        "id": "causal-test-0",
+        "expected": "The bag.",
+        "expected_baseline_logprobs": [
+          -27.08083218674706,
+          -8.300495814009766,
+          -3.426289214536209
+        ],
+        "incorrect_baseline_logprobs": [
+          -27.08083218674706,
+          -5.483774851485353,
+          -3.8965096594397712
+        ],
+        "expected_patched_logprobs": [
+          -27.08083218674706,
+          -8.513259132392392,
+          -3.2854662302503046
+        ],
+        "incorrect_patched_logprobs": [
+          -27.08083218674706,
+          -5.5938407974314535,
+          -3.8330957538922816
+        ],
+        "patch_norm": 0.3552163384893421,
+        "margin_gain": -0.02528829369811092
+      },
+      {
+        "event": "availability",
+        "id": "causal-test-1",
+        "expected": "The box.",
+        "expected_baseline_logprobs": [
+          -26.909542297838133,
+          -8.936371005506762,
+          -2.3107910526378483
+        ],
+        "incorrect_baseline_logprobs": [
+          -26.909542297838133,
+          -9.21677509638811,
+          -4.758678192256369
+        ],
+        "expected_patched_logprobs": [
+          -26.909542297838133,
+          -9.065536822161382,
+          -2.3099706508485887
+        ],
+        "incorrect_patched_logprobs": [
+          -26.909542297838133,
+          -9.39707788356275,
+          -4.653238968692879
+        ],
+        "patch_norm": 0.3549461002828476,
+        "margin_gain": -0.053481851254211676
+      }
+    ]
+  },
+  "7": {
+    "mean_margin_gain": 0.10300215508572208,
+    "cases": [
+      {
+        "event": "availability",
+        "id": "causal-test-0",
+        "expected": "The bag.",
+        "expected_baseline_logprobs": [
+          -27.08083218674706,
+          -8.300495814009766,
+          -3.426289214536209
+        ],
+        "incorrect_baseline_logprobs": [
+          -27.08083218674706,
+          -5.483774851485353,
+          -3.8965096594397712
+        ],
+        "expected_patched_logprobs": [
+          -27.08083218674706,
+          -8.423001124520928,
+          -3.321823609069043
+        ],
+        "incorrect_patched_logprobs": [
+          -27.08083218674706,
+          -5.587526156564386,
+          -3.8535864971069094
+        ],
+        "patch_norm": 0.35521635357231746,
+        "margin_gain": 0.04278843770217833
+      },
+      {
+        "event": "availability",
+        "id": "causal-test-1",
+        "expected": "The box.",
+        "expected_baseline_logprobs": [
+          -26.909542297838133,
+          -8.936371005506762,
+          -2.3107910526378483
+        ],
+        "incorrect_baseline_logprobs": [
+          -26.909542297838133,
+          -9.21677509638811,
+          -4.758678192256369
+        ],
+        "expected_patched_logprobs": [
+          -26.909542297838133,
+          -8.963877764930773,
+          -2.2817916287111997
+        ],
+        "incorrect_patched_logprobs": [
+          -26.909542297838133,
+          -9.330201236000109,
+          -4.806975260610998
+        ],
+        "patch_norm": 0.35494606640960596,
+        "margin_gain": 0.16321587246926583
+      }
+    ]
+  },
+  "11": {
+    "mean_margin_gain": 0.009914151036596763,
+    "cases": [
+      {
+        "event": "availability",
+        "id": "causal-test-0",
+        "expected": "The bag.",
+        "expected_baseline_logprobs": [
+          -27.08083218674706,
+          -8.300495814009766,
+          -3.426289214536209
+        ],
+        "incorrect_baseline_logprobs": [
+          -27.08083218674706,
+          -5.483774851485353,
+          -3.8965096594397712
+        ],
+        "expected_patched_logprobs": [
+          -27.08083218674706,
+          -8.332669445661072,
+          -3.4308930352635145
+        ],
+        "incorrect_patched_logprobs": [
+          -27.08083218674706,
+          -5.3932907072577505,
+          -3.9599963262440934
+        ],
+        "patch_norm": 0.35521629329891174,
+        "margin_gain": -0.06377492980188748
+      },
+      {
+        "event": "availability",
+        "id": "causal-test-1",
+        "expected": "The box.",
+        "expected_baseline_logprobs": [
+          -26.909542297838133,
+          -8.936371005506762,
+          -2.3107910526378483
+        ],
+        "incorrect_baseline_logprobs": [
+          -26.909542297838133,
+          -9.21677509638811,
+          -4.758678192256369
+        ],
+        "expected_patched_logprobs": [
+          -26.909542297838133,
+          -8.982347552870387,
+          -2.2464778863234667
+        ],
+        "incorrect_patched_logprobs": [
+          -26.909542297838133,
+          -9.290514056776637,
+          -4.750205844792171
+        ],
+        "patch_norm": 0.35494610380789604,
+        "margin_gain": 0.08360323187508101
+      }
+    ]
+  }
+}

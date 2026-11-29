@@ -38,6 +38,8 @@ endif()
 if (BUILD_TESTING)
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if (Python3_Interpreter_FOUND)
+        add_test(NAME llama-agent-recirculation-causal-map-ctest
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test-causal-map.py)
         add_test(NAME llama-agent-recirculation-availability-ctest
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test-availability.py)
         add_test(NAME llama-agent-recirculation-analysis-ctest

@@ -4,6 +4,7 @@
 #include "historical-window.h"
 #include "alternative-direction.h"
 #include "selective-mask.h"
+#include "causal-localization.h"
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <fstream>
@@ -266,7 +267,7 @@ int main(int argc, char ** argv) {
         }
         if (opt.model.empty()) { std::cout << "SKIP: supply --model for model smoke; run CTests for model-free contracts\n"; return 77; }
         if (opt.trace.empty() || (opt.experiment_mode.empty() && (opt.steps < 128 || opt.steps > 512))) throw std::runtime_error("require --trace and 128 <= --steps <= 512 outside experiment mode");
-        if (!opt.experiment_mode.empty() && opt.experiment_mode != "tune" && opt.experiment_mode != "evaluate" && opt.experiment_mode != "repair" && opt.experiment_mode != "target-evaluate" && opt.experiment_mode != "window-smoke" && opt.experiment_mode != "historical-window" && opt.experiment_mode != "alternative-direction" && opt.experiment_mode != "selective-mask" && opt.experiment_mode != "availability") throw std::runtime_error("invalid experiment mode");
+        if (!opt.experiment_mode.empty() && opt.experiment_mode != "tune" && opt.experiment_mode != "evaluate" && opt.experiment_mode != "repair" && opt.experiment_mode != "target-evaluate" && opt.experiment_mode != "window-smoke" && opt.experiment_mode != "historical-window" && opt.experiment_mode != "alternative-direction" && opt.experiment_mode != "selective-mask" && opt.experiment_mode != "availability" && opt.experiment_mode != "causal-localization") throw std::runtime_error("invalid experiment mode");
         if (!std::isfinite(opt.novelty_threshold) || opt.novelty_threshold < 0 || opt.novelty_threshold > 2) throw std::runtime_error("invalid novelty threshold");
         if (opt.experiment_mode == "tune" && (opt.dev_cases_file.empty() || opt.selection_file.empty())) throw std::runtime_error("tune mode requires --dev-cases-file and --selection-file");
         if ((opt.experiment_mode == "evaluate" || opt.experiment_mode == "repair" || opt.experiment_mode == "target-evaluate") && (opt.eval_cases_file.empty() || opt.selection_file.empty())) throw std::runtime_error("evaluation requires --eval-cases-file and --selection-file");
@@ -305,6 +306,11 @@ int main(int argc, char ** argv) {
         auto params = llama_model_default_params(); params.n_gpu_layers = 0;
         std::unique_ptr<llama_model, decltype(&llama_model_free)> model(llama_model_load_from_file(opt.model.c_str(), params), llama_model_free);
         if (!model) throw std::runtime_error("model load failed");
+        if (opt.experiment_mode == "causal-localization") {
+            causal_localization(model.get(), read_experiment_cases(model.get(), opt.eval_cases_file), opt.config, trace);
+            std::cout << "PASS: causal localization\n";
+            return 0;
+        }
         if (opt.experiment_mode == "availability") {
             if (opt.eval_cases_file.empty()) throw std::runtime_error("availability requires cases");
             for (const auto & item : read_experiment_cases(model.get(), opt.eval_cases_file)) {
@@ -315,15 +321,20 @@ int main(int argc, char ** argv) {
                 const auto update_layers = alternative_capture_layers(model.get(), opt.config, update_tokens);
                 const auto [prefix, window] = selective_window(item);
                 const auto replay = run_window(model.get(), opt.config, prefix, window, 4, 1);
-                const auto margin = [&](bool refined) {
-                    return historical_window_continuation_score(model.get(), item, item.expected, opt.config,
-                        replay, item.prompt_tokens.size(), refined).total -
-                        historical_window_continuation_score(model.get(), item, item.incorrect, opt.config,
-                        replay, item.prompt_tokens.size(), refined).total;
-                };
+                const auto expected_base = historical_window_continuation_score(model.get(), item, item.expected, opt.config, replay, item.prompt_tokens.size(), false);
+                const auto incorrect_base = historical_window_continuation_score(model.get(), item, item.incorrect, opt.config, replay, item.prompt_tokens.size(), false);
+                const auto expected_patch = historical_window_continuation_score(model.get(), item, item.expected, opt.config, replay, item.prompt_tokens.size(), true);
+                const auto incorrect_patch = historical_window_continuation_score(model.get(), item, item.incorrect, opt.config, replay, item.prompt_tokens.size(), true);
                 trace << json{{"event", "availability"}, {"id", item.id}, {"expected", item.expected},
-                    {"destination", layers.destination}, {"source", layers.downstream}, {"update_destination", update_layers.destination},
-                    {"update_source", update_layers.downstream}, {"margin_gain", margin(true) - margin(false)}}.dump() << std::endl;
+                    {"destination", layers.destination}, {"source", layers.downstream},
+                    {"update_destination", update_layers.destination}, {"update_source", update_layers.downstream},
+                    {"expected_baseline_logprobs", expected_base.token_logprobs},
+                    {"incorrect_baseline_logprobs", incorrect_base.token_logprobs},
+                    {"expected_patched_logprobs", expected_patch.token_logprobs},
+                    {"incorrect_patched_logprobs", incorrect_patch.token_logprobs},
+                    {"patch_norm", replay.patch_displacement_norms.front()},
+                    {"margin_gain", expected_patch.total-incorrect_patch.total-expected_base.total+incorrect_base.total}}
+                    .dump() << std::endl;
             }
             std::cout << "PASS: availability export\n";
             return 0;

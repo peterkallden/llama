@@ -1,5 +1,70 @@
 # Tokenwise recirculation PoC
 
+## Causal localization (initial development map)
+
+`--experiment-mode causal-localization` accepts ordered reference/contrast pairs
+and a trailing cross-task fixture control. It runs exact same-layer residual
+replacement at layer inputs 2, 7, 14, at the update anchor, six tokens before
+that anchor, and the second-to-last prompt token. The first position is a fixed
+pre-update control, not a verified semantic old-state anchor. Pairs must have
+equal token counts and aligned update positions. Each trial uses a fresh context;
+self replacement must reproduce the contrast margin within 1e-4. Reference
+and contrast are scored against the reference continuation alternatives.
+
+This is ordinary activation patching with patched logits used immediately;
+it differs from the A/readout/B contract used by recirculation. The JSONL rows
+record margins, restoration gain, branch token log probabilities, CPU wall time
+and self-replacement checks. Full reference replacement is an oracle diagnostic,
+not a usable online intervention. Existing FlyDelta `causal_diagnostic` jobs
+and scoped manifests already provide the host integration seam; this PoC mode
+is a local experiment client and is not a new registered MCP tool.
+
+Example: `--experiment-mode causal-localization --eval-cases-file
+pocs/agent/recirculation/data/causal-development.jsonl`, with the existing model
+and trace flags. This initial map is development-only. Transfer selection,
+held-out evaluation, donor controls and heatmaps remain separate requirements
+before claiming localization-guided recirculation gains.
+
+Initial Qwen3 0.6B Q8_0 results: development localization completed 18
+interventions (2 matched pairs, 3 layers, 3 positions), with self-replacement
+checks passing. Mean restoration gain across positions/pairs was -0.00119 at
+layer 2, +0.02075 at layer 7, and +0.08689 at layer 14. The predeclared rule
+selected source 14, destination 2, alpha 0.03 before the two new evaluation
+objects were run. Transfer was tested at the second-to-last prompt token;
+the selected source does not imply that the localization position was optimal.
+
+| Transfer source -> destination | Case 0 margin change | Case 1 | Mean |
+| --- | ---: | ---: | ---: |
+| Selected 14 -> 2 | -0.02529 | -0.05348 | -0.03939 |
+| Reference 7 -> 2 | +0.04279 | +0.16322 | +0.10300 |
+| Predetermined control 11 -> 2 | -0.06377 | +0.08360 | +0.00991 |
+
+All arms used alpha 0.03 and beta 1, with matching actual injection norms.
+All three processes completed successfully; source 11 was rerun to verify a
+clean exit after the original process session became unavailable. Eight CTests
+passed. The causal map did not identify a better transfer source in this small
+probe. Same-layer oracle replacement and cross-layer self feedback remain
+different interventions. No useful general trigger or causal circuit is established.
+
+`results/causal-localization-qwen3/` retains the development trace, locked
+selection, transfer summary, and three SVG charts. `causal-map.py` locks the
+selection and renders the development map. `causal-report.py` summarizes the
+three `/tmp/causal-transfer-{source}.jsonl` traces, verifies matching norms and
+unchanged lag-one probabilities, and exports transfer/propagation charts.
+The propagation chart separates expected and incorrect branches and only
+covers the one treated prompt position, not a position sweep.
+
+Remaining work before the full proposed study: exact semantic old-state anchors
+instead of the fixed pre-update offset, same-site donor and shuffled-delta
+controls, a position-aware source/destination search, larger independent holdout,
+and a registered MCP facade over the existing FlyDelta diagnostic service.
+The current deliverable is an executable development localization experiment
+plus a locked, two-case transfer check; it does not yet expose a new MCP tool.
+
+Method references: [Racing Thoughts](https://aclanthology.org/2025.naacl-long.155/),
+[ROME causal tracing](https://rome.baulab.info/),
+[activation-patching methodology](https://proceedings.iclr.cc/paper_files/paper/2024/hash/06a52a54c8ee03cd86771136bc91eb1f-Abstract-Conference.html).
+
 ## Representation availability diagnostic
 
 `availability.py generate cases.jsonl` produces 16 training, 8 calibration,

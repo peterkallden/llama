@@ -1,0 +1,15 @@
+{
+  "schema": "causal-localization-selection.v1",
+  "source": 14,
+  "destination": 2,
+  "alpha": 0.03,
+  "selection_rule": "maximum mean restoration across development pairs and positions",
+  "mean_restoration": {
+    "2": -0.0011872733676578189,
+    "7": 0.020754139995612302,
+    "14": 0.08689447411152902
+  },
+  "reference_source": 7,
+  "random_control_source": 11,
+  "holdout_used": false
+}
