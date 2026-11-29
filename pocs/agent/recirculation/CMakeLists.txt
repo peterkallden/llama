@@ -38,6 +38,9 @@ endif()
 if (BUILD_TESTING)
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if (Python3_Interpreter_FOUND)
+        add_test(NAME llama-agent-recirculation-kv-functional-ctest
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test-kv-functional.py)
+        set_tests_properties(llama-agent-recirculation-kv-functional-ctest PROPERTIES LABELS "agent;recirculation;model-free")
         add_test(NAME llama-agent-recirculation-causal-map-ctest
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test-causal-map.py)
         add_test(NAME llama-agent-recirculation-availability-ctest

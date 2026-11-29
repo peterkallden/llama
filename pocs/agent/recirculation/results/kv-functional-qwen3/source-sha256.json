@@ -1,0 +1,18 @@
+{
+  "include/llama-kv-access.h": "8dc10c9ae17f13dad26315ae9e89982b3466edba64726a3892d50a3f42464c84",
+  "src/llama-kv-access-internal.h": "cf88c5d90becddaa7b28d4adfede15796add9fefbee26866863c0f898ea51f61",
+  "src/llama-kv-access-impl.h": "918d11c2d67b2b0bcdc9cb314c00da190555912b9765a4ef708468af3214b970",
+  "src/llama-kv-access.cpp": "9784be7a7116761aaef923554a97c326bb2300866d2e3f69ecd360858999060b",
+  "src/llama-kv-cache-access.cpp": "43a2e94c9a9cdde969739f0f08d4215deb979b385d1150a7e3cc211773589ddf",
+  "src/llama-memory.h": "edaae10e518a058ac4d1dfa76e59d707a7cc8c7e21f03db2fc1ef32626802f21",
+  "src/llama-kv-cache.h": "f006dfa002edde3099765ab45794f51315cde1a9d5963a1931377a1f7c6eba2e",
+  "pocs/agent/recirculation/kv-functional-trace.h": "d60a75a00828a39b9a772157f934762c311da442eb48475ec5135bbffbb9681f",
+  "pocs/agent/recirculation/kv-functional-analysis.py": "8e0bb9160434a19880990c5a3cd7d0a975b8d0e6954ef4deb22f3ae68b6be77d",
+  "CMakeLists.txt": "583c84edf020d717ad38c62a407a408b635595d7ac7dd46546b9b0eea88b7b21",
+  "src/CMakeLists.txt": "18ddfdf978318cc0251d6d070672ca9952a530f1402ce50e92efb3daaf3c58fa",
+  "tests/CMakeLists.txt": "d2b5915318dedd8417f1c75896060b387ec8a2cf821195430a22fb18537f11ca",
+  "tests/test-kv-access.cpp": "12ab810607ddc9ada85d38252039308378d90174baec0abfdc5b53bd67c75a19",
+  "pocs/agent/recirculation/main.cpp": "a76b95718de9bad4f7a4a85a9f45a009ebddb428afd5d775da6e6290306ac90c",
+  "pocs/agent/recirculation/kv-functional-data.py": "0850a2c20fd3c6fca977f148fea5103dead2a0744aa5b861bf77d758244b94b6",
+  "pocs/agent/recirculation/test-kv-functional.py": "0868a360f309048c41f54d5178a8b6026e41816f89bcdaa72906ab44f13a822b"
+}

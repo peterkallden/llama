@@ -1,0 +1,65 @@
+{
+  "schema": "kv-functional-trace.v1",
+  "pairs": [
+    [
+      7,
+      2
+    ],
+    [
+      11,
+      4
+    ]
+  ],
+  "cache_layers": [
+    6,
+    12,
+    16
+  ],
+  "alpha": 0.03,
+  "beta": 1,
+  "extra_passes": 1,
+  "anchor": "last_token_overlapping_update_text",
+  "restore_timing": "immediately_after_treated_token_before_suffix",
+  "arms": [
+    "baseline",
+    "full",
+    "restore_k",
+    "restore_v",
+    "restore_both",
+    "identity"
+  ],
+  "fraction_epsilon": 0.0001,
+  "tuning": false,
+  "splits": {
+    "development": {
+      "file": "kv-functional-development.jsonl",
+      "sha256": "b6e616844c4a1efe16a8b682484c4d727baad6235e13e6bb94307c95da5379b4",
+      "cases": [
+        "kv-development-0-retrieval",
+        "kv-development-0-update",
+        "kv-development-0-distractor",
+        "kv-development-1-retrieval",
+        "kv-development-1-update",
+        "kv-development-1-distractor",
+        "kv-development-2-retrieval",
+        "kv-development-2-update",
+        "kv-development-2-distractor"
+      ]
+    },
+    "evaluation": {
+      "file": "kv-functional-evaluation.jsonl",
+      "sha256": "33ae94a776b57fe238403cc93387808e6a4ef11efe39c6894565931a2a04c499",
+      "cases": [
+        "kv-evaluation-0-retrieval",
+        "kv-evaluation-0-update",
+        "kv-evaluation-0-distractor",
+        "kv-evaluation-1-retrieval",
+        "kv-evaluation-1-update",
+        "kv-evaluation-1-distractor",
+        "kv-evaluation-2-retrieval",
+        "kv-evaluation-2-update",
+        "kv-evaluation-2-distractor"
+      ]
+    }
+  }
+}

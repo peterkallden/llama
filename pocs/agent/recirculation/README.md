@@ -1,5 +1,166 @@
 # Tokenwise recirculation PoC
 
+## Generic logical KV access and KV Functional Trace
+
+The experimental C++ extension is documented at the declarations in
+`include/llama-kv-access.h` and is installed with llama's headers. It exposes
+capability, capture, restore, metadata and diagnostic value export. The opaque
+snapshot owns native bytes; no tensor/cell pointers or serialized-cache offsets
+are exposed. Model lifetime must cover snapshot use. Capture requires a
+successful completed decode and exclusive context ownership. The facade
+synchronizes access but is not a concurrent-decode lock.
+
+The cache adapter and facade are separate implementation files. Existing code
+only supplies an optional memory capability (default unsupported), cache member
+declarations and build/header registration. The hot decode/attention graph and
+existing cache serialization paths are unchanged. The interface has no FlyDelta,
+Recirculation, scoring or promotion policy.
+
+V0 supports CPU-accessible F16/F32 standard KV storage, transposed or ordinary
+V, sequence ID 0 in an exclusively owned single-sequence cache. Shared/reused
+layers or cells, pending shifts/copies, SWA wrappers, recurrent/other memory
+families, quantized/device-only layouts and unsupported context types fail
+closed. Capture uses model-layer IDs and resolves logical sequence/position;
+restore resolves the current destination cell again. It supports compatible
+contexts of the same live model, with matching resolved RoPE/context settings.
+Native storage types, head dimensions and attention-cache rotations must match.
+The snapshot format is private and is not a persistent cross-version format.
+
+Exact restore uses native bytes, not diagnostic F32 conversion. Metadata heads
+are KV heads, not query heads; cache-native K includes any already applied RoPE.
+Attention-cache rotation block sizes in metadata are not RoPE angles. Restore
+validates both components before writing, preserves unrelated data and cache
+metadata, and does not update logits or recompute later rows. The caller owns
+suffix consistency/replay. This is a point operation, not a general cache edit
+transaction or a cache-wide copy facility.
+
+Ordinary `test-kv-access` CTests cover F16/F32, ordinary/transposed V, GQA
+metadata, different K/V dimensions, model-layer mapping, different physical
+cells, sequence import, cross-layout restoration, snapshot ownership after
+source-cache destruction, component isolation, invalid requests and incompatible
+model/format rejection, and safe rejection of unallocated measurement caches. Existing cache/replay CTests remain required. A standalone
+C++ client can include the installed extension header without private `src/`
+headers; the local include/link check passed.
+
+### Frozen functional diagnostic
+
+The manifest `data/kv-functional-manifest.json` locks pairs 7->2 and 11->4,
+cache model layers 6/12/16, alpha .03, beta 1, one pass and input-derived
+anchors. Three development and three evaluation families each have retrieval,
+update and other-object-update (distractor) variants: nine cases per split,
+plus the required cross-task fixture control which is not evaluated. Evaluation
+varies objects/locations and includes English and Swedish; language is confounded
+with family and is not an independently estimated effect. These authored cases
+are mechanism diagnostics, not a general reasoning benchmark. Function labels
+come from input construction, not from interpreting model activations.
+
+For each case/pair, capture baseline K/V at the end of the unique action span.
+Replay the token once with the existing residual mix and retain Pass A logits.
+Before decoding any suffix token, snapshot full treated KV and fork independent
+trial contexts. For each cache layer, restore baseline K, baseline V, both, or
+rewrite full treated K/V as the identity arm. All other treated KV remains.
+The experiment checks the next logical position before and after every restore;
+selected values must equal baseline and unselected values must equal treated KV.
+Identity continuations must match full recirculation within 1e-4 per token.
+No arbitrary raw-byte offsets are interpreted by the PoC.
+
+This is a single-token A/readout/B experiment, not the four-token delayed-window
+commit schedule used by the preceding transfer map. The first suffix prediction
+uses Pass A logits. Later teacher-forced predictions use the selected KV state.
+Restore occurs before those later writes, so no already-propagated suffix KV is
+left behind. Full-state checkpoints isolate branches; generic point snapshots
+only replace the selected K/V components.
+
+Primary restoration effect is full-recirc margin minus restored-arm margin.
+A positive value means the restore lowered the margin; a negative value means
+it raised it. This is not automatically removal of a benefit: full recirculation
+can itself be harmful. The optional signed fraction divides by the original
+recirculation gain; absolute gain <= 1e-4 gives null. Negative outcomes and
+undefined fractions remain in the report. Norm/cosine observations describe
+cache-native changes and do not establish addressing/content function labels.
+Restoring both at one layer need not recover baseline because other layers'
+KV remains treated. No attention weights, Q tracing or full mediation claim is
+included.
+
+`kv-functional-analysis.py` checks case hashes, completeness, restoration timing,
+arm sets and identity scores. It emits per-case CSV/JSON, per-operation summaries
+and family-paired update-minus-retrieval and distractor-minus-retrieval effects.
+The original recirculation gain is shared by the three layer records and is
+counted only once per case/pair for operation contrasts. Pair timing is cumulative
+within the three records; the report counts its final value once.
+
+```sh
+cmake --build build-merge --target llama-recirculation-poc test-kv-access test-kv-cache -j8
+ctest --test-dir build-merge -R '^(test-kv-access|test-kv-cache|llama-agent-recirculation-.*-ctest)$' --output-on-failure
+build-merge/bin/llama-recirculation-poc \
+  --model /path/to/Qwen3-0.6B-Q8_0.gguf --experiment-mode kv-functional-trace \
+  --eval-cases-file pocs/agent/recirculation/data/kv-functional-smoke.jsonl \
+  --alpha 0.03 --beta 1 --trace /tmp/kv-functional-smoke.jsonl
+```
+
+The smoke is the first development triplet, not an independent evaluation.
+For each full split, replace the smoke cases path with
+`data/kv-functional-development.jsonl` or `data/kv-functional-evaluation.jsonl`.
+Analyze a completed split with:
+
+```sh
+python3 pocs/agent/recirculation/kv-functional-analysis.py \
+  /tmp/kv-functional-evaluation.jsonl \
+  pocs/agent/recirculation/data/kv-functional-manifest.json \
+  pocs/agent/recirculation/data/kv-functional-evaluation.jsonl \
+  evaluation /tmp/kv-functional-report
+```
+
+Completed phases: documented generic contracts; ordinary CTests and cache
+adapter; functional development smoke; frozen development and held-out runs;
+reporting and source provenance. All eleven CTests passed. Final smokes (18 and
+6 layer records) exited 0 and reproduced the initial smoke token scores exactly
+(maximum difference 0). The external public-header C++ client also passed. No MCP, learned controller, promotion or new
+selection heuristic is introduced.
+
+### Qwen3 KV Functional Trace findings
+
+Both frozen splits completed with clean exit code 0: 54 layer records each,
+covering nine cases, two pairs and three cache layers. Every record includes
+four restoration/identity arms. Development pair wall time was 9.06 minutes;
+evaluation was 10.75 minutes. These include context creation, checkpointing and
+continuation scoring, and are not production latency estimates. Native Qwen3
+cache storage was F16, with 8 KV heads and 128 dimensions per head for both K/V.
+
+| Pair | Input variant | Development mean gain | Evaluation mean | Evaluation median | Evaluation regressions |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 7->2 | retrieval | -0.18540 | +0.07899 | +0.06354 | 1/3 |
+| 7->2 | update | +0.03658 | -0.08389 | -0.09750 | 3/3 |
+| 7->2 | distractor | -0.07495 | -0.01729 | -0.03137 | 2/3 |
+| 11->4 | retrieval | -0.16064 | +0.09165 | +0.12043 | 0/3 |
+| 11->4 | update | +0.21241 | -0.02096 | -0.01065 | 2/3 |
+| 11->4 | distractor | -0.02307 | -0.02224 | +0.03614 | 1/3 |
+
+Update-minus-retrieval was positive in all three development families for both
+pairs (mean +0.22198 for 7->2, +0.37305 for 11->4), but negative in all three
+evaluation families (mean -0.16288 and -0.11261). This does not support a stable
+update-specific trigger. Language/family/template differences are confounded,
+so the reversal cannot be assigned to language alone.
+
+One conditional path observation: for 11->4 retrieval at cache layer 16,
+restoring baseline K lowered margin in all three evaluation cases. The removed
+margin effects were +0.16080, +0.01303 and +0.12646 (mean +0.10010). V restores
+were mixed: +0.03082, +0.04162, -0.10233. This supports local sensitivity to the
+changed K state in those treated contexts; it does not identify attention
+addressing as the unique mechanism or establish a general retrieval circuit.
+K, V and joint effects are non-additive and may exceed the original gain.
+All case/arm outcomes, including negative effects and undefined ratios, remain
+in the raw traces and per-case reports.
+
+Artifacts: `results/kv-functional-qwen3/` contains separate development and
+evaluation reports and CSVs. A final smoke verifies successful-run numerical
+reproduction after facade output-staging and defensive offset-validation polish;
+those changes do not tune any layer, input, dose or restoration arm. CTest verifies rejection of unallocated buffers; the final short model smoke
+checks that successful inference remains unchanged after that guard. Full-run
+and final binary hashes are retained separately for provenance. The snapshots
+are ephemeral runtime objects; traces retain their observations and scores,
+not persistent native snapshots.
+
 ## Frozen cross-layer transfer map
 
 `--experiment-mode transfer-map` runs all sources 7/11/14 x destinations 2/4/6

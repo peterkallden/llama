@@ -1,0 +1,2341 @@
+{
+  "schema": "kv-functional-report.v1",
+  "split": "development",
+  "records": 54,
+  "summaries": [
+    {
+      "source": 7,
+      "destination": 2,
+      "operation": "retrieval",
+      "layer": 6,
+      "mean_gain": -0.18540222420215002,
+      "median_gain": -0.15730870312310685,
+      "regressions": 3,
+      "key_relative_changes": [
+        0.011588856823585207,
+        0.013118947067904832,
+        0.011719618439695042
+      ],
+      "value_relative_changes": [
+        0.03633156554512642,
+        0.038427186017154856,
+        0.03695130008310435
+      ],
+      "mean_removed": {
+        "restore_k": -0.06348502891851855,
+        "restore_v": 0.06341800066054522,
+        "restore_both": 0.026829568663759556,
+        "identity": 0.0
+      }
+    },
+    {
+      "source": 7,
+      "destination": 2,
+      "operation": "retrieval",
+      "layer": 12,
+      "mean_gain": -0.18540222420215002,
+      "median_gain": -0.15730870312310685,
+      "regressions": 3,
+      "key_relative_changes": [
+        0.010016811708547355,
+        0.010202519718085468,
+        0.009940062326398774
+      ],
+      "value_relative_changes": [
+        0.027078982706205186,
+        0.028610579294956154,
+        0.026690895361038535
+      ],
+      "mean_removed": {
+        "restore_k": -0.012284449314610887,
+        "restore_v": -0.07316487072206475,
+        "restore_both": 0.011760765177683652,
+        "identity": 0.0
+      }
+    },
+    {
+      "source": 7,
+      "destination": 2,
+      "operation": "retrieval",
+      "layer": 16,
+      "mean_gain": -0.18540222420215002,
+      "median_gain": -0.15730870312310685,
+      "regressions": 3,
+      "key_relative_changes": [
+        0.011381986615330377,
+        0.01113030179203506,
+        0.011115006639720348
+      ],
+      "value_relative_changes": [
+        0.020360474164520987,
+        0.0205092805650932,
+        0.020711005784225953
+      ],
+      "mean_removed": {
+        "restore_k": -0.014691420411239164,
+        "restore_v": -0.03755212220195858,
+        "restore_both": -0.0034456232177693855,
+        "identity": 0.0
+      }
+    },
+    {
+      "source": 7,
+      "destination": 2,
+      "operation": "update",
+      "layer": 6,
+      "mean_gain": 0.03657700916357006,
+      "median_gain": 0.03195442505279544,
+      "regressions": 1,
+      "key_relative_changes": [
+        0.011357200916049543,
+        0.009689635301866251,
+        0.009403569152659294
+      ],
+      "value_relative_changes": [
+        0.03514605812634346,
+        0.036005635766269875,
+        0.034986350757833816
+      ],
+      "mean_removed": {
+        "restore_k": -0.020713342107221422,
+        "restore_v": -0.10060231318257944,
+        "restore_both": 0.025441041393804653,
+        "identity": 0.0
+      }
+    },
+    {
+      "source": 7,
+      "destination": 2,
+      "operation": "update",
+      "layer": 12,
+      "mean_gain": 0.03657700916357006,
+      "median_gain": 0.03195442505279544,
+      "regressions": 1,
+      "key_relative_changes": [
+        0.007664179114960069,
+        0.007352579046434049,
+        0.008992380809891206
+      ],
+      "value_relative_changes": [
+        0.020870849172223694,
+        0.022088298030501153,
+        0.025738678766301617
+      ],
+      "mean_removed": {
+        "restore_k": 0.014786901852258913,
+        "restore_v": 0.10393773844412853,
+        "restore_both": -0.003484009573895719,
+        "identity": 0.0
+      }
+    },
+    {
+      "source": 7,
+      "destination": 2,
+      "operation": "update",
+      "layer": 16,
+      "mean_gain": 0.03657700916357006,
+      "median_gain": 0.03195442505279544,
+      "regressions": 1,
+      "key_relative_changes": [
+        0.010915080779940113,
+        0.01118030922996703,
+        0.01321410430735781
+      ],
+      "value_relative_changes": [
+        0.020060379475559893,
+        0.01937586461205168,
+        0.022838340145000174
+      ],
+      "mean_removed": {
+        "restore_k": -0.055893532836146655,
+        "restore_v": 0.024487271118753522,
+        "restore_both": 0.011667868532569514,
+        "identity": 0.0
+      }
+    },
+    {
+      "source": 7,
+      "destination": 2,
+      "operation": "distractor",
+      "layer": 6,
+      "mean_gain": -0.0749543048518954,
+      "median_gain": -0.10457442317716215,
+      "regressions": 3,
+      "key_relative_changes": [
+        0.015554767901430648,
+        0.011724591726943382,
+        0.011280636115908998
+      ],
+      "value_relative_changes": [
+        0.038598975739849,
+        0.0372905982333027,
+        0.0385855645518393
+      ],
+      "mean_removed": {
+        "restore_k": -0.05703447957161245,
+        "restore_v": -0.019284477866091738,
+        "restore_both": -0.09618764389860483,
+        "identity": 0.0
+      }
+    },
+    {
+      "source": 7,
+      "destination": 2,
+      "operation": "distractor",
+      "layer": 12,
+      "mean_gain": -0.0749543048518954,
+      "median_gain": -0.10457442317716215,
+      "regressions": 3,
+      "key_relative_changes": [
+        0.010941534816650118,
+        0.012539129089359726,
+        0.008098649508144847
+      ],
+      "value_relative_changes": [
+        0.024346192370902204,
+        0.025018787417285488,
+        0.02283503233006136
+      ],
+      "mean_removed": {
+        "restore_k": -0.02630635602442292,
+        "restore_v": -0.05769672032613234,
+        "restore_both": 0.01588080684896198,
+        "identity": 0.0
+      }
+    },
+    {
+      "source": 7,
+      "destination": 2,
+      "operation": "distractor",
+      "layer": 16,
+      "mean_gain": -0.0749543048518954,
+      "median_gain": -0.10457442317716215,
+      "regressions": 3,
+      "key_relative_changes": [
+        0.012886524767921143,
+        0.01235353643551355,
+        0.011779047833594757
+      ],
+      "value_relative_changes": [
+        0.019471162064159206,
+        0.021109763888835165,
+        0.021668974514121753
+      ],
+      "mean_removed": {
+        "restore_k": -0.0209284102140046,
+        "restore_v": -0.011747034542241389,
+        "restore_both": 0.032681992710898555,
+        "identity": 0.0
+      }
+    },
+    {
+      "source": 11,
+      "destination": 4,
+      "operation": "retrieval",
+      "layer": 6,
+      "mean_gain": -0.1606432716931868,
+      "median_gain": -0.24462715830649984,
+      "regressions": 2,
+      "key_relative_changes": [
+        0.013411350738721078,
+        0.01353884093842113,
+        0.013983986225798535
+      ],
+      "value_relative_changes": [
+        0.04161365173371577,
+        0.046075542807379306,
+        0.037564591934303025
+      ],
+      "mean_removed": {
+        "restore_k": 0.05392715129917983,
+        "restore_v": -0.14432680110313592,
+        "restore_both": 0.1118654672929414,
+        "identity": 0.0
+      }
+    },
+    {
+      "source": 11,
+      "destination": 4,
+      "operation": "retrieval",
+      "layer": 12,
+      "mean_gain": -0.1606432716931868,
+      "median_gain": -0.24462715830649984,
+      "regressions": 2,
+      "key_relative_changes": [
+        0.010166819743125175,
+        0.009663221272910454,
+        0.008480888289764293
+      ],
+      "value_relative_changes": [
+        0.027159143841000735,
+        0.028541282712198877,
+        0.02549600888302093
+      ],
+      "mean_removed": {
+        "restore_k": -0.08015621186374015,
+        "restore_v": -0.0606335235563075,
+        "restore_both": -0.032921495454014384,
+        "identity": 0.0
+      }
+    },
+    {
+      "source": 11,
+      "destination": 4,
+      "operation": "retrieval",
+      "layer": 16,
+      "mean_gain": -0.1606432716931868,
+      "median_gain": -0.24462715830649984,
+      "regressions": 2,
+      "key_relative_changes": [
+        0.012379619759992171,
+        0.012492243905733906,
+        0.010427007348707745
+      ],
+      "value_relative_changes": [
+        0.02083904160712051,
+        0.021958093205303827,
+        0.020238430005900865
+      ],
+      "mean_removed": {
+        "restore_k": -0.050619900271487474,
+        "restore_v": -0.10067553764295194,
+        "restore_both": -0.06013523786947417,
+        "identity": 0.0
+      }
+    },
+    {
+      "source": 11,
+      "destination": 4,
+      "operation": "update",
+      "layer": 6,
+      "mean_gain": 0.2124057612384481,
+      "median_gain": 0.15976849668580684,
+      "regressions": 0,
+      "key_relative_changes": [
+        0.010847565505902362,
+        0.013397628125203918,
+        0.00973469497125971
+      ],
+      "value_relative_changes": [
+        0.0371243822695453,
+        0.038881478377057806,
+        0.034633825506564235
+      ],
+      "mean_removed": {
+        "restore_k": 0.11519836446480743,
+        "restore_v": 0.08243637122413834,
+        "restore_both": 0.23961296077343994,
+        "identity": 0.0
+      }
+    },
+    {
+      "source": 11,
+      "destination": 4,
+      "operation": "update",
+      "layer": 12,
+      "mean_gain": 0.2124057612384481,
+      "median_gain": 0.15976849668580684,
+      "regressions": 0,
+      "key_relative_changes": [
+        0.009695554433848605,
+        0.009387458621891711,
+        0.010147618592503285
+      ],
+      "value_relative_changes": [
+        0.025281986465714584,
+        0.02845208168336811,
+        0.027351669420034946
+      ],
+      "mean_removed": {
+        "restore_k": 0.10255055593908224,
+        "restore_v": 0.06161079894737279,
+        "restore_both": 0.07904742888712235,
+        "identity": 0.0
+      }
+    },
+    {
+      "source": 11,
+      "destination": 4,
+      "operation": "update",
+      "layer": 16,
+      "mean_gain": 0.2124057612384481,
+      "median_gain": 0.15976849668580684,
+      "regressions": 0,
+      "key_relative_changes": [
+        0.010644646709414925,
+        0.01267842496400871,
+        0.011370136760609969
+      ],
+      "value_relative_changes": [
+        0.02084053232479523,
+        0.021991754590090708,
+        0.02125967760421611
+      ],
+      "mean_removed": {
+        "restore_k": 0.017602595886849315,
+        "restore_v": 0.06397141931351058,
+        "restore_both": -0.051449389319380145,
+        "identity": 0.0
+      }
+    },
+    {
+      "source": 11,
+      "destination": 4,
+      "operation": "distractor",
+      "layer": 6,
+      "mean_gain": -0.02307126257032858,
+      "median_gain": -0.04708342786506137,
+      "regressions": 2,
+      "key_relative_changes": [
+        0.012426128469177188,
+        0.010336204621682839,
+        0.01265158143672722
+      ],
+      "value_relative_changes": [
+        0.03507783394549854,
+        0.035234219450840314,
+        0.039746149570420566
+      ],
+      "mean_removed": {
+        "restore_k": -0.027936228992873662,
+        "restore_v": 0.11614957738053751,
+        "restore_both": 0.14637557397423961,
+        "identity": 0.0
+      }
+    },
+    {
+      "source": 11,
+      "destination": 4,
+      "operation": "distractor",
+      "layer": 12,
+      "mean_gain": -0.02307126257032858,
+      "median_gain": -0.04708342786506137,
+      "regressions": 2,
+      "key_relative_changes": [
+        0.009089491687006531,
+        0.009026440895224648,
+        0.008317113748171947
+      ],
+      "value_relative_changes": [
+        0.019941303591710393,
+        0.02765005818784255,
+        0.027373797510807003
+      ],
+      "mean_removed": {
+        "restore_k": 0.05201996690401008,
+        "restore_v": -0.06483469263488928,
+        "restore_both": 0.15863827731845012,
+        "identity": 0.0
+      }
+    },
+    {
+      "source": 11,
+      "destination": 4,
+      "operation": "distractor",
+      "layer": 16,
+      "mean_gain": -0.02307126257032858,
+      "median_gain": -0.04708342786506137,
+      "regressions": 2,
+      "key_relative_changes": [
+        0.011255773928677998,
+        0.011408336570977298,
+        0.011168989346667066
+      ],
+      "value_relative_changes": [
+        0.0189586845365802,
+        0.02039656678487191,
+        0.021245501194029202
+      ],
+      "mean_removed": {
+        "restore_k": -0.011202236150092896,
+        "restore_v": -0.0036470598957620837,
+        "restore_both": -0.030746216537655375,
+        "identity": 0.0
+      }
+    }
+  ],
+  "per_case": [
+    {
+      "case_id": "kv-development-0-retrieval",
+      "family": "development-0",
+      "operation": "retrieval",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 6,
+      "gain": -0.11207380186064597,
+      "removed": {
+        "restore_k": 0.02848368072899632,
+        "restore_v": 0.11442123267336513,
+        "restore_both": -0.025703593417951254,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -0.25415110628988297,
+        "restore_v": -1.0209454018133335,
+        "restore_both": 0.22934524385914415,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 1.833300822483121,
+        "relative_delta": 0.011588856823585207,
+        "cosine": 0.9999353216439103
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.26643030720989597,
+        "relative_delta": 0.03633156554512642,
+        "cosine": 0.999345536470573
+      }
+    },
+    {
+      "case_id": "kv-development-0-retrieval",
+      "family": "development-0",
+      "operation": "retrieval",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 12,
+      "gain": -0.11207380186064597,
+      "removed": {
+        "restore_k": 0.0618485333208767,
+        "restore_v": 0.0473123208750863,
+        "restore_both": 0.058387501842354084,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -0.551855405046221,
+        "restore_v": -0.42215326052662205,
+        "restore_both": -0.5209736876326714,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 1.0077906826142984,
+        "relative_delta": 0.010016811708547355,
+        "cosine": 0.9999524350130163
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.708314300654745,
+        "relative_delta": 0.027078982706205186,
+        "cosine": 0.9996404960298642
+      }
+    },
+    {
+      "case_id": "kv-development-0-retrieval",
+      "family": "development-0",
+      "operation": "retrieval",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 16,
+      "gain": -0.11207380186064597,
+      "removed": {
+        "restore_k": 0.1616590126509223,
+        "restore_v": 0.043135422481277885,
+        "restore_both": 0.09783634002972263,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -1.4424335568800568,
+        "restore_v": -0.38488408321253376,
+        "restore_both": -0.8729635151609617,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.8827821296392774,
+        "relative_delta": 0.011381986615330377,
+        "cosine": 0.9999352552197075
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.89590254034406,
+        "relative_delta": 0.020360474164520987,
+        "cosine": 0.9997928275033785
+      }
+    },
+    {
+      "case_id": "kv-development-0-retrieval",
+      "family": "development-0",
+      "operation": "retrieval",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 6,
+      "gain": -0.24462715830649984,
+      "removed": {
+        "restore_k": -0.14318238954422213,
+        "restore_v": -0.2627789429189491,
+        "restore_both": 0.028500040800096826,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.5853086408534621,
+        "restore_v": 1.0742018373516256,
+        "restore_both": -0.11650399324995785,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 2.1216105017251006,
+        "relative_delta": 0.013411350738721078,
+        "cosine": 0.9999169562209221
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.30516543532285967,
+        "relative_delta": 0.04161365173371577,
+        "cosine": 0.9991479738297754
+      }
+    },
+    {
+      "case_id": "kv-development-0-retrieval",
+      "family": "development-0",
+      "operation": "retrieval",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 12,
+      "gain": -0.24462715830649984,
+      "removed": {
+        "restore_k": -0.2042712829545934,
+        "restore_v": -0.04276857532273226,
+        "restore_both": -0.09246853151380918,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.8350310912685194,
+        "restore_v": 0.17483167289686774,
+        "restore_both": 0.3779978157533634,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 1.0228829798405517,
+        "relative_delta": 0.010166819743125175,
+        "cosine": 0.9999513501065959
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.7104111031361539,
+        "relative_delta": 0.027159143841000735,
+        "cosine": 0.9996311351069146
+      }
+    },
+    {
+      "case_id": "kv-development-0-retrieval",
+      "family": "development-0",
+      "operation": "retrieval",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 16,
+      "gain": -0.24462715830649984,
+      "removed": {
+        "restore_k": -0.06473847685236223,
+        "restore_v": -0.15333431076109605,
+        "restore_both": -0.04880101982919882,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.26464141308157485,
+        "restore_v": 0.6268082081425295,
+        "restore_both": 0.1994914226492168,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.960158139804064,
+        "relative_delta": 0.012379619759992171,
+        "cosine": 0.9999234781202414
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.9169604874275314,
+        "relative_delta": 0.02083904160712051,
+        "cosine": 0.999783505216644
+      }
+    },
+    {
+      "case_id": "kv-development-0-update",
+      "family": "development-0",
+      "operation": "update",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 6,
+      "gain": -0.11173968446663451,
+      "removed": {
+        "restore_k": 0.02341621532007565,
+        "restore_v": -0.030898575008890816,
+        "restore_both": 0.1591458228599123,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -0.2095604210075225,
+        "restore_v": 0.2765228410692097,
+        "restore_both": -1.4242551660993215,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 1.8923958906901557,
+        "relative_delta": 0.011357200916049543,
+        "cosine": 0.9999369294040956
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.2655454341368774,
+        "relative_delta": 0.03514605812634346,
+        "cosine": 0.9993850403772334
+      }
+    },
+    {
+      "case_id": "kv-development-0-update",
+      "family": "development-0",
+      "operation": "update",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 12,
+      "gain": -0.11173968446663451,
+      "removed": {
+        "restore_k": 0.02509873323593581,
+        "restore_v": 0.24770152088195374,
+        "restore_both": -0.07409912108398231,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -0.2246178996812032,
+        "restore_v": -2.2167730476804546,
+        "restore_both": 0.6631405971627593,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.8148273941105262,
+        "relative_delta": 0.007664179114960069,
+        "cosine": 0.9999708365465781
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.5494612455073201,
+        "relative_delta": 0.020870849172223694,
+        "cosine": 0.9997828349499548
+      }
+    },
+    {
+      "case_id": "kv-development-0-update",
+      "family": "development-0",
+      "operation": "update",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 16,
+      "gain": -0.11173968446663451,
+      "removed": {
+        "restore_k": -0.03038048793903414,
+        "restore_v": 0.013010430775914017,
+        "restore_both": 0.008523315236480755,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.27188628716868946,
+        "restore_v": -0.1164351844916739,
+        "restore_both": -0.07627831846102821,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.8280389812203437,
+        "relative_delta": 0.010915080779940113,
+        "cosine": 0.999940797757092
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.9221333034466039,
+        "relative_delta": 0.020060379475559893,
+        "cosine": 0.9997990801612625
+      }
+    },
+    {
+      "case_id": "kv-development-0-update",
+      "family": "development-0",
+      "operation": "update",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 6,
+      "gain": 0.12840093672419073,
+      "removed": {
+        "restore_k": 0.16224004487906996,
+        "restore_v": 0.2857714438929051,
+        "restore_both": 0.26101965010077066,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 1.2635425333972967,
+        "restore_v": 2.2256180615469434,
+        "restore_both": 2.0328484881808078,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 1.8074777878018093,
+        "relative_delta": 0.010847565505902362,
+        "cosine": 0.9999450058828069
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.28049262797527375,
+        "relative_delta": 0.0371243822695453,
+        "cosine": 0.999337490079529
+      }
+    },
+    {
+      "case_id": "kv-development-0-update",
+      "family": "development-0",
+      "operation": "update",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 12,
+      "gain": 0.12840093672419073,
+      "removed": {
+        "restore_k": 0.1817057976936738,
+        "restore_v": 0.20422649014020067,
+        "restore_both": 0.04019167951289404,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 1.415143863661864,
+        "restore_v": 1.5905373850884408,
+        "restore_both": 0.3130170272762654,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 1.0307957623757567,
+        "relative_delta": 0.009695554433848605,
+        "cosine": 0.9999638097879928
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.6655920733133577,
+        "relative_delta": 0.025281986465714584,
+        "cosine": 0.9996805022848514
+      }
+    },
+    {
+      "case_id": "kv-development-0-update",
+      "family": "development-0",
+      "operation": "update",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 16,
+      "gain": 0.12840093672419073,
+      "removed": {
+        "restore_k": -0.004237308211529012,
+        "restore_v": 0.029610428457012006,
+        "restore_both": 0.048186322763612566,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -0.03300060201765415,
+        "restore_v": 0.2306091311515596,
+        "restore_both": 0.3752801497633799,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.8075233334885845,
+        "relative_delta": 0.010644646709414925,
+        "cosine": 0.9999433900315279
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.9579952832728147,
+        "relative_delta": 0.02084053232479523,
+        "cosine": 0.9997853048478402
+      }
+    },
+    {
+      "case_id": "kv-development-0-distractor",
+      "family": "development-0",
+      "operation": "distractor",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 6,
+      "gain": -0.003339371162958571,
+      "removed": {
+        "restore_k": -0.033426094906111814,
+        "restore_v": -0.020726355946727892,
+        "restore_both": -0.12767465878756923,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 10.009697417551337,
+        "restore_v": 6.206664349453457,
+        "restore_both": 38.233144073285274,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 2.617821907980753,
+        "relative_delta": 0.015554767901430648,
+        "cosine": 0.9998868417114315
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.29423303656120275,
+        "relative_delta": 0.038598975739849,
+        "cosine": 0.9992787055741519
+      }
+    },
+    {
+      "case_id": "kv-development-0-distractor",
+      "family": "development-0",
+      "operation": "distractor",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 12,
+      "gain": -0.003339371162958571,
+      "removed": {
+        "restore_k": -0.046171386275219106,
+        "restore_v": 0.028355897436824762,
+        "restore_both": 0.19265391671172694,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 13.826371499930186,
+        "restore_v": -8.491388364180036,
+        "restore_both": -57.69167526171066,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 1.1537689203421646,
+        "relative_delta": 0.010941534816650118,
+        "cosine": 0.999950270039983
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.6585211948609018,
+        "relative_delta": 0.024346192370902204,
+        "cosine": 0.9997046127109159
+      }
+    },
+    {
+      "case_id": "kv-development-0-distractor",
+      "family": "development-0",
+      "operation": "distractor",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 16,
+      "gain": -0.003339371162958571,
+      "removed": {
+        "restore_k": -0.008442588276075469,
+        "restore_v": 0.0724051127883456,
+        "restore_both": 0.04504708558670245,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 2.5281970359340407,
+        "restore_v": -21.68225969951693,
+        "restore_both": -13.489691138972477,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.9779158852651366,
+        "relative_delta": 0.012886524767921143,
+        "cosine": 0.9999175436414572
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.8950582771968814,
+        "relative_delta": 0.019471162064159206,
+        "cosine": 0.9998107135711104
+      }
+    },
+    {
+      "case_id": "kv-development-0-distractor",
+      "family": "development-0",
+      "operation": "distractor",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 6,
+      "gain": -0.04708342786506137,
+      "removed": {
+        "restore_k": 0.01728402937953888,
+        "restore_v": 0.12280107634638426,
+        "restore_both": 0.05692906067307746,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -0.3670936922662895,
+        "restore_v": -2.6081592168336956,
+        "restore_both": -1.2091103654609252,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 2.091281049266154,
+        "relative_delta": 0.012426128469177188,
+        "cosine": 0.9999282208036014
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.26739200716972306,
+        "relative_delta": 0.03507783394549854,
+        "cosine": 0.9994020292652959
+      }
+    },
+    {
+      "case_id": "kv-development-0-distractor",
+      "family": "development-0",
+      "operation": "distractor",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 12,
+      "gain": -0.04708342786506137,
+      "removed": {
+        "restore_k": 0.1727417029278584,
+        "restore_v": 0.0037598516211616584,
+        "restore_both": 0.20114882633502873,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -3.668842961538974,
+        "restore_v": -0.07985509534134166,
+        "restore_both": -4.272178884500736,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.9584736680833759,
+        "relative_delta": 0.009089491687006531,
+        "cosine": 0.9999658128980842
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.5393767891192627,
+        "relative_delta": 0.019941303591710393,
+        "cosine": 0.9998096767994565
+      }
+    },
+    {
+      "case_id": "kv-development-0-distractor",
+      "family": "development-0",
+      "operation": "distractor",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 16,
+      "gain": -0.04708342786506137,
+      "removed": {
+        "restore_k": 0.07197524670202426,
+        "restore_v": -0.0514391410522137,
+        "restore_both": -0.128971568464344,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -1.5286747368586149,
+        "restore_v": 1.092510536820632,
+        "restore_both": 2.739213653559162,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.8541635797114191,
+        "relative_delta": 0.011255773928677998,
+        "cosine": 0.9999374124166492
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.8715005022974925,
+        "relative_delta": 0.0189586845365802,
+        "cosine": 0.9998225053816149
+      }
+    },
+    {
+      "case_id": "kv-development-1-retrieval",
+      "family": "development-1",
+      "operation": "retrieval",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 6,
+      "gain": -0.28682416762269725,
+      "removed": {
+        "restore_k": -0.22049143269303784,
+        "restore_v": -0.03855487218676501,
+        "restore_both": -0.13154193848590978,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.768733801340908,
+        "restore_v": 0.13441988695137436,
+        "restore_both": 0.45861525399403086,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 2.080953392129631,
+        "relative_delta": 0.013118947067904832,
+        "cosine": 0.9999153138807915
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.28404360462464434,
+        "relative_delta": 0.038427186017154856,
+        "cosine": 0.9992615713197884
+      }
+    },
+    {
+      "case_id": "kv-development-1-retrieval",
+      "family": "development-1",
+      "operation": "retrieval",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 12,
+      "gain": -0.28682416762269725,
+      "removed": {
+        "restore_k": -0.15294383577246862,
+        "restore_v": -0.19276014085628645,
+        "restore_both": -0.04654925925871112,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.533232039127395,
+        "restore_v": 0.672049857074292,
+        "restore_both": 0.16229197017994776,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 1.0319926007914433,
+        "relative_delta": 0.010202519718085468,
+        "cosine": 0.9999531083349247
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.7370108472908251,
+        "relative_delta": 0.028610579294956154,
+        "cosine": 0.999590900999746
+      }
+    },
+    {
+      "case_id": "kv-development-1-retrieval",
+      "family": "development-1",
+      "operation": "retrieval",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 16,
+      "gain": -0.28682416762269725,
+      "removed": {
+        "restore_k": -0.11770657302196952,
+        "restore_v": -0.1272362446672446,
+        "restore_both": -0.043221950399910725,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.41037885334964724,
+        "restore_v": 0.44360363954622356,
+        "restore_both": 0.15069145239102386,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.864451682981128,
+        "relative_delta": 0.01113030179203506,
+        "cosine": 0.9999385231607257
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.913092450185158,
+        "relative_delta": 0.0205092805650932,
+        "cosine": 0.9997896625845699
+      }
+    },
+    {
+      "case_id": "kv-development-1-retrieval",
+      "family": "development-1",
+      "operation": "retrieval",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 6,
+      "gain": 0.021152458718383116,
+      "removed": {
+        "restore_k": 0.17835304693463172,
+        "restore_v": 0.0131059848842483,
+        "restore_both": 0.29781326960389976,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 8.431787968914895,
+        "restore_v": 0.6195962870670061,
+        "restore_both": 14.079368907836567,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 2.1475577903075163,
+        "relative_delta": 0.01353884093842113,
+        "cosine": 0.9999090444291837
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.340578236933679,
+        "relative_delta": 0.046075542807379306,
+        "cosine": 0.9989443565603529
+      }
+    },
+    {
+      "case_id": "kv-development-1-retrieval",
+      "family": "development-1",
+      "operation": "retrieval",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 12,
+      "gain": 0.021152458718383116,
+      "removed": {
+        "restore_k": 0.10399161949248281,
+        "restore_v": -0.02396009774090402,
+        "restore_both": 0.09662236043482153,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 4.916289915843499,
+        "restore_v": -1.132733459495224,
+        "restore_both": 4.567902092197408,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.9774421543902101,
+        "relative_delta": 0.009663221272910454,
+        "cosine": 0.9999549562509972
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.7352257616885456,
+        "relative_delta": 0.028541282712198877,
+        "cosine": 0.9995969858881083
+      }
+    },
+    {
+      "case_id": "kv-development-1-retrieval",
+      "family": "development-1",
+      "operation": "retrieval",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 16,
+      "gain": 0.021152458718383116,
+      "removed": {
+        "restore_k": 0.06923444644189658,
+        "restore_v": -0.03346785298258226,
+        "restore_both": 0.07242564995163292,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 3.273115781179921,
+        "restore_v": -1.5822204609006572,
+        "restore_both": 3.4239825693969776,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.9702289722503508,
+        "relative_delta": 0.012492243905733906,
+        "cosine": 0.9999249895646025
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.9775949508609121,
+        "relative_delta": 0.021958093205303827,
+        "cosine": 0.9997615748554305
+      }
+    },
+    {
+      "case_id": "kv-development-1-update",
+      "family": "development-1",
+      "operation": "update",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 6,
+      "gain": 0.18951628690454925,
+      "removed": {
+        "restore_k": -0.08472804368266651,
+        "restore_v": -0.1490709714690155,
+        "restore_both": -0.1099068055193726,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -0.4470752623247636,
+        "restore_v": -0.7865865984599824,
+        "restore_both": -0.5799332992141603,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 1.619278317163166,
+        "relative_delta": 0.009689635301866251,
+        "cosine": 0.9999543749864448
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.27054944119212093,
+        "relative_delta": 0.036005635766269875,
+        "cosine": 0.9993625050788435
+      }
+    },
+    {
+      "case_id": "kv-development-1-update",
+      "family": "development-1",
+      "operation": "update",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 12,
+      "gain": 0.18951628690454925,
+      "removed": {
+        "restore_k": 0.05459105032461764,
+        "restore_v": 0.0685577898023908,
+        "restore_both": -0.04454075993560025,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.2880546638828602,
+        "restore_v": 0.3617514405868465,
+        "restore_both": -0.23502338855991523,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.7951847289781339,
+        "relative_delta": 0.007352579046434049,
+        "cosine": 0.9999734741208914
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.5949751468548353,
+        "relative_delta": 0.022088298030501153,
+        "cosine": 0.9997564463027181
+      }
+    },
+    {
+      "case_id": "kv-development-1-update",
+      "family": "development-1",
+      "operation": "update",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 16,
+      "gain": 0.18951628690454925,
+      "removed": {
+        "restore_k": 0.03472339479738196,
+        "restore_v": 0.19512221823742237,
+        "restore_both": 0.05372129248654289,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.18322116460033092,
+        "restore_v": 1.0295802087748616,
+        "restore_both": 0.283465307198636,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.8532560683859872,
+        "relative_delta": 0.01118030922996703,
+        "cosine": 0.9999386332687809
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.8856492094242009,
+        "relative_delta": 0.01937586461205168,
+        "cosine": 0.9998122836390313
+      }
+    },
+    {
+      "case_id": "kv-development-1-update",
+      "family": "development-1",
+      "operation": "update",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 6,
+      "gain": 0.15976849668580684,
+      "removed": {
+        "restore_k": -0.02418977522911092,
+        "restore_v": -0.0908254482509463,
+        "restore_both": -0.0783843701097311,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -0.15140516266283327,
+        "restore_v": -0.568481585137271,
+        "restore_both": -0.490612177843033,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 2.238937591426138,
+        "relative_delta": 0.013397628125203918,
+        "cosine": 0.9999155432642948
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.2921587696971338,
+        "relative_delta": 0.038881478377057806,
+        "cosine": 0.9992970200551281
+      }
+    },
+    {
+      "case_id": "kv-development-1-update",
+      "family": "development-1",
+      "operation": "update",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 12,
+      "gain": 0.15976849668580684,
+      "removed": {
+        "restore_k": -0.0651361268637558,
+        "restore_v": -0.03490985925321155,
+        "restore_both": 0.08965643200803441,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -0.40769067879413945,
+        "restore_v": -0.21850277105544547,
+        "restore_both": 0.561164646772314,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 1.0152578697760164,
+        "relative_delta": 0.009387458621891711,
+        "cosine": 0.9999559640219169
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.7663913921530708,
+        "relative_delta": 0.02845208168336811,
+        "cosine": 0.9995985478233073
+      }
+    },
+    {
+      "case_id": "kv-development-1-update",
+      "family": "development-1",
+      "operation": "update",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 16,
+      "gain": 0.15976849668580684,
+      "removed": {
+        "restore_k": 0.033766374981027525,
+        "restore_v": 0.04137315907205874,
+        "restore_both": -0.07358605104462157,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.2113456387302115,
+        "restore_v": 0.25895692786933605,
+        "restore_both": -0.460579229141352,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.9675888936167399,
+        "relative_delta": 0.01267842496400871,
+        "cosine": 0.9999197095473145
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 1.00521862928637,
+        "relative_delta": 0.021991754590090708,
+        "cosine": 0.9997633049140368
+      }
+    },
+    {
+      "case_id": "kv-development-1-distractor",
+      "family": "development-1",
+      "operation": "distractor",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 6,
+      "gain": -0.11694912021556547,
+      "removed": {
+        "restore_k": 0.0568705304927164,
+        "restore_v": -0.07734627071605615,
+        "restore_both": -0.14140786363950753,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -0.4862843806596431,
+        "restore_v": 0.6613668454579932,
+        "restore_both": 1.2091400378118167,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 1.9412052418357548,
+        "relative_delta": 0.011724591726943382,
+        "cosine": 0.9999352798667531
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.28376485294060266,
+        "relative_delta": 0.0372905982333027,
+        "cosine": 0.9993176084505515
+      }
+    },
+    {
+      "case_id": "kv-development-1-distractor",
+      "family": "development-1",
+      "operation": "distractor",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 12,
+      "gain": -0.11694912021556547,
+      "removed": {
+        "restore_k": -0.09959772978485404,
+        "restore_v": -0.2001565132531553,
+        "restore_both": -0.12436257405069995,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.8516329973348357,
+        "restore_v": 1.711483702350377,
+        "restore_both": 1.0633904198806259,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 1.340379074372965,
+        "relative_delta": 0.012539129089359726,
+        "cosine": 0.9999478763725342
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.6631497162355043,
+        "relative_delta": 0.025018787417285488,
+        "cosine": 0.9996871562911263
+      }
+    },
+    {
+      "case_id": "kv-development-1-distractor",
+      "family": "development-1",
+      "operation": "distractor",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 16,
+      "gain": -0.11694912021556547,
+      "removed": {
+        "restore_k": 0.04732806482951446,
+        "restore_v": 0.042129729160556906,
+        "restore_both": 0.14038656236233749,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -0.40468936185477417,
+        "restore_v": -0.3602398126886431,
+        "restore_both": -1.2004071694047047,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.9358805821214868,
+        "relative_delta": 0.01235353643551355,
+        "cosine": 0.999924085399741
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.979184457896214,
+        "relative_delta": 0.021109763888835165,
+        "cosine": 0.9997782075872785
+      }
+    },
+    {
+      "case_id": "kv-development-1-distractor",
+      "family": "development-1",
+      "operation": "distractor",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 6,
+      "gain": -0.06919035291521425,
+      "removed": {
+        "restore_k": -0.13926012982033598,
+        "restore_v": 0.08862906696356276,
+        "restore_both": 0.03857134934753503,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 2.01271021107502,
+        "restore_v": -1.2809454386244956,
+        "restore_both": -0.5574671572321694,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 1.7113341819987258,
+        "relative_delta": 0.010336204621682839,
+        "cosine": 0.9999489858728344
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.2681167257868127,
+        "relative_delta": 0.035234219450840314,
+        "cosine": 0.9993914017501417
+      }
+    },
+    {
+      "case_id": "kv-development-1-distractor",
+      "family": "development-1",
+      "operation": "distractor",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 12,
+      "gain": -0.06919035291521425,
+      "removed": {
+        "restore_k": -0.018161018531451134,
+        "restore_v": -0.07616887660203275,
+        "restore_both": -0.08346169040679996,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.2624790562017456,
+        "restore_v": 1.1008597787522485,
+        "restore_both": 1.2062619554647132,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.9648877849331787,
+        "relative_delta": 0.009026440895224648,
+        "cosine": 0.9999614129528469
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.7328943619583471,
+        "relative_delta": 0.02765005818784255,
+        "cosine": 0.9996176765363673
+      }
+    },
+    {
+      "case_id": "kv-development-1-distractor",
+      "family": "development-1",
+      "operation": "distractor",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 16,
+      "gain": -0.06919035291521425,
+      "removed": {
+        "restore_k": -0.10967378001121375,
+        "restore_v": 0.0321158482122641,
+        "restore_both": 0.074148697644695,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 1.5851021911336083,
+        "restore_v": -0.464166561653744,
+        "restore_both": -1.0716623708446278,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.8642740260506003,
+        "relative_delta": 0.011408336570977298,
+        "cosine": 0.999935119435749
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.9461025379233069,
+        "relative_delta": 0.02039656678487191,
+        "cosine": 0.9997994076332537
+      }
+    },
+    {
+      "case_id": "kv-development-2-retrieval",
+      "family": "development-2",
+      "operation": "retrieval",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 6,
+      "gain": -0.15730870312310685,
+      "removed": {
+        "restore_k": 0.0015526652084858483,
+        "restore_v": 0.11438764149503555,
+        "restore_both": 0.2377342378951397,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -0.009870179956100468,
+        "restore_v": -0.7271539287023294,
+        "restore_both": -1.5112592830232243,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 1.8366787395652289,
+        "relative_delta": 0.011719618439695042,
+        "cosine": 0.9999315626212002
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.27923291429515884,
+        "relative_delta": 0.03695130008310435,
+        "cosine": 0.9993276000236887
+      }
+    },
+    {
+      "case_id": "kv-development-2-retrieval",
+      "family": "development-2",
+      "operation": "retrieval",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 12,
+      "gain": -0.15730870312310685,
+      "removed": {
+        "restore_k": 0.05424195450775926,
+        "restore_v": -0.0740467921849941,
+        "restore_both": 0.02344405294940799,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -0.34481216506699264,
+        "restore_v": 0.4707100797026244,
+        "restore_both": -0.1490321417948574,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 1.0216347168038404,
+        "relative_delta": 0.009940062326398774,
+        "cosine": 0.9999563491431639
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.6703616231678033,
+        "relative_delta": 0.026690895361038535,
+        "cosine": 0.9996517621089521
+      }
+    },
+    {
+      "case_id": "kv-development-2-retrieval",
+      "family": "development-2",
+      "operation": "retrieval",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 16,
+      "gain": -0.15730870312310685,
+      "removed": {
+        "restore_k": -0.08802670086267028,
+        "restore_v": -0.02855554441990904,
+        "restore_both": -0.06495125928312007,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.5595793437682989,
+        "restore_v": 0.1815255218114792,
+        "restore_both": 0.41289043767839356,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.8635962712033238,
+        "relative_delta": 0.011115006639720348,
+        "cosine": 0.9999382483599353
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.9165893269388217,
+        "relative_delta": 0.020711005784225953,
+        "cosine": 0.9997859750953726
+      }
+    },
+    {
+      "case_id": "kv-development-2-retrieval",
+      "family": "development-2",
+      "operation": "retrieval",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 6,
+      "gain": -0.2584551154914436,
+      "removed": {
+        "restore_k": 0.12661079650712992,
+        "restore_v": -0.183307445274707,
+        "restore_both": 0.009283091474827643,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -0.48987537455539926,
+        "restore_v": 0.7092428599300661,
+        "restore_both": -0.035917615548742995,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 2.1915466213732384,
+        "relative_delta": 0.013983986225798535,
+        "cosine": 0.9999090197511915
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.2838674270332366,
+        "relative_delta": 0.037564591934303025,
+        "cosine": 0.9993190346937514
+      }
+    },
+    {
+      "case_id": "kv-development-2-retrieval",
+      "family": "development-2",
+      "operation": "retrieval",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 12,
+      "gain": -0.2584551154914436,
+      "removed": {
+        "restore_k": -0.14018897212910986,
+        "restore_v": -0.11517189760528623,
+        "restore_both": -0.1029183152830555,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.542411288174913,
+        "restore_v": 0.4456166301304998,
+        "restore_both": 0.3982057584248616,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.8716615270255956,
+        "relative_delta": 0.008480888289764293,
+        "cosine": 0.9999653715740857
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.6403511634934383,
+        "relative_delta": 0.02549600888302093,
+        "cosine": 0.9996813627667874
+      }
+    },
+    {
+      "case_id": "kv-development-2-retrieval",
+      "family": "development-2",
+      "operation": "retrieval",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 16,
+      "gain": -0.2584551154914436,
+      "removed": {
+        "restore_k": -0.15635567040399678,
+        "restore_v": -0.11522444918517749,
+        "restore_both": -0.2040303437308566,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.6049625680911433,
+        "restore_v": 0.44581995974845423,
+        "restore_both": 0.7894227333937649,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.8101411864186006,
+        "relative_delta": 0.010427007348707745,
+        "cosine": 0.9999456445573541
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.895674943586542,
+        "relative_delta": 0.020238430005900865,
+        "cosine": 0.9997963408473142
+      }
+    },
+    {
+      "case_id": "kv-development-2-update",
+      "family": "development-2",
+      "operation": "update",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 6,
+      "gain": 0.03195442505279544,
+      "removed": {
+        "restore_k": -0.0008281979590734068,
+        "restore_v": -0.12183739306983199,
+        "restore_both": 0.027084106840874256,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -0.025918099221157922,
+        "restore_v": -3.8128488579760376,
+        "restore_both": 0.8475854845182038,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 1.5407224678935272,
+        "relative_delta": 0.009403569152659294,
+        "cosine": 0.9999558145674069
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.27125875403191424,
+        "relative_delta": 0.034986350757833816,
+        "cosine": 0.9993935152305506
+      }
+    },
+    {
+      "case_id": "kv-development-2-update",
+      "family": "development-2",
+      "operation": "update",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 12,
+      "gain": 0.03195442505279544,
+      "removed": {
+        "restore_k": -0.035329078003776715,
+        "restore_v": -0.004446095351958945,
+        "restore_both": 0.1081878522978954,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -1.1056083138847166,
+        "restore_v": -0.13913864338391502,
+        "restore_both": 3.385692345243148,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.970157271137211,
+        "relative_delta": 0.008992380809891206,
+        "cosine": 0.9999619083443122
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.6516794964460078,
+        "relative_delta": 0.025738678766301617,
+        "cosine": 0.9996688791993457
+      }
+    },
+    {
+      "case_id": "kv-development-2-update",
+      "family": "development-2",
+      "operation": "update",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 16,
+      "gain": 0.03195442505279544,
+      "removed": {
+        "restore_k": -0.1720235053667878,
+        "restore_v": -0.13467083565707583,
+        "restore_both": -0.027241002125315106,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -5.383401675435208,
+        "restore_v": -4.2144659287272805,
+        "restore_both": -0.8524954550209315,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.9944462190886094,
+        "relative_delta": 0.01321410430735781,
+        "cosine": 0.9999137025869641
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 1.0326243468243614,
+        "relative_delta": 0.022838340145000174,
+        "cosine": 0.9997508187534578
+      }
+    },
+    {
+      "case_id": "kv-development-2-update",
+      "family": "development-2",
+      "operation": "update",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 6,
+      "gain": 0.3490478503053467,
+      "removed": {
+        "restore_k": 0.20754482374446326,
+        "restore_v": 0.052363118030456235,
+        "restore_both": 0.5362036023292802,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.5946027845835558,
+        "restore_v": 0.15001701911256304,
+        "restore_both": 1.5361893845219499,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 1.5949755903127973,
+        "relative_delta": 0.00973469497125971,
+        "cosine": 0.9999536802558598
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.2685255292641735,
+        "relative_delta": 0.034633825506564235,
+        "cosine": 0.9994356247002681
+      }
+    },
+    {
+      "case_id": "kv-development-2-update",
+      "family": "development-2",
+      "operation": "update",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 12,
+      "gain": 0.3490478503053467,
+      "removed": {
+        "restore_k": 0.19108199698732875,
+        "restore_v": 0.015515765955129268,
+        "restore_both": 0.1072941751404386,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.5474378278513116,
+        "restore_v": 0.04445168747366899,
+        "restore_both": 0.30739102116394,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 1.094791932233942,
+        "relative_delta": 0.010147618592503285,
+        "cosine": 0.999950382459741
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.6925189251727564,
+        "relative_delta": 0.027351669420034946,
+        "cosine": 0.999627733143599
+      }
+    },
+    {
+      "case_id": "kv-development-2-update",
+      "family": "development-2",
+      "operation": "update",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 16,
+      "gain": 0.3490478503053467,
+      "removed": {
+        "restore_k": 0.02327872089104943,
+        "restore_v": 0.120930670411461,
+        "restore_both": -0.12894843967713143,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.06669206205018949,
+        "restore_v": 0.3464587170660727,
+        "restore_both": -0.3694291185702117,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.8556758179828423,
+        "relative_delta": 0.011370136760609969,
+        "cosine": 0.9999354071416541
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.961245894420056,
+        "relative_delta": 0.02125967760421611,
+        "cosine": 0.999775959398519
+      }
+    },
+    {
+      "case_id": "kv-development-2-distractor",
+      "family": "development-2",
+      "operation": "distractor",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 6,
+      "gain": -0.10457442317716215,
+      "removed": {
+        "restore_k": -0.19454787430144194,
+        "restore_v": 0.04021919306450883,
+        "restore_both": -0.01948040926873773,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 1.8603772164428152,
+        "restore_v": -0.3845987560110419,
+        "restore_both": 0.18628273221010727,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 1.8415136360753515,
+        "relative_delta": 0.011280636115908998,
+        "cosine": 0.9999363716854068
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.2976451269835851,
+        "relative_delta": 0.0385855645518393,
+        "cosine": 0.9992791065550057
+      }
+    },
+    {
+      "case_id": "kv-development-2-distractor",
+      "family": "development-2",
+      "operation": "distractor",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 12,
+      "gain": -0.10457442317716215,
+      "removed": {
+        "restore_k": 0.06685004798680438,
+        "restore_v": -0.0012895451620664744,
+        "restore_both": -0.020648922114141044,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": -0.6392581087782052,
+        "restore_v": 0.012331362898189969,
+        "restore_both": 0.19745671538784573,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.8642028374829018,
+        "relative_delta": 0.008098649508144847,
+        "cosine": 0.9999686273356088
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.601148037344358,
+        "relative_delta": 0.02283503233006136,
+        "cosine": 0.9997395701792208
+      }
+    },
+    {
+      "case_id": "kv-development-2-distractor",
+      "family": "development-2",
+      "operation": "distractor",
+      "language": "en",
+      "source": 7,
+      "destination": 2,
+      "cache_layer": 16,
+      "gain": -0.10457442317716215,
+      "removed": {
+        "restore_k": -0.10167070719545279,
+        "restore_v": -0.14977594557562668,
+        "restore_both": -0.08738766981634427,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.9722330193799865,
+        "restore_v": 1.4322426175077965,
+        "restore_both": 0.8356505076609281,
+        "identity": -0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.8944415963750146,
+        "relative_delta": 0.011779047833594757,
+        "cosine": 0.9999306627512131
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.9868463797803638,
+        "relative_delta": 0.021668974514121753,
+        "cosine": 0.9997658375376982
+      }
+    },
+    {
+      "case_id": "kv-development-2-distractor",
+      "family": "development-2",
+      "operation": "distractor",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 6,
+      "gain": 0.047059993069289874,
+      "removed": {
+        "restore_k": 0.038167413462176114,
+        "restore_v": 0.1370185888316655,
+        "restore_both": 0.34362631190210635,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.8110373795843836,
+        "restore_v": 2.911572652165992,
+        "restore_both": 7.301877656381295,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 2.0653143576534556,
+        "relative_delta": 0.01265158143672722,
+        "cosine": 0.9999208510573258
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.30659776197138655,
+        "relative_delta": 0.039746149570420566,
+        "cosine": 0.9992807754514081
+      }
+    },
+    {
+      "case_id": "kv-development-2-distractor",
+      "family": "development-2",
+      "operation": "distractor",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 12,
+      "gain": 0.047059993069289874,
+      "removed": {
+        "restore_k": 0.0014792163156229776,
+        "restore_v": -0.12209505292379674,
+        "restore_both": 0.35822769602712157,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.031432565522162725,
+        "restore_v": -2.5944553953509355,
+        "restore_both": 7.612149357941398,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.8875150472445529,
+        "relative_delta": 0.008317113748171947,
+        "cosine": 0.9999658469523385
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.7206341734239744,
+        "relative_delta": 0.027373797510807003,
+        "cosine": 0.9996284599973901
+      }
+    },
+    {
+      "case_id": "kv-development-2-distractor",
+      "family": "development-2",
+      "operation": "distractor",
+      "language": "en",
+      "source": 11,
+      "destination": 4,
+      "cache_layer": 16,
+      "gain": 0.047059993069289874,
+      "removed": {
+        "restore_k": 0.0040918248589107975,
+        "restore_v": 0.00838211315266335,
+        "restore_both": -0.037415778793317145,
+        "identity": 0.0
+      },
+      "removed_fractions": {
+        "restore_k": 0.08694911732957768,
+        "restore_v": 0.17811547783956858,
+        "restore_both": -0.7950655398148307,
+        "identity": 0.0
+      },
+      "key_change": {
+        "elements": 1024,
+        "delta_norm": 0.8481168259319011,
+        "relative_delta": 0.011168989346667066,
+        "cosine": 0.9999377352018659
+      },
+      "value_change": {
+        "elements": 1024,
+        "delta_norm": 0.9675605980469202,
+        "relative_delta": 0.021245501194029202,
+        "cosine": 0.9997743753146324
+      }
+    }
+  ],
+  "paired_operation_contrasts": [
+    {
+      "family": "development-0",
+      "source": 7,
+      "destination": 2,
+      "update_minus_retrieval": 0.00033411739401145724,
+      "distractor_minus_retrieval": 0.1087344306976874
+    },
+    {
+      "family": "development-0",
+      "source": 11,
+      "destination": 4,
+      "update_minus_retrieval": 0.37302809503069057,
+      "distractor_minus_retrieval": 0.19754373044143847
+    },
+    {
+      "family": "development-1",
+      "source": 7,
+      "destination": 2,
+      "update_minus_retrieval": 0.4763404545272465,
+      "distractor_minus_retrieval": 0.16987504740713177
+    },
+    {
+      "family": "development-1",
+      "source": 11,
+      "destination": 4,
+      "update_minus_retrieval": 0.13861603796742372,
+      "distractor_minus_retrieval": -0.09034281163359736
+    },
+    {
+      "family": "development-2",
+      "source": 7,
+      "destination": 2,
+      "update_minus_retrieval": 0.1892631281759023,
+      "distractor_minus_retrieval": 0.052734279945944706
+    },
+    {
+      "family": "development-2",
+      "source": 11,
+      "destination": 4,
+      "update_minus_retrieval": 0.6075029657967903,
+      "distractor_minus_retrieval": 0.3055151085607335
+    }
+  ],
+  "pair_wall_us": 543629598,
+  "retuning": false
+}

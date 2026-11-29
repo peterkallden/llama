@@ -1,0 +1,33 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-merge
+      Start  24: test-kv-access
+ 1/11 Test  #24: test-kv-access ......................................   Passed    0.10 sec
+      Start  25: test-kv-cache
+ 2/11 Test  #25: test-kv-cache .......................................   Passed    0.10 sec
+      Start 328: llama-agent-recirculation-contract-ctest
+ 3/11 Test #328: llama-agent-recirculation-contract-ctest ............   Passed    0.00 sec
+      Start 329: llama-agent-recirculation-runner-ctest
+ 4/11 Test #329: llama-agent-recirculation-runner-ctest ..............   Passed    0.00 sec
+      Start 330: llama-agent-recirculation-memory-ctest
+ 5/11 Test #330: llama-agent-recirculation-memory-ctest ..............   Passed    0.06 sec
+      Start 331: llama-agent-recirculation-window-ctest
+ 6/11 Test #331: llama-agent-recirculation-window-ctest ..............   Passed    0.00 sec
+      Start 332: llama-agent-recirculation-historical-window-ctest
+ 7/11 Test #332: llama-agent-recirculation-historical-window-ctest ...   Passed    0.00 sec
+      Start 333: llama-agent-recirculation-kv-functional-ctest
+ 8/11 Test #333: llama-agent-recirculation-kv-functional-ctest .......   Passed    0.06 sec
+      Start 334: llama-agent-recirculation-causal-map-ctest
+ 9/11 Test #334: llama-agent-recirculation-causal-map-ctest ..........   Passed    0.25 sec
+      Start 335: llama-agent-recirculation-availability-ctest
+10/11 Test #335: llama-agent-recirculation-availability-ctest ........   Passed    0.07 sec
+      Start 336: llama-agent-recirculation-analysis-ctest
+11/11 Test #336: llama-agent-recirculation-analysis-ctest ............   Passed    0.42 sec
+
+100% tests passed, 0 tests failed out of 11
+
+Label Time Summary:
+agent            =   0.87 sec*proc (9 tests)
+behavior         =   0.20 sec*proc (2 tests)
+model-free       =   0.06 sec*proc (1 test)
+recirculation    =   0.87 sec*proc (9 tests)
+
+Total Test time (real) =   1.07 sec
