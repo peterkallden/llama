@@ -4,6 +4,7 @@
 #include "llama-graph.h"
 #include "llama-kv-cells.h"
 #include "llama-memory.h"
+#include "llama-kv-access-internal.h"
 
 #include <unordered_map>
 #include <vector>
@@ -17,7 +18,7 @@ struct llama_context;
 // llama_kv_cache
 //
 
-class llama_kv_cache : public llama_memory_i {
+class llama_kv_cache : public llama_memory_i, private llama_kv_access_i {
 public:
     struct stream_copy_info {
         bool empty() const {
@@ -119,6 +120,8 @@ public:
                        bool   is_indexer = false);
 
     ~llama_kv_cache() = default;
+
+    llama_kv_access_i * kv_access() override { return this; }
 
     //
     // llama_memory_i
@@ -266,6 +269,10 @@ public:
     void get_prev_tokens(const llama_ubatch & ubatch, uint32_t n, std::vector<llama_token> & res) const;
 
 private:
+    // Implemented in the isolated logical-access adapter.
+    llama_kv_status kv_capture(const llama_kv_selection &, llama_kv_snapshot_ptr &) const override;
+    llama_kv_status kv_restore(const llama_kv_snapshot &, llama_kv_component) override;
+
     const llama_model & model;
     const llama_hparams & hparams;
 

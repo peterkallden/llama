@@ -9,6 +9,7 @@
 #include <vector>
 
 struct llama_ubatch;
+struct llama_kv_access_i;
 
 class llama_batch_allocr;
 
@@ -112,6 +113,9 @@ struct llama_memory_i {
     using layer_share_cb = std::function<int32_t(int32_t il)>;
 
     virtual ~llama_memory_i() = default;
+
+    // Optional logical KV snapshot access. Other memory types fail closed.
+    virtual llama_kv_access_i * kv_access() { return nullptr; }
 
     // split the input batch into a set of ubatches and verify that they can fit into the cache
     // return a context object containing the ubatches and memory state required to process them
