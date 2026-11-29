@@ -1,0 +1,13 @@
+{
+  "model_exit_code": 0,
+  "ctests_passed": 8,
+  "cells": 72,
+  "max_norm_difference": 3.6391323721129964e-07,
+  "relative_norm_range": [
+    0.029999970907438552,
+    0.030000025836620824
+  ],
+  "identity_checked_in_all_cells": true,
+  "fixed_replay_horizon_checked_in_all_cells": true,
+  "aborted_initial_attempt_included": false
+}

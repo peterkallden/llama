@@ -1,0 +1,36 @@
+{
+  "schema": "transfer-map.v1",
+  "sources": [
+    7,
+    11,
+    14
+  ],
+  "destinations": [
+    2,
+    4,
+    6
+  ],
+  "anchors": [
+    "update_end",
+    "answer"
+  ],
+  "alpha": 0.03,
+  "beta": 1,
+  "observation_layer": 16,
+  "control_seed": 20261129,
+  "case_sha256": "d9603a6899a3eba4bd9d98fef32c3a7489e7278778edc59c72f553c1d39718f1",
+  "cases": [
+    "transfer-heldout-0",
+    "transfer-heldout-1",
+    "transfer-heldout-2",
+    "transfer-heldout-3"
+  ],
+  "questions": [
+    "destination effect within source/anchor/case",
+    "position effect within pair/case",
+    "source effect within destination/anchor/case"
+  ],
+  "retuning": false,
+  "window_tokens": 4,
+  "replacement_reason": "Fixed replay length at both anchors before outcome analysis; initial clipped-six-token attempt aborted."
+}

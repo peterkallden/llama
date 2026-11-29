@@ -1,0 +1,3884 @@
+{
+  "schema": "transfer-map-report.v1",
+  "cells": 72,
+  "configurations": [
+    {
+      "source": 7,
+      "destination": 2,
+      "anchor": "update_end",
+      "mean": -0.04021519378164484,
+      "median": -0.012750340294452656,
+      "regressions": 2,
+      "mean_specific_gain": 0.005571546293857921
+    },
+    {
+      "source": 7,
+      "destination": 2,
+      "anchor": "answer",
+      "mean": -0.0471283495587258,
+      "median": 0.0026546777770128926,
+      "regressions": 2,
+      "mean_specific_gain": -0.042355156021997686
+    },
+    {
+      "source": 7,
+      "destination": 4,
+      "anchor": "update_end",
+      "mean": 0.009835380164796348,
+      "median": -0.007529171170109095,
+      "regressions": 2,
+      "mean_specific_gain": 0.09016484516455137
+    },
+    {
+      "source": 7,
+      "destination": 4,
+      "anchor": "answer",
+      "mean": -0.03341838583491352,
+      "median": -0.03322609883508676,
+      "regressions": 3,
+      "mean_specific_gain": -0.027500352176261345
+    },
+    {
+      "source": 7,
+      "destination": 6,
+      "anchor": "update_end",
+      "mean": -0.15449547350399406,
+      "median": -0.09318292133785633,
+      "regressions": 4,
+      "mean_specific_gain": -0.121458068123518
+    },
+    {
+      "source": 7,
+      "destination": 6,
+      "anchor": "answer",
+      "mean": -0.05218395708899948,
+      "median": -0.06909029590066496,
+      "regressions": 3,
+      "mean_specific_gain": -0.055263811520697814
+    },
+    {
+      "source": 11,
+      "destination": 2,
+      "anchor": "update_end",
+      "mean": -0.015934353033340898,
+      "median": 0.011636212085672781,
+      "regressions": 2,
+      "mean_specific_gain": 0.029852387042161865
+    },
+    {
+      "source": 11,
+      "destination": 2,
+      "anchor": "answer",
+      "mean": -0.12394751811667071,
+      "median": -0.0989539539427895,
+      "regressions": 3,
+      "mean_specific_gain": -0.11917432457994259
+    },
+    {
+      "source": 11,
+      "destination": 4,
+      "anchor": "update_end",
+      "mean": -0.05714162637559461,
+      "median": -0.052990192425536264,
+      "regressions": 4,
+      "mean_specific_gain": 0.023187838624160406
+    },
+    {
+      "source": 11,
+      "destination": 4,
+      "anchor": "answer",
+      "mean": 0.05931381403057401,
+      "median": 0.033021451757768716,
+      "regressions": 2,
+      "mean_specific_gain": 0.06523184768922619
+    },
+    {
+      "source": 11,
+      "destination": 6,
+      "anchor": "update_end",
+      "mean": -0.1283791382584365,
+      "median": -0.16054424476086027,
+      "regressions": 3,
+      "mean_specific_gain": -0.09534173287796044
+    },
+    {
+      "source": 11,
+      "destination": 6,
+      "anchor": "answer",
+      "mean": -0.131023613286958,
+      "median": -0.1383206027919286,
+      "regressions": 3,
+      "mean_specific_gain": -0.13410346771865633
+    },
+    {
+      "source": 14,
+      "destination": 2,
+      "anchor": "update_end",
+      "mean": 0.0007473402589219802,
+      "median": -0.03778045717761458,
+      "regressions": 3,
+      "mean_specific_gain": 0.04653408033442474
+    },
+    {
+      "source": 14,
+      "destination": 2,
+      "anchor": "answer",
+      "mean": -0.03537747538250002,
+      "median": -0.02340010799970571,
+      "regressions": 3,
+      "mean_specific_gain": -0.030604281845771908
+    },
+    {
+      "source": 14,
+      "destination": 4,
+      "anchor": "update_end",
+      "mean": -0.09019171922662039,
+      "median": -0.07235573962122999,
+      "regressions": 3,
+      "mean_specific_gain": -0.009862254226865375
+    },
+    {
+      "source": 14,
+      "destination": 4,
+      "anchor": "answer",
+      "mean": -0.03283355535586807,
+      "median": -0.042876183216073116,
+      "regressions": 2,
+      "mean_specific_gain": -0.026915521697215894
+    },
+    {
+      "source": 14,
+      "destination": 6,
+      "anchor": "update_end",
+      "mean": -0.12109097118966261,
+      "median": -0.11713590413369701,
+      "regressions": 4,
+      "mean_specific_gain": -0.08805356580918655
+    },
+    {
+      "source": 14,
+      "destination": 6,
+      "anchor": "answer",
+      "mean": -0.08653827043781703,
+      "median": -0.08843591016621133,
+      "regressions": 3,
+      "mean_specific_gain": -0.08961812486951537
+    }
+  ],
+  "per_case": [
+    {
+      "case_id": "transfer-heldout-0",
+      "source": 7,
+      "destination": 2,
+      "anchor": "update_end",
+      "direct_gain": 0.04938455256151286,
+      "control_gain": -0.03464249782437889,
+      "specific_gain": 0.08402705038589176,
+      "relative_patch_norm": 0.030000007669019103,
+      "observation_change_norm": 0.6699182675844516,
+      "total_wall_us": 14232768
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "source": 7,
+      "destination": 2,
+      "anchor": "answer",
+      "direct_gain": 0.02325539592031589,
+      "control_gain": -0.20372961006103907,
+      "specific_gain": 0.22698500598135496,
+      "relative_patch_norm": 0.029999999668137947,
+      "observation_change_norm": 1.420098863110167,
+      "total_wall_us": 10843305
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "source": 7,
+      "destination": 4,
+      "anchor": "update_end",
+      "direct_gain": 0.018917762067573562,
+      "control_gain": -0.14939284117148333,
+      "specific_gain": 0.1683106032390569,
+      "relative_patch_norm": 0.029999976538554796,
+      "observation_change_norm": 0.7678289031550539,
+      "total_wall_us": 23586358
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "source": 7,
+      "destination": 4,
+      "anchor": "answer",
+      "direct_gain": -0.046635859316516814,
+      "control_gain": -0.037827607159087506,
+      "specific_gain": -0.008808252157429308,
+      "relative_patch_norm": 0.030000005237334825,
+      "observation_change_norm": 1.5707817846018965,
+      "total_wall_us": 17803922
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "source": 7,
+      "destination": 6,
+      "anchor": "update_end",
+      "direct_gain": -0.38434034146686,
+      "control_gain": -0.039884262597915665,
+      "specific_gain": -0.34445607886894436,
+      "relative_patch_norm": 0.030000020047686815,
+      "observation_change_norm": 0.9163545797050662,
+      "total_wall_us": 14111313
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "source": 7,
+      "destination": 6,
+      "anchor": "answer",
+      "direct_gain": -0.1272805112075872,
+      "control_gain": -0.16191032756685786,
+      "specific_gain": 0.03462981635927065,
+      "relative_patch_norm": 0.029999992135403847,
+      "observation_change_norm": 2.0266084310820833,
+      "total_wall_us": 10839618
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "source": 11,
+      "destination": 2,
+      "anchor": "update_end",
+      "direct_gain": 0.17937659615335377,
+      "control_gain": -0.03464249782437889,
+      "specific_gain": 0.21401909397773267,
+      "relative_patch_norm": 0.02999998099912268,
+      "observation_change_norm": 0.6828982544700929,
+      "total_wall_us": 14123050
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "source": 11,
+      "destination": 2,
+      "anchor": "answer",
+      "direct_gain": -0.3268402106916426,
+      "control_gain": -0.20372961006103907,
+      "specific_gain": -0.12311060063060353,
+      "relative_patch_norm": 0.030000000846226338,
+      "observation_change_norm": 1.4569266500814726,
+      "total_wall_us": 10846976
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "source": 11,
+      "destination": 4,
+      "anchor": "update_end",
+      "direct_gain": -0.04534236630421873,
+      "control_gain": -0.14939284117148333,
+      "specific_gain": 0.1040504748672646,
+      "relative_patch_norm": 0.02999997358219263,
+      "observation_change_norm": 0.7292643682127593,
+      "total_wall_us": 14088753
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "source": 11,
+      "destination": 4,
+      "anchor": "answer",
+      "direct_gain": -0.1195614078322933,
+      "control_gain": -0.037827607159087506,
+      "specific_gain": -0.08173380067320579,
+      "relative_patch_norm": 0.030000004245286493,
+      "observation_change_norm": 1.7512358830336778,
+      "total_wall_us": 10771101
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "source": 11,
+      "destination": 6,
+      "anchor": "update_end",
+      "direct_gain": 0.05061510109631229,
+      "control_gain": -0.039884262597915665,
+      "specific_gain": 0.09049936369422795,
+      "relative_patch_norm": 0.02999998659995288,
+      "observation_change_norm": 0.8677605166211804,
+      "total_wall_us": 14057110
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "source": 11,
+      "destination": 6,
+      "anchor": "answer",
+      "direct_gain": -0.16020141417558165,
+      "control_gain": -0.16191032756685786,
+      "specific_gain": 0.0017089133912762122,
+      "relative_patch_norm": 0.029999993160085628,
+      "observation_change_norm": 1.5175810067520283,
+      "total_wall_us": 10826473
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "source": 14,
+      "destination": 2,
+      "anchor": "update_end",
+      "direct_gain": -0.06222595857676083,
+      "control_gain": -0.03464249782437889,
+      "specific_gain": -0.02758346075238194,
+      "relative_patch_norm": 0.029999983550908153,
+      "observation_change_norm": 0.7014074201651392,
+      "total_wall_us": 14367500
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "source": 14,
+      "destination": 2,
+      "anchor": "answer",
+      "direct_gain": -0.11635873934224605,
+      "control_gain": -0.20372961006103907,
+      "specific_gain": 0.08737087071879301,
+      "relative_patch_norm": 0.030000000250749625,
+      "observation_change_norm": 1.5593271447130252,
+      "total_wall_us": 10935579
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "source": 14,
+      "destination": 4,
+      "anchor": "update_end",
+      "direct_gain": -0.05172796962789761,
+      "control_gain": -0.14939284117148333,
+      "specific_gain": 0.09766487154358572,
+      "relative_patch_norm": 0.029999988010696435,
+      "observation_change_norm": 0.7400872347548446,
+      "total_wall_us": 14334292
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "source": 14,
+      "destination": 4,
+      "anchor": "answer",
+      "direct_gain": -0.12081237821376334,
+      "control_gain": -0.037827607159087506,
+      "specific_gain": -0.08298477105467583,
+      "relative_patch_norm": 0.029999998633207358,
+      "observation_change_norm": 1.6414849997353838,
+      "total_wall_us": 10891530
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "source": 14,
+      "destination": 6,
+      "anchor": "update_end",
+      "direct_gain": -0.11743456883788639,
+      "control_gain": -0.039884262597915665,
+      "specific_gain": -0.07755030623997072,
+      "relative_patch_norm": 0.03000000853436488,
+      "observation_change_norm": 0.8359677187570331,
+      "total_wall_us": 14310828
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "source": 14,
+      "destination": 6,
+      "anchor": "answer",
+      "direct_gain": -0.20774782780571854,
+      "control_gain": -0.16191032756685786,
+      "specific_gain": -0.045837500238860684,
+      "relative_patch_norm": 0.0300000028453893,
+      "observation_change_norm": 1.7176448880706727,
+      "total_wall_us": 10950544
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "source": 7,
+      "destination": 2,
+      "anchor": "update_end",
+      "direct_gain": -0.06559832646725994,
+      "control_gain": 0.022411765859025934,
+      "specific_gain": -0.08801009232628587,
+      "relative_patch_norm": 0.030000003762144716,
+      "observation_change_norm": 0.8201412767169332,
+      "total_wall_us": 13789987
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "source": 7,
+      "destination": 2,
+      "anchor": "answer",
+      "direct_gain": -0.017946040366290106,
+      "control_gain": 0.08747903925095812,
+      "specific_gain": -0.10542507961724823,
+      "relative_patch_norm": 0.02999999206164181,
+      "observation_change_norm": 1.4713936412384163,
+      "total_wall_us": 11016859
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "source": 7,
+      "destination": 4,
+      "anchor": "update_end",
+      "direct_gain": -0.03397610440779175,
+      "control_gain": -0.1123883327890951,
+      "specific_gain": 0.07841222838130335,
+      "relative_patch_norm": 0.029999993445151866,
+      "observation_change_norm": 0.7590963486926691,
+      "total_wall_us": 13905253
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "source": 7,
+      "destination": 4,
+      "anchor": "answer",
+      "direct_gain": -0.019816338353656704,
+      "control_gain": -0.08520563728578878,
+      "specific_gain": 0.06538929893213208,
+      "relative_patch_norm": 0.029999993928997756,
+      "observation_change_norm": 1.595183598097493,
+      "total_wall_us": 12331752
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "source": 7,
+      "destination": 6,
+      "anchor": "update_end",
+      "direct_gain": -0.10911077071011022,
+      "control_gain": -0.279338369122172,
+      "specific_gain": 0.1702275984120618,
+      "relative_patch_norm": 0.030000014055221912,
+      "observation_change_norm": 0.862189477266153,
+      "total_wall_us": 23332698
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "source": 7,
+      "destination": 6,
+      "anchor": "answer",
+      "direct_gain": 0.05672527465291921,
+      "control_gain": 0.07778328149525748,
+      "specific_gain": -0.021058006842338273,
+      "relative_patch_norm": 0.0299999919988585,
+      "observation_change_norm": 1.7417177924694502,
+      "total_wall_us": 17593802
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "source": 11,
+      "destination": 2,
+      "anchor": "update_end",
+      "direct_gain": -0.0023075108998895644,
+      "control_gain": 0.022411765859025934,
+      "specific_gain": -0.024719276758915498,
+      "relative_patch_norm": 0.029999995564592038,
+      "observation_change_norm": 0.8191099626475811,
+      "total_wall_us": 13706263
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "source": 11,
+      "destination": 2,
+      "anchor": "answer",
+      "direct_gain": -0.0168047513620877,
+      "control_gain": 0.08747903925095812,
+      "specific_gain": -0.10428379061304582,
+      "relative_patch_norm": 0.0299999981267785,
+      "observation_change_norm": 1.589835064869498,
+      "total_wall_us": 10720538
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "source": 11,
+      "destination": 4,
+      "anchor": "update_end",
+      "direct_gain": -0.039037799114780114,
+      "control_gain": -0.1123883327890951,
+      "specific_gain": 0.07335053367431499,
+      "relative_patch_norm": 0.029999986139049608,
+      "observation_change_norm": 0.7189862182886156,
+      "total_wall_us": 13664816
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "source": 11,
+      "destination": 4,
+      "anchor": "answer",
+      "direct_gain": -0.03564139868782945,
+      "control_gain": -0.08520563728578878,
+      "specific_gain": 0.04956423859795933,
+      "relative_patch_norm": 0.03000000130446991,
+      "observation_change_norm": 1.498881313352653,
+      "total_wall_us": 10945452
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "source": 11,
+      "destination": 6,
+      "anchor": "update_end",
+      "direct_gain": -0.1361832263220677,
+      "control_gain": -0.279338369122172,
+      "specific_gain": 0.14315514280010433,
+      "relative_patch_norm": 0.030000001989819135,
+      "observation_change_norm": 0.7599945511073255,
+      "total_wall_us": 14096390
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "source": 11,
+      "destination": 6,
+      "anchor": "answer",
+      "direct_gain": -0.26093539973832236,
+      "control_gain": 0.07778328149525748,
+      "specific_gain": -0.33871868123357984,
+      "relative_patch_norm": 0.02999999995622294,
+      "observation_change_norm": 1.5779850178537684,
+      "total_wall_us": 18320368
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "source": 14,
+      "destination": 2,
+      "anchor": "update_end",
+      "direct_gain": -0.1008152946503742,
+      "control_gain": 0.022411765859025934,
+      "specific_gain": -0.12322706050940013,
+      "relative_patch_norm": 0.0299999956056781,
+      "observation_change_norm": 0.821708239831879,
+      "total_wall_us": 23101478
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "source": 14,
+      "destination": 2,
+      "anchor": "answer",
+      "direct_gain": -0.008930213446035395,
+      "control_gain": 0.08747903925095812,
+      "specific_gain": -0.09640925269699352,
+      "relative_patch_norm": 0.030000000515189498,
+      "observation_change_norm": 1.5171026114401427,
+      "total_wall_us": 10806166
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "source": 14,
+      "destination": 4,
+      "anchor": "update_end",
+      "direct_gain": -0.21849100874175775,
+      "control_gain": -0.1123883327890951,
+      "specific_gain": -0.10610267595266265,
+      "relative_patch_norm": 0.029999970907438552,
+      "observation_change_norm": 0.7537724604479782,
+      "total_wall_us": 13598733
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "source": 14,
+      "destination": 4,
+      "anchor": "answer",
+      "direct_gain": 0.035060011781617106,
+      "control_gain": -0.08520563728578878,
+      "specific_gain": 0.12026564906740589,
+      "relative_patch_norm": 0.029999998135418617,
+      "observation_change_norm": 1.3832932123294555,
+      "total_wall_us": 10749006
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "source": 14,
+      "destination": 6,
+      "anchor": "update_end",
+      "direct_gain": -0.17324437357185474,
+      "control_gain": -0.279338369122172,
+      "specific_gain": 0.10609399555031729,
+      "relative_patch_norm": 0.03000000237019132,
+      "observation_change_norm": 0.8637776287917942,
+      "total_wall_us": 13861372
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "source": 14,
+      "destination": 6,
+      "anchor": "answer",
+      "direct_gain": -0.16314957614063985,
+      "control_gain": 0.07778328149525748,
+      "specific_gain": -0.24093285763589734,
+      "relative_patch_norm": 0.0300000029588227,
+      "observation_change_norm": 1.818274635338796,
+      "total_wall_us": 10953749
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "source": 7,
+      "destination": 2,
+      "anchor": "update_end",
+      "direct_gain": 0.040097645878354626,
+      "control_gain": 0.05447232367579602,
+      "specific_gain": -0.014374677797441393,
+      "relative_patch_norm": 0.030000002465297215,
+      "observation_change_norm": 0.7342119258125072,
+      "total_wall_us": 15750045
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "source": 7,
+      "destination": 2,
+      "anchor": "answer",
+      "direct_gain": 0.19348248674809554,
+      "control_gain": 0.19011446096828166,
+      "specific_gain": 0.003368025779813877,
+      "relative_patch_norm": 0.03000000159260063,
+      "observation_change_norm": 1.4459238925671016,
+      "total_wall_us": 11758016
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "source": 7,
+      "destination": 4,
+      "anchor": "update_end",
+      "direct_gain": 0.08910227231007184,
+      "control_gain": -0.0007567239272461279,
+      "specific_gain": 0.08985899623731797,
+      "relative_patch_norm": 0.029999982746279255,
+      "observation_change_norm": 0.8032728568342163,
+      "total_wall_us": 15737987
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "source": 7,
+      "destination": 4,
+      "anchor": "answer",
+      "direct_gain": 0.08126324419036024,
+      "control_gain": 0.08881468105796131,
+      "specific_gain": -0.007551436867601069,
+      "relative_patch_norm": 0.030000005129404313,
+      "observation_change_norm": 1.5984593272747047,
+      "total_wall_us": 11675349
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "source": 7,
+      "destination": 6,
+      "anchor": "update_end",
+      "direct_gain": -0.07725507196560244,
+      "control_gain": 0.14809730617524508,
+      "specific_gain": -0.22535237814084752,
+      "relative_patch_norm": 0.029999986447803998,
+      "observation_change_norm": 0.8977699543966036,
+      "total_wall_us": 15554536
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "source": 7,
+      "destination": 6,
+      "anchor": "answer",
+      "direct_gain": -0.12487855857371244,
+      "control_gain": -0.00015488193955803808,
+      "specific_gain": -0.1247236766341544,
+      "relative_patch_norm": 0.029999991052343696,
+      "observation_change_norm": 1.6982166306853044,
+      "total_wall_us": 11595609
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "source": 11,
+      "destination": 2,
+      "anchor": "update_end",
+      "direct_gain": 0.025579935071235127,
+      "control_gain": 0.05447232367579602,
+      "specific_gain": -0.028892388604560892,
+      "relative_patch_norm": 0.029999992668932895,
+      "observation_change_norm": 0.7490902725947511,
+      "total_wall_us": 15777591
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "source": 11,
+      "destination": 2,
+      "anchor": "answer",
+      "direct_gain": 0.02895804611053876,
+      "control_gain": 0.19011446096828166,
+      "specific_gain": -0.1611564148577429,
+      "relative_patch_norm": 0.029999995048587063,
+      "observation_change_norm": 1.4411610220226254,
+      "total_wall_us": 11833604
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "source": 11,
+      "destination": 4,
+      "anchor": "update_end",
+      "direct_gain": -0.0835483215365258,
+      "control_gain": -0.0007567239272461279,
+      "specific_gain": -0.08279159760927968,
+      "relative_patch_norm": 0.030000010927962232,
+      "observation_change_norm": 0.8384933031572811,
+      "total_wall_us": 15750036
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "source": 11,
+      "destination": 4,
+      "anchor": "answer",
+      "direct_gain": 0.2907737604390519,
+      "control_gain": 0.08881468105796131,
+      "specific_gain": 0.2019590793810906,
+      "relative_patch_norm": 0.029999998963497806,
+      "observation_change_norm": 1.5352438159632178,
+      "total_wall_us": 11709553
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "source": 11,
+      "destination": 6,
+      "anchor": "update_end",
+      "direct_gain": -0.18490526319965284,
+      "control_gain": 0.14809730617524508,
+      "specific_gain": -0.3330025693748979,
+      "relative_patch_norm": 0.0300000164327244,
+      "observation_change_norm": 0.8966276066917359,
+      "total_wall_us": 15680430
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "source": 11,
+      "destination": 6,
+      "anchor": "answer",
+      "direct_gain": 0.013482152174347561,
+      "control_gain": -0.00015488193955803808,
+      "specific_gain": 0.0136370341139056,
+      "relative_patch_norm": 0.029999996061176606,
+      "observation_change_norm": 1.642325316723951,
+      "total_wall_us": 11654119
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "source": 14,
+      "destination": 2,
+      "anchor": "update_end",
+      "direct_gain": 0.17936557004129128,
+      "control_gain": 0.05447232367579602,
+      "specific_gain": 0.12489324636549526,
+      "relative_patch_norm": 0.03000001538736783,
+      "observation_change_norm": 0.7055290220011413,
+      "total_wall_us": 15488316
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "source": 14,
+      "destination": 2,
+      "anchor": "answer",
+      "direct_gain": 0.02164905381165738,
+      "control_gain": 0.19011446096828166,
+      "specific_gain": -0.16846540715662428,
+      "relative_patch_norm": 0.03000000345109918,
+      "observation_change_norm": 1.4681118906355521,
+      "total_wall_us": 12996413
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "source": 14,
+      "destination": 4,
+      "anchor": "update_end",
+      "direct_gain": 0.002435611077736155,
+      "control_gain": -0.0007567239272461279,
+      "specific_gain": 0.003192335004982283,
+      "relative_patch_norm": 0.030000025836620824,
+      "observation_change_norm": 0.8124528086410566,
+      "total_wall_us": 26372711
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "source": 14,
+      "destination": 4,
+      "anchor": "answer",
+      "direct_gain": 0.13013900229299225,
+      "control_gain": 0.08881468105796131,
+      "specific_gain": 0.041324321235030936,
+      "relative_patch_norm": 0.02999999506082591,
+      "observation_change_norm": 1.6071992457914575,
+      "total_wall_us": 18341619
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "source": 14,
+      "destination": 6,
+      "anchor": "update_end",
+      "direct_gain": -0.11683723942950763,
+      "control_gain": 0.14809730617524508,
+      "specific_gain": -0.2649345456047527,
+      "relative_patch_norm": 0.030000005333864033,
+      "observation_change_norm": 0.8083177127588969,
+      "total_wall_us": 15555117
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "source": 14,
+      "destination": 6,
+      "anchor": "answer",
+      "direct_gain": -0.013722244191782806,
+      "control_gain": -0.00015488193955803808,
+      "specific_gain": -0.013567362252224768,
+      "relative_patch_norm": 0.029999993893624094,
+      "observation_change_norm": 1.862185662978381,
+      "total_wall_us": 11568446
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "source": 7,
+      "destination": 2,
+      "anchor": "update_end",
+      "direct_gain": -0.18474464709918692,
+      "control_gain": -0.2253885520124541,
+      "specific_gain": 0.04064390491326719,
+      "relative_patch_norm": 0.029999977154566943,
+      "observation_change_norm": 0.7979902045629895,
+      "total_wall_us": 13627646
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "source": 7,
+      "destination": 2,
+      "anchor": "answer",
+      "direct_gain": -0.38730524053702453,
+      "control_gain": -0.09295666430511318,
+      "specific_gain": -0.29434857623191135,
+      "relative_patch_norm": 0.03000000519629338,
+      "observation_change_norm": 1.7311707021163933,
+      "total_wall_us": 10718303
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "source": 7,
+      "destination": 4,
+      "anchor": "update_end",
+      "direct_gain": -0.03470240931066826,
+      "control_gain": -0.058779962111195516,
+      "specific_gain": 0.024077552800527258,
+      "relative_patch_norm": 0.03000002028971721,
+      "observation_change_norm": 0.8302105639241898,
+      "total_wall_us": 13909677
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "source": 7,
+      "destination": 4,
+      "anchor": "answer",
+      "direct_gain": -0.1484845898598408,
+      "control_gain": 0.01054642875230627,
+      "specific_gain": -0.15903101861214708,
+      "relative_patch_norm": 0.029999992899065856,
+      "observation_change_norm": 1.5953802586195676,
+      "total_wall_us": 10938957
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "source": 7,
+      "destination": 6,
+      "anchor": "update_end",
+      "direct_gain": -0.04727570987340357,
+      "control_gain": 0.03897570402293837,
+      "specific_gain": -0.08625141389634194,
+      "relative_patch_norm": 0.02999999422869771,
+      "observation_change_norm": 0.8563074335867904,
+      "total_wall_us": 13862862
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "source": 7,
+      "destination": 6,
+      "anchor": "answer",
+      "direct_gain": -0.013302033227617471,
+      "control_gain": 0.09660134573795176,
+      "specific_gain": -0.10990337896556923,
+      "relative_patch_norm": 0.029999992568232076,
+      "observation_change_norm": 2.040726772539346,
+      "total_wall_us": 11091727
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "source": 11,
+      "destination": 2,
+      "anchor": "update_end",
+      "direct_gain": -0.2663864324580629,
+      "control_gain": -0.2253885520124541,
+      "specific_gain": -0.040997880445608814,
+      "relative_patch_norm": 0.03000000513776079,
+      "observation_change_norm": 0.8114183552909695,
+      "total_wall_us": 14022790
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "source": 11,
+      "destination": 2,
+      "anchor": "answer",
+      "direct_gain": -0.1811031565234913,
+      "control_gain": -0.09295666430511318,
+      "specific_gain": -0.08814649221837811,
+      "relative_patch_norm": 0.02999999684161635,
+      "observation_change_norm": 1.7161909894455585,
+      "total_wall_us": 10978793
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "source": 11,
+      "destination": 4,
+      "anchor": "update_end",
+      "direct_gain": -0.0606380185468538,
+      "control_gain": -0.058779962111195516,
+      "specific_gain": -0.001858056435658284,
+      "relative_patch_norm": 0.02999998353761823,
+      "observation_change_norm": 0.7793272128351468,
+      "total_wall_us": 13729179
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "source": 11,
+      "destination": 4,
+      "anchor": "answer",
+      "direct_gain": 0.10168430220336688,
+      "control_gain": 0.01054642875230627,
+      "specific_gain": 0.09113787345106061,
+      "relative_patch_norm": 0.030000002447508466,
+      "observation_change_norm": 1.5752991742024405,
+      "total_wall_us": 10784961
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "source": 11,
+      "destination": 6,
+      "anchor": "update_end",
+      "direct_gain": -0.24304316460833775,
+      "control_gain": 0.03897570402293837,
+      "specific_gain": -0.2820188686312761,
+      "relative_patch_norm": 0.029999992088027182,
+      "observation_change_norm": 0.8593806145338493,
+      "total_wall_us": 13969622
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "source": 11,
+      "destination": 6,
+      "anchor": "answer",
+      "direct_gain": -0.11643979140827554,
+      "control_gain": 0.09660134573795176,
+      "specific_gain": -0.2130411371462273,
+      "relative_patch_norm": 0.029999999575384628,
+      "observation_change_norm": 1.8417079037434525,
+      "total_wall_us": 11024887
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "source": 14,
+      "destination": 2,
+      "anchor": "update_end",
+      "direct_gain": -0.013334955778468327,
+      "control_gain": -0.2253885520124541,
+      "specific_gain": 0.21205359623398579,
+      "relative_patch_norm": 0.030000000081609343,
+      "observation_change_norm": 0.7808848307943277,
+      "total_wall_us": 13916170
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "source": 14,
+      "destination": 2,
+      "anchor": "answer",
+      "direct_gain": -0.037870002553376025,
+      "control_gain": -0.09295666430511318,
+      "specific_gain": 0.055086661751737154,
+      "relative_patch_norm": 0.030000002279488694,
+      "observation_change_norm": 1.7784412658659718,
+      "total_wall_us": 10912734
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "source": 14,
+      "destination": 4,
+      "anchor": "update_end",
+      "direct_gain": -0.09298350961456237,
+      "control_gain": -0.058779962111195516,
+      "specific_gain": -0.03420354750336685,
+      "relative_patch_norm": 0.030000011489454456,
+      "observation_change_norm": 0.7276032045690558,
+      "total_wall_us": 13922013
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "source": 14,
+      "destination": 4,
+      "anchor": "answer",
+      "direct_gain": -0.1757208572843183,
+      "control_gain": 0.01054642875230627,
+      "specific_gain": -0.18626728603662457,
+      "relative_patch_norm": 0.029999999331789547,
+      "observation_change_norm": 1.842410588485404,
+      "total_wall_us": 11053606
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "source": 14,
+      "destination": 6,
+      "anchor": "update_end",
+      "direct_gain": -0.07684770291940168,
+      "control_gain": 0.03897570402293837,
+      "specific_gain": -0.11582340694234006,
+      "relative_patch_norm": 0.029999996654505028,
+      "observation_change_norm": 0.8278266656827659,
+      "total_wall_us": 13828598
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "source": 14,
+      "destination": 6,
+      "anchor": "answer",
+      "direct_gain": 0.03846656638687307,
+      "control_gain": 0.09660134573795176,
+      "specific_gain": -0.05813477935107869,
+      "relative_patch_norm": 0.029999997414993228,
+      "observation_change_norm": 1.9201838352990366,
+      "total_wall_us": 10820042
+    }
+  ],
+  "paired_contrasts": [
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "update_end",
+      "a": 4,
+      "b": 2,
+      "value": -0.0304667904939393
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 2,
+      "value": -0.4337248940283729
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 4,
+      "value": -0.4032581035344336
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "answer",
+      "a": 4,
+      "b": 2,
+      "value": -0.0698912552368327
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "answer",
+      "a": 6,
+      "b": 2,
+      "value": -0.1505359071279031
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "answer",
+      "a": 6,
+      "b": 4,
+      "value": -0.0806446518910704
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "update_end",
+      "a": 4,
+      "b": 2,
+      "value": -0.2247189624575725
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 2,
+      "value": -0.1287614950570415
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 4,
+      "value": 0.09595746740053102
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "answer",
+      "a": 4,
+      "b": 2,
+      "value": 0.2072788028593493
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "answer",
+      "a": 6,
+      "b": 2,
+      "value": 0.16663879651606095
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "answer",
+      "a": 6,
+      "b": 4,
+      "value": -0.04064000634328835
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "update_end",
+      "a": 4,
+      "b": 2,
+      "value": 0.010497988948863224
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 2,
+      "value": -0.05520861026112556
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 4,
+      "value": -0.06570659920998878
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "answer",
+      "a": 4,
+      "b": 2,
+      "value": -0.004453638871517285
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "answer",
+      "a": 6,
+      "b": 2,
+      "value": -0.09138908846347249
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "answer",
+      "a": 6,
+      "b": 4,
+      "value": -0.0869354495919552
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "position",
+      "source": 7,
+      "destination": 2,
+      "value": 0.02612915664119697
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "position",
+      "source": 7,
+      "destination": 4,
+      "value": 0.06555362138409038
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "position",
+      "source": 7,
+      "destination": 6,
+      "value": -0.2570598302592728
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "position",
+      "source": 11,
+      "destination": 2,
+      "value": 0.5062168068449964
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "position",
+      "source": 11,
+      "destination": 4,
+      "value": 0.07421904152807457
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "position",
+      "source": 11,
+      "destination": 6,
+      "value": 0.21081651527189393
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "position",
+      "source": 14,
+      "destination": 2,
+      "value": 0.05413278076548522
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "position",
+      "source": 14,
+      "destination": 4,
+      "value": 0.06908440858586573
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "position",
+      "source": 14,
+      "destination": 6,
+      "value": 0.09031325896783216
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "update_end",
+      "a": 11,
+      "b": 7,
+      "value": 0.1299920435918409
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 7,
+      "value": -0.1116105111382737
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 11,
+      "value": -0.2416025547301146
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "answer",
+      "a": 11,
+      "b": 7,
+      "value": -0.3500956066119585
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "answer",
+      "a": 14,
+      "b": 7,
+      "value": -0.13961413526256194
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "answer",
+      "a": 14,
+      "b": 11,
+      "value": 0.21048147134939654
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "update_end",
+      "a": 11,
+      "b": 7,
+      "value": -0.06426012837179229
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 7,
+      "value": -0.07064573169547117
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 11,
+      "value": -0.006385603323678879
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "answer",
+      "a": 11,
+      "b": 7,
+      "value": -0.07292554851577648
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "answer",
+      "a": 14,
+      "b": 7,
+      "value": -0.07417651889724652
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "answer",
+      "a": 14,
+      "b": 11,
+      "value": -0.0012509703814700401
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "update_end",
+      "a": 11,
+      "b": 7,
+      "value": 0.4349554425631723
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 7,
+      "value": 0.26690577262897364
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 11,
+      "value": -0.16804966993419868
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "answer",
+      "a": 11,
+      "b": 7,
+      "value": -0.032920902967994436
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "answer",
+      "a": 14,
+      "b": 7,
+      "value": -0.08046731659813133
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "answer",
+      "a": 14,
+      "b": 11,
+      "value": -0.0475464136301369
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "update_end",
+      "a": 4,
+      "b": 2,
+      "value": 0.031622222059468186
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 2,
+      "value": -0.04351244424285028
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 4,
+      "value": -0.07513466630231846
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "answer",
+      "a": 4,
+      "b": 2,
+      "value": -0.0018702979873665981
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "answer",
+      "a": 6,
+      "b": 2,
+      "value": 0.07467131501920932
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "answer",
+      "a": 6,
+      "b": 4,
+      "value": 0.07654161300657591
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "update_end",
+      "a": 4,
+      "b": 2,
+      "value": -0.03673028821489055
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 2,
+      "value": -0.13387571542217813
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 4,
+      "value": -0.09714542720728758
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "answer",
+      "a": 4,
+      "b": 2,
+      "value": -0.01883664732574175
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "answer",
+      "a": 6,
+      "b": 2,
+      "value": -0.24413064837623466
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "answer",
+      "a": 6,
+      "b": 4,
+      "value": -0.2252940010504929
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "update_end",
+      "a": 4,
+      "b": 2,
+      "value": -0.11767571409138355
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 2,
+      "value": -0.07242907892148054
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 4,
+      "value": 0.045246635169903016
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "answer",
+      "a": 4,
+      "b": 2,
+      "value": 0.0439902252276525
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "answer",
+      "a": 6,
+      "b": 2,
+      "value": -0.15421936269460446
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "answer",
+      "a": 6,
+      "b": 4,
+      "value": -0.19820958792225696
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "position",
+      "source": 7,
+      "destination": 2,
+      "value": -0.04765228610096983
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "position",
+      "source": 7,
+      "destination": 4,
+      "value": -0.014159766054135048
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "position",
+      "source": 7,
+      "destination": 6,
+      "value": -0.16583604536302943
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "position",
+      "source": 11,
+      "destination": 2,
+      "value": 0.014497240462198135
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "position",
+      "source": 11,
+      "destination": 4,
+      "value": -0.003396400426950663
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "position",
+      "source": 11,
+      "destination": 6,
+      "value": 0.12475217341625466
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "position",
+      "source": 14,
+      "destination": 2,
+      "value": -0.0918850812043388
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "position",
+      "source": 14,
+      "destination": 4,
+      "value": -0.25355102052337486
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "position",
+      "source": 14,
+      "destination": 6,
+      "value": -0.010094797431214886
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "update_end",
+      "a": 11,
+      "b": 7,
+      "value": 0.06329081556737037
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 7,
+      "value": -0.03521696818311426
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 11,
+      "value": -0.09850778375048463
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "answer",
+      "a": 11,
+      "b": 7,
+      "value": 0.001141289004202406
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "answer",
+      "a": 14,
+      "b": 7,
+      "value": 0.00901582692025471
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "answer",
+      "a": 14,
+      "b": 11,
+      "value": 0.007874537916052304
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "update_end",
+      "a": 11,
+      "b": 7,
+      "value": -0.005061694706988362
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 7,
+      "value": -0.184514904333966
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 11,
+      "value": -0.17945320962697764
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "answer",
+      "a": 11,
+      "b": 7,
+      "value": -0.015825060334172747
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "answer",
+      "a": 14,
+      "b": 7,
+      "value": 0.05487635013527381
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "answer",
+      "a": 14,
+      "b": 11,
+      "value": 0.07070141046944656
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "update_end",
+      "a": 11,
+      "b": 7,
+      "value": -0.02707245561195748
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 7,
+      "value": -0.06413360286174452
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 11,
+      "value": -0.03706114724978704
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "answer",
+      "a": 11,
+      "b": 7,
+      "value": -0.31766067439124157
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "answer",
+      "a": 14,
+      "b": 7,
+      "value": -0.21987485079355906
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "answer",
+      "a": 14,
+      "b": 11,
+      "value": 0.09778582359768251
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "update_end",
+      "a": 4,
+      "b": 2,
+      "value": 0.04900462643171721
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 2,
+      "value": -0.11735271784395707
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 4,
+      "value": -0.16635734427567428
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "answer",
+      "a": 4,
+      "b": 2,
+      "value": -0.1122192425577353
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "answer",
+      "a": 6,
+      "b": 2,
+      "value": -0.318361045321808
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "answer",
+      "a": 6,
+      "b": 4,
+      "value": -0.20614180276407268
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "update_end",
+      "a": 4,
+      "b": 2,
+      "value": -0.10912825660776093
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 2,
+      "value": -0.21048519827088796
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 4,
+      "value": -0.10135694166312703
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "answer",
+      "a": 4,
+      "b": 2,
+      "value": 0.26181571432851314
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "answer",
+      "a": 6,
+      "b": 2,
+      "value": -0.015475893936191198
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "answer",
+      "a": 6,
+      "b": 4,
+      "value": -0.27729160826470434
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "update_end",
+      "a": 4,
+      "b": 2,
+      "value": -0.17692995896355512
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 2,
+      "value": -0.2962028094707989
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 4,
+      "value": -0.11927285050724379
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "answer",
+      "a": 4,
+      "b": 2,
+      "value": 0.10848994848133486
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "answer",
+      "a": 6,
+      "b": 2,
+      "value": -0.03537129800344019
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "answer",
+      "a": 6,
+      "b": 4,
+      "value": -0.14386124648477505
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "position",
+      "source": 7,
+      "destination": 2,
+      "value": -0.1533848408697409
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "position",
+      "source": 7,
+      "destination": 4,
+      "value": 0.0078390281197116
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "position",
+      "source": 7,
+      "destination": 6,
+      "value": 0.04762348660811
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "position",
+      "source": 11,
+      "destination": 2,
+      "value": -0.003378111039303633
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "position",
+      "source": 11,
+      "destination": 4,
+      "value": -0.3743220819755777
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "position",
+      "source": 11,
+      "destination": 6,
+      "value": -0.1983874153740004
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "position",
+      "source": 14,
+      "destination": 2,
+      "value": 0.1577165162296339
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "position",
+      "source": 14,
+      "destination": 4,
+      "value": -0.1277033912152561
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "position",
+      "source": 14,
+      "destination": 6,
+      "value": -0.10311499523772483
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "update_end",
+      "a": 11,
+      "b": 7,
+      "value": -0.0145177108071195
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 7,
+      "value": 0.13926792416293665
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 11,
+      "value": 0.15378563497005615
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "answer",
+      "a": 11,
+      "b": 7,
+      "value": -0.16452444063755678
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "answer",
+      "a": 14,
+      "b": 7,
+      "value": -0.17183343293643816
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "answer",
+      "a": 14,
+      "b": 11,
+      "value": -0.007308992298881378
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "update_end",
+      "a": 11,
+      "b": 7,
+      "value": -0.17265059384659764
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 7,
+      "value": -0.08666666123233568
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 11,
+      "value": 0.08598393261426196
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "answer",
+      "a": 11,
+      "b": 7,
+      "value": 0.20951051624869166
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "answer",
+      "a": 14,
+      "b": 7,
+      "value": 0.048875758102632005
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "answer",
+      "a": 14,
+      "b": 11,
+      "value": -0.16063475814605965
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "update_end",
+      "a": 11,
+      "b": 7,
+      "value": -0.1076501912340504
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 7,
+      "value": -0.039582167463905193
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 11,
+      "value": 0.0680680237701452
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "answer",
+      "a": 11,
+      "b": 7,
+      "value": 0.13836071074806
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "answer",
+      "a": 14,
+      "b": 7,
+      "value": 0.11115631438192963
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "answer",
+      "a": 14,
+      "b": 11,
+      "value": -0.027204396366130368
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "update_end",
+      "a": 4,
+      "b": 2,
+      "value": 0.15004223778851866
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 2,
+      "value": 0.13746893722578335
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 4,
+      "value": -0.012573300562735312
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "answer",
+      "a": 4,
+      "b": 2,
+      "value": 0.23882065067718372
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "answer",
+      "a": 6,
+      "b": 2,
+      "value": 0.37400320730940706
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination",
+      "source": 7,
+      "anchor": "answer",
+      "a": 6,
+      "b": 4,
+      "value": 0.13518255663222334
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "update_end",
+      "a": 4,
+      "b": 2,
+      "value": 0.20574841391120913
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 2,
+      "value": 0.02334326784972518
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 4,
+      "value": -0.18240514606148395
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "answer",
+      "a": 4,
+      "b": 2,
+      "value": 0.2827874587268582
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "answer",
+      "a": 6,
+      "b": 2,
+      "value": 0.06466336511521575
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination",
+      "source": 11,
+      "anchor": "answer",
+      "a": 6,
+      "b": 4,
+      "value": -0.21812409361164242
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "update_end",
+      "a": 4,
+      "b": 2,
+      "value": -0.07964855383609404
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 2,
+      "value": -0.06351274714093336
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "update_end",
+      "a": 6,
+      "b": 4,
+      "value": 0.01613580669516068
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "answer",
+      "a": 4,
+      "b": 2,
+      "value": -0.13785085473094227
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "answer",
+      "a": 6,
+      "b": 2,
+      "value": 0.0763365689402491
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination",
+      "source": 14,
+      "anchor": "answer",
+      "a": 6,
+      "b": 4,
+      "value": 0.21418742367119137
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "position",
+      "source": 7,
+      "destination": 2,
+      "value": 0.2025605934378376
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "position",
+      "source": 7,
+      "destination": 4,
+      "value": 0.11378218054917255
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "position",
+      "source": 7,
+      "destination": 6,
+      "value": -0.0339736766457861
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "position",
+      "source": 11,
+      "destination": 2,
+      "value": -0.08528327593457163
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "position",
+      "source": 11,
+      "destination": 4,
+      "value": -0.16232232075022068
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "position",
+      "source": 11,
+      "destination": 6,
+      "value": -0.1266033732000622
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "position",
+      "source": 14,
+      "destination": 2,
+      "value": 0.0245350467749077
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "position",
+      "source": 14,
+      "destination": 4,
+      "value": 0.08273734766975593
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "position",
+      "source": 14,
+      "destination": 6,
+      "value": -0.11531426930627475
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "update_end",
+      "a": 11,
+      "b": 7,
+      "value": -0.081641785358876
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 7,
+      "value": 0.1714096913207186
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 11,
+      "value": 0.2530514766795946
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "answer",
+      "a": 11,
+      "b": 7,
+      "value": 0.20620208401353324
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "answer",
+      "a": 14,
+      "b": 7,
+      "value": 0.3494352379836485
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source",
+      "destination": 2,
+      "anchor": "answer",
+      "a": 14,
+      "b": 11,
+      "value": 0.14323315397011527
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "update_end",
+      "a": 11,
+      "b": 7,
+      "value": -0.02593560923618554
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 7,
+      "value": -0.05828110030389411
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 11,
+      "value": -0.032345491067708565
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "answer",
+      "a": 11,
+      "b": 7,
+      "value": 0.2501688920632077
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "answer",
+      "a": 14,
+      "b": 7,
+      "value": -0.02723626742447749
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source",
+      "destination": 4,
+      "anchor": "answer",
+      "a": 14,
+      "b": 11,
+      "value": -0.2774051594876852
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "update_end",
+      "a": 11,
+      "b": 7,
+      "value": -0.19576745473493418
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 7,
+      "value": -0.029571993045998113
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "update_end",
+      "a": 14,
+      "b": 11,
+      "value": 0.16619546168893606
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "answer",
+      "a": 11,
+      "b": 7,
+      "value": -0.10313775818065807
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "answer",
+      "a": 14,
+      "b": 7,
+      "value": 0.05176859961449054
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source",
+      "destination": 6,
+      "anchor": "answer",
+      "a": 14,
+      "b": 11,
+      "value": 0.1549063577951486
+    }
+  ],
+  "interactions": [
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination_by_position",
+      "source": 7,
+      "a": 4,
+      "b": 2,
+      "value": 0.039424464742893406
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination_by_position",
+      "source": 7,
+      "a": 6,
+      "b": 2,
+      "value": -0.2831889869004698
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination_by_position",
+      "source": 7,
+      "a": 6,
+      "b": 4,
+      "value": -0.3226134516433632
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination_by_position",
+      "source": 11,
+      "a": 4,
+      "b": 2,
+      "value": -0.4319977653169218
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination_by_position",
+      "source": 11,
+      "a": 6,
+      "b": 2,
+      "value": -0.29540029157310244
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination_by_position",
+      "source": 11,
+      "a": 6,
+      "b": 4,
+      "value": 0.13659747374381936
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination_by_position",
+      "source": 14,
+      "a": 4,
+      "b": 2,
+      "value": 0.014951627820380509
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination_by_position",
+      "source": 14,
+      "a": 6,
+      "b": 2,
+      "value": 0.03618047820234693
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "destination_by_position",
+      "source": 14,
+      "a": 6,
+      "b": 4,
+      "value": 0.021228850381966424
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination_by_position",
+      "source": 7,
+      "a": 4,
+      "b": 2,
+      "value": 0.033492520046834784
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination_by_position",
+      "source": 7,
+      "a": 6,
+      "b": 2,
+      "value": -0.1181837592620596
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination_by_position",
+      "source": 7,
+      "a": 6,
+      "b": 4,
+      "value": -0.15167627930889438
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination_by_position",
+      "source": 11,
+      "a": 4,
+      "b": 2,
+      "value": -0.0178936408891488
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination_by_position",
+      "source": 11,
+      "a": 6,
+      "b": 2,
+      "value": 0.11025493295405653
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination_by_position",
+      "source": 11,
+      "a": 6,
+      "b": 4,
+      "value": 0.12814857384320533
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination_by_position",
+      "source": 14,
+      "a": 4,
+      "b": 2,
+      "value": -0.16166593931903606
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination_by_position",
+      "source": 14,
+      "a": 6,
+      "b": 2,
+      "value": 0.08179028377312392
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "destination_by_position",
+      "source": 14,
+      "a": 6,
+      "b": 4,
+      "value": 0.24345622309215997
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination_by_position",
+      "source": 7,
+      "a": 4,
+      "b": 2,
+      "value": 0.1612238689894525
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination_by_position",
+      "source": 7,
+      "a": 6,
+      "b": 2,
+      "value": 0.2010083274778509
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination_by_position",
+      "source": 7,
+      "a": 6,
+      "b": 4,
+      "value": 0.0397844584883984
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination_by_position",
+      "source": 11,
+      "a": 4,
+      "b": 2,
+      "value": -0.37094397093627407
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination_by_position",
+      "source": 11,
+      "a": 6,
+      "b": 2,
+      "value": -0.19500930433469676
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination_by_position",
+      "source": 11,
+      "a": 6,
+      "b": 4,
+      "value": 0.1759346666015773
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination_by_position",
+      "source": 14,
+      "a": 4,
+      "b": 2,
+      "value": -0.28541990744489
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination_by_position",
+      "source": 14,
+      "a": 6,
+      "b": 2,
+      "value": -0.2608315114673587
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "destination_by_position",
+      "source": 14,
+      "a": 6,
+      "b": 4,
+      "value": 0.024588395977531263
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination_by_position",
+      "source": 7,
+      "a": 4,
+      "b": 2,
+      "value": -0.08877841288866506
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination_by_position",
+      "source": 7,
+      "a": 6,
+      "b": 2,
+      "value": -0.2365342700836237
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination_by_position",
+      "source": 7,
+      "a": 6,
+      "b": 4,
+      "value": -0.14775585719495865
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination_by_position",
+      "source": 11,
+      "a": 4,
+      "b": 2,
+      "value": -0.07703904481564905
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination_by_position",
+      "source": 11,
+      "a": 6,
+      "b": 2,
+      "value": -0.041320097265490574
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination_by_position",
+      "source": 11,
+      "a": 6,
+      "b": 4,
+      "value": 0.035718947550158475
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination_by_position",
+      "source": 14,
+      "a": 4,
+      "b": 2,
+      "value": 0.058202300894848236
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination_by_position",
+      "source": 14,
+      "a": 6,
+      "b": 2,
+      "value": -0.13984931608118245
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "destination_by_position",
+      "source": 14,
+      "a": 6,
+      "b": 4,
+      "value": -0.1980516169760307
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": -0.1942521719636332
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": 0.3049633989713314
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": 0.4992155709349646
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": 0.040964779442802524
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": 0.37851628376724733
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": 0.3375515043244448
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": 0.23521695140643573
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": 0.07355288479591593
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": -0.1616640666105198
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": 0.277170058096182
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": 0.31717470364396405
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": 0.04000464554778205
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": 0.06543761636531542
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": 0.05914681866443061
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": -0.006290797700884809
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": -0.21173244173086658
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": -0.25802788497953344
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": -0.04629544324866686
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": -0.06835251027435874
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": -0.09036327117932785
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": -0.022010760904969118
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": -0.14929793615085174
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": -0.02891663467863026
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": 0.12038130147222148
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": -0.080945425876493
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": 0.06144663650069759
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": 0.1423920623771906
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": -0.016966349338375153
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": -0.318801963395444
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": -0.3018356140570688
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": 0.0458605232150191
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": -0.22889067771381377
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": -0.2747512009288329
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": 0.06282687255339425
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": 0.0899112856816302
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": 0.02708441312823595
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": -0.15813288303947814
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": -0.0931324804269309
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": 0.06500040261254725
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": -0.22593458539527234
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": -0.17885009162684185
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": 0.04708449376843049
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": -0.06780170235579419
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": -0.08571761119991095
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": -0.017915908844116757
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": 0.37403495688624844
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": 0.3028851513856168
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": -0.07114980550063166
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": 0.22070919103907016
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": 0.2829897473183678
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": 0.06228055627929763
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": -0.15332576584717827
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": -0.01989540406724899
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": 0.13343036177992929
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": 0.055706176122690465
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": -0.11412566937605817
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": -0.16983184549874863
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": -0.2296907916246127
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": -0.2009816843667167
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": 0.028709107257895994
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": -0.28539696774730317
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": -0.08685601499065854
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_destination",
+      "anchor": "update_end",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": 0.19854095275664463
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": 0.043966808049674455
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": -0.3093398421941913
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 11,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": -0.35330665024386576
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": -0.376671505408126
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": -0.29766663836915797
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 7,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": 0.07900486703896803
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 4,
+      "destination_b": 2,
+      "value": -0.42063831345780045
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 6,
+      "destination_b": 2,
+      "value": 0.01167320382503334
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_destination",
+      "anchor": "answer",
+      "source_a": 14,
+      "source_b": 11,
+      "destination_a": 6,
+      "destination_b": 4,
+      "value": 0.4323115172828338
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_position",
+      "destination": 2,
+      "a": 11,
+      "b": 7,
+      "value": 0.4800876502037994
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_position",
+      "destination": 2,
+      "a": 14,
+      "b": 7,
+      "value": 0.02800362412428825
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_position",
+      "destination": 2,
+      "a": 14,
+      "b": 11,
+      "value": -0.45208402607951115
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_position",
+      "destination": 4,
+      "a": 11,
+      "b": 7,
+      "value": 0.008665420143984193
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_position",
+      "destination": 4,
+      "a": 14,
+      "b": 7,
+      "value": 0.003530787201775354
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_position",
+      "destination": 4,
+      "a": 14,
+      "b": 11,
+      "value": -0.005134632942208839
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_position",
+      "destination": 6,
+      "a": 11,
+      "b": 7,
+      "value": 0.46787634553116675
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_position",
+      "destination": 6,
+      "a": 14,
+      "b": 7,
+      "value": 0.34737308922710497
+    },
+    {
+      "case_id": "transfer-heldout-0",
+      "kind": "source_by_position",
+      "destination": 6,
+      "a": 14,
+      "b": 11,
+      "value": -0.12050325630406178
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_position",
+      "destination": 2,
+      "a": 11,
+      "b": 7,
+      "value": 0.06214952656316797
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_position",
+      "destination": 2,
+      "a": 14,
+      "b": 7,
+      "value": -0.04423279510336897
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_position",
+      "destination": 2,
+      "a": 14,
+      "b": 11,
+      "value": -0.10638232166653694
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_position",
+      "destination": 4,
+      "a": 11,
+      "b": 7,
+      "value": 0.010763365627184385
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_position",
+      "destination": 4,
+      "a": 14,
+      "b": 7,
+      "value": -0.2393912544692398
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_position",
+      "destination": 4,
+      "a": 14,
+      "b": 11,
+      "value": -0.2501546200964242
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_position",
+      "destination": 6,
+      "a": 11,
+      "b": 7,
+      "value": 0.2905882187792841
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_position",
+      "destination": 6,
+      "a": 14,
+      "b": 7,
+      "value": 0.15574124793181454
+    },
+    {
+      "case_id": "transfer-heldout-1",
+      "kind": "source_by_position",
+      "destination": 6,
+      "a": 14,
+      "b": 11,
+      "value": -0.13484697084746955
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_position",
+      "destination": 2,
+      "a": 11,
+      "b": 7,
+      "value": 0.15000672983043728
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_position",
+      "destination": 2,
+      "a": 14,
+      "b": 7,
+      "value": 0.3111013570993748
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_position",
+      "destination": 2,
+      "a": 14,
+      "b": 11,
+      "value": 0.16109462726893753
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_position",
+      "destination": 4,
+      "a": 11,
+      "b": 7,
+      "value": -0.3821611100952893
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_position",
+      "destination": 4,
+      "a": 14,
+      "b": 7,
+      "value": -0.1355424193349677
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_position",
+      "destination": 4,
+      "a": 14,
+      "b": 11,
+      "value": 0.2466186907603216
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_position",
+      "destination": 6,
+      "a": 11,
+      "b": 7,
+      "value": -0.2460109019821104
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_position",
+      "destination": 6,
+      "a": 14,
+      "b": 7,
+      "value": -0.15073848184583483
+    },
+    {
+      "case_id": "transfer-heldout-2",
+      "kind": "source_by_position",
+      "destination": 6,
+      "a": 14,
+      "b": 11,
+      "value": 0.09527242013627557
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_position",
+      "destination": 2,
+      "a": 11,
+      "b": 7,
+      "value": -0.28784386937240924
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_position",
+      "destination": 2,
+      "a": 14,
+      "b": 7,
+      "value": -0.1780255466629299
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_position",
+      "destination": 2,
+      "a": 14,
+      "b": 11,
+      "value": 0.10981832270947933
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_position",
+      "destination": 4,
+      "a": 11,
+      "b": 7,
+      "value": -0.27610450129939323
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_position",
+      "destination": 4,
+      "a": 14,
+      "b": 7,
+      "value": -0.031044832879416617
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_position",
+      "destination": 4,
+      "a": 14,
+      "b": 11,
+      "value": 0.24505966841997662
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_position",
+      "destination": 6,
+      "a": 11,
+      "b": 7,
+      "value": -0.09262969655427611
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_position",
+      "destination": 6,
+      "a": 14,
+      "b": 7,
+      "value": -0.08134059266048865
+    },
+    {
+      "case_id": "transfer-heldout-3",
+      "kind": "source_by_position",
+      "destination": 6,
+      "a": 14,
+      "b": 11,
+      "value": 0.011289103893787455
+    }
+  ],
+  "total_wall_us": 986327766,
+  "retuning": false
+}

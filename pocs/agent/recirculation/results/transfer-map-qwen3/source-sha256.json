@@ -1,0 +1,8 @@
+{
+  "main.cpp": "89b5a9cb93eb0c2c4ba3dd775c68c542b8286bba8c3ea06759f477a6b2b6c2b1",
+  "window.h": "bb83cc59577a43fa3cfde766a3578c1442ae1e226a38123aeaf0009ed6632f0c",
+  "historical-window.h": "d3d9729d53d6575d3c2900ba760e4714c7c0991174e2b4ca4d49344633dd8104",
+  "llama-backend.h": "535c8967abdd522809d4ac6707b7348fa8e039842e8dc832dccf94f0dc098afe",
+  "transfer-map.h": "2b1c387bb091fa3c8535d9ba02b64f7e00c1cf1020bced1a261b3aa07bf29fdf",
+  "transfer-analysis.py": "9ce7402ec3830d395ed46d22a10c94ffcb3d4a65217cdae628d90bce554fd1b1"
+}

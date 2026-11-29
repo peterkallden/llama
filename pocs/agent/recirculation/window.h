@@ -18,6 +18,7 @@ struct window_result {
     std::vector<std::optional<double>> patch_norm_ratios;
     std::vector<std::optional<double>> downstream_projection_deltas;
     double downstream_change_norm = 0;
+    std::optional<double> observation_change_norm;
     double original_destination_norm = 0;
     int64_t replay_wall_us = 0;
     double baseline_entropy = 0;
@@ -36,6 +37,7 @@ struct window_patch_options {
     bool update_from_source = true;
     double fixed_second_patch_norm = -1;
     std::vector<float> downstream_reference;
+    int observation_layer = -1;
 };
 
 inline std::vector<float> window_masked_patch(const std::vector<float> & destination,
@@ -203,6 +205,9 @@ inline window_result run_window(llama_model * model, const recirculation_config 
         uint32_t batch_capacity = 1, uint32_t ubatch_capacity = 1, bool batch_prefix = false,
         const window_patch_options & patch_options = {}) {
     const auto started = std::chrono::steady_clock::now();
+    if (!model || patch_options.observation_layer >= llama_model_n_layer(model) || patch_options.observation_layer < -1 ||
+            (patch_options.observation_layer >= 0 && mode != window_target_mode::fixed))
+        throw std::invalid_argument("invalid observation layer");
     const auto & initial_direction = patch_options.initial_direction;
     const double fixed_second_patch_norm = patch_options.fixed_second_patch_norm;
     if (!model || window.size() < 4 || window.size() > 8 ||
@@ -229,11 +234,20 @@ inline window_result run_window(llama_model * model, const recirculation_config 
     std::vector<double> entropies;
     std::vector<std::vector<float>> destinations;
     capture original;
+    std::vector<float> observation_baseline;
     for (size_t i = 0; i < window.size(); ++i) {
         const int32_t pos = int32_t(prefix.size() + i);
         capture current;
+        if (i == target_offset && patch_options.observation_layer >= 0)
+            llama_set_embeddings_layer_inp(baseline.context(), patch_options.observation_layer, true);
         if (!baseline.first(window[i], pos, mode != window_target_mode::fixed || i == target_offset, current))
             throw std::runtime_error("window baseline decode failed");
+        if (i == target_offset && patch_options.observation_layer >= 0) {
+            const auto * row = llama_get_embeddings_layer_inp_row(baseline.context(), patch_options.observation_layer, 0, pos);
+            if (!row) throw std::runtime_error("missing observation capture");
+            observation_baseline.assign(row, row + llama_model_n_embd(model));
+            llama_set_embeddings_layer_inp(baseline.context(), patch_options.observation_layer, false);
+        }
         entropies.push_back(window_entropy(current.logits));
         destinations.push_back(current.destination);
         if (mode == window_target_mode::fixed && i == target_offset) original = current;
@@ -297,8 +311,17 @@ inline window_result run_window(llama_model * model, const recirculation_config 
             capture current;
             if (i == target_offset) {
                 bool matched = false;
+                if (patch_options.observation_layer >= 0)
+                    llama_set_embeddings_layer_inp(trial.context(), patch_options.observation_layer, true);
                 if (!trial.patched(window[i], pos, patch, matched, &current) || !matched)
                     throw std::runtime_error("window patch failed");
+                if (patch_options.observation_layer >= 0) {
+                    const auto * row = llama_get_embeddings_layer_inp_row(trial.context(), patch_options.observation_layer, 0, pos);
+                    if (!row) throw std::runtime_error("missing patched observation capture");
+                    std::vector<float> observed(row, row + llama_model_n_embd(model));
+                    result.observation_change_norm = window_patch_displacement_norm(observed, observation_baseline);
+                    llama_set_embeddings_layer_inp(trial.context(), patch_options.observation_layer, false);
+                }
                 patched = current;
             } else if (!trial.first(window[i], pos, false, current)) throw std::runtime_error("window trial decode failed");
             result.refined_logits = std::move(current.logits);

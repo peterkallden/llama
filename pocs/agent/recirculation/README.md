@@ -1,5 +1,114 @@
 # Tokenwise recirculation PoC
 
+## Frozen cross-layer transfer map
+
+`--experiment-mode transfer-map` runs all sources 7/11/14 x destinations 2/4/6
+at two input-derived anchors, with alpha 0.03, beta 1 and one replay round.
+`update_end` is the final token overlapping the unique `update_text` span;
+`answer` is the second-to-last token of the rendered prompt, matching the
+historical answer-point definition. It is not the first generated answer token.
+Tokenization must round-trip and continuation tokens must preserve the prompt.
+The four-token replay window starts two tokens before the anchor at both
+positions. Scoring uses the existing window A/readout/B contract:
+the first prediction after the window uses Pass A logits, later predictions
+use the selected KV state. No future answer information selects an anchor.
+
+The frozen manifest `data/transfer-map-manifest.json` pins all 18 configurations,
+four authored new cases and their SHA-256, control seed, observation layer and
+analysis questions. Cases vary objects, old/new locations and two templates;
+this is a small state-tracking mechanism study, not a broad reasoning benchmark.
+There is no winner selection or retuning from this map.
+
+Every cell uses direct norm-matched source addition, an alpha-zero exact
+identity patch, and a fixed unrelated pseudorandom direction (seed 20261129)
+normalized to the same injection norm. Identity continuations must match the
+baseline within 1e-4 per token, identity patch norm must be zero, and actual
+direct/control patch norms must agree within 1e-4. Results include relative
+patch norm, raw full-vector downstream displacement at the same layer-input
+16 and same treated token, branch log probabilities and total cell wall time.
+Fresh contexts and checked sequence-state import preserve trial isolation.
+
+`transfer-analysis.py TRACE MANIFEST CASES OUTPUT` requires every unique cell,
+checks the frozen case hash, emits every case/configuration and computes
+specific gain = direct gain - control gain. It reports median and regression
+counts, paired destination differences (4-2, 6-2, 6-4), update-minus-answer
+position differences, and source differences (11-7, 14-7, 14-11). These raw
+paired observations are exploratory with four cases; no significance claim
+or coordinate-system compatibility inference follows from a favorable cell.
+The two SVG maps show both mean gain and mean specific gain.
+
+Run from the repository root:
+
+```sh
+build-merge/bin/llama-recirculation-poc \
+  --model /path/to/Qwen3-0.6B-Q8_0.gguf \
+  --experiment-mode transfer-map \
+  --eval-cases-file pocs/agent/recirculation/data/transfer-heldout.jsonl \
+  --alpha 0.03 --beta 1 --trace /tmp/transfer-map-qwen3.jsonl
+python3 pocs/agent/recirculation/transfer-analysis.py \
+  /tmp/transfer-map-qwen3.jsonl \
+  pocs/agent/recirculation/data/transfer-map-manifest.json \
+  pocs/agent/recirculation/data/transfer-heldout.jsonl \
+  /tmp/transfer-map-report
+```
+
+The source/destination defaults in the generic configuration event do not
+replace this mode's fixed grid; the per-cell fields identify actual layers.
+An initial run used a six-token window clipped at the prompt boundary, which
+confounded position with replay length. It was aborted before outcome analysis
+and replaced with the fixed four-token run. Only the replacement run is used
+for this experiment; the correction does not select cases, layers or dose.
+
+### Qwen3 transfer-map result
+
+The corrected 72-cell run completed with exit code 0. All identity, injection
+norm, replay-horizon, fixed-observation-layer and baseline-consistency checks
+passed. Summed cell wall time was 16.44 minutes on single-thread CPU, including
+context creation and all control/scoring arms; this excludes compilation and
+the aborted window-contract attempt. This is experiment cost, not a production
+recirculation latency estimate.
+
+| Source | Destination | Anchor | Mean gain | Median | Regressions | Mean specific gain |
+| ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| 7 | 2 | update_end | -0.04022 | -0.01275 | 2/4 | +0.00557 |
+| 7 | 2 | answer | -0.04713 | +0.00265 | 2/4 | -0.04236 |
+| 7 | 4 | update_end | +0.00984 | -0.00753 | 2/4 | +0.09016 |
+| 7 | 4 | answer | -0.03342 | -0.03323 | 3/4 | -0.02750 |
+| 7 | 6 | update_end | -0.15450 | -0.09318 | 4/4 | -0.12146 |
+| 7 | 6 | answer | -0.05218 | -0.06909 | 3/4 | -0.05526 |
+| 11 | 2 | update_end | -0.01593 | +0.01164 | 2/4 | +0.02985 |
+| 11 | 2 | answer | -0.12395 | -0.09895 | 3/4 | -0.11917 |
+| 11 | 4 | update_end | -0.05714 | -0.05299 | 4/4 | +0.02319 |
+| 11 | 4 | answer | +0.05931 | +0.03302 | 2/4 | +0.06523 |
+| 11 | 6 | update_end | -0.12838 | -0.16054 | 3/4 | -0.09534 |
+| 11 | 6 | answer | -0.13102 | -0.13832 | 3/4 | -0.13410 |
+| 14 | 2 | update_end | +0.00075 | -0.03778 | 3/4 | +0.04653 |
+| 14 | 2 | answer | -0.03538 | -0.02340 | 3/4 | -0.03060 |
+| 14 | 4 | update_end | -0.09019 | -0.07236 | 3/4 | -0.00986 |
+| 14 | 4 | answer | -0.03283 | -0.04288 | 2/4 | -0.02692 |
+| 14 | 6 | update_end | -0.12109 | -0.11714 | 4/4 | -0.08805 |
+| 14 | 6 | answer | -0.08654 | -0.08844 | 3/4 | -0.08962 |
+
+No configuration improved all four cases. Source 14 did not recover at either
+destination 4 or 6: their means were negative at both anchors. Destination 6
+had negative mean gains for all sources and anchors in these cases. A positive
+mean for 14 -> 2 at update_end (+0.00075) hid three regressions and a negative
+median. The positive 7 -> 4 update_end mean also had a negative median.
+
+A predeclared destination contrast illustrates interaction: for source 11 at
+the answer anchor, destination 4 beat destination 2 by +0.18326 on average
+(3/4 cases); at update_end, the same contrast was -0.04121 (positive in 1/4).
+The 11 -> 4 answer arm itself had mean gain +0.05931, median +0.03302 and
+2/4 regressions; its mean advantage over the disturbance control was +0.06523.
+This is a configuration/position-dependent result on four tasks, not proof of
+coordinate-system compatibility or a reusable online policy. All configurations
+remain reported; no winner was selected or promoted.
+
+Artifacts in `results/transfer-map-qwen3/`: full trace, frozen manifest, tested
+source hashes, `report.json` (including paired contrasts and interactions),
+`per-case.csv`, `update_end.svg` and `answer.svg`. The initial aborted trace is
+retained only under `/tmp/transfer-map-qwen3-aborted-six-token.jsonl`.
+
 ## Causal localization (initial development map)
 
 `--experiment-mode causal-localization` accepts ordered reference/contrast pairs
