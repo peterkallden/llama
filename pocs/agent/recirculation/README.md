@@ -1,5 +1,16 @@
 # Tokenwise recirculation PoC
 
+## Attention read-opportunity diagnostic
+
+The new local study observes actual non-fused attention rows and compares three
+intervention times with write-position K/V restoration controls. See
+[the protocol, integration contracts and run instructions](attention-study.md).
+The complete 12-case, 72-cell Qwen3 evaluation is recorded in
+[the result table](results/attention-qwen3/evaluation-report.md). The 7 -> 2
+write-position arm improved 9/12 cases (+0.0356 mean margin); the read-trigger
+hypothesis was not established. All cases, controls and negative results are retained.
+
+
 ## Generic logical KV access and KV Functional Trace
 
 The experimental C++ extension is documented at the declarations in

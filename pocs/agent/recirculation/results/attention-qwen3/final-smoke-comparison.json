@@ -1,0 +1,6 @@
+{
+  "cells": 6,
+  "score_max_difference": 0.0,
+  "focus_attention_max_difference": 0.0,
+  "changes_after_full_run": "Reject invalid fixed doses/short prompts/ambiguous anchors and unallocated observer tensors; no accepted-path arithmetic changed."
+}

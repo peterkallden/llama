@@ -1,0 +1,15 @@
+{
+  "issue": "Initial diagnostic sum included non-historical focus positions at the entity query.",
+  "correction": "Sum old_position and write_position only; regression fixture includes an unrelated high-mass position.",
+  "candidate_scores_before": {
+    "entity": 0.08729354881078383,
+    "question_start": 0.025509565224876914
+  },
+  "candidate_scores_after": {
+    "entity": 0.029003849704072087,
+    "question_start": 0.025509565224876914
+  },
+  "selected_rule_unchanged": true,
+  "evaluation_configuration_unchanged": true,
+  "selection_inputs": "Development baseline attention only; no evaluation outcomes inspected."
+}

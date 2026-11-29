@@ -1,0 +1,2111 @@
+{
+  "schema": "attention-report.v1",
+  "summary": {
+    "7->2/write": {
+      "n": 12,
+      "mean_gain": 0.0356405576210553,
+      "median_gain": 0.0380417064581664,
+      "regressions": 3,
+      "improvements": 9,
+      "unchanged": 0,
+      "mean_specific": 0.020884020654985253,
+      "paired_gain": {
+        "mean": 0.0356405576210553,
+        "median": 0.0380417064581664,
+        "bootstrap_95": [
+          -0.022762412363051137,
+          0.09886869654781982
+        ],
+        "n": 12
+      },
+      "paired_specific": {
+        "mean": 0.020884020654985253,
+        "median": 0.011574912429232143,
+        "bootstrap_95": [
+          -0.07334887351289925,
+          0.09832982283218843
+        ],
+        "n": 12
+      }
+    },
+    "7->2/read": {
+      "n": 12,
+      "mean_gain": -0.005552942260277878,
+      "median_gain": -0.008696289639289034,
+      "regressions": 6,
+      "improvements": 6,
+      "unchanged": 0,
+      "mean_specific": 0.04130237696086958,
+      "paired_gain": {
+        "mean": -0.005552942260277878,
+        "median": -0.008696289639289034,
+        "bootstrap_95": [
+          -0.05927851346292753,
+          0.041892456776024524
+        ],
+        "n": 12
+      },
+      "paired_specific": {
+        "mean": 0.04130237696086958,
+        "median": 0.035409831226051125,
+        "bootstrap_95": [
+          -0.031541798712790836,
+          0.11509516955005654
+        ],
+        "n": 12
+      }
+    },
+    "7->2/late": {
+      "n": 12,
+      "mean_gain": -0.08178503259490337,
+      "median_gain": -0.11519212830135928,
+      "regressions": 8,
+      "improvements": 4,
+      "unchanged": 0,
+      "mean_specific": -0.023734518453022584,
+      "paired_gain": {
+        "mean": -0.08178503259490337,
+        "median": -0.11519212830135928,
+        "bootstrap_95": [
+          -0.15771049293196646,
+          0.0007117926932907656
+        ],
+        "n": 12
+      },
+      "paired_specific": {
+        "mean": -0.023734518453022584,
+        "median": -0.0095078485023663,
+        "bootstrap_95": [
+          -0.07719688466516554,
+          0.02833786195954957
+        ],
+        "n": 12
+      }
+    },
+    "11->4/write": {
+      "n": 12,
+      "mean_gain": 0.03565836802524972,
+      "median_gain": -0.017247899895647123,
+      "regressions": 7,
+      "improvements": 5,
+      "unchanged": 0,
+      "mean_specific": 0.0959829248396904,
+      "paired_gain": {
+        "mean": 0.03565836802524972,
+        "median": -0.017247899895647123,
+        "bootstrap_95": [
+          -0.04259176166305897,
+          0.12289532034593738
+        ],
+        "n": 12
+      },
+      "paired_specific": {
+        "mean": 0.0959829248396904,
+        "median": 0.0343354591624383,
+        "bootstrap_95": [
+          0.01958686378059878,
+          0.17299534412205197
+        ],
+        "n": 12
+      }
+    },
+    "11->4/read": {
+      "n": 12,
+      "mean_gain": -0.045000624819262924,
+      "median_gain": -0.0484515374400587,
+      "regressions": 7,
+      "improvements": 5,
+      "unchanged": 0,
+      "mean_specific": -0.03948172157206405,
+      "paired_gain": {
+        "mean": -0.045000624819262924,
+        "median": -0.0484515374400587,
+        "bootstrap_95": [
+          -0.10424206568743699,
+          0.005908587620532775
+        ],
+        "n": 12
+      },
+      "paired_specific": {
+        "mean": -0.03948172157206405,
+        "median": -0.08841473511212428,
+        "bootstrap_95": [
+          -0.10323832319655087,
+          0.021169394216369024
+        ],
+        "n": 12
+      }
+    },
+    "11->4/late": {
+      "n": 12,
+      "mean_gain": -0.05746821115923062,
+      "median_gain": -0.03746844975822583,
+      "regressions": 9,
+      "improvements": 3,
+      "unchanged": 0,
+      "mean_specific": 0.0010596593097507896,
+      "paired_gain": {
+        "mean": -0.05746821115923062,
+        "median": -0.03746844975822583,
+        "bootstrap_95": [
+          -0.14712641188913564,
+          0.032536464506734454
+        ],
+        "n": 12
+      },
+      "paired_specific": {
+        "mean": 0.0010596593097507896,
+        "median": -0.018202633790870948,
+        "bootstrap_95": [
+          -0.0851188475298456,
+          0.0864091007239125
+        ],
+        "n": 12
+      }
+    }
+  },
+  "cases": [
+    {
+      "case_id": "attn-evaluation-0-0-retrieval",
+      "configuration": "7->2/write",
+      "gain": 0.08819284207799427,
+      "baseline_margin": 8.81669959178722,
+      "recirculation_margin": 8.904892433865214,
+      "specific": 0.12024366626793181,
+      "restoration_removed_effect": {
+        "restore_k": 0.11640837528575787,
+        "restore_v": 0.18371825927970775,
+        "restore_both": 0.042376609519024555
+      },
+      "operation": "retrieval",
+      "language": "en",
+      "template": 0,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-retrieval",
+      "configuration": "7->2/read",
+      "gain": -0.1939233709110013,
+      "baseline_margin": 8.81669959178722,
+      "recirculation_margin": 8.622776220876219,
+      "specific": -0.06574843749366721,
+      "restoration_removed_effect": {},
+      "operation": "retrieval",
+      "language": "en",
+      "template": 0,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-retrieval",
+      "configuration": "7->2/late",
+      "gain": -0.1914228973118739,
+      "baseline_margin": 8.81669959178722,
+      "recirculation_margin": 8.625276694475346,
+      "specific": -0.04082846216586944,
+      "restoration_removed_effect": {},
+      "operation": "retrieval",
+      "language": "en",
+      "template": 0,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-retrieval",
+      "configuration": "11->4/write",
+      "gain": -0.09931707766623532,
+      "baseline_margin": 8.81669959178722,
+      "recirculation_margin": 8.717382514120985,
+      "specific": 0.05067327130768007,
+      "restoration_removed_effect": {
+        "restore_k": 0.09334705604992166,
+        "restore_v": -0.08477391489958563,
+        "restore_both": 0.0022964097024171792
+      },
+      "operation": "retrieval",
+      "language": "en",
+      "template": 0,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-retrieval",
+      "configuration": "11->4/read",
+      "gain": -0.24195916964758624,
+      "baseline_margin": 8.81669959178722,
+      "recirculation_margin": 8.574740422139634,
+      "specific": -0.12486930386428696,
+      "restoration_removed_effect": {},
+      "operation": "retrieval",
+      "language": "en",
+      "template": 0,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-retrieval",
+      "configuration": "11->4/late",
+      "gain": -0.3402241046896606,
+      "baseline_margin": 8.81669959178722,
+      "recirculation_margin": 8.47647548709756,
+      "specific": -0.13501657762926556,
+      "restoration_removed_effect": {},
+      "operation": "retrieval",
+      "language": "en",
+      "template": 0,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-update",
+      "configuration": "7->2/write",
+      "gain": 0.034597940772442826,
+      "baseline_margin": -1.2166209942167967,
+      "recirculation_margin": -1.1820230534443539,
+      "specific": 0.26510901782035745,
+      "restoration_removed_effect": {
+        "restore_k": 0.01785757858232273,
+        "restore_v": 0.07490844365521099,
+        "restore_both": 0.004198322971660673
+      },
+      "operation": "update",
+      "language": "en",
+      "template": 0,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-update",
+      "configuration": "7->2/read",
+      "gain": 0.09189188216615918,
+      "baseline_margin": -1.2166209942167967,
+      "recirculation_margin": -1.1247291120506375,
+      "specific": 0.301705227703323,
+      "restoration_removed_effect": {},
+      "operation": "update",
+      "language": "en",
+      "template": 0,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-update",
+      "configuration": "7->2/late",
+      "gain": -0.30146067414728606,
+      "baseline_margin": -1.2166209942167967,
+      "recirculation_margin": -1.5180816683640828,
+      "specific": -0.1973393628296094,
+      "restoration_removed_effect": {},
+      "operation": "update",
+      "language": "en",
+      "template": 0,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-update",
+      "configuration": "11->4/write",
+      "gain": 0.3894909774837103,
+      "baseline_margin": -1.2166209942167967,
+      "recirculation_margin": -0.8271300167330864,
+      "specific": 0.3409668454129431,
+      "restoration_removed_effect": {
+        "restore_k": 0.025905431695640857,
+        "restore_v": 0.02478651887891914,
+        "restore_both": 0.10216651587538905
+      },
+      "operation": "update",
+      "language": "en",
+      "template": 0,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-update",
+      "configuration": "11->4/read",
+      "gain": -0.14139101814601673,
+      "baseline_margin": -1.2166209942167967,
+      "recirculation_margin": -1.3580120123628134,
+      "specific": -0.24719742439562253,
+      "restoration_removed_effect": {},
+      "operation": "update",
+      "language": "en",
+      "template": 0,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-update",
+      "configuration": "11->4/late",
+      "gain": -0.2674306655215233,
+      "baseline_margin": -1.2166209942167967,
+      "recirculation_margin": -1.48405165973832,
+      "specific": 0.1364495026376744,
+      "restoration_removed_effect": {},
+      "operation": "update",
+      "language": "en",
+      "template": 0,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-distractor",
+      "configuration": "7->2/write",
+      "gain": 0.2758439112780593,
+      "baseline_margin": 9.58686390997574,
+      "recirculation_margin": 9.8627078212538,
+      "specific": 0.1687414444355042,
+      "restoration_removed_effect": {
+        "restore_k": 0.02340217452188398,
+        "restore_v": 0.1340176837869791,
+        "restore_both": 0.21768997648840838
+      },
+      "operation": "distractor",
+      "language": "en",
+      "template": 0,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-distractor",
+      "configuration": "7->2/read",
+      "gain": -0.04100335972025704,
+      "baseline_margin": 9.58686390997574,
+      "recirculation_margin": 9.545860550255483,
+      "specific": 0.012260967384293053,
+      "restoration_removed_effect": {},
+      "operation": "distractor",
+      "language": "en",
+      "template": 0,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-distractor",
+      "configuration": "7->2/late",
+      "gain": 0.04645620841515097,
+      "baseline_margin": 9.58686390997574,
+      "recirculation_margin": 9.633320118390891,
+      "specific": 0.1165509010622614,
+      "restoration_removed_effect": {},
+      "operation": "distractor",
+      "language": "en",
+      "template": 0,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-distractor",
+      "configuration": "11->4/write",
+      "gain": -0.016326047021877343,
+      "baseline_margin": 9.58686390997574,
+      "recirculation_margin": 9.570537862953863,
+      "specific": -0.07471654904245639,
+      "restoration_removed_effect": {
+        "restore_k": 0.07280140479914365,
+        "restore_v": 0.13705135023584347,
+        "restore_both": -0.11480206131903259
+      },
+      "operation": "distractor",
+      "language": "en",
+      "template": 0,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-distractor",
+      "configuration": "11->4/read",
+      "gain": 0.006422143934010194,
+      "baseline_margin": 9.58686390997574,
+      "recirculation_margin": 9.59328605390975,
+      "specific": 0.10385611748588985,
+      "restoration_removed_effect": {},
+      "operation": "distractor",
+      "language": "en",
+      "template": 0,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-distractor",
+      "configuration": "11->4/late",
+      "gain": 0.28444765690113627,
+      "baseline_margin": 9.58686390997574,
+      "recirculation_margin": 9.871311566876876,
+      "specific": 0.3420132605423376,
+      "restoration_removed_effect": {},
+      "operation": "distractor",
+      "language": "en",
+      "template": 0,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-retrieval",
+      "configuration": "7->2/write",
+      "gain": 0.038533738657200445,
+      "baseline_margin": 8.164227807294878,
+      "recirculation_margin": 8.202761545952079,
+      "specific": 0.15397954554935467,
+      "restoration_removed_effect": {
+        "restore_k": 0.06383162770544004,
+        "restore_v": -0.0940331440622586,
+        "restore_both": 0.0011247807587011494
+      },
+      "operation": "retrieval",
+      "language": "sv",
+      "template": 1,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-retrieval",
+      "configuration": "7->2/read",
+      "gain": 0.13438424906343727,
+      "baseline_margin": 8.164227807294878,
+      "recirculation_margin": 8.298612056358316,
+      "specific": 0.17855083941453387,
+      "restoration_removed_effect": {},
+      "operation": "retrieval",
+      "language": "sv",
+      "template": 1,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-retrieval",
+      "configuration": "7->2/late",
+      "gain": -0.184459265520168,
+      "baseline_margin": 8.164227807294878,
+      "recirculation_margin": 7.97976854177471,
+      "specific": -0.06946645519099803,
+      "restoration_removed_effect": {},
+      "operation": "retrieval",
+      "language": "sv",
+      "template": 1,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-retrieval",
+      "configuration": "11->4/write",
+      "gain": -0.07764345059875666,
+      "baseline_margin": 8.164227807294878,
+      "recirculation_margin": 8.086584356696122,
+      "specific": 0.017997647017196527,
+      "restoration_removed_effect": {
+        "restore_k": -0.08303903624987896,
+        "restore_v": -0.07533753761433104,
+        "restore_both": -0.05561998173168092
+      },
+      "operation": "retrieval",
+      "language": "sv",
+      "template": 1,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-retrieval",
+      "configuration": "11->4/read",
+      "gain": -0.09436001244186087,
+      "baseline_margin": 8.164227807294878,
+      "recirculation_margin": 8.069867794853018,
+      "specific": 0.013167456794718646,
+      "restoration_removed_effect": {},
+      "operation": "retrieval",
+      "language": "sv",
+      "template": 1,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-retrieval",
+      "configuration": "11->4/late",
+      "gain": 0.045933781398503015,
+      "baseline_margin": 8.164227807294878,
+      "recirculation_margin": 8.210161588693381,
+      "specific": 0.16830118971965646,
+      "restoration_removed_effect": {},
+      "operation": "retrieval",
+      "language": "sv",
+      "template": 1,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-update",
+      "configuration": "7->2/write",
+      "gain": -0.06355949388205318,
+      "baseline_margin": -5.562317004747975,
+      "recirculation_margin": -5.625876498630028,
+      "specific": -0.0034027618028247275,
+      "restoration_removed_effect": {
+        "restore_k": -0.02502899078536558,
+        "restore_v": 0.044981151468313385,
+        "restore_both": -0.12768576513624197
+      },
+      "operation": "update",
+      "language": "sv",
+      "template": 1,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-update",
+      "configuration": "7->2/read",
+      "gain": -0.08232853968378606,
+      "baseline_margin": -5.562317004747975,
+      "recirculation_margin": -5.644645544431761,
+      "specific": 0.0793881604557427,
+      "restoration_removed_effect": {},
+      "operation": "update",
+      "language": "sv",
+      "template": 1,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-update",
+      "configuration": "7->2/late",
+      "gain": -0.11813814054297467,
+      "baseline_margin": -5.562317004747975,
+      "recirculation_margin": -5.680455145290949,
+      "specific": -0.012317180096431457,
+      "restoration_removed_effect": {},
+      "operation": "update",
+      "language": "sv",
+      "template": 1,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-update",
+      "configuration": "11->4/write",
+      "gain": -0.036924286557727726,
+      "baseline_margin": -5.562317004747975,
+      "recirculation_margin": -5.599241291305702,
+      "specific": 0.14743542045994928,
+      "restoration_removed_effect": {
+        "restore_k": -0.04057285173087166,
+        "restore_v": -0.15177323067356951,
+        "restore_both": 0.07649731115506597
+      },
+      "operation": "update",
+      "language": "sv",
+      "template": 1,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-update",
+      "configuration": "11->4/read",
+      "gain": -0.06332220669466437,
+      "baseline_margin": -5.562317004747975,
+      "recirculation_margin": -5.625639211442639,
+      "specific": 0.0814479266853354,
+      "restoration_removed_effect": {},
+      "operation": "update",
+      "language": "sv",
+      "template": 1,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-update",
+      "configuration": "11->4/late",
+      "gain": -0.00827959273679113,
+      "baseline_margin": -5.562317004747975,
+      "recirculation_margin": -5.570596597484766,
+      "specific": -0.21623547343602922,
+      "restoration_removed_effect": {},
+      "operation": "update",
+      "language": "sv",
+      "template": 1,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-distractor",
+      "configuration": "7->2/write",
+      "gain": -0.13145628202571658,
+      "baseline_margin": 8.682032544067908,
+      "recirculation_margin": 8.550576262042192,
+      "specific": -0.04674493857056916,
+      "restoration_removed_effect": {
+        "restore_k": 0.04768630191428258,
+        "restore_v": -0.0034786099505765833,
+        "restore_both": -0.0798082764665935
+      },
+      "operation": "distractor",
+      "language": "sv",
+      "template": 1,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-distractor",
+      "configuration": "7->2/read",
+      "gain": 0.020054652044628085,
+      "baseline_margin": 8.682032544067908,
+      "recirculation_margin": 8.702087196112537,
+      "specific": 0.04567541631023886,
+      "restoration_removed_effect": {},
+      "operation": "distractor",
+      "language": "sv",
+      "template": 1,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-distractor",
+      "configuration": "7->2/late",
+      "gain": -0.11224611605974388,
+      "baseline_margin": 8.682032544067908,
+      "recirculation_margin": 8.569786428008165,
+      "specific": 0.07358345424722756,
+      "restoration_removed_effect": {},
+      "operation": "distractor",
+      "language": "sv",
+      "template": 1,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-distractor",
+      "configuration": "11->4/write",
+      "gain": -0.14702427088686676,
+      "baseline_margin": 8.682032544067908,
+      "recirculation_margin": 8.535008273181042,
+      "specific": 0.18870904762720642,
+      "restoration_removed_effect": {
+        "restore_k": -0.05012833225912061,
+        "restore_v": -0.18168748083300557,
+        "restore_both": 0.03477174559970564
+      },
+      "operation": "distractor",
+      "language": "sv",
+      "template": 1,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-distractor",
+      "configuration": "11->4/read",
+      "gain": -0.05235147816969743,
+      "baseline_margin": 8.682032544067908,
+      "recirculation_margin": 8.629681065898211,
+      "specific": -0.0987387501489394,
+      "restoration_removed_effect": {},
+      "operation": "distractor",
+      "language": "sv",
+      "template": 1,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-distractor",
+      "configuration": "11->4/late",
+      "gain": -0.09266218537058535,
+      "baseline_margin": 8.682032544067908,
+      "recirculation_margin": 8.589370358697323,
+      "specific": 0.002927046649134013,
+      "restoration_removed_effect": {},
+      "operation": "distractor",
+      "language": "sv",
+      "template": 1,
+      "family": 0
+    },
+    {
+      "case_id": "attn-evaluation-1-0-retrieval",
+      "configuration": "7->2/write",
+      "gain": 0.11978144504966792,
+      "baseline_margin": -0.5655935754814081,
+      "recirculation_margin": -0.4458121304317402,
+      "specific": 0.025272887750716677,
+      "restoration_removed_effect": {
+        "restore_k": 0.021251527723400443,
+        "restore_v": -0.12780380507817313,
+        "restore_both": -0.08207524065053207
+      },
+      "operation": "retrieval",
+      "language": "sv",
+      "template": 0,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-0-retrieval",
+      "configuration": "7->2/read",
+      "gain": 0.07233189309592802,
+      "baseline_margin": -0.5655935754814081,
+      "recirculation_margin": -0.49326168238548007,
+      "specific": -0.10262069738723767,
+      "restoration_removed_effect": {},
+      "operation": "retrieval",
+      "language": "sv",
+      "template": 0,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-0-retrieval",
+      "configuration": "7->2/late",
+      "gain": 0.1919073506574378,
+      "baseline_margin": -0.5655935754814081,
+      "recirculation_margin": -0.3736862248239703,
+      "specific": 0.03558960102531472,
+      "restoration_removed_effect": {},
+      "operation": "retrieval",
+      "language": "sv",
+      "template": 0,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-0-retrieval",
+      "configuration": "11->4/write",
+      "gain": 0.2570781839976988,
+      "baseline_margin": -0.5655935754814081,
+      "recirculation_margin": -0.3085153914837093,
+      "specific": -0.018054127100334938,
+      "restoration_removed_effect": {
+        "restore_k": 0.07720095930827853,
+        "restore_v": 0.02924320777385958,
+        "restore_both": 0.046983148704427435
+      },
+      "operation": "retrieval",
+      "language": "sv",
+      "template": 0,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-0-retrieval",
+      "configuration": "11->4/read",
+      "gain": 0.05990310939574783,
+      "baseline_margin": -0.5655935754814081,
+      "recirculation_margin": -0.5056904660856603,
+      "specific": -0.08942999061029155,
+      "restoration_removed_effect": {},
+      "operation": "retrieval",
+      "language": "sv",
+      "template": 0,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-0-retrieval",
+      "configuration": "11->4/late",
+      "gain": 0.10741176710087785,
+      "baseline_margin": -0.5655935754814081,
+      "recirculation_margin": -0.45818180838053024,
+      "specific": -0.09562006970000425,
+      "restoration_removed_effect": {},
+      "operation": "retrieval",
+      "language": "sv",
+      "template": 0,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-0-update",
+      "configuration": "7->2/write",
+      "gain": 0.08468638443576282,
+      "baseline_margin": 3.710218324638973,
+      "recirculation_margin": 3.7949047090747356,
+      "specific": 0.014915756225327925,
+      "restoration_removed_effect": {
+        "restore_k": -0.1748130729286359,
+        "restore_v": -0.02122196004532384,
+        "restore_both": -0.025163109227541725
+      },
+      "operation": "update",
+      "language": "sv",
+      "template": 0,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-0-update",
+      "configuration": "7->2/read",
+      "gain": 0.09432034832274638,
+      "baseline_margin": 3.710218324638973,
+      "recirculation_margin": 3.804538672961719,
+      "specific": 0.02514424614186339,
+      "restoration_removed_effect": {},
+      "operation": "update",
+      "language": "sv",
+      "template": 0,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-0-update",
+      "configuration": "7->2/late",
+      "gain": -0.017720860176318354,
+      "baseline_margin": 3.710218324638973,
+      "recirculation_margin": 3.6924974644626545,
+      "specific": -0.006698516908301144,
+      "restoration_removed_effect": {},
+      "operation": "update",
+      "language": "sv",
+      "template": 0,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-0-update",
+      "configuration": "11->4/write",
+      "gain": 0.10955235478868985,
+      "baseline_margin": 3.710218324638973,
+      "recirculation_margin": 3.8197706794276627,
+      "specific": 0.014366356248928014,
+      "restoration_removed_effect": {
+        "restore_k": -0.06488042216243883,
+        "restore_v": 0.02289885061568242,
+        "restore_both": 0.07004194010409748
+      },
+      "operation": "update",
+      "language": "sv",
+      "template": 0,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-0-update",
+      "configuration": "11->4/read",
+      "gain": 0.08358680564870014,
+      "baseline_margin": 3.710218324638973,
+      "recirculation_margin": 3.793805130287673,
+      "specific": 0.0912855780203472,
+      "restoration_removed_effect": {},
+      "operation": "update",
+      "language": "sv",
+      "template": 0,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-0-update",
+      "configuration": "11->4/late",
+      "gain": -0.029574730360820922,
+      "baseline_margin": 3.710218324638973,
+      "recirculation_margin": 3.680643594278152,
+      "specific": -0.03933231423087591,
+      "restoration_removed_effect": {},
+      "operation": "update",
+      "language": "sv",
+      "template": 0,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-0-distractor",
+      "configuration": "7->2/write",
+      "gain": 0.05189096095192269,
+      "baseline_margin": 0.4163810276870379,
+      "recirculation_margin": 0.4682719886389606,
+      "specific": -0.033918074054781755,
+      "restoration_removed_effect": {
+        "restore_k": -0.010742514657970048,
+        "restore_v": 0.08968276766425021,
+        "restore_both": 0.011076649136747108
+      },
+      "operation": "distractor",
+      "language": "sv",
+      "template": 0,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-0-distractor",
+      "configuration": "7->2/read",
+      "gain": -0.025702749448889506,
+      "baseline_margin": 0.4163810276870379,
+      "recirculation_margin": 0.3906782782381484,
+      "specific": -0.11763436434126362,
+      "restoration_removed_effect": {},
+      "operation": "distractor",
+      "language": "sv",
+      "template": 0,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-0-distractor",
+      "configuration": "7->2/late",
+      "gain": 0.01589727789620099,
+      "baseline_margin": 0.4163810276870379,
+      "recirculation_margin": 0.4322783055832389,
+      "specific": 0.06899036551143212,
+      "restoration_removed_effect": {},
+      "operation": "distractor",
+      "language": "sv",
+      "template": 0,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-0-distractor",
+      "configuration": "11->4/write",
+      "gain": -0.0919668175337165,
+      "baseline_margin": 0.4163810276870379,
+      "recirculation_margin": 0.3244142101533214,
+      "specific": -0.04170895542728914,
+      "restoration_removed_effect": {
+        "restore_k": -0.07456097113644944,
+        "restore_v": -0.16879314818337576,
+        "restore_both": 0.030021188420697342
+      },
+      "operation": "distractor",
+      "language": "sv",
+      "template": 0,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-0-distractor",
+      "configuration": "11->4/read",
+      "gain": 0.050695630535358305,
+      "baseline_margin": 0.4163810276870379,
+      "recirculation_margin": 0.4670766582223962,
+      "specific": 0.12355518488868711,
+      "restoration_removed_effect": {},
+      "operation": "distractor",
+      "language": "sv",
+      "template": 0,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-0-distractor",
+      "configuration": "11->4/late",
+      "gain": -0.04536216915563074,
+      "baseline_margin": 0.4163810276870379,
+      "recirculation_margin": 0.37101885853140715,
+      "specific": 0.06994490840721568,
+      "restoration_removed_effect": {},
+      "operation": "distractor",
+      "language": "sv",
+      "template": 0,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-1-retrieval",
+      "configuration": "7->2/write",
+      "gain": 0.012230516562233618,
+      "baseline_margin": 2.41985714618707,
+      "recirculation_margin": 2.4320876627493035,
+      "specific": -0.36141257292146634,
+      "restoration_removed_effect": {
+        "restore_k": 0.010280098480698996,
+        "restore_v": 0.009231286465954724,
+        "restore_both": 0.01140223773931126
+      },
+      "operation": "retrieval",
+      "language": "en",
+      "template": 1,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-1-retrieval",
+      "configuration": "7->2/read",
+      "gain": -0.0988207941894288,
+      "baseline_margin": 2.41985714618707,
+      "recirculation_margin": 2.321036351997641,
+      "specific": -0.13269221834386258,
+      "restoration_removed_effect": {},
+      "operation": "retrieval",
+      "language": "en",
+      "template": 1,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-1-retrieval",
+      "configuration": "7->2/late",
+      "gain": 0.07335441317800218,
+      "baseline_margin": 2.41985714618707,
+      "recirculation_margin": 2.493211559365072,
+      "specific": 0.023109462202931752,
+      "restoration_removed_effect": {},
+      "operation": "retrieval",
+      "language": "en",
+      "template": 1,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-1-retrieval",
+      "configuration": "11->4/write",
+      "gain": -0.018169752769416903,
+      "baseline_margin": 2.41985714618707,
+      "recirculation_margin": 2.401687393417653,
+      "specific": -0.012197404247103805,
+      "restoration_removed_effect": {
+        "restore_k": -0.22680303507980426,
+        "restore_v": -0.024831137112670376,
+        "restore_both": -0.027143635169338154
+      },
+      "operation": "retrieval",
+      "language": "en",
+      "template": 1,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-1-retrieval",
+      "configuration": "11->4/read",
+      "gain": 0.05721375809641671,
+      "baseline_margin": 2.41985714618707,
+      "recirculation_margin": 2.4770709042834866,
+      "specific": -0.087399479613957,
+      "restoration_removed_effect": {},
+      "operation": "retrieval",
+      "language": "en",
+      "template": 1,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-1-retrieval",
+      "configuration": "11->4/late",
+      "gain": -0.02534378071170096,
+      "baseline_margin": 2.41985714618707,
+      "recirculation_margin": 2.394513365475369,
+      "specific": -0.13400010837818144,
+      "restoration_removed_effect": {},
+      "operation": "retrieval",
+      "language": "en",
+      "template": 1,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-1-update",
+      "configuration": "7->2/write",
+      "gain": -0.12060494668398292,
+      "baseline_margin": 6.4170011848597,
+      "recirculation_margin": 6.296396238175717,
+      "specific": -0.06040979147286407,
+      "restoration_removed_effect": {
+        "restore_k": 0.13186557285033018,
+        "restore_v": 0.20037091911525096,
+        "restore_both": 0.14610088567187773
+      },
+      "operation": "update",
+      "language": "en",
+      "template": 1,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-1-update",
+      "configuration": "7->2/read",
+      "gain": -0.0461496880331822,
+      "baseline_margin": 6.4170011848597,
+      "recirculation_margin": 6.370851496826518,
+      "specific": 0.09726203550635404,
+      "restoration_removed_effect": {},
+      "operation": "update",
+      "language": "en",
+      "template": 1,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-1-update",
+      "configuration": "7->2/late",
+      "gain": -0.23812170453693682,
+      "baseline_margin": 6.4170011848597,
+      "recirculation_margin": 6.178879480322763,
+      "specific": -0.13826283565945374,
+      "restoration_removed_effect": {},
+      "operation": "update",
+      "language": "en",
+      "template": 1,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-1-update",
+      "configuration": "11->4/write",
+      "gain": 0.05789752422489158,
+      "baseline_margin": 6.4170011848597,
+      "recirculation_margin": 6.4748987090845915,
+      "specific": 0.26732533906570666,
+      "restoration_removed_effect": {
+        "restore_k": 0.1483622866378269,
+        "restore_v": 0.08995914829026219,
+        "restore_both": 0.019454569182030923
+      },
+      "operation": "update",
+      "language": "en",
+      "template": 1,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-1-update",
+      "configuration": "11->4/read",
+      "gain": -0.04455159671041997,
+      "baseline_margin": 6.4170011848597,
+      "recirculation_margin": 6.37244958814928,
+      "specific": -0.11905824896913941,
+      "restoration_removed_effect": {},
+      "operation": "update",
+      "language": "en",
+      "template": 1,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-1-update",
+      "configuration": "11->4/late",
+      "gain": -0.18446742629374313,
+      "baseline_margin": 6.4170011848597,
+      "recirculation_margin": 6.232533758565957,
+      "specific": -0.17202783056342952,
+      "restoration_removed_effect": {},
+      "operation": "update",
+      "language": "en",
+      "template": 1,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-1-distractor",
+      "configuration": "7->2/write",
+      "gain": 0.03754967425913236,
+      "baseline_margin": 4.3341882170654245,
+      "recirculation_margin": 4.371737891324557,
+      "specific": 0.00823406863313636,
+      "restoration_removed_effect": {
+        "restore_k": -0.08086194468355501,
+        "restore_v": -0.04309867032331738,
+        "restore_both": -0.07226870118264372
+      },
+      "operation": "distractor",
+      "language": "en",
+      "template": 1,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-1-distractor",
+      "configuration": "7->2/read",
+      "gain": 0.008310170170311437,
+      "baseline_margin": 4.3341882170654245,
+      "recirculation_margin": 4.342498387235736,
+      "specific": 0.17433734818011715,
+      "restoration_removed_effect": {},
+      "operation": "distractor",
+      "language": "en",
+      "template": 1,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-1-distractor",
+      "configuration": "7->2/late",
+      "gain": -0.14546598299033064,
+      "baseline_margin": 4.3341882170654245,
+      "recirculation_margin": 4.188722234075094,
+      "specific": -0.13772519263477534,
+      "restoration_removed_effect": {},
+      "operation": "distractor",
+      "language": "en",
+      "template": 1,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-1-distractor",
+      "configuration": "11->4/write",
+      "gain": 0.10125307884260337,
+      "baseline_margin": 4.3341882170654245,
+      "recirculation_margin": 4.435441295908028,
+      "specific": 0.270998206753859,
+      "restoration_removed_effect": {
+        "restore_k": 0.002084852315618946,
+        "restore_v": 0.23084622667217047,
+        "restore_both": 0.20291795484291697
+      },
+      "operation": "distractor",
+      "language": "en",
+      "template": 1,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-1-distractor",
+      "configuration": "11->4/read",
+      "gain": -0.15989346363114265,
+      "baseline_margin": 4.3341882170654245,
+      "recirculation_margin": 4.174294753434282,
+      "specific": -0.12039972513750996,
+      "restoration_removed_effect": {},
+      "operation": "distractor",
+      "language": "en",
+      "template": 1,
+      "family": 1
+    },
+    {
+      "case_id": "attn-evaluation-1-1-distractor",
+      "configuration": "11->4/late",
+      "gain": -0.1340670844708285,
+      "baseline_margin": 4.3341882170654245,
+      "recirculation_margin": 4.200121132594596,
+      "specific": 0.0853123776987772,
+      "restoration_removed_effect": {},
+      "operation": "distractor",
+      "language": "en",
+      "template": 1,
+      "family": 1
+    }
+  ],
+  "cache_restoration_focus_probability_max_differences": {
+    "full_vs_v": 0.0,
+    "full_vs_k": 0.008940920233726501,
+    "k_vs_both": 0.0
+  },
+  "identity_attention_max_difference": 0.0,
+  "paired_timing": {
+    "7->2/read-minus-write": {
+      "mean": -0.041193499881333175,
+      "median": -0.024004274945276904,
+      "bootstrap_95": [
+        -0.12904298585574026,
+        0.03283193134943119
+      ],
+      "n": 12
+    },
+    "7->2/read-minus-late": {
+      "mean": 0.07623209033462548,
+      "median": 0.07392540467912667,
+      "bootstrap_95": [
+        -0.018081646258030066,
+        0.16855910316817044
+      ],
+      "n": 12
+    },
+    "11->4/read-minus-write": {
+      "mean": -0.08065899284451265,
+      "median": -0.026181734638463183,
+      "bootstrap_95": [
+        -0.18647894373614035,
+        0.0100709254545824
+      ],
+      "n": 12
+    },
+    "11->4/read-minus-late": {
+      "mean": 0.012467586339967696,
+      "median": 0.061434123004502794,
+      "bootstrap_95": [
+        -0.06229639467454481,
+        0.07641236575199646
+      ],
+      "n": 12
+    }
+  },
+  "restoration_read_paths": [
+    {
+      "case_id": "attn-evaluation-0-0-retrieval",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_k",
+      "removed_margin_effect": 0.11640837528575787,
+      "full_minus_restored_write_attention": 0.0005911193584324792,
+      "full_minus_restored_old_attention": -2.4630886400700547e-05
+    },
+    {
+      "case_id": "attn-evaluation-0-0-retrieval",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_v",
+      "removed_margin_effect": 0.18371825927970775,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-retrieval",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_both",
+      "removed_margin_effect": 0.042376609519024555,
+      "full_minus_restored_write_attention": 0.0005911193584324792,
+      "full_minus_restored_old_attention": -2.4630886400700547e-05
+    },
+    {
+      "case_id": "attn-evaluation-0-0-retrieval",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_k",
+      "removed_margin_effect": 0.09334705604992166,
+      "full_minus_restored_write_attention": 0.0002976747346110642,
+      "full_minus_restored_old_attention": -1.1272510619164677e-05
+    },
+    {
+      "case_id": "attn-evaluation-0-0-retrieval",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_v",
+      "removed_margin_effect": -0.08477391489958563,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-retrieval",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_both",
+      "removed_margin_effect": 0.0022964097024171792,
+      "full_minus_restored_write_attention": 0.0002976747346110642,
+      "full_minus_restored_old_attention": -1.1272510619164677e-05
+    },
+    {
+      "case_id": "attn-evaluation-0-0-update",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_k",
+      "removed_margin_effect": 0.01785757858232273,
+      "full_minus_restored_write_attention": -0.000210718088055728,
+      "full_minus_restored_old_attention": 1.4029491012479411e-05
+    },
+    {
+      "case_id": "attn-evaluation-0-0-update",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_v",
+      "removed_margin_effect": 0.07490844365521099,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-update",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_both",
+      "removed_margin_effect": 0.004198322971660673,
+      "full_minus_restored_write_attention": -0.000210718088055728,
+      "full_minus_restored_old_attention": 1.4029491012479411e-05
+    },
+    {
+      "case_id": "attn-evaluation-0-0-update",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_k",
+      "removed_margin_effect": 0.025905431695640857,
+      "full_minus_restored_write_attention": 0.00021125168859725818,
+      "full_minus_restored_old_attention": -9.556674285704503e-06
+    },
+    {
+      "case_id": "attn-evaluation-0-0-update",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_v",
+      "removed_margin_effect": 0.02478651887891914,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-update",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_both",
+      "removed_margin_effect": 0.10216651587538905,
+      "full_minus_restored_write_attention": 0.00021125168859725818,
+      "full_minus_restored_old_attention": -9.556674285704503e-06
+    },
+    {
+      "case_id": "attn-evaluation-0-0-distractor",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_k",
+      "removed_margin_effect": 0.02340217452188398,
+      "full_minus_restored_write_attention": 0.00023106949993234593,
+      "full_minus_restored_old_attention": -5.002547851518102e-06
+    },
+    {
+      "case_id": "attn-evaluation-0-0-distractor",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_v",
+      "removed_margin_effect": 0.1340176837869791,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-distractor",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_both",
+      "removed_margin_effect": 0.21768997648840838,
+      "full_minus_restored_write_attention": 0.00023106949993234593,
+      "full_minus_restored_old_attention": -5.002547851518102e-06
+    },
+    {
+      "case_id": "attn-evaluation-0-0-distractor",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_k",
+      "removed_margin_effect": 0.07280140479914365,
+      "full_minus_restored_write_attention": 0.00023162511843111133,
+      "full_minus_restored_old_attention": -7.526198857021882e-06
+    },
+    {
+      "case_id": "attn-evaluation-0-0-distractor",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_v",
+      "removed_margin_effect": 0.13705135023584347,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-0-0-distractor",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_both",
+      "removed_margin_effect": -0.11480206131903259,
+      "full_minus_restored_write_attention": 0.00023162511843111133,
+      "full_minus_restored_old_attention": -7.526198857021882e-06
+    },
+    {
+      "case_id": "attn-evaluation-0-1-retrieval",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_k",
+      "removed_margin_effect": 0.06383162770544004,
+      "full_minus_restored_write_attention": 0.0004670952340650736,
+      "full_minus_restored_old_attention": -3.3273913686571177e-06
+    },
+    {
+      "case_id": "attn-evaluation-0-1-retrieval",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_v",
+      "removed_margin_effect": -0.0940331440622586,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-retrieval",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_both",
+      "removed_margin_effect": 0.0011247807587011494,
+      "full_minus_restored_write_attention": 0.0004670952340650736,
+      "full_minus_restored_old_attention": -3.3273913686571177e-06
+    },
+    {
+      "case_id": "attn-evaluation-0-1-retrieval",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_k",
+      "removed_margin_effect": -0.08303903624987896,
+      "full_minus_restored_write_attention": 0.0006887585610093616,
+      "full_minus_restored_old_attention": -3.944757736462634e-06
+    },
+    {
+      "case_id": "attn-evaluation-0-1-retrieval",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_v",
+      "removed_margin_effect": -0.07533753761433104,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-retrieval",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_both",
+      "removed_margin_effect": -0.05561998173168092,
+      "full_minus_restored_write_attention": 0.0006887585610093616,
+      "full_minus_restored_old_attention": -3.944757736462634e-06
+    },
+    {
+      "case_id": "attn-evaluation-0-1-update",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_k",
+      "removed_margin_effect": -0.02502899078536558,
+      "full_minus_restored_write_attention": 0.0001595733693307011,
+      "full_minus_restored_old_attention": -2.340080129670241e-08
+    },
+    {
+      "case_id": "attn-evaluation-0-1-update",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_v",
+      "removed_margin_effect": 0.044981151468313385,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-update",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_both",
+      "removed_margin_effect": -0.12768576513624197,
+      "full_minus_restored_write_attention": 0.0001595733693307011,
+      "full_minus_restored_old_attention": -2.340080129670241e-08
+    },
+    {
+      "case_id": "attn-evaluation-0-1-update",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_k",
+      "removed_margin_effect": -0.04057285173087166,
+      "full_minus_restored_write_attention": -0.0003076413357234742,
+      "full_minus_restored_old_attention": 3.902122927001983e-06
+    },
+    {
+      "case_id": "attn-evaluation-0-1-update",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_v",
+      "removed_margin_effect": -0.15177323067356951,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-update",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_both",
+      "removed_margin_effect": 0.07649731115506597,
+      "full_minus_restored_write_attention": -0.0003076413357234742,
+      "full_minus_restored_old_attention": 3.902122927001983e-06
+    },
+    {
+      "case_id": "attn-evaluation-0-1-distractor",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_k",
+      "removed_margin_effect": 0.04768630191428258,
+      "full_minus_restored_write_attention": 0.00048742253090949816,
+      "full_minus_restored_old_attention": -4.53913361297964e-06
+    },
+    {
+      "case_id": "attn-evaluation-0-1-distractor",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_v",
+      "removed_margin_effect": -0.0034786099505765833,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-distractor",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_both",
+      "removed_margin_effect": -0.0798082764665935,
+      "full_minus_restored_write_attention": 0.00048742253090949816,
+      "full_minus_restored_old_attention": -4.53913361297964e-06
+    },
+    {
+      "case_id": "attn-evaluation-0-1-distractor",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_k",
+      "removed_margin_effect": -0.05012833225912061,
+      "full_minus_restored_write_attention": 0.0003212009848141406,
+      "full_minus_restored_old_attention": -2.2817934564045572e-06
+    },
+    {
+      "case_id": "attn-evaluation-0-1-distractor",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_v",
+      "removed_margin_effect": -0.18168748083300557,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-0-1-distractor",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_both",
+      "removed_margin_effect": 0.03477174559970564,
+      "full_minus_restored_write_attention": 0.0003212009848141406,
+      "full_minus_restored_old_attention": -2.2817934564045572e-06
+    },
+    {
+      "case_id": "attn-evaluation-1-0-retrieval",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_k",
+      "removed_margin_effect": 0.021251527723400443,
+      "full_minus_restored_write_attention": 0.0009652027254105633,
+      "full_minus_restored_old_attention": -2.1984819795761723e-05
+    },
+    {
+      "case_id": "attn-evaluation-1-0-retrieval",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_v",
+      "removed_margin_effect": -0.12780380507817313,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-1-0-retrieval",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_both",
+      "removed_margin_effect": -0.08207524065053207,
+      "full_minus_restored_write_attention": 0.0009652027254105633,
+      "full_minus_restored_old_attention": -2.1984819795761723e-05
+    },
+    {
+      "case_id": "attn-evaluation-1-0-retrieval",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_k",
+      "removed_margin_effect": 0.07720095930827853,
+      "full_minus_restored_write_attention": 0.00045397095709631685,
+      "full_minus_restored_old_attention": -1.2865366443293169e-05
+    },
+    {
+      "case_id": "attn-evaluation-1-0-retrieval",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_v",
+      "removed_margin_effect": 0.02924320777385958,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-1-0-retrieval",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_both",
+      "removed_margin_effect": 0.046983148704427435,
+      "full_minus_restored_write_attention": 0.00045397095709631685,
+      "full_minus_restored_old_attention": -1.2865366443293169e-05
+    },
+    {
+      "case_id": "attn-evaluation-1-0-update",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_k",
+      "removed_margin_effect": -0.1748130729286359,
+      "full_minus_restored_write_attention": 0.0002451000145811122,
+      "full_minus_restored_old_attention": -8.248595349868992e-06
+    },
+    {
+      "case_id": "attn-evaluation-1-0-update",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_v",
+      "removed_margin_effect": -0.02122196004532384,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-1-0-update",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_both",
+      "removed_margin_effect": -0.025163109227541725,
+      "full_minus_restored_write_attention": 0.0002451000145811122,
+      "full_minus_restored_old_attention": -8.248595349868992e-06
+    },
+    {
+      "case_id": "attn-evaluation-1-0-update",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_k",
+      "removed_margin_effect": -0.06488042216243883,
+      "full_minus_restored_write_attention": 7.420907786581665e-05,
+      "full_minus_restored_old_attention": -9.660611794970464e-07
+    },
+    {
+      "case_id": "attn-evaluation-1-0-update",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_v",
+      "removed_margin_effect": 0.02289885061568242,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-1-0-update",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_both",
+      "removed_margin_effect": 0.07004194010409748,
+      "full_minus_restored_write_attention": 7.420907786581665e-05,
+      "full_minus_restored_old_attention": -9.660611794970464e-07
+    },
+    {
+      "case_id": "attn-evaluation-1-0-distractor",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_k",
+      "removed_margin_effect": -0.010742514657970048,
+      "full_minus_restored_write_attention": 0.0002924265827459749,
+      "full_minus_restored_old_attention": -5.84004271786398e-06
+    },
+    {
+      "case_id": "attn-evaluation-1-0-distractor",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_v",
+      "removed_margin_effect": 0.08968276766425021,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-1-0-distractor",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_both",
+      "removed_margin_effect": 0.011076649136747108,
+      "full_minus_restored_write_attention": 0.0002924265827459749,
+      "full_minus_restored_old_attention": -5.84004271786398e-06
+    },
+    {
+      "case_id": "attn-evaluation-1-0-distractor",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_k",
+      "removed_margin_effect": -0.07456097113644944,
+      "full_minus_restored_write_attention": 0.00038600581137870904,
+      "full_minus_restored_old_attention": -6.162378326735052e-06
+    },
+    {
+      "case_id": "attn-evaluation-1-0-distractor",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_v",
+      "removed_margin_effect": -0.16879314818337576,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-1-0-distractor",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_both",
+      "removed_margin_effect": 0.030021188420697342,
+      "full_minus_restored_write_attention": 0.00038600581137870904,
+      "full_minus_restored_old_attention": -6.162378326735052e-06
+    },
+    {
+      "case_id": "attn-evaluation-1-1-retrieval",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_k",
+      "removed_margin_effect": 0.010280098480698996,
+      "full_minus_restored_write_attention": 1.016597637715222e-05,
+      "full_minus_restored_old_attention": 4.955040253662446e-07
+    },
+    {
+      "case_id": "attn-evaluation-1-1-retrieval",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_v",
+      "removed_margin_effect": 0.009231286465954724,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-1-1-retrieval",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_both",
+      "removed_margin_effect": 0.01140223773931126,
+      "full_minus_restored_write_attention": 1.016597637715222e-05,
+      "full_minus_restored_old_attention": 4.955040253662446e-07
+    },
+    {
+      "case_id": "attn-evaluation-1-1-retrieval",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_k",
+      "removed_margin_effect": -0.22680303507980426,
+      "full_minus_restored_write_attention": 0.0003751725887042312,
+      "full_minus_restored_old_attention": -2.150155424374134e-06
+    },
+    {
+      "case_id": "attn-evaluation-1-1-retrieval",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_v",
+      "removed_margin_effect": -0.024831137112670376,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-1-1-retrieval",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_both",
+      "removed_margin_effect": -0.027143635169338154,
+      "full_minus_restored_write_attention": 0.0003751725887042312,
+      "full_minus_restored_old_attention": -2.150155424374134e-06
+    },
+    {
+      "case_id": "attn-evaluation-1-1-update",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_k",
+      "removed_margin_effect": 0.13186557285033018,
+      "full_minus_restored_write_attention": -1.4486240978772713e-05,
+      "full_minus_restored_old_attention": -4.808862286154181e-08
+    },
+    {
+      "case_id": "attn-evaluation-1-1-update",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_v",
+      "removed_margin_effect": 0.20037091911525096,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-1-1-update",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_both",
+      "removed_margin_effect": 0.14610088567187773,
+      "full_minus_restored_write_attention": -1.4486240978772713e-05,
+      "full_minus_restored_old_attention": -4.808862286154181e-08
+    },
+    {
+      "case_id": "attn-evaluation-1-1-update",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_k",
+      "removed_margin_effect": 0.1483622866378269,
+      "full_minus_restored_write_attention": 0.0001703842365992081,
+      "full_minus_restored_old_attention": -1.470572897233069e-06
+    },
+    {
+      "case_id": "attn-evaluation-1-1-update",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_v",
+      "removed_margin_effect": 0.08995914829026219,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-1-1-update",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_both",
+      "removed_margin_effect": 0.019454569182030923,
+      "full_minus_restored_write_attention": 0.0001703842365992081,
+      "full_minus_restored_old_attention": -1.470572897233069e-06
+    },
+    {
+      "case_id": "attn-evaluation-1-1-distractor",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_k",
+      "removed_margin_effect": -0.08086194468355501,
+      "full_minus_restored_write_attention": 0.00020572706965182874,
+      "full_minus_restored_old_attention": -1.1872600680362666e-06
+    },
+    {
+      "case_id": "attn-evaluation-1-1-distractor",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_v",
+      "removed_margin_effect": -0.04309867032331738,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-1-1-distractor",
+      "source": 7,
+      "destination": 2,
+      "restoration": "restore_both",
+      "removed_margin_effect": -0.07226870118264372,
+      "full_minus_restored_write_attention": 0.00020572706965182874,
+      "full_minus_restored_old_attention": -1.1872600680362666e-06
+    },
+    {
+      "case_id": "attn-evaluation-1-1-distractor",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_k",
+      "removed_margin_effect": 0.002084852315618946,
+      "full_minus_restored_write_attention": 0.00012104394872025637,
+      "full_minus_restored_old_attention": -6.70938788971398e-07
+    },
+    {
+      "case_id": "attn-evaluation-1-1-distractor",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_v",
+      "removed_margin_effect": 0.23084622667217047,
+      "full_minus_restored_write_attention": 0.0,
+      "full_minus_restored_old_attention": 0.0
+    },
+    {
+      "case_id": "attn-evaluation-1-1-distractor",
+      "source": 11,
+      "destination": 4,
+      "restoration": "restore_both",
+      "removed_margin_effect": 0.20291795484291697,
+      "full_minus_restored_write_attention": 0.00012104394872025637,
+      "full_minus_restored_old_attention": -6.70938788971398e-07
+    }
+  ],
+  "total_cell_seconds": 1273.00486,
+  "interpretation": "Diagnostic mapping; no holdout selection or promotion.",
+  "selection_sha256": "a71f10ff98cd94bc0086ba9fcd2bd2c8d69f299f48ccfe1849671087e624c4fb",
+  "operation_summary": {
+    "7->2/write/retrieval": {
+      "mean": 0.06468463558677406,
+      "median": 0.06336329036759736,
+      "bootstrap_95": [
+        0.02538212760971703,
+        0.1039871435638311
+      ],
+      "n": 4,
+      "regressions": 0,
+      "improvements": 4
+    },
+    "7->2/read/retrieval": {
+      "mean": -0.021507005735266205,
+      "median": -0.013244450546750386,
+      "bootstrap_95": [
+        -0.14637208255021505,
+        0.10335807107968265
+      ],
+      "n": 4,
+      "regressions": 2,
+      "improvements": 2
+    },
+    "7->2/late/retrieval": {
+      "mean": -0.02765509974915048,
+      "median": -0.055552426171082914,
+      "bootstrap_95": [
+        -0.18794108141602095,
+        0.13263088191772
+      ],
+      "n": 4,
+      "regressions": 2,
+      "improvements": 2
+    },
+    "11->4/write/retrieval": {
+      "mean": 0.015486975740822473,
+      "median": -0.04790660168408678,
+      "bootstrap_95": [
+        -0.08848026413249599,
+        0.17339777534858491
+      ],
+      "n": 4,
+      "regressions": 3,
+      "improvements": 1
+    },
+    "11->4/read/retrieval": {
+      "mean": -0.05480057864932064,
+      "median": -0.01857312717272208,
+      "bootstrap_95": [
+        -0.16815959104472356,
+        0.05855843374608227
+      ],
+      "n": 4,
+      "regressions": 2,
+      "improvements": 2
+    },
+    "11->4/late/retrieval": {
+      "mean": -0.05305558422549517,
+      "median": 0.010295000343401028,
+      "bootstrap_95": [
+        -0.24368463316761968,
+        0.07667277424969043
+      ],
+      "n": 4,
+      "regressions": 2,
+      "improvements": 2
+    },
+    "7->2/write/update": {
+      "mean": -0.016220028839457612,
+      "median": -0.014480776554805175,
+      "bootstrap_95": [
+        -0.09208222028301805,
+        0.05964216260410282
+      ],
+      "n": 4,
+      "regressions": 2,
+      "improvements": 2
+    },
+    "7->2/read/update": {
+      "mean": 0.014433500692984325,
+      "median": 0.02287109706648849,
+      "bootstrap_95": [
+        -0.06423911385848413,
+        0.09310611524445278
+      ],
+      "n": 4,
+      "regressions": 2,
+      "improvements": 2
+    },
+    "7->2/late/update": {
+      "mean": -0.16886034485087897,
+      "median": -0.17812992253995574,
+      "bootstrap_95": [
+        -0.26979118934211144,
+        -0.06792950035964651
+      ],
+      "n": 4,
+      "regressions": 4,
+      "improvements": 0
+    },
+    "11->4/write/update": {
+      "mean": 0.130004142484891,
+      "median": 0.08372493950679072,
+      "bootstrap_95": [
+        -0.00030512622112333077,
+        0.30659261416900563
+      ],
+      "n": 4,
+      "regressions": 1,
+      "improvements": 3
+    },
+    "11->4/read/update": {
+      "mean": -0.041419503975600236,
+      "median": -0.05393690170254217,
+      "bootstrap_95": [
+        -0.11718116278711754,
+        0.04685955256285901
+      ],
+      "n": 4,
+      "regressions": 3,
+      "improvements": 1
+    },
+    "11->4/late/update": {
+      "mean": -0.12243810372821962,
+      "median": -0.10702107832728203,
+      "bootstrap_95": [
+        -0.2259490459076332,
+        -0.018927161548806026
+      ],
+      "n": 4,
+      "regressions": 4,
+      "improvements": 0
+    },
+    "7->2/write/distractor": {
+      "mean": 0.05845706611584944,
+      "median": 0.044720317605527526,
+      "bootstrap_95": [
+        -0.08561947128130676,
+        0.21627035202332756
+      ],
+      "n": 4,
+      "regressions": 1,
+      "improvements": 3
+    },
+    "7->2/read/distractor": {
+      "mean": -0.009585321738551755,
+      "median": -0.008696289639289034,
+      "bootstrap_95": [
+        -0.03335305458457327,
+        0.014182411107469761
+      ],
+      "n": 4,
+      "regressions": 2,
+      "improvements": 2
+    },
+    "7->2/late/distractor": {
+      "mean": -0.04883965318468064,
+      "median": -0.04817441908177145,
+      "bootstrap_95": [
+        -0.12885604952503726,
+        0.03117674315567598
+      ],
+      "n": 4,
+      "regressions": 2,
+      "improvements": 2
+    },
+    "11->4/write/distractor": {
+      "mean": -0.038516014149964306,
+      "median": -0.05414643227779692,
+      "bootstrap_95": [
+        -0.11949554421029163,
+        0.052948104748523406
+      ],
+      "n": 4,
+      "regressions": 3,
+      "improvements": 1
+    },
+    "11->4/read/distractor": {
+      "mean": -0.038781791832867896,
+      "median": -0.022964667117843618,
+      "bootstrap_95": [
+        -0.11831456173985444,
+        0.02855888723468425
+      ],
+      "n": 4,
+      "regressions": 2,
+      "improvements": 2
+    },
+    "11->4/late/distractor": {
+      "mean": 0.0030890544760229233,
+      "median": -0.06901217726310804,
+      "bootstrap_95": [
+        -0.11336463492070692,
+        0.19017019633320587
+      ],
+      "n": 4,
+      "regressions": 3,
+      "improvements": 1
+    }
+  },
+  "data_sha256": "841654847a8d51e80cfd6acbebfb06f8f161d36d3bcc7487fb77a1fc507552cd",
+  "manifest_sha256": "eeb818734ed5b64cefc349b17f64d4eea1972bfa4a8c7d843bdc0d855c541e41",
+  "trace_sha256": "baa1718c8e12fe19988fedc6be652baf8f64aace4e8a7b88df283a4052892036",
+  "attention_table": {
+    "file": "evaluation-report.attention.csv.gz",
+    "rows": 83520,
+    "sha256": "630132afc5414b887f97e4c5e561ab19177cc97989580f534dc3ac6a7c255b3c"
+  },
+  "case_table": {
+    "file": "evaluation-report.cases.csv",
+    "rows": 72,
+    "sha256": "d25b718ab93fe0cb911f2465671026936d1d57fd240b2104f35a59a12aeadceb"
+  }
+}

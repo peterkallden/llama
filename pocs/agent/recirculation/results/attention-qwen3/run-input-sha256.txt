@@ -1,0 +1,2 @@
+678518cb17c4946c944b59c8f2b29be3bb39800415f4a7364b984a028268be00  build-merge/bin/llama-recirculation-poc
+9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031  /home/prbm/models/Qwen3-0.6B-Q8_0.gguf

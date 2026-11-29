@@ -1,0 +1,77 @@
+{
+  "schema": "attention-study.v1",
+  "sources": [
+    7,
+    11
+  ],
+  "destinations": [
+    2,
+    4
+  ],
+  "pairs": [
+    [
+      7,
+      2
+    ],
+    [
+      11,
+      4
+    ]
+  ],
+  "attention_layer": 16,
+  "alpha": 0.03,
+  "beta": 1,
+  "flash_attention": false,
+  "anchors": [
+    "write",
+    "read",
+    "late"
+  ],
+  "read_rule_candidates": [
+    "entity",
+    "question_start"
+  ],
+  "read_rule_selection": "maximum baseline mean attention mass to old/write positions; entity wins ties",
+  "control_seed": 20261129,
+  "causal_restoration_anchor": "write",
+  "cache_restoration_layer": 16,
+  "head_selection": false,
+  "splits": {
+    "development": {
+      "file": "attention-development.jsonl",
+      "sha256": "7d1e5b36957cbf2715285eeb0585d5471dcf7a315067558c1d0603d5d059edac",
+      "cases": [
+        "attn-development-0-0-retrieval",
+        "attn-development-0-0-update",
+        "attn-development-0-0-distractor",
+        "attn-development-0-1-retrieval",
+        "attn-development-0-1-update",
+        "attn-development-0-1-distractor",
+        "attn-development-1-0-retrieval",
+        "attn-development-1-0-update",
+        "attn-development-1-0-distractor",
+        "attn-development-1-1-retrieval",
+        "attn-development-1-1-update",
+        "attn-development-1-1-distractor"
+      ]
+    },
+    "evaluation": {
+      "file": "attention-evaluation.jsonl",
+      "sha256": "841654847a8d51e80cfd6acbebfb06f8f161d36d3bcc7487fb77a1fc507552cd",
+      "cases": [
+        "attn-evaluation-0-0-retrieval",
+        "attn-evaluation-0-0-update",
+        "attn-evaluation-0-0-distractor",
+        "attn-evaluation-0-1-retrieval",
+        "attn-evaluation-0-1-update",
+        "attn-evaluation-0-1-distractor",
+        "attn-evaluation-1-0-retrieval",
+        "attn-evaluation-1-0-update",
+        "attn-evaluation-1-0-distractor",
+        "attn-evaluation-1-1-retrieval",
+        "attn-evaluation-1-1-update",
+        "attn-evaluation-1-1-distractor"
+      ]
+    }
+  }
+}

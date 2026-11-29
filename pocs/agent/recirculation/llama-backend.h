@@ -8,23 +8,30 @@
 
 namespace recirculation {
 using context_ptr = std::unique_ptr<llama_context, decltype(&llama_free)>;
+// The optional read-only observer is caller-owned and must outlive this CPU context.
 inline context_ptr make_context(llama_model * model, uint32_t capacity, int threads = 1,
-        uint32_t batch_capacity = 1, uint32_t ubatch_capacity = 1) {
+        uint32_t batch_capacity = 1, uint32_t ubatch_capacity = 1,
+        ggml_backend_sched_eval_callback observer = nullptr, void * observer_data = nullptr, bool dense_attention = false) {
     auto params = llama_context_default_params();
     params.n_ctx = capacity; params.n_seq_max = 1;
     params.n_batch = batch_capacity; params.n_ubatch = ubatch_capacity;
     params.offload_kqv = false; params.op_offload = false;
     params.n_threads = threads; params.n_threads_batch = threads;
     params.no_perf = false;
+    params.cb_eval = observer; params.cb_eval_user_data = observer_data;
+    if (dense_attention) params.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_DISABLED;
     return context_ptr(llama_init_from_model(model, params), llama_free);
 }
-// This adapter exclusively owns a fresh CPU context. No scheduler/context shifts,
-// external hooks, multiple sequences, or prompt-state reuse are admitted.
+// This adapter exclusively owns a fresh CPU context. Optional read-only eval
+// observation is caller-owned and must outlive the context. Dense attention is
+// opt-in; existing modes retain their original profile. No scheduler shifts,
+// shared sequences or implicit prompt-cache reuse are admitted.
 class llama_backend final : public backend {
 public:
     llama_backend(llama_model * model, const recirculation_config & config, uint32_t capacity,
-            int threads = 1, uint32_t batch_capacity = 1, uint32_t ubatch_capacity = 1)
-        : ctx(make_context(model, capacity, threads, batch_capacity, ubatch_capacity)), config(config), width(llama_model_n_embd(model)),
+            int threads = 1, uint32_t batch_capacity = 1, uint32_t ubatch_capacity = 1,
+            ggml_backend_sched_eval_callback observer = nullptr, void * observer_data = nullptr, bool dense_attention = false)
+        : ctx(make_context(model, capacity, threads, batch_capacity, ubatch_capacity, observer, observer_data, dense_attention)), config(config), width(llama_model_n_embd(model)),
           vocab_size(llama_vocab_n_tokens(llama_model_get_vocab(model))) {
         char arch[64] = {};
         if (llama_model_meta_val_str(model, "general.architecture", arch, sizeof(arch)) < 0 ||

@@ -1,0 +1,6 @@
+{
+  "max_full_vs_v_restored_focus_probability_difference": 0.0,
+  "max_full_vs_k_restored_focus_probability_difference": 0.008940920233726501,
+  "max_k_vs_both_restored_focus_probability_difference": 0.0,
+  "interpretation": "At the observed layer, replacing V leaves Q/K-derived attention weights unchanged. This is a structural sanity check, not proof of a semantic retrieval circuit."
+}
