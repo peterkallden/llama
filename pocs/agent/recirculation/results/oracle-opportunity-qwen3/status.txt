@@ -1,0 +1,1 @@
+PASS: bounded oracle opportunity run and validated report

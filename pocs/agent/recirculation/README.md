@@ -1,23 +1,23 @@
 # Tokenwise recirculation PoC
 
-## Oracle Opportunity Test (ready to run)
+## Oracle Opportunity Test (completed; current search closed)
 
-The next bounded experiment compares four fixed candidates, treatment/control
-oracles with abstention, and label-assisted choice on A transferred unchanged to
-B. Negative B effects and all abstentions are retained; no predictor is added.
-See the [protocol and commands](oracle-opportunity.md),
-[sealed full inputs](data/oracle-opportunity/manifest.json) and
-[implementation verification](results/oracle-opportunity-validation/README.md).
+The locked Qwen3 full run completed with exit 0: 144 formulations, 72 A/B pairs
+and 576 candidate cells. Recirculation's label-based oracle gain was +0.158739;
+the equally budgeted norm-matched control gave +0.158740. Their paired difference
+was -0.000001, with a 95% scenario-bootstrap interval spanning zero.
+A-label-selected recirculation transferred to B gave +0.000082 mean gain
+(31 positive, 31 negative, 10 near zero); its interval also spans zero.
 
-All 144 formulations passed real-tokenizer preflight; 15 CTests and the separate
-eight-cell historical model smoke passed. The 576-cell scientific full evaluation
-has not been run. From the repository root, start it explicitly with:
-
-```bash
-pocs/agent/recirculation/run-oracle-opportunity.sh \
-  /home/prbm/models/Qwen3-0.6B-Q8_0.gguf /tmp/oracle-opportunity-full
-```
-
+There is no demonstrated specific or transferable margin benefit in this tested
+configuration, and no basis for automatic FlyDelta steering. This is not an
+equivalence claim or a global rejection of Recirculation. Close this search,
+retain the infrastructure, and require information-specific benefit before
+another large sweep. See the [findings, limitations and future research gates](results/oracle-opportunity-qwen3/README.md),
+[full results](results/oracle-opportunity-qwen3/report.md),
+[locked protocol and reproduction commands](oracle-opportunity.md),
+[sealed inputs](data/oracle-opportunity/manifest.json) and
+[earlier implementation verification](results/oracle-opportunity-validation/README.md).
 
 ## Independent retrieval replication
 

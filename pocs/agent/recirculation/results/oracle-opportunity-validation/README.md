@@ -1,7 +1,8 @@
 # Oracle opportunity implementation verification
 
-This folder contains functional verification, not an independent opportunity
-result. The scientific full batch has not run model inference.
+This folder records the earlier implementation-stage functional verification,
+not the later independent opportunity result. The full batch subsequently
+completed; see the [full-run findings](../oracle-opportunity-qwen3/README.md).
 
 - 15 CTests passed: 14 recirculation-labelled tests plus generic KV access.
 - Five dedicated Python contracts cover oracle/control budget parity, abstention,
@@ -24,5 +25,5 @@ cells. Its manifest SHA256 is
 `a6180494cbb75c10bc86c6374919b2ad2d9f9440d96f3cd3e07e9df698cc6aa0`.
 
 See the [frozen protocol and run instructions](../../oracle-opportunity.md).
-The default full CPU run can take hours. Only the small historical smoke and the
-tokenization-only full-batch preflight were executed for this implementation.
+The default full CPU run can take hours. At the implementation checkpoint, only the small historical smoke and the
+tokenization-only full-batch preflight had been executed.
