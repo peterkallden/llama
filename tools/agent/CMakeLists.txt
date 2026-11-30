@@ -82,6 +82,7 @@ set(AGENT_RUNTIME_SOURCES
     ${PROJECT_SOURCE_DIR}/tools/agent/adaptation/flydelta/dose-calibration.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-dispatcher.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-service.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/host/agent-project-sources.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/cli/agent-cli-host-adapter.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/cli/agent-cli-inference.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-plan-orchestration.cpp
