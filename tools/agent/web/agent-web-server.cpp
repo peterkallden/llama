@@ -500,6 +500,50 @@ bool run_agent_web_server(
         response.set_content(json{{"ok", true}, {"projects", std::move(projects)}}.dump(), "application/json");
     });
 
+    const auto project_sources = [&options, authorize](const httplib::Request & request, httplib::Response & response) {
+        if (!authorize(request, response)) return;
+        if (request.method == "POST") {
+            const auto origin = request.get_header_value("Origin");
+            const auto host = request.get_header_value("Host");
+            if (request.get_header_value("Content-Type").find("application/json") != 0 ||
+                    request.get_header_value("Sec-Fetch-Site") == "cross-site" ||
+                    (!origin.empty() && origin != options.allowed_origin && origin != "http://" + host && origin != "https://" + host)) {
+                set_json_error(response, 403, "source settings require a first-party JSON request"); return;
+            }
+        }
+        const auto project_id = request.matches[1].str();
+        json project; std::string error;
+        if (!find_project(options, project_id, project, error)) { set_json_error(response, 403, error); return; }
+        auto input = request.method == "GET" ? json{{"operation", "list"}} : json::parse(request.body, nullptr, false);
+        if (!input.is_object()) { set_json_error(response, 400, "source request must be an object"); return; }
+        const auto operation = input.value("operation", std::string("list"));
+        if (operation != "list" && operation != "propose" && operation != "approve" && operation != "reject" && operation != "remove" && operation != "set_default") {
+            set_json_error(response, 400, "unknown source operation"); return;
+        }
+        if (operation != "list" && operation != "propose" && !input.value("confirmed", false)) {
+            set_json_error(response, 400, "explicit source review confirmation is required"); return;
+        }
+        // Only this authenticated first-party endpoint can approve a proposal.
+        // Ordinary model tools can list or propose; they cannot call this name.
+        input.erase("confirmed");
+        json result;
+        if (!daemon_command(options, {{"command", "execute_tool"}, {"namespace_id", k_web_namespace},
+                {"project_id", project_id}, {"session_id", "project-source-settings"},
+                {"tool_name", "_host.project.sources"}, {"arguments", input},
+                {"read_only_only", operation == "list"}}, result, error)) {
+            set_json_error(response, 502, error); return;
+        }
+        if (!result.value("ok", false) || !result.contains("tool") || !result["tool"].value("ok", false)) {
+            std::string reason = "project source operation was rejected; refresh and review the current settings";
+            if (result.contains("tool") && result["tool"].contains("error") && result["tool"]["error"].is_object())
+                reason = result["tool"]["error"].value("safe_summary", reason);
+            set_json_error(response, 409, reason); return;
+        }
+        response.set_content(result["tool"]["structured_content"].dump(), "application/json");
+    };
+    server.Get(R"(/api/v1/projects/([^/]+)/sources)", project_sources);
+    server.Post(R"(/api/v1/projects/([^/]+)/sources)", project_sources);
+
     server.Post("/api/v1/projects", [&options, authorize](const httplib::Request & request, httplib::Response & response) {
         if (!authorize(request, response)) return;
         const auto input = json::parse(request.body, nullptr, false);

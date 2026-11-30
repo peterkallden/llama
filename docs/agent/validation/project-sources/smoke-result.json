@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "model_inference": false,
+  "checks": [
+    "web proposal and exact approval",
+    "confirmation and origin rejection",
+    "stale approval rejection",
+    "two sources with identical relative paths",
+    "revocation",
+    "host API approval",
+    "MCP project isolation",
+    "real clangd with a nonstandard database filename",
+    "index failure preserves file access and fails semantic queries explicitly",
+    "Cozo-backed source authority survives daemon restart",
+    "MCP proposal cannot self-approve",
+    "distinct graph identities survive Cozo reload",
+    "stdio MCP resolves the same approved project source"
+  ]
+}

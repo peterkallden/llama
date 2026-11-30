@@ -47,6 +47,14 @@ export function parseSseBuffer(buffer: string): { blocks: string[]; rest: string
 export class AgentApi {
   constructor(private readonly baseUrl = "/api/v1", private readonly token = "") {}
 
+  projectSources(projectId: string): Promise<ProjectSourcesState> {
+    return this.request(`/projects/${encodeURIComponent(projectId)}/sources`);
+  }
+
+  updateProjectSources(projectId: string, input: Record<string, unknown>): Promise<unknown> {
+    return this.request(`/projects/${encodeURIComponent(projectId)}/sources`, { method: "POST", body: JSON.stringify(input) });
+  }
+
   private headers(json = false): HeadersInit {
     return {
       Accept: "application/json",
@@ -187,3 +195,13 @@ export class AgentApi {
     } finally { reader.releaseLock(); }
   }
 }
+
+export type ProjectSource = {
+  source_id?: string; name: string; root: string; kind: "git" | "directory"; writable: boolean;
+  profiles: { id: string; compile_commands: string }[]; development_profiles: string[];
+  index_status?: { profile: string; status: Record<string, unknown> }[];
+};
+export type ProjectSourcesState = {
+  revision: number; default_source: string; sources: ProjectSource[];
+  proposals: { id: string; source: ProjectSource }[];
+};

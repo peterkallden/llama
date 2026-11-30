@@ -102,3 +102,24 @@ describe("host-brokered MCP App API", () => {
     } finally { globalThis.fetch = originalFetch; }
   });
 });
+
+describe("project source review API", () => {
+  it("preserves the reviewed proposal revision without implicit confirmation", async () => {
+    const originalFetch = globalThis.fetch;
+    const calls: { url: string; init?: RequestInit }[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), init });
+      return new Response(JSON.stringify({ revision: 7, sources: [], proposals: [] }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      const api = new AgentApi("/api/v1", "source-review-token");
+      await api.projectSources("project/a");
+      await api.updateProjectSources("project/a", { operation: "propose", source: { name: "A", root: "/work/a" } });
+      await api.updateProjectSources("project/a", { operation: "approve", proposal_id: "proposal-a", expected_revision: 7, confirmed: true });
+      expect(calls.every((call) => call.url === "/api/v1/projects/project%2Fa/sources")).toBe(true);
+      expect(calls[0].init?.body).toBeUndefined();
+      expect(JSON.parse(String(calls[1].init?.body))).not.toHaveProperty("confirmed");
+      expect(JSON.parse(String(calls[2].init?.body))).toEqual({ operation: "approve", proposal_id: "proposal-a", expected_revision: 7, confirmed: true });
+    } finally { globalThis.fetch = originalFetch; }
+  });
+});

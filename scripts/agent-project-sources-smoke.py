@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""Real daemon/web/MCP source authority smoke. No model inference or external services."""
+import argparse
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import tempfile
+import time
+import urllib.error
+import urllib.request
+
+
+def port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("build", type=Path)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    args.output.mkdir(parents=True, exist_ok=True)
+    build = args.build.resolve() / "bin"
+    with tempfile.TemporaryDirectory(prefix="project-sources-smoke-") as temporary:
+        root = Path(temporary)
+        for name in ("a", "b"):
+            (root / name).mkdir()
+            (root / name / "file.txt").write_text("repository " + name.upper() + "\n")
+        (root / "a/source.cpp").write_text("int source_smoke_symbol() { return 42; }\n")
+        database = root / "a/nonstandard-database.json"
+        database.write_text(json.dumps([{"directory": str(root / "a"), "file": "source.cpp", "arguments": ["c++", "-c", "source.cpp"]}]))
+        tcp, http, web = port(), port(), port()
+        tokens = [{"id": name, "token_env": "SOURCE_SMOKE_" + name.upper(), "audience": "llama-agent",
+                   "namespace": "web", "project": project, "tool_profile": "analysis",
+                   "allow_writes": True, "allow_admin": True, "allow_project_selection": True}
+                  for name, project in (("web", "seed"), ("mcp", "scope-mcp"), ("other", "scope-other"))]
+        config = {"schema_version": 1, "model": {"path": str(root / "unused.gguf")},
+                  "tools": {"profile": "analysis"}, "diagnostics": {"semantic_backend": "clangd"},
+                  "stores": {"data": {"backend": "cozo", "path": str(root / "data.cozo")}},
+                  "resources": {"blob_backend": "fs", "blob_root": str(root / "blobs"),
+                                "metadata_backend": "cozo", "metadata_db": str(root / "resources.cozo")},
+                  "jsonl": {"tcp": {"enabled": True, "listen": "127.0.0.1", "port": tcp}},
+                  "mcp": {"inbound": {"enabled": True, "listen": "127.0.0.1", "port": http, "path": "/mcp", "tokens": tokens}}}
+        path = root / "config.json"; path.write_text(json.dumps(config))
+        environment = os.environ.copy()
+        for entry in tokens:
+            environment[entry["token_env"]] = entry["id"] + "-fixture-token"
+        environment["SOURCE_SMOKE_WEB_AUTH"] = "Bearer web-fixture-token"
+        environment["SOURCE_SMOKE_BROWSER"] = "browser-fixture-token"
+        logs = []
+        processes = []
+        commands = []
+        try:
+            for name, command in (("daemon", [str(build / "llama-agent-daemon"), "--config", str(path)]),
+                                  ("web", [str(build / "llama-agent-web"), "--port", str(web), "--daemon-port", str(tcp),
+                                           "--daemon-authorization-env", "SOURCE_SMOKE_WEB_AUTH", "--web-bearer-token-env", "SOURCE_SMOKE_BROWSER"])):
+                log = (args.output / (name + ".log")).open("w"); logs.append(log)
+                commands.append(command)
+                processes.append(subprocess.Popen(command, stdin=subprocess.PIPE, stdout=log, stderr=log, env=environment))
+
+            def request(url, body=None, token="browser-fixture-token", headers=None):
+                h = {"Content-Type": "application/json", "Authorization": "Bearer " + token}
+                h.update(headers or {})
+                req = urllib.request.Request(url, data=None if body is None else json.dumps(body).encode(), headers=h)
+                try:
+                    with urllib.request.urlopen(req, timeout=30) as response:
+                        return response.status, json.load(response), response.headers
+                except urllib.error.HTTPError as error:
+                    return error.code, json.load(error), error.headers
+
+            base = f"http://127.0.0.1:{web}/api/v1"
+            for _ in range(100):
+                if processes[0].poll() is not None: raise RuntimeError("daemon exited during startup")
+                try:
+                    if request(base + "/projects")[0] == 200: break
+                except (OSError, ValueError): pass
+                time.sleep(.2)
+            else: raise RuntimeError("web did not become ready")
+            status, value, _ = request(base + "/projects", {"name": "Source authority smoke"})
+            assert status == 200, value
+            project = value["project"]["id"]
+            sources_url = base + "/projects/" + project + "/sources"
+            status, proposal, _ = request(sources_url, {"operation": "propose", "source": {"name": "A", "root": str(root / "a"), "kind": "directory"}})
+            assert status == 200, proposal
+            approve = {"operation": "approve", "proposal_id": proposal["proposal_id"], "expected_revision": proposal["revision"]}
+            assert request(sources_url, approve)[0] == 400, "approval without confirmation"
+            assert request(sources_url, {**approve, "confirmed": True}, headers={"Origin": "https://unrelated.invalid"})[0] == 403, "cross-site approval"
+            status, state, _ = request(sources_url, {**approve, "confirmed": True})
+            assert status == 200, state
+            source_a = state["sources"][0]["source_id"]
+            assert request(sources_url, {**approve, "confirmed": True})[0] != 200, "approval replay"
+            chat = request(base + "/chats", {"session_id": "web-source-smoke", "project_id": project, "title": "Source smoke"})[1]
+            def read(source):
+                return request(base + "/tools/call", {"session_id": "web-source-smoke", "project_id": project,
+                    "tool_name": "repository.read", "arguments": {"path": "file.txt", "source_id": source}})
+            status, value, _ = read(source_a)
+            assert status == 200 and "repository A" in json.dumps(value), (chat, value)
+            status, value, _ = request(sources_url, {"operation": "propose", "source": {"name": "B", "root": str(root / "b"), "kind": "directory"}})
+            assert status == 200, value
+            status, state, _ = request(sources_url, {"operation": "approve", "proposal_id": value["proposal_id"], "expected_revision": value["revision"], "confirmed": True})
+            assert status == 200, state
+            source_b = state["sources"][1]["source_id"]
+            assert "repository B" in json.dumps(read(source_b)[1]), "source B selection"
+            assert request(sources_url, {"operation": "remove", "source_id": source_a, "expected_revision": state["revision"], "confirmed": True})[0] == 200
+            assert not read(source_a)[1].get("tool", {}).get("ok", False), "revoked source still usable"
+
+            def daemon(command):
+                with socket.create_connection(("127.0.0.1", tcp), timeout=30) as sock:
+                    stream = sock.makefile("rwb")
+                    ready = json.loads(stream.readline()); assert ready.get("event") == "ready", ready
+                    def response():
+                        while True:
+                            value = json.loads(stream.readline())
+                            if value.get("message_type") != "event": return value
+                    stream.write(json.dumps({"authorization": "Bearer web-fixture-token"}).encode() + b"\n"); stream.flush()
+                    authenticated = response(); assert authenticated.get("ok"), authenticated
+                    stream.write(json.dumps(command).encode() + b"\n"); stream.flush()
+                    return response()
+
+            def admin(operation):
+                value = daemon({"command": "execute_tool", "namespace_id": "web", "project_id": "scope-mcp", "session_id": "host-api",
+                                "tool_name": "_host.project.sources", "arguments": operation})
+                assert value.get("ok"), value
+                return value["tool"]["structured_content"]
+            proposed = admin({"operation": "propose", "source": {"name": "MCP A", "root": str(root / "a"), "kind": "directory",
+                "profiles": [{"id": "debug", "compile_commands": str(database)}]}})
+            approved = admin({"operation": "approve", "proposal_id": proposed["proposal_id"], "expected_revision": proposed["revision"]})
+            mcp_source = approved["sources"][0]["source_id"]
+            for token, allowed in (("mcp", True), ("other", False)):
+                endpoint = f"http://127.0.0.1:{http}/mcp"
+                _, value, headers = request(endpoint, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                    "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "source-smoke", "version": "1"}}}, token + "-fixture-token")
+                session_headers = {"Mcp-Session-Id": headers["Mcp-Session-Id"], "MCP-Protocol-Version": "2025-06-18"}
+                _, result, _ = request(endpoint, {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+                    "name": "repository.read", "arguments": {"source_id": mcp_source, "path": "file.txt"}}}, token + "-fixture-token", session_headers)
+                assert (not result["result"].get("isError", False)) == allowed, result
+                if allowed:
+                    def call_mcp(name, arguments):
+                        _, reply, _ = request(endpoint, {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {
+                            "name": name, "arguments": arguments}}, token + "-fixture-token", session_headers)
+                        return reply["result"]
+                    model_proposal = call_mcp("project.sources.propose", {"source": {"name": "MCP B", "root": str(root / "b"), "kind": "directory"}})
+                    assert not model_proposal.get("isError", False), model_proposal
+                    pending = model_proposal["structuredContent"]["result"]
+                    forbidden = call_mcp("_host.project.sources", {"operation": "approve", "proposal_id": pending["proposal_id"],
+                        "expected_revision": pending["revision"], "confirmed": True})
+                    assert forbidden.get("isError", False), "model surface approved its own registration"
+                    approved_b = admin({"operation": "approve", "proposal_id": pending["proposal_id"], "expected_revision": pending["revision"]})
+                    mcp_b = approved_b["sources"][1]["source_id"]
+                    for selected_source in (mcp_source, mcp_b):
+                        linked = call_mcp("graph.link.propose", {"source_id": selected_source,
+                            "from": {"kind": "file", "name": "same-file", "path": "file.txt"},
+                            "to": {"kind": "component", "name": "source-smoke"}, "relation": "belongs_to", "rationale": "source identity smoke"})
+                        assert not linked.get("isError", False), linked
+                    found = call_mcp("graph.find", {"query": "same-file"})
+                    nodes = found["structuredContent"]["result"]["nodes"]
+                    assert {node["project_source_id"] for node in nodes} == {mcp_source, mcp_b}, nodes
+                    _, symbols, _ = request(endpoint, {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
+                        "name": "code.symbols", "arguments": {"source_id": mcp_source, "analysis_profile": "debug",
+                            "symbol": "source_smoke_symbol", "path_hint": "source.cpp"}}}, token + "-fixture-token", session_headers)
+                    assert not symbols["result"].get("isError", False), symbols
+                    assert "source_smoke_symbol" in json.dumps(symbols), symbols
+                    _, inspected, _ = request(endpoint, {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {
+                        "name": "code.inspect", "arguments": {"source_id": mcp_source, "analysis_profile": "debug", "path": "source.cpp"}}}, token + "-fixture-token", session_headers)
+                    assert not inspected["result"].get("isError", False), inspected
+                    detail = inspected["result"]["structuredContent"]["result"]
+                    assert detail["source_in_database"] is True, detail
+                    assert detail["provider_status"]["compile_commands_source"] == str(database), detail
+                    assert Path(detail["compile_commands"]).name == "compile_commands.json", detail
+                    database.unlink()
+                    _, still_readable, _ = request(endpoint, {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {
+                        "name": "repository.read", "arguments": {"source_id": mcp_source, "path": "file.txt"}}}, token + "-fixture-token", session_headers)
+                    assert not still_readable["result"].get("isError", False), still_readable
+                    _, unavailable, _ = request(endpoint, {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {
+                        "name": "code.symbols", "arguments": {"source_id": mcp_source, "symbol": "source_smoke_symbol", "path_hint": "source.cpp"}}}, token + "-fixture-token", session_headers)
+                    assert unavailable["result"].get("isError", False), unavailable
+
+
+            # The same resource backend, not an in-memory registry, must restore authority.
+            stopped = daemon({"command": "shutdown"})
+            assert stopped.get("ok"), stopped
+            processes[0].wait(timeout=15)
+            processes[0] = subprocess.Popen(commands[0], stdin=subprocess.PIPE, stdout=logs[0], stderr=logs[0], env=environment)
+            for _ in range(100):
+                if processes[0].poll() is not None: raise RuntimeError(f"daemon failed to restart: exit={processes[0].returncode}")
+                try:
+                    status, restored, _ = request(sources_url)
+                    if status == 200:
+                        assert [entry["source_id"] for entry in restored["sources"]] == [source_b], restored
+                        break
+                except OSError: pass
+                time.sleep(.2)
+            else: raise RuntimeError("source registry did not restore")
+            assert "repository B" in json.dumps(read(source_b)[1]), "restored source not usable"
+            endpoint = f"http://127.0.0.1:{http}/mcp"
+            _, _, headers = request(endpoint, {"jsonrpc": "2.0", "id": 10, "method": "initialize", "params": {
+                "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "source-smoke-restart", "version": "1"}}}, "mcp-fixture-token")
+            restored_headers = {"Mcp-Session-Id": headers["Mcp-Session-Id"], "MCP-Protocol-Version": "2025-06-18"}
+            _, restored_graph, _ = request(endpoint, {"jsonrpc": "2.0", "id": 11, "method": "tools/call", "params": {
+                "name": "graph.find", "arguments": {"query": "same-file"}}}, "mcp-fixture-token", restored_headers)
+            restored_nodes = restored_graph["result"]["structuredContent"]["result"]["nodes"]
+            assert {node["project_source_id"] for node in restored_nodes} == {mcp_source, mcp_b}, restored_nodes
+
+            stopped = daemon({"command": "shutdown"}); assert stopped.get("ok"), stopped
+            processes[0].wait(timeout=15)
+            stdio_messages = [
+                {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                    "clientInfo": {"name": "source-stdio-smoke", "version": "1"}}},
+                {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "repository.read", "arguments": {
+                    "source_id": mcp_b, "path": "file.txt"}}}]
+            stdio = subprocess.run([str(build / "llama-agent-mcp-stdio-server"), "--config", str(path),
+                "--memory-namespace", "web", "--memory-project", "scope-mcp"],
+                input="".join(json.dumps(message) + "\n" for message in stdio_messages), text=True,
+                capture_output=True, env=environment, timeout=45)
+            (args.output / "stdio.stdout.jsonl").write_text(stdio.stdout)
+            (args.output / "stdio.log").write_text(stdio.stderr)
+            assert stdio.returncode == 0, stdio.stderr
+            stdio_results = [json.loads(line) for line in stdio.stdout.splitlines() if line.startswith("{")]
+            stdio_read = next(value for value in stdio_results if value.get("id") == 2)
+            assert not stdio_read["result"].get("isError", False) and "repository B" in json.dumps(stdio_read), stdio_read
+            summary = {"status": "passed", "model_inference": False,
+                       "checks": ["web proposal and exact approval", "confirmation and origin rejection", "stale approval rejection",
+                                  "two sources with identical relative paths", "revocation", "host API approval", "MCP project isolation", "real clangd with a nonstandard database filename", "index failure preserves file access and fails semantic queries explicitly", "Cozo-backed source authority survives daemon restart", "MCP proposal cannot self-approve", "distinct graph identities survive Cozo reload", "stdio MCP resolves the same approved project source"]}
+            (args.output / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
+            print(json.dumps(summary))
+        finally:
+            for process in reversed(processes):
+                process.terminate()
+                try: process.wait(timeout=10)
+                except subprocess.TimeoutExpired: process.kill(); process.wait()
+            for log in logs: log.close()
+
+
+if __name__ == "__main__":
+    main()

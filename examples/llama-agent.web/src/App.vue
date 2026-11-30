@@ -12,6 +12,7 @@ import ReportCard from "./components/ReportCard.vue";
 import SourceInspector from "./components/SourceInspector.vue";
 import ChatMenu from "./components/ChatMenu.vue";
 import ResourceBrowser from "./components/ResourceBrowser.vue";
+import ProjectSources from "./components/ProjectSources.vue";
 import { codeCallGraphsByTurn } from "./components/code-analysis-graph";
 import { reportReferences, type InspectionTarget } from "./components/report-view";
 
@@ -517,6 +518,7 @@ function isArtifactEvent(event: Record<string, unknown>) {
       <div class="primary">
         <section class="card chat chat-panel">
           <div class="card-title chat-heading"><div><h2>Chat</h2><span class="active-chat-context"><strong>{{ session.projects.find((item) => item.id === session.projectId)?.name ?? 'Personal' }}</strong><span>/</span><span>{{ session.chatTitle }}</span></span></div><div v-if="documentMode" class="document-chat-status" :class="{ dirty: documentStatus.dirty, 'status-error': documentStatus.error }" :title="documentStatus.message"><strong>{{ documentStatus.title }}</strong><span>revision {{ documentStatus.revision }}</span><span>{{ documentStatus.dirty ? 'unsaved changes' : 'saved' }}</span></div></div>
+          <ProjectSources v-if="session.projectId" :key="session.projectId" :project-id="session.projectId" :api-base="session.apiBase" :token="session.token" />
           <details v-if="session.projectId && session.tools.some((tool) => tool.name === 'graph.find' && tool.read_only && !tool.policy_gated) && session.tools.some((tool) => tool.name === 'graph.expand' && tool.read_only && !tool.policy_gated)">
             <summary>Browse project graph</summary>
             <ProjectGraphBrowser :key="`${session.sessionId}:${session.projectId}`" :tools="session.tools" :call-tool="session.callReadOnlyTool" />

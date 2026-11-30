@@ -2201,6 +2201,15 @@ text fallback remains explicitly labeled and available when no semantic callback
 is configured. Compile-command coverage and index completeness remain separate
 from language support; these checks do not change compilation-database selection.
 
+### Project source binding
+
+Projects can register several approved repository/directory sources. The host
+resolves `source_id` and `analysis_profile` before binding code, repository,
+workspace and development adapters. Composite calls retain one source binding;
+snapshots and results carry its identity. Registration proposals do not grant
+access, and explicit first-party approval is separate from generic tool writes.
+See [project sources, migration and verification](project-sources.md).
+
 ### Native crash diagnostics
 
 `diagnostics.native_crash` is a backend-neutral post-mortem contract. The model
