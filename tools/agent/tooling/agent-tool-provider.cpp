@@ -1,3 +1,4 @@
+#include "agent/tooling/contracts/project-source-contract.h"
 #include "agent-tool-provider.h"
 #include "plan/plan-bindings.h"
 #include "agent-tool-result-json-contracts.h"
@@ -345,9 +346,11 @@ public:
             std::vector<common_chat_tool> chat_tools,
             std::map<std::string, common_tool_definition> definitions,
             common_tool_registry user_review_registry,
-            common_native_tool_bindings source_bindings)
+            common_native_tool_bindings source_bindings,
+            std::shared_ptr<const common_tool_catalog> source_catalog)
         : context(std::move(context))
         , source_bindings(std::move(source_bindings))
+        , source_catalog(std::move(source_catalog))
         , registry(std::move(registry))
         , user_review_registry(std::move(user_review_registry))
         , chat_tool_list(std::move(chat_tools))
@@ -679,7 +682,42 @@ private:
             const agent_tool_call & call,
             const agent_tool_context & execution_context,
             std::string & error,
-            bool user_review = false) {
+            bool user_review = false,
+            common_tool_registry * pinned_registry = nullptr,
+            const common_native_tool_bindings * pinned_bindings = nullptr) {
+        if (!pinned_registry && !source_bindings.resolve_project_source && common_tool_accepts_project_source(call.name)) {
+            const auto arguments = json::parse(call.arguments_json);
+            if (arguments.contains("source_id") || arguments.contains("analysis_profile"))
+                return make_failure_result(call, "tool.project.source_unavailable", common_tool_failure_class::policy, false,
+                    "Project source selection is unavailable in this host.", "source resolver is not configured");
+        }
+        common_tool_registry scoped_registry;
+        common_native_tool_bindings scoped_bindings;
+        auto * active_registry = pinned_registry ? pinned_registry : &registry;
+        const auto * active_bindings = pinned_bindings ? pinned_bindings : &source_bindings;
+        if (!pinned_registry && source_bindings.resolve_project_source &&
+                (call.name == "context.resolve" || call.name == "graph.source")) {
+            common_project_source_request selection;
+            const auto arguments = json::parse(call.arguments_json);
+            if (!common_project_source_request_from_json(call.name, arguments, selection, error))
+                return make_failure_result(call, "tool.project.composite_source_mismatch", common_tool_failure_class::validation, false, error, error);
+            if (selection.required) {
+                if (!source_bindings.resolve_project_source(selection.source_id, selection.analysis_profile, scoped_bindings, error))
+                    return make_failure_result(call, "tool.project.source_unavailable", common_tool_failure_class::policy, false, error, error);
+                bool needs_semantics = call.name == "graph.source" && arguments.value("source", std::string{}) == "code";
+                for (const auto & child : arguments.value("sources", json::array()))
+                    if (child.value("tool", std::string{}).rfind("code.", 0) == 0) needs_semantics = true;
+                if (needs_semantics && scoped_bindings.project_source.value("available_analysis_profiles", json::array()).size() > 1 &&
+                        scoped_bindings.project_source["analysis_profile"].is_null())
+                    return make_failure_result(call, "tool.project.analysis_profile_required", common_tool_failure_class::validation, false,
+                        "Select an analysis_profile from project.sources.list.", "analysis profile is ambiguous");
+                scoped_bindings.resolve_project_source = {}; scoped_bindings.project_source_pinned = true;
+                common_tool_adapter_result installed;
+                if (!common_register_native_tool_adapters(*source_catalog, execution_context.profile_id, scoped_bindings, scoped_registry, installed, error))
+                    return make_failure_result(call, "tool.project.source_binding_failed", common_tool_failure_class::execution, false, "Source tools could not be bound.", error);
+                active_registry = &scoped_registry; active_bindings = &scoped_bindings;
+            }
+        }
         auto definition_it = definitions.find(call.name);
         if (definition_it == definitions.end()) {
             error = "tool is unavailable in this runtime view";
@@ -720,7 +758,7 @@ private:
                     limited ? common_tool_failure_class::limit : common_tool_failure_class::validation,
                     false, "The source graph call could not be admitted.", error);
             }
-            auto result = execute_validated_call(delegated, execution_context, error);
+            auto result = execute_validated_call(delegated, execution_context, error, false, active_registry, active_bindings);
             if (!result.ok) { result.tool_name = call.name; return result; }
             const auto envelope = json::parse(result.content_json, nullptr, false);
             if (!envelope.is_object() || !envelope.contains("result") || !envelope["result"].is_object()) {
@@ -772,22 +810,28 @@ private:
             base.erase("sources");
             registry_arguments = base.dump();
         }
+        if (pinned_registry || active_registry == &scoped_registry) {
+            auto arguments = json::parse(registry_arguments);
+            arguments.erase("source_id"); arguments.erase("analysis_profile");
+            registry_arguments = arguments.dump();
+        }
         const auto started_at = std::chrono::steady_clock::now();
         auto execution = user_review && call.name == "investigate.association.review"
             ? user_review_registry.execute({call.name,call.arguments_json})
-            : registry.execute({call.name, registry_arguments});
+            : active_registry->execute({call.name, registry_arguments});
         if (execution.ok && (call.name == "graph.get" || call.name == "graph.find" || call.name == "graph.search" || call.name == "graph.expand" || call.name == "context.resolve")) {
             auto data = json::parse(execution.output, nullptr, false);
             if (data.is_object()) {
                 std::vector<std::string> readable;
                 for (const auto & tool : model_tool_list)
                     if (is_read_only(tool.name) && !registry.is_policy_gated(tool.name)) readable.push_back(tool.name);
-                common_context_graph_check_sources(data, source_bindings, readable);
+                common_context_graph_check_sources(data, *active_bindings, readable);
                 execution.output = data.dump();
             }
         }
         if (execution.ok && call.name == "context.resolve") {
             auto data = json::parse(execution.output);
+            if (!active_bindings->project_source.is_null()) data["project_source"] = active_bindings->project_source;
             const size_t budget = context_request.value("budget_chars", size_t(6000));
             data["requested_sources"] = context_request.value("sources", json::array()).size();
             data["omitted_sections"] = 0;
@@ -812,7 +856,7 @@ private:
                     if (!reserve_call_slot(delegated, delegated_error)) {
                         section["reason"] = "source_validation_or_call_budget";
                     } else {
-                        auto observed = execute_validated_call(delegated, execution_context, delegated_error);
+                        auto observed = execute_validated_call(delegated, execution_context, delegated_error, false, active_registry, active_bindings);
                         section["status"] = observed.ok ? "observed" : "failed";
                         section["call_id"] = delegated.id;
                         if (observed.ok) {
@@ -840,6 +884,10 @@ private:
             while (data.dump().size() > budget && !data["sections"].empty()) { data["sections"].erase(data["sections"].end() - 1); data["truncated"] = true; data["omitted_sections"] = data["omitted_sections"].get<size_t>() + 1; }
             execution.output = data.dump();
         }
+        if (execution.ok && call.name != "context.resolve" && !active_bindings->project_source.is_null()) {
+            auto output = json::parse(execution.output, nullptr, false);
+            if (output.is_object()) { output["project_source"] = active_bindings->project_source; execution.output = output.dump(); }
+        }
         if (execution_context.execution_control.should_stop()) {
             auto result = make_execution_control_failure_result(execution_context, call);
             error = result.raw_diagnostic;
@@ -864,6 +912,7 @@ private:
     }
     agent_tool_context context;
     common_native_tool_bindings source_bindings;
+    std::shared_ptr<const common_tool_catalog> source_catalog;
     common_tool_registry registry;
     common_tool_registry user_review_registry;
     std::vector<common_chat_tool> chat_tool_list;
@@ -1698,7 +1747,7 @@ std::unique_ptr<agent_tool_view> native_agent_tool_provider::resolve_tools(
         std::move(chat_tools),
         std::move(resolved_definitions),
         std::move(user_review_registry),
-        std::move(bindings));
+        std::move(bindings), std::make_shared<common_tool_catalog>(catalog));
 }
 
 mcp_agent_tool_provider::mcp_agent_tool_provider(

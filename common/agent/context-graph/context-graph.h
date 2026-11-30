@@ -43,6 +43,9 @@ struct common_context_graph_node {
     // Append-only proposed descriptions; the last entry is the current proposal.
     std::vector<common_context_graph_description> descriptions;
     std::vector<common_source_reference> sources = {};
+    // Approved project source identity; empty on historical unbound nodes.
+    // This reference grants no access and does not rewrite provider identifiers.
+    std::string project_source_id;
 };
 
 struct common_context_graph_assertion {

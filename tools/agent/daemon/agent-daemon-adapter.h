@@ -75,6 +75,8 @@ struct daemon_options {
     std::map<std::string, common_tool_profile> tool_profiles;
     common_agent_sandbox_host_config sandbox;
     std::string repository_root;
+    std::string repository_namespace = "local";
+    std::string repository_project = "llama-agent";
     agent_host_diagnostics_config diagnostics;
     // Long-lived host-owned clangd session shared across daemon tool turns.
     std::shared_ptr<class agent_clangd_code_provider> clangd_provider;

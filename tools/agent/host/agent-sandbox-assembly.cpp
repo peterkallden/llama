@@ -46,6 +46,7 @@ agent_host_sandbox_assembly make_agent_host_sandbox_assembly(
     agent_host_sandbox_assembly result;
     const auto config = std::move(request.config);
     const auto scope = std::move(request.scope);
+    const auto source_id = std::move(request.source_id);
     auto * resource_store = request.resource_store;
 
     result.workspace_manager = std::make_shared<common_agent_workspace_manager>(config.workspace);
@@ -92,7 +93,7 @@ agent_host_sandbox_assembly make_agent_host_sandbox_assembly(
         const auto development_targets = config.development_targets;
         const auto defaults = config.defaults;
         result.execute = [backend, docker_runtime, kubernetes_runtime, lxc_runtime, workspace_manager,
-                policies, development_targets, defaults, scope, resource_store](common_agent_sandbox_request sandbox_request) {
+                policies, development_targets, defaults, scope, resource_store, source_id](common_agent_sandbox_request sandbox_request) {
             std::string resolution_error;
             if (!common_agent_sandbox_resolve_development_target(
                     sandbox_request, development_targets, resolution_error)) {
@@ -118,8 +119,10 @@ agent_host_sandbox_assembly make_agent_host_sandbox_assembly(
                 scope.project_id,
                 scope.turn_id,
             });
+            auto context = make_workspace_context(scope, sandbox_request);
+            if (!source_id.empty()) context.workspace_id += ":source:" + source_id;
             return helper.run_for_workspace(
-                make_workspace_context(scope, sandbox_request),
+                context,
                 sandbox_request.operation_id,
                 std::move(sandbox_request));
         };

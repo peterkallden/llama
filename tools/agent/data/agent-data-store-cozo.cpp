@@ -803,7 +803,7 @@ json context_graph_node_json(const common_context_graph_node & node) {
         {"source_revision", d.source_revision}, {"evidence_refs", d.evidence_refs}, {"sources", d.sources}});
     return {{"id", node.id}, {"kind", node.kind}, {"name", node.name}, {"path", node.path},
         {"line", node.line}, {"source_revision", node.source_revision}, {"source_ref", node.source_ref},
-        {"symbol_key", node.symbol_key}, {"observations", observations}, {"descriptions", descriptions}, {"sources", node.sources}};
+        {"symbol_key", node.symbol_key}, {"project_source_id", node.project_source_id}, {"observations", observations}, {"descriptions", descriptions}, {"sources", node.sources}};
 }
 json context_graph_edge_json(const common_context_graph_edge & edge) {
     json assertions = json::array();
@@ -845,6 +845,7 @@ bool common_agent_cozo_data_store::load_context_graph(const common_agent_scope &
                     node.line = item.value("line", int64_t(0)); node.source_revision = item.value("source_revision", std::string{});
                     node.source_ref = item.value("source_ref", std::string{});
                     node.symbol_key = item.value("symbol_key", std::string{});
+                    node.project_source_id = item.value("project_source_id", std::string{});
                     node.sources = item.value("sources", std::vector<common_source_reference>{});
                     if (item.contains("observations")) for (const auto & o : item.at("observations"))
                         node.observations.push_back({o.at("path").get<std::string>(), o.at("line").get<int64_t>(),
@@ -927,7 +928,7 @@ common_agent_publication_status common_agent_cozo_data_store::publish_context_gr
     for (const auto & node : input.nodes) {
         if (!common_source_references_valid(node.sources) || node.id.empty() || node.id.size() > 256 || node.name.empty() || node.name.size() > 512 ||
                 node.path.size() > 512 || node.line < 0 || node.source_revision.size() > 256 || node.source_ref.size() > 512 ||
-                node.symbol_key.size() > 512 || (node.kind != "symbol" && !node.symbol_key.empty()) ||
+                node.project_source_id.size() > 128 || node.symbol_key.size() > 512 || (node.kind != "symbol" && !node.symbol_key.empty()) ||
                 (!node.observations.empty() && (node.kind != "symbol" || node.symbol_key.empty())) ||
                 node.observations.size() > 256 || !node_ids.insert(node.id).second ||
                 ((node.kind == "actor" || node.kind == "claim" || node.kind == "event" || node.kind == "plan") && node.source_ref.empty()) ||

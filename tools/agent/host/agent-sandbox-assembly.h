@@ -16,6 +16,7 @@ struct agent_host_sandbox_assembly_request {
     common_agent_sandbox_host_config config;
     common_agent_scope scope;
     agent_resource_store * resource_store = nullptr;
+    std::string source_id;
 };
 
 struct agent_host_sandbox_assembly {

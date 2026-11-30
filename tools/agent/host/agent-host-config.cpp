@@ -1243,6 +1243,8 @@ bool parse_agent_host_config_json(
         const auto & tools = parsed["tools"];
         read_optional(tools, "profile", config.tool_profile);
         read_optional(tools, "repository_root", config.repository_root);
+        read_optional(tools, "repository_namespace", config.repository_namespace);
+        read_optional(tools, "repository_project", config.repository_project);
         read_optional(tools, "include_dir", config.tools_include_dir);
         if (tools.contains("families")) {
             if (!tools["families"].is_object()) {
@@ -2007,6 +2009,7 @@ nlohmann::ordered_json agent_host_config_to_json(
         {"tools", {
             {"profile", config.tool_profile},
             {"repository_root", config.repository_root},
+            {"repository_namespace", config.repository_namespace}, {"repository_project", config.repository_project},
             {"include_dir", config.tools_include_dir},
             {"capabilities", std::move(capabilities)},
             {"families", std::move(families)},
@@ -2901,6 +2904,8 @@ void apply_agent_host_config_to_daemon_options(
     options.sandbox = config.sandbox;
     options.diagnostics = config.diagnostics;
     options.repository_root = config.repository_root;
+    options.repository_namespace = config.repository_namespace;
+    options.repository_project = config.repository_project;
     options.resource_blob_backend = config.resource_blob_backend;
     options.resource_blob_root = config.resource_blob_root;
     options.resource_metadata_backend = config.resource_metadata_backend;
@@ -3030,6 +3035,8 @@ void apply_agent_host_config_to_args(
     options.sandbox = config.sandbox;
     options.diagnostics = config.diagnostics;
     options.repository_root = config.repository_root;
+    options.repository_namespace = config.repository_namespace;
+    options.repository_project = config.repository_project;
     options.resource_blob_backend = config.resource_blob_backend;
     options.resource_blob_root = config.resource_blob_root;
     options.resource_metadata_backend = config.resource_metadata_backend;

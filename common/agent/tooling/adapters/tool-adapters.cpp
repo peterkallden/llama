@@ -1,3 +1,5 @@
+#include <memory>
+#include "agent/tooling/contracts/project-source-contract.h"
 #include "agent/tooling/adapters/tool-adapters.h"
 #include "agent/tooling/adapters/families/data-adapters.h"
 #include "agent/tooling/adapters/families/graph-adapters.h"
@@ -1291,8 +1293,88 @@ bool common_register_native_tool_adapters(const common_tool_catalog & catalog, c
     result = {};
     const auto definitions = catalog.load_profile(profile_id, error);
     if (!error.empty()) return false;
+    const auto source_catalog = bindings.resolve_project_source && !bindings.project_source_pinned
+        ? std::make_shared<common_tool_catalog>(catalog) : nullptr;
     for (const auto & definition : definitions) {
         bool installed = false;
+        if (definition.name == "project.sources.list" || definition.name == "project.sources.propose") {
+            if (bindings.project_sources) {
+                installed = register_definition(definition, registry, [bindings, name = definition.name](const std::string & input) {
+                    return bindings.project_sources(name == "project.sources.list" ? "list" : "propose", input);
+                }, error, definition.name == "project.sources.list");
+            }
+            if (!error.empty()) return false;
+            if (installed) result.registered.push_back(definition.name);
+            else result.unavailable.push_back(definition.name);
+            continue;
+        }
+        if (bindings.resolve_project_source && !bindings.project_source_pinned && common_tool_accepts_project_source(definition.name)) {
+            installed = register_definition(definition, registry,
+                [bindings, source_catalog, profile_id, name = definition.name](const std::string & input) {
+                    auto arguments = json::parse(input);
+                    common_project_source_request selection;
+                    std::string source_error;
+                    if (!common_project_source_request_from_json(name, arguments, selection, source_error))
+                        return common_tool_execution_result::failure("tool.project.composite_source_mismatch", common_tool_failure_class::validation, false, source_error);
+                    auto resolved = bindings;
+                    if (selection.required && !bindings.resolve_project_source(selection.source_id, selection.analysis_profile, resolved, source_error))
+                        return common_tool_execution_result::failure("tool.project.source_unavailable", common_tool_failure_class::policy, false, source_error);
+                    if (!resolved.project_source.is_null()) {
+                        if (name.rfind("code.", 0) == 0 && name != "code.inspect" && resolved.project_source.value("available_analysis_profiles", json::array()).size() > 1 &&
+                                resolved.project_source["analysis_profile"].is_null())
+                            return common_tool_execution_result::failure("tool.project.analysis_profile_required", common_tool_failure_class::validation, false, "Select an analysis_profile from project.sources.list for this source.");
+                        const bool file_write = name == "workspace.patch";
+                        if (file_write && !resolved.project_source.value("writable", false))
+                            return common_tool_execution_result::failure("tool.project.source_read_only", common_tool_failure_class::policy, false, "This source is approved for reading only.");
+                        if ((name == "development.build" || name == "development.test") && arguments.contains("target")) {
+                            bool allowed = false;
+                            for (const auto & target : resolved.development_test_metadata)
+                                if (target.value("target", std::string{}) == arguments.at("target")) allowed = true;
+                            if (!allowed) return common_tool_execution_result::failure("tool.project.development_profile_denied", common_tool_failure_class::policy, false, "Development target is not approved for this source.");
+                        }
+                        if (arguments.contains("source_snapshot_ref")) {
+                            agent_resource_read_authority authority;
+                            authority.namespace_id = resolved.tool_scope.namespace_id;
+                            authority.project_id = resolved.tool_scope.project_id;
+                            authority.session_id = resolved.tool_scope.session_id;
+                            authority.turn_id = resolved.tool_scope.turn_id;
+                            std::string manifest, read_error;
+                            if (!resolved.resource_runtime.store || !resolved.resource_runtime.store->read_text(
+                                    arguments.at("source_snapshot_ref").get<std::string>(), authority, 16 * 1024 * 1024, manifest, read_error))
+                                return common_tool_execution_result::failure("tool.project.snapshot_unavailable", common_tool_failure_class::policy, false, "Source snapshot is unavailable.");
+                            const auto snapshot = json::parse(manifest, nullptr, false);
+                            if (!snapshot.is_object() || !snapshot.contains("project_source") ||
+                                    snapshot["project_source"].value("source_id", std::string{}) != resolved.project_source.value("source_id", std::string{}))
+                                return common_tool_execution_result::failure("tool.project.snapshot_source_mismatch", common_tool_failure_class::policy, false, "Snapshot belongs to another source or lacks source identity.");
+                        }
+                    }
+                    if (name == "context.resolve" && arguments.contains("sources")) {
+                        for (auto & child : arguments["sources"]) {
+                            if (!common_tool_uses_project_source(child.value("tool", std::string{})) || !child.contains("arguments")) continue;
+                            child["arguments"].erase("source_id"); child["arguments"].erase("analysis_profile");
+                        }
+                    }
+                    arguments.erase("source_id"); arguments.erase("analysis_profile");
+                    resolved.resolve_project_source = {};
+                    resolved.project_source_pinned = true;
+                    common_tool_registry children;
+                    common_tool_adapter_result child_result;
+                    std::string failure;
+                    if (!common_register_native_tool_adapters(*source_catalog, profile_id, resolved, children, child_result, failure))
+                        return common_tool_execution_result::failure("tool.project.source_binding_failed", common_tool_failure_class::execution, false, "Source tools could not be bound.", failure);
+                    auto result = children.execute({name, arguments.dump()});
+                    if (result.ok && !resolved.project_source.is_null()) {
+                        auto output = json::parse(result.output, nullptr, false);
+                        if (output.is_object()) { output["project_source"] = resolved.project_source; result.output = output.dump(); }
+                    }
+                    return result;
+                }, error, definition.risk_class == common_tool_risk_class::local_read,
+                definition.requires_confirmation);
+            if (!error.empty()) return false;
+            if (installed) result.registered.push_back(definition.name);
+            else result.unavailable.push_back(definition.name);
+            continue;
+        }
         const bool handled_by_memory_family = common_try_register_memory_tool_adapter(
                 definition, bindings, registry, installed, error);
         if (handled_by_memory_family) {

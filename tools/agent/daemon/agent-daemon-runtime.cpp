@@ -1,3 +1,5 @@
+#include "../host/agent-project-sources.h"
+#include "../host/agent-project-source-bindings.h"
 #include "agent/continuation-budget.h"
 #include "agent/tooling/contracts/tool-budget.h"
 #include "agent/tooling/schema/tool-schema-compact.h"
@@ -406,6 +408,8 @@ agent_host_tool_selection_request make_daemon_tool_request(
     tool_request.repository_root = options.repository_root.empty()
         ? std::string()
         : std::filesystem::weakly_canonical(options.repository_root).string();
+    tool_request.repository_namespace = options.repository_namespace;
+    tool_request.repository_project = options.repository_project;
     tool_request.diagnostics = options.diagnostics;
     tool_request.clangd_provider = options.clangd_provider;
     tool_request.file_watch_service = options.file_watch_service;
@@ -2165,6 +2169,42 @@ bool initialize_agent_daemon_environment(
         daemon_options call_options = *config_store->snapshot();
         if (!payload.tool_profile.empty()) {
             call_options.tool_profile = payload.tool_profile;
+        }
+        if (payload.tool_name == "_host.project.sources") {
+            common_agent_scope scope;
+            scope.namespace_id = payload.session.namespace_id;
+            scope.project_id = payload.project_id;
+            scope.session_id = payload.session.session_id;
+            const auto input = nlohmann::ordered_json::parse(payload.arguments_json, nullptr, false);
+            result = {}; result.tool_name = payload.tool_name;
+            try {
+                if (!input.is_object() || payload.mcp_app_call ||
+                        (input.value("operation", std::string("list")) != "list" &&
+                            (payload.read_only_only || !payload.allow_policy_gated_writes)))
+                    throw std::runtime_error("Project source administration requires an authenticated first-party write request.");
+                const auto operation = input.value("operation", std::string("list"));
+                if (operation == "propose") agent_validate_project_source_profiles(input.at("source"), call_options.sandbox);
+                if (operation == "approve") {
+                    const auto current = agent_project_sources::instance().execute(*resource_store, scope, {{"operation", "list"}}, false);
+                    for (const auto & proposal : current.at("proposals"))
+                        if (proposal.at("id") == input.at("proposal_id")) agent_validate_project_source_profiles(proposal.at("source"), call_options.sandbox);
+                }
+                auto output = agent_project_sources::instance().execute(*resource_store, scope, input, true);
+                if (input.value("operation", std::string{}) == "approve") {
+                    // Registration is committed independently of index readiness.
+                    try { agent_start_project_source_index(scope, output.at("sources").back(), call_options.diagnostics); }
+                    catch (const std::exception & e) { output["index_warning"] = e.what(); }
+                }
+                if (operation == "list") {
+                    for (auto & source : output["sources"]) source["index_status"] = agent_project_source_index_status(scope, source, call_options.diagnostics);
+                }
+                if (input.value("operation", std::string{}) == "remove") agent_stop_project_source_index(scope, input.at("source_id").get<std::string>());
+                result.ok = true; result.content_json = output.dump(); result.content_summary = "Project sources updated.";
+                callback_error.clear(); return true;
+            } catch (const std::exception & e) {
+                result.failure_code = "tool.project.sources.admin_denied"; result.safe_summary = e.what();
+                callback_error = e.what(); return false;
+            }
         }
         common_agent_runtime_session_host_turn_request request;
         request.mode = common_agent_runtime_host_mode::chat;

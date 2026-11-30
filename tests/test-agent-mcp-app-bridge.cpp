@@ -287,6 +287,50 @@ int main() {
     graph_store.graph.nodes.push_back({"node:source", "file", "source", "a.cpp"});
     graph_store.graph.nodes[0].sources.push_back({"git", "unavailable-repo", "a.cpp", std::string(40, 'a')});
     {
+        // Native-view delegation must pin source authority once without
+        // resetting the original call budget or exposing additional tools.
+        size_t resolutions = 0;
+        std::string default_source = "source-a";
+        std::vector<std::string> observed_sources;
+        native_agent_tool_provider source_provider(graph_catalog, [&](const agent_tool_context & ctx,
+                common_native_tool_bindings & bindings, std::string &) {
+            bindings.data_store = &graph_store; bindings.tool_scope = ctx.scope;
+            auto base = bindings;
+            bindings.resolve_project_source = [&, base](const std::string & id, const std::string &,
+                    common_native_tool_bindings & selected, std::string &) {
+                ++resolutions;
+                const auto chosen = id.empty() ? default_source : id;
+                selected = base;
+                selected.project_source = {{"source_id", chosen}, {"registry_revision", 1}, {"writable", false},
+                    {"analysis_profile", nullptr}, {"available_analysis_profiles", nlohmann::ordered_json::array()}};
+                selected.code_symbols = [&, chosen](const std::string &) {
+                    observed_sources.push_back(chosen); default_source = "source-b";
+                    return common_tool_execution_result::success(R"({"backend":"clangd","semantic":true,"definitions":[],"count":0,"complete":false,"truncated":false})");
+                };
+                return true;
+            };
+            return true;
+        });
+        const auto request = R"({"query":"source","budget_chars":12000,"sources":[{"tool":"code.symbols","arguments":{"symbol":"first"}},{"tool":"code.symbols","arguments":{"symbol":"second"}}]})";
+        auto source_view = source_provider.resolve_tools(graph_context, error);
+        assert(source_view);
+        auto result = source_view->call({"source-pin", "context.resolve", request}, error);
+        assert(result.ok && resolutions == 1 && observed_sources == std::vector<std::string>({"source-a", "source-a"}));
+        resolutions = 0; observed_sources.clear(); default_source = "source-a";
+        auto limited_context = graph_context; limited_context.max_calls = 2;
+        source_view = source_provider.resolve_tools(limited_context, error);
+        assert(source_view);
+        result = source_view->call({"source-budget", "context.resolve", request}, error);
+        assert(result.ok && resolutions == 1 && observed_sources.size() == 1);
+    }
+    {
+        auto unbound = graph_provider.resolve_tools(graph_context, error);
+        assert(unbound);
+        const auto before = code_calls;
+        const auto unavailable = unbound->call({"unbound-source", "graph.source", R"({"source":"code","source_id":"unknown","arguments":{"symbol":"f","path_hint":"a.cpp","line":1}})"}, error);
+        assert(!unavailable.ok && unavailable.failure_code == "tool.project.source_unavailable" && code_calls == before);
+    }
+    {
         auto freshness_context = graph_context;
         freshness_context.allowed_exposed_tool_names = {"graph.get"};
         auto freshness_view = graph_provider.resolve_tools(freshness_context, error);

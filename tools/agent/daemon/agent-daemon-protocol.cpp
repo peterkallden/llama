@@ -108,6 +108,9 @@ bool parse_agent_daemon_command_name(
         error.clear();
         return true;
     }
+    if (parsed.value("namespace_id", std::string{}) == "__llama_agent_host_sources__") {
+        error = "host source registry namespace is reserved"; return false;
+    }
     if (command_name == "execute_tool") {
         command.type = common_agent_daemon_command_type::execute_tool;
         common_agent_daemon_tool_payload payload;

@@ -90,6 +90,8 @@ struct args {
     std::string plan_id;
     std::string agent_plan = "auto";
     std::string repository_root;
+    std::string repository_namespace = "local";
+    std::string repository_project = "llama-agent";
     // Agent profiles use the built-in bootstrap by default.  Static mode is
     // handled as a non-runtime profile by the CLI preparation path.
     std::string agent_bootstrap = "default";

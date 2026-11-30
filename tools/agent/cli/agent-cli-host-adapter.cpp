@@ -1,3 +1,5 @@
+#include "../host/agent-project-sources.h"
+#include "../host/agent-project-source-bindings.h"
 #include "agent/tooling/contracts/tool-budget.h"
 #include "agent/tooling/adapters/families/graph-adapters.h"
 #include "agent/investigation-context.h"
@@ -101,6 +103,8 @@ agent_host_tool_selection_request make_agent_cli_tool_selection_request(
     agent_host_tool_selection_request request;
     request.tool_context = make_agent_cli_tool_context(options, query, repository_root);
     request.repository_root = repository_root;
+    request.repository_namespace = options.memory_project.empty() ? options.repository_namespace : options.memory_namespace;
+    request.repository_project = options.memory_project.empty() ? options.repository_project : options.memory_project;
     request.resource_store_config = {
         options.resource_blob_backend,
         options.resource_blob_root,
@@ -411,8 +415,8 @@ bool resolve_agent_host_tool_selection(
         const auto repository_root = request.repository_root.empty()
             ? resolved_tool_context.repository_root : request.repository_root;
         resolved_tool_context.repository_root = repository_root;
-        selection.tooling.prior_evidence_is_current = [repository_root](const common_plan_observation & observation) {
-            if (repository_root.empty() || (observation.source != "repository.read" && observation.source != "workspace.read")) return false;
+        selection.tooling.prior_evidence_is_current = [repository_root, resource_store, scope = resolved_tool_context.scope](const common_plan_observation & observation) {
+            if (observation.source != "repository.read" && observation.source != "workspace.read") return false;
             const auto payload = nlohmann::ordered_json::parse(observation.summary, nullptr, false);
             if (!payload.is_object() || payload.value("ok", nlohmann::ordered_json(false)) != true ||
                     payload.value("result_truncated", nlohmann::ordered_json(false)) != false) return false;
@@ -420,7 +424,15 @@ bool resolve_agent_host_tool_selection(
             if (!body.is_object() || !body.contains("path") || !body["path"].is_string() ||
                     !body.contains("sha256") || !body["sha256"].is_string()) return false;
             std::error_code ec;
-            const auto root = std::filesystem::canonical(repository_root, ec);
+            auto evidence_root = repository_root;
+            if (body.contains("project_source") && body["project_source"].is_object() && resource_store) {
+                try {
+                    const auto source = agent_project_sources::instance().resolve(*resource_store, scope,
+                        body["project_source"].at("source_id").get<std::string>(), "");
+                    evidence_root = source.at("root").get<std::string>();
+                } catch (const std::exception &) { return false; }
+            } else if (!scope.project_id.empty()) return false;
+            const auto root = std::filesystem::canonical(evidence_root, ec);
             if (ec) return false;
             const std::filesystem::path relative(body["path"].get<std::string>());
             if (relative.empty() || relative.is_absolute()) return false;
@@ -437,7 +449,7 @@ bool resolve_agent_host_tool_selection(
             return !input.bad() && bytes.size() == size &&
                 body["sha256"].get<std::string>() == "sha256:" + hash_sha256_hex(bytes.data(), bytes.size());
         };
-        if (!repository_root.empty()) {
+        if (!repository_root.empty() && resolved_tool_context.scope.project_id.empty()) {
             selection.tooling.available_context.push_back("context.repository.available");
         }
         if (resolved_tool_context.allow_network) {
@@ -806,7 +818,7 @@ bool resolve_agent_host_tool_selection(
         bindings.memory_query = query;
 #ifdef LLAMA_AGENT_TOOLS_USE_CLANG
         std::shared_ptr<agent_clangd_code_provider> clangd_provider;
-        if (request.diagnostics.semantic_backend == "clangd" && !repository_root.empty()) {
+        if (request.diagnostics.semantic_backend == "clangd" && !repository_root.empty() && resolved_tool_context.scope.project_id.empty()) {
             auto config = agent_clangd_session_config{
                 request.diagnostics.clangd_executable, repository_root,
                 request.diagnostics.compile_commands,
@@ -940,7 +952,8 @@ bool resolve_agent_host_tool_selection(
 
         native_provider = std::make_unique<native_agent_tool_provider>(
             tool_catalog,
-            [bindings](const agent_tool_context & context, common_native_tool_bindings & resolved, std::string & binding_error) mutable {
+            [bindings, resource_store, diagnostics = request.diagnostics, source_sandbox_config = request.sandbox,
+                    legacy_namespace = request.repository_namespace, legacy_project = request.repository_project](const agent_tool_context & context, common_native_tool_bindings & resolved, std::string & binding_error) mutable {
                 resolved = bindings;
                 resolved.tool_scope = context.scope;
                 resolved.allow_network = context.allow_network;
@@ -948,6 +961,10 @@ bool resolve_agent_host_tool_selection(
                 resolved.resource_runtime.session_id = context.scope.session_id;
                 resolved.resource_runtime.project_id = context.scope.project_id;
                 resolved.resource_runtime.turn_id = context.scope.turn_id;
+                if (resource_store) {
+                    try { agent_bind_project_sources(resolved, *resource_store, diagnostics, source_sandbox_config, legacy_namespace, legacy_project); }
+                    catch (const std::exception & e) { binding_error = e.what(); return false; }
+                }
                 binding_error.clear();
                 return true;
             });
@@ -1334,6 +1351,13 @@ bool resolve_agent_host_tool_selection(
         selection.tooling.capabilities.erase(std::unique(
             selection.tooling.capabilities.begin(), selection.tooling.capabilities.end()),
             selection.tooling.capabilities.end());
+        if (resource_store && !resolved_tool_context.scope.project_id.empty()) {
+            try {
+                const auto sources = agent_project_sources::instance().execute(*resource_store, resolved_tool_context.scope, {{"operation", "list"}}, false);
+                if (!sources.at("sources").empty()) selection.tooling.available_context.push_back("context.repository.available");
+                if (sources.at("sources").size() > 1) selection.tooling.available_context.push_back("context.repository.multiple_available");
+            } catch (const std::exception &) {}
+        }
         std::sort(selection.tooling.available_context.begin(), selection.tooling.available_context.end());
         selection.tooling.available_context.erase(std::unique(
             selection.tooling.available_context.begin(), selection.tooling.available_context.end()),

@@ -606,6 +606,7 @@ test-agent-flydelta-alpha-response-search.cpp
         test-tool-navigation.cpp
         test-agent-clangd-protocol.cpp
         test-agent-project-file-watch.cpp
+        test-agent-project-sources.cpp
         test-agent-code-projection.cpp
         test-agent-native-crash.cpp
         test-agent-native-crash-smoke.cpp
@@ -851,6 +852,11 @@ test-agent-flydelta-alpha-response-search.cpp
             else()
                 target_compile_options(${TEST_NAME} PRIVATE -UNDEBUG)
             endif()
+        endif()
+        if (TEST_NAME STREQUAL "test-agent-project-sources")
+            target_include_directories(${TEST_NAME} PRIVATE ${PROJECT_SOURCE_DIR})
+            target_link_libraries(${TEST_NAME} PRIVATE llama-agent-runtime-support)
+            set_property(TEST ${TEST_NAME} APPEND PROPERTY LABELS "agent;code-analysis;model-free")
         endif()
         if (TEST_NAME STREQUAL "test-agent-project-file-watch")
             target_include_directories(${TEST_NAME} PRIVATE ${PROJECT_SOURCE_DIR}/tools/agent/host)

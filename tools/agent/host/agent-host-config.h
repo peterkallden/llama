@@ -131,6 +131,8 @@ struct agent_host_config {
     std::map<std::string, common_tool_profile> tool_profiles;
     agent_host_sandbox_config sandbox;
     std::string repository_root;
+    std::string repository_namespace = "local";
+    std::string repository_project = "llama-agent";
     agent_host_diagnostics_config diagnostics;
     std::vector<agent_host_mcp_provider_config> mcp_providers;
     std::vector<agent_host_openapi_provider_config> openapi_providers;

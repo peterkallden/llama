@@ -65,6 +65,8 @@ struct agent_host_tool_selection_request {
     std::shared_ptr<agent_clangd_code_provider> clangd_provider;
     std::shared_ptr<agent_project_file_watch_service> file_watch_service;
     std::string repository_root;
+    std::string repository_namespace = "local";
+    std::string repository_project = "llama-agent";
     agent_resource_store_config resource_store_config;
     common_agent_data_store_config data_store_config;
     common_agent_data_store * data_store = nullptr;

@@ -518,7 +518,7 @@ bool common_try_register_repository_tool_adapter(
                     {"permissions", static_cast<uint32_t>(permissions) & 0777u}, {"resource_uri", file_descriptor.uri}});
             }
             const auto status_hash = "sha256:" + hash_sha256_hex(status.data(), status.size());
-            const json manifest = {{"schema", "code-source-snapshot.v1"},
+            const json manifest = {{"schema", "code-source-snapshot.v1"}, {"project_source", bindings.project_source},
                 {"source_revision", revision}, {"git_status", status}, {"git_status_sha256", status_hash},
                 {"files", files}, {"file_count", files.size()}, {"total_bytes", total_bytes},
                 {"complete", complete}, {"unavailable_paths", unavailable}, {"deleted_paths", deleted_paths},

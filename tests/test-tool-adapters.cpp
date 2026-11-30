@@ -1034,6 +1034,26 @@ int main() {
         assert(source_page.ok && nlohmann::ordered_json::parse(source_page.output)["assertion_page"]["items"][0]["sources"] == evidence);
         proposal["sources"][0]["observed_at"] = -1;
         assert(!graph_registry.execute({"graph.link.propose", proposal.dump()}).ok);
+        const auto source_symbol = [&](const char * source_id) {
+            auto scoped = graph_bindings;
+            scoped.project_source = {{"source_id", source_id}};
+            common_tool_registry selected; common_tool_adapter_result selected_adapters;
+            assert(common_register_native_tool_adapters(graph_catalog, "graph-project", scoped, selected, selected_adapters, error));
+            const auto linked = selected.execute({"graph.link.propose", nlohmann::json{
+                {"from", {{"kind", "symbol"}, {"name", "shared"}, {"path", "src/shared.cpp"}, {"line", 1},
+                    {"source_ref", "source:original"}, {"symbol_key", "clang:usr:shared"}}},
+                {"to", {{"id", paper}}}, {"relation", "references"}, {"rationale", "source identity contract"}}.dump()});
+            assert(linked.ok);
+            const auto node_id = nlohmann::json::parse(linked.output)["edge"]["from"].get<std::string>();
+            const auto inspected = selected.execute({"graph.get", nlohmann::json{{"id", node_id}}.dump()});
+            assert(inspected.ok);
+            const auto node = nlohmann::json::parse(inspected.output)["node"];
+            assert(node["project_source_id"] == source_id && node["source_ref"] == "source:original" && node["symbol_key"] == "clang:usr:shared");
+            return node_id;
+        };
+        const auto symbol_a = source_symbol("source-a");
+        const auto symbol_b = source_symbol("source-b");
+        assert(symbol_a != symbol_b && source_symbol("source-a") == symbol_a);
         graph_bindings.tool_scope.project_id = "other-project";
         common_tool_registry other_graph; common_tool_adapter_result other_graph_adapters;
         assert(common_register_native_tool_adapters(graph_catalog, "graph-project", graph_bindings, other_graph, other_graph_adapters, error));

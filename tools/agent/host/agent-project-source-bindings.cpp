@@ -1,0 +1,299 @@
+#include "agent-sandbox-assembly.h"
+#include "../diagnostics/agent-native-crash.h"
+#include "agent/tooling/adapters/families/repository-adapters.h"
+#include "agent-project-source-bindings.h"
+#include "agent-project-sources.h"
+#include "../code/agent-clangd-provider.h"
+#include "hash/hash.h"
+#include <algorithm>
+#include <filesystem>
+#include <condition_variable>
+#include <deque>
+#include <thread>
+#include <map>
+#include <random>
+
+namespace {
+using json = nlohmann::ordered_json;
+std::string provider_key(const common_agent_scope & scope, const json & source, const json & profile,
+        const agent_host_diagnostics_config & diagnostics) {
+    return json::array({scope.namespace_id, scope.project_id, source.at("source_id"), source.at("root"), profile,
+        diagnostics.clangd_executable, diagnostics.semantic_request_timeout_ms}).dump();
+}
+const std::filesystem::path & private_index_cache() {
+    static const auto root = [] {
+        std::random_device random;
+        for (size_t attempt = 0; attempt < 8; ++attempt) {
+            const auto suffix = std::to_string(random()) + "-" + std::to_string(random());
+            auto path = std::filesystem::temp_directory_path() / ("llama-agent-source-index-" + suffix);
+            std::error_code ec;
+            if (!std::filesystem::create_directory(path, ec)) continue;
+            std::filesystem::permissions(path, std::filesystem::perms::owner_all, std::filesystem::perm_options::replace, ec);
+            if (ec) { std::filesystem::remove(path); throw std::runtime_error("Cannot protect the source index cache."); }
+            return path;
+        }
+        throw std::runtime_error("Cannot create a private source index cache.");
+    }();
+    return root;
+}
+std::string database_cache(const common_agent_scope & scope, const json & source, const json & profile,
+        const agent_host_diagnostics_config & diagnostics) {
+    const auto key = provider_key(scope, source, profile, diagnostics);
+    return (private_index_cache() /
+        hash_sha256_hex(key.data(), key.size()) / "compile_commands.json").string();
+}
+class source_providers {
+public:
+    source_providers() : worker_([this] { work(); }) {}
+    ~source_providers() { { std::lock_guard<std::mutex> lock(mutex_); stop_ = true; queue_.clear(); } ready_.notify_all(); worker_.join(); }
+    std::shared_ptr<agent_clangd_code_provider> get(const common_agent_scope & scope, const json & source,
+            const json & profile, const agent_host_diagnostics_config & diagnostics) {
+#ifdef LLAMA_AGENT_TOOLS_USE_CLANG
+        if ((diagnostics.semantic_backend != "clangd" && diagnostics.semantic_backend != "auto") || profile.is_null()) return {};
+        const auto approved = profile.at("compile_commands").get<std::string>();
+        std::error_code path_error;
+        const auto current = std::filesystem::canonical(std::filesystem::u8path(approved), path_error);
+        if (path_error || current.string() != approved || !std::filesystem::is_regular_file(current, path_error) || path_error)
+            throw std::runtime_error("The approved compilation database is unavailable or moved.");
+        const auto key = provider_key(scope, source, profile, diagnostics);
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto & entry = providers_[key];
+        if (!entry) {
+            if (providers_.size() > 128) { providers_.erase(key); throw std::runtime_error("Source provider capacity reached."); }
+            const auto cache = database_cache(scope, source, profile, diagnostics);
+            agent_clangd_session_config config{diagnostics.clangd_executable, source.at("root").get<std::string>(),
+                cache, diagnostics.semantic_request_timeout_ms, 1000};
+            // Reuse managed database synchronization; clangd requires the standard
+            // filename even when the approved source database has another name.
+            config.compile_commands_source = profile.at("compile_commands").get<std::string>();
+            config.compile_commands_destination = cache;
+            entry = std::make_shared<agent_clangd_code_provider>(std::move(config));
+            queue_.push_back(entry);
+            ready_.notify_one();
+        }
+        return entry;
+#else
+        (void) scope; (void) source; (void) profile; (void) diagnostics; return {};
+#endif
+    }
+    void revoke(const common_agent_scope & scope, const std::string & source_id) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (auto it = providers_.begin(); it != providers_.end();) {
+            const auto key = json::parse(it->first);
+            if (key[0] == scope.namespace_id && key[1] == scope.project_id && key[2] == source_id) {
+                queue_.erase(std::remove(queue_.begin(), queue_.end(), it->second), queue_.end());
+                it = providers_.erase(it);
+            } else ++it;
+        }
+    }
+    void enqueue(const common_agent_scope & scope, const json & source, const agent_host_diagnostics_config & diagnostics) {
+        for (const auto & profile : source.at("profiles")) get(scope, source, profile, diagnostics);
+    }
+    json status(const std::shared_ptr<agent_clangd_code_provider> & provider) {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (std::find(queue_.begin(), queue_.end(), provider) != queue_.end()) return {{"state", "queued"}, {"index_coverage", "unknown"}};
+            if (active_ == provider) return {{"state", "indexing"}, {"index_coverage", "unknown"}};
+        }
+        auto result = provider->status_snapshot();
+        result["state"] = result.value("session", std::string{}) == "initialized" ? "available" : "error";
+        return result;
+    }
+
+private:
+    void work() {
+        for (;;) {
+            std::shared_ptr<agent_clangd_code_provider> provider;
+            { std::unique_lock<std::mutex> lock(mutex_); ready_.wait(lock, [&] { return stop_ || !queue_.empty(); });
+                if (stop_) return; provider = std::move(queue_.front()); queue_.pop_front(); active_ = provider; }
+            // A bounded semantic request starts clangd's background index. Its
+            // status remains observational; a completed request is not coverage.
+            provider->symbol(R"({"symbol":"__project_source_warmup__","max_results":1})");
+            { std::lock_guard<std::mutex> lock(mutex_); active_.reset(); }
+        }
+    }
+    std::mutex mutex_;
+    std::condition_variable ready_;
+    bool stop_ = false;
+    std::map<std::string, std::shared_ptr<agent_clangd_code_provider>> providers_;
+    std::deque<std::shared_ptr<agent_clangd_code_provider>> queue_;
+    std::shared_ptr<agent_clangd_code_provider> active_;
+    std::thread worker_;
+};
+source_providers & pool() { static source_providers providers; return providers; }
+common_tool_execution_result failure(const std::exception & e) {
+    return common_tool_execution_result::failure("tool.project.sources.invalid", common_tool_failure_class::validation, false, e.what());
+}
+}
+void agent_start_project_source_index(const common_agent_scope & scope, const json & source, const agent_host_diagnostics_config & diagnostics) {
+    pool().enqueue(scope, source, diagnostics);
+}
+void agent_bind_project_sources(common_native_tool_bindings & bindings, agent_resource_store & store,
+        const agent_host_diagnostics_config & diagnostics, const common_agent_sandbox_host_config & sandbox,
+        const std::string & legacy_namespace, const std::string & legacy_project) {
+    const auto scope = bindings.tool_scope;
+    if (scope.project_id.empty()) return;
+    // Only the configured legacy scope can inherit the startup repository.
+    // Empty/new projects never inherit another project's filesystem authority.
+    if (!bindings.repository_root.empty() && scope.namespace_id == legacy_namespace && scope.project_id == legacy_project) {
+        const auto state = agent_project_sources::instance().execute(store, scope, {{"operation", "list"}}, false);
+        if (state.at("revision") == 0) {
+            json profiles = json::array();
+            auto database = !diagnostics.compile_commands_source.empty() ? diagnostics.compile_commands_source :
+                diagnostics.compile_commands_destination.empty() ? diagnostics.compile_commands : diagnostics.compile_commands_destination;
+            std::error_code ec;
+            auto path = std::filesystem::u8path(database);
+            if (std::filesystem::is_directory(path, ec)) path /= "compile_commands.json";
+            if (std::filesystem::is_regular_file(path, ec)) profiles.push_back({{"id", "legacy"}, {"compile_commands", std::filesystem::absolute(path).string()}});
+            std::vector<std::string> development;
+            for (const auto & entry : sandbox.development_targets) development.push_back(entry.first);
+            auto proposal = agent_project_sources::instance().execute(store, scope, {{"operation", "propose"},
+                {"source", {{"name", "Legacy repository"}, {"root", bindings.repository_root},
+                    {"kind", std::filesystem::exists(std::filesystem::path(bindings.repository_root) / ".git") ? "git" : "directory"},
+                    {"writable", true}, {"profiles", profiles}, {"development_profiles", development}}}}, false);
+            const auto approved = agent_project_sources::instance().execute(store, scope, {{"operation", "approve"},
+                {"proposal_id", proposal["proposal_id"]}, {"expected_revision", proposal["revision"]}}, true);
+            agent_start_project_source_index(scope, approved.at("sources").back(), diagnostics);
+        }
+    }
+    bindings.check_project_source = [&store, scope](const common_source_reference & reference) -> json {
+        try {
+            const auto state = agent_project_sources::instance().execute(store, scope, {{"operation", "list"}}, false);
+            for (const auto & source : state["sources"]) {
+                const auto result = common_repository_source_check(source.at("root").get<std::string>(), reference);
+                // A source check verifies repository identity before comparing revisions.
+                if (result.value("status", std::string{}) != "unknown" || result.contains("current_revision")) return result;
+            }
+        } catch (const std::exception &) {}
+        return {{"status", "unknown"}, {"reason", "source_not_registered_or_unavailable"}};
+    };
+    auto base = bindings;
+    base.resolve_project_source = {};
+    base.project_sources = {};
+    bindings.project_sources = [&store, scope, diagnostics, sandbox](const std::string & operation, const std::string & input) {
+        try {
+            auto request = json::parse(input); request["operation"] = operation;
+            if (operation == "propose") agent_validate_project_source_profiles(request.at("source"), sandbox);
+            auto result = agent_project_sources::instance().execute(store, scope, request, false);
+            if (operation == "list") {
+                if (request.contains("expected_revision") && request["expected_revision"] != result["revision"])
+                    throw std::runtime_error("Source inventory changed; restart paging from offset zero.");
+                const auto offset = request.value("offset", size_t(0));
+                const auto limit = request.value("limit", size_t(8));
+                const auto total = std::max(result["sources"].size(), result["proposals"].size());
+                json page = {{"schema", "project-source-inventory.v1"}, {"revision", result["revision"]},
+                    {"default_source", result["default_source"]}, {"sources", json::array()}, {"proposals", json::array()},
+                    {"source_count", result["sources"].size()}, {"proposal_count", result["proposals"].size()},
+                    {"truncated", offset + limit < total}, {"next_offset", offset + limit < total ? json(offset + limit) : json(nullptr)}};
+                for (size_t i = offset; i < result["sources"].size() && i < offset + limit; ++i) {
+                    const auto & source = result["sources"][i];
+                    json profiles = json::array();
+                    for (const auto & profile : source["profiles"]) {
+                        json status;
+                        try {
+                            auto provider = pool().get(scope, source, profile, diagnostics);
+                            const auto observed = provider ? pool().status(provider) : json{{"state", "provider_unavailable"}};
+                            status = {{"state", observed.value("state", std::string("unknown"))}, {"index_coverage", "unknown"}};
+                        } catch (const std::exception & e) { status = {{"state", "error"}, {"summary", e.what()}}; }
+                        profiles.push_back({{"id", profile["id"]}, {"status", status}});
+                    }
+                    page["sources"].push_back({{"source_id", source["source_id"]}, {"name", source["name"]},
+                        {"kind", source["kind"]}, {"writable", source["writable"]}, {"profiles", profiles}});
+                }
+                for (size_t i = offset; i < result["proposals"].size() && i < offset + limit; ++i) {
+                    const auto & proposal = result["proposals"][i]; const auto & source = proposal["source"];
+                    page["proposals"].push_back({{"id", proposal["id"]}, {"name", source["name"]}, {"root", source["root"]},
+                        {"kind", source["kind"]}, {"writable", source["writable"]}});
+                }
+                result = std::move(page);
+            }
+            return common_tool_execution_result::success(result.dump());
+        } catch (const std::exception & e) { return failure(e); }
+    };
+    bindings.resolve_project_source = [base, &store, scope, diagnostics, sandbox](const std::string & id, const std::string & profile,
+            common_native_tool_bindings & resolved, std::string & error) {
+        try {
+            const auto source = agent_project_sources::instance().resolve(store, scope, id, profile);
+            resolved = base;
+            resolved.repository_root = source.at("root").get<std::string>();
+            json profile_ids = json::array();
+            for (const auto & item : source["profiles"]) profile_ids.push_back(item["id"]);
+            resolved.project_source = {{"source_id", source["source_id"]}, {"registry_revision", source["registry_revision"]},
+                {"kind", source["kind"]}, {"writable", source["writable"]},
+                {"analysis_profile", source["analysis_profile"].is_null() ? json(nullptr) : source["analysis_profile"]["id"]},
+                {"available_analysis_profiles", profile_ids}};
+            resolved.code_symbols = {}; resolved.code_references = {}; resolved.code_calls = {};
+            resolved.diagnostics_symbol = {}; resolved.diagnostics_references = {}; resolved.diagnostics_call_hierarchy = {};
+            resolved.code_status = {}; resolved.code_refresh = {}; resolved.code_compile_commands.clear();
+            std::shared_ptr<agent_clangd_code_provider> provider;
+            try { provider = pool().get(scope, source, source["analysis_profile"], diagnostics); }
+            catch (const std::exception & e) {
+                const std::string message = e.what();
+                const auto unavailable = [message](const std::string &) {
+                    return common_tool_execution_result::failure("tool.code.source_profile_unavailable", common_tool_failure_class::execution, true, message);
+                };
+                resolved.code_symbols = unavailable; resolved.code_references = unavailable; resolved.code_calls = unavailable;
+                resolved.code_status = [message]() { return common_tool_execution_result::success(json{{"backend", "clangd"}, {"state", "error"},
+                    {"compile_commands_may_be_stale", true}, {"error", message}, {"index_coverage", "unknown"}}.dump()); };
+            }
+            if (provider) {
+                resolved.code_compile_commands = database_cache(scope, source, source["analysis_profile"], diagnostics);
+                resolved.code_symbols = [provider](const std::string & input) { return provider->symbol(input); };
+                resolved.code_references = [provider](const std::string & input) { return provider->references(input); };
+                resolved.code_calls = [provider](const std::string & input) { return provider->call_hierarchy(input); };
+                resolved.code_status = [provider]() { return common_tool_execution_result::success(provider->status_snapshot().dump()); };
+                resolved.code_refresh = [provider]() { return provider->refresh(); };
+            }
+            resolved.diagnostics_symbol = resolved.code_symbols;
+            resolved.diagnostics_references = resolved.code_references;
+            resolved.diagnostics_call_hierarchy = resolved.code_calls;
+            resolved.diagnostics_native_crash = [diagnostics, root = resolved.repository_root](const std::string & input) {
+                return agent_execute_native_crash(input, diagnostics.native_crash_backend, diagnostics.gdb_executable,
+                    diagnostics.cdb_executable, root, {diagnostics.native_crash_timeout_ms, diagnostics.native_crash_max_frames,
+                        diagnostics.native_crash_max_threads, diagnostics.native_crash_max_output_bytes});
+            };
+            auto source_sandbox = sandbox;
+            const auto resolve_path = [&](std::string & value) {
+                if (value.empty()) return;
+                auto path = std::filesystem::u8path(value);
+                if (path.is_relative()) value = (std::filesystem::u8path(resolved.repository_root) / path).lexically_normal().string();
+            };
+            resolve_path(source_sandbox.workspace.workspace_root); resolve_path(source_sandbox.workspace.artifact_root);
+            for (auto it = source_sandbox.development_targets.begin(); it != source_sandbox.development_targets.end();) {
+                if (std::find(source.at("development_profiles").begin(), source.at("development_profiles").end(), it->first) == source.at("development_profiles").end())
+                    it = source_sandbox.development_targets.erase(it);
+                else ++it;
+            }
+            resolved.sandbox_execute = make_agent_host_sandbox_assembly({source_sandbox, scope, &store, source.at("source_id").get<std::string>()}).execute;
+            resolved.development_test_metadata = json::array();
+            for (const auto & id : source.at("development_profiles")) {
+                const auto it = sandbox.development_targets.find(id.get<std::string>());
+                if (it == sandbox.development_targets.end()) throw std::runtime_error("Approved development profile is no longer configured.");
+                json filters = json::array(); for (const auto & filter : it->second.test_filters) filters.push_back(filter.first);
+                resolved.development_test_metadata.push_back({{"target", id}, {"source_paths", it->second.source_paths}, {"filters", filters}});
+            }
+            error.clear(); return true;
+        } catch (const std::exception & e) { error = e.what(); return false; }
+    };
+}
+
+void agent_stop_project_source_index(const common_agent_scope & scope, const std::string & source_id) { pool().revoke(scope, source_id); }
+
+void agent_validate_project_source_profiles(const json & source, const common_agent_sandbox_host_config & sandbox) {
+    for (const auto & id : source.value("development_profiles", std::vector<std::string>{}))
+        if (!sandbox.development_targets.count(id)) throw std::runtime_error("Source references an unknown host development profile.");
+}
+
+json agent_project_source_index_status(const common_agent_scope & scope, const json & source,
+        const agent_host_diagnostics_config & diagnostics) {
+    json result = json::array();
+    for (const auto & profile : source.at("profiles")) {
+        json status;
+        try {
+            auto provider = pool().get(scope, source, profile, diagnostics);
+            status = provider ? pool().status(provider) : json{{"state", "provider_unavailable"}};
+        } catch (const std::exception & e) { status = {{"state", "error"}, {"summary", e.what()}}; }
+        result.push_back({{"profile", profile.at("id")}, {"status", status}});
+    }
+    return result;
+}

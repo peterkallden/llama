@@ -583,6 +583,8 @@ agent_host_tool_selection_request make_server_tool_selection_request(
     agent_host_tool_selection_request request;
     request.tool_context = make_tool_context(options, repository_root, configured_mcp_providers);
     request.repository_root = repository_root;
+    request.repository_namespace = options.memory_project.empty() ? options.repository_namespace : options.memory_namespace;
+    request.repository_project = options.memory_project.empty() ? options.repository_project : options.memory_project;
     request.resource_store_config = {
         options.resource_blob_backend,
         options.resource_blob_root,

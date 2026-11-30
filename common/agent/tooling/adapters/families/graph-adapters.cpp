@@ -49,7 +49,7 @@ json node_json(const common_context_graph_node & n) {
         const auto & d = n.descriptions[i];
         descriptions.push_back(description_json(d));
     }
-    return {{"id", n.id}, {"kind", n.kind}, {"name", n.name}, {"path", latest ? latest->path : n.path},
+    return {{"id", n.id}, {"project_source_id", n.project_source_id.empty() ? json(nullptr) : json(n.project_source_id)}, {"kind", n.kind}, {"name", n.name}, {"path", latest ? latest->path : n.path},
         {"line", latest ? latest->line : n.line}, {"source_revision", latest ? latest->source_revision : n.source_revision},
         {"source_ref", latest ? latest->source_ref : n.source_ref},
         {"sources", latest ? latest->sources : n.sources}, {"freshness", "unknown"}, {"symbol_key", n.symbol_key}, {"observations", observations}, {"observations_truncated", offset != 0},
@@ -129,8 +129,10 @@ const common_context_graph_node * find_node(const common_context_graph_state & g
     const auto it = std::find_if(graph.nodes.begin(), graph.nodes.end(), [&](const auto & n) { return n.id == id; });
     return it == graph.nodes.end() ? nullptr : &*it;
 }
-bool resolve_endpoint(const json & input, const common_agent_scope & scope, common_context_graph_state & graph,
+bool resolve_endpoint(const json & original, const common_agent_scope & scope, common_context_graph_state & graph,
+        const json & project_source,
         std::string & id, std::string & error) {
+    auto input = original;
     if (!input.is_object()) { error = "graph endpoint must be an object"; return false; }
     if (input.contains("id")) {
         if (input.size() != 1 || !text_value(input, "id", 256)) { error = "invalid existing graph endpoint"; return false; }
@@ -174,11 +176,15 @@ bool resolve_endpoint(const json & input, const common_agent_scope & scope, comm
     auto identity_parts = json::array({scope.namespace_id, scope.project_id, kind, name, path, line, kind == "symbol" ? revision : std::string{}});
     if (!ref.empty()) identity_parts.push_back(ref);
     if (kind == "symbol" && !symbol_key.empty()) identity_parts = json::array({scope.namespace_id, scope.project_id, kind, "symbol_key", symbol_key});
+    const auto project_source_id = !project_source.is_null() && (kind == "file" || kind == "symbol")
+        ? project_source.value("source_id", std::string{}) : std::string{};
+    if (!project_source_id.empty()) identity_parts.push_back(project_source_id);
     id = identity("node:", identity_parts);
     auto found = std::find_if(graph.nodes.begin(), graph.nodes.end(), [&](const auto & node) { return node.id == id; });
     if (found == graph.nodes.end()) {
         graph.nodes.push_back({id, kind, name, path, line, revision, ref, symbol_key, {}, {}, sources});
         found = graph.nodes.end() - 1;
+        found->project_source_id = project_source_id;
     }
     if (!(kind == "symbol" && !symbol_key.empty())) for (const auto & source : sources) {
         if (std::find(found->sources.begin(), found->sources.end(), source) != found->sources.end()) continue;
@@ -474,7 +480,7 @@ bool common_try_register_graph_tool_adapter(const common_tool_definition & defin
             for (const auto & existing : graph.nodes) old_nodes.push_back(node_json(existing));
             std::string subject_id;
             if (args.contains("node")) {
-                if (!resolve_endpoint(args["node"], bindings.tool_scope, graph, subject_id, error))
+                if (!resolve_endpoint(args["node"], bindings.tool_scope, graph, bindings.project_source, subject_id, error))
                     return common_adapter_validation_failure("tool.graph.invalid_arguments", error);
             } else subject_id = args["id"].get<std::string>();
             auto node = std::find_if(graph.nodes.begin(), graph.nodes.end(), [&](const auto & n) { return n.id == subject_id; });
@@ -525,8 +531,8 @@ bool common_try_register_graph_tool_adapter(const common_tool_definition & defin
             json old_nodes = json::array();
             for (const auto & node : graph.nodes) old_nodes.push_back(node_json(node));
             std::string from, to;
-            if (!resolve_endpoint(args["from"], bindings.tool_scope, graph, from, error) ||
-                    !resolve_endpoint(args["to"], bindings.tool_scope, graph, to, error))
+            if (!resolve_endpoint(args["from"], bindings.tool_scope, graph, bindings.project_source, from, error) ||
+                    !resolve_endpoint(args["to"], bindings.tool_scope, graph, bindings.project_source, to, error))
                 return common_adapter_validation_failure("tool.graph.invalid_arguments", error);
             common_context_graph_edge edge;
             edge.from = from; edge.to = to; edge.relation = relation; edge.rationale = args["rationale"].get<std::string>();
@@ -611,7 +617,7 @@ void common_context_graph_check_sources(json & result, const common_native_tool_
     const auto check = [&](const common_source_reference & source) -> json {
         if (source.type == "git") {
             if (!allowed("repository.read")) return {{"status", "unknown"}, {"reason", "source_read_unavailable"}};
-            return common_repository_source_check(bindings.repository_root, source);
+            return bindings.check_project_source ? bindings.check_project_source(source) : common_repository_source_check(bindings.repository_root, source);
         }
         if (source.type == "document") {
             if (!allowed("document.open")) return {{"status", "unknown"}, {"reason", "source_read_unavailable"}};

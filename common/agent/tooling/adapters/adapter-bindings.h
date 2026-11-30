@@ -27,6 +27,12 @@ struct common_native_tool_bindings {
     common_memory_query memory_query;
     const std::string * plan_id = nullptr;
     std::string repository_root;
+    nlohmann::ordered_json project_source = nullptr;
+    bool project_source_pinned = false;
+    std::function<nlohmann::ordered_json(const common_source_reference &)> check_project_source;
+    std::function<bool(const std::string &, const std::string &, common_native_tool_bindings &, std::string &)> resolve_project_source;
+    std::function<common_tool_execution_result(const std::string &, const std::string &)> project_sources;
+
     nlohmann::ordered_json development_test_metadata = nlohmann::ordered_json::array();
     std::function<common_tool_execution_result(const std::string &)> web_search;
     std::function<common_tool_execution_result(const std::string &)> web_fetch;
