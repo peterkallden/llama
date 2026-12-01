@@ -273,32 +273,15 @@ bool agent_mcp_http_server::handle_message(
             std::lock_guard<std::mutex> lock(registry_mutex_);
             registry = registry_;
         }
-        agent_mcp_json tools = agent_mcp_json::array();
-        for (const auto & tool : registry.list_tools()) {
-            if (!agent_mcp_policy_allows_tool(
-                    policy, tool.name, tool.read_only, tool.requires_confirmation)) continue;
-            const auto schema = agent_mcp_json::parse(tool.input_schema_json, nullptr, false);
-            agent_mcp_json tool_entry = {
-                {"name", tool.name},
-                {"description", tool.description},
-                {"inputSchema", schema.is_discarded() ? agent_mcp_json::object() : schema},
-                {"annotations", {{"readOnlyHint", tool.read_only}}},
-                {"hostPolicy", {
-                    {"requiresConfirmation", tool.requires_confirmation},
-                    {"usesNetwork", tool.uses_network},
-                    {"writesMemory", tool.writes_memory},
-                    {"writesPlan", tool.writes_plan},
-                }},
-            };
-            const auto output_schema = agent_mcp_json::parse(
-                tool.output_schema_json, nullptr, false);
-            if (output_schema.is_object()) {
-                tool_entry["outputSchema"] = agent_mcp_canonical_output_schema(
-                    tool.output_schema_json);
+        agent_mcp_server_tool_registry visible;
+        for (auto tool : registry.list_tools()) {
+            if (!agent_mcp_policy_allows_tool(policy, tool.name, tool.read_only, tool.requires_confirmation)) continue;
+            if (!visible.register_tool(std::move(tool), error)) {
+                response = json_rpc_error(id, -32603, "Tool catalog projection failed"); return true;
             }
-            tools.push_back(std::move(tool_entry));
         }
-        response = agent_mcp_make_json_rpc_result(id, {{"tools", std::move(tools)}});
+        response = agent_mcp_make_json_rpc_result(id,
+            agent_mcp_render_tools_list_result(visible, agent_mcp_ui_capability(context)));
         return true;
     }
     if (method == "resources/list") {

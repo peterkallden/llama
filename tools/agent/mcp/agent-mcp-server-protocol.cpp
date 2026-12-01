@@ -136,6 +136,8 @@ agent_mcp_json agent_mcp_discover(const std::string & name, const std::string & 
         bool resources, bool skills, bool tasks) {
     agent_mcp_json capabilities = {{"tools", agent_mcp_json::object()}};
     if (resources) capabilities["resources"] = agent_mcp_json::object();
+    if (resources) capabilities["extensions"]["io.modelcontextprotocol/ui"] = {
+        {"mimeTypes", agent_mcp_json::array({"text/html;profile=mcp-app"})}};
     if (tasks) capabilities["extensions"]["io.modelcontextprotocol/tasks"] = agent_mcp_json::object();
     if (skills) capabilities["extensions"]["io.modelcontextprotocol/skills"] = {{"directoryRead", false}};
     return {{"supportedVersions", supported_versions()}, {"capabilities", capabilities},
@@ -170,4 +172,14 @@ bool agent_mcp_header_matches(const std::string & header, const std::string & bo
             header.back() == ' ' || header.back() == '\t')) return false;
     for (unsigned char ch : header) if (ch != 9 && (ch < 32 || ch > 126)) return false;
     return header == body;
+}
+
+bool agent_mcp_ui_capability(const agent_mcp_request_context & context) {
+    if (!context.modern) return true; // Preserve legacy presentation.
+    const auto extensions = context.client_capabilities.value("extensions", agent_mcp_json::object());
+    if (!extensions.is_object() || !extensions.contains("io.modelcontextprotocol/ui")) return false;
+    const auto & ui = extensions["io.modelcontextprotocol/ui"];
+    if (!ui.is_object() || !ui.contains("mimeTypes") || !ui["mimeTypes"].is_array()) return false;
+    for (const auto & mime : ui["mimeTypes"]) if (mime == "text/html;profile=mcp-app") return true;
+    return false;
 }

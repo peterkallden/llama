@@ -798,6 +798,7 @@ endif()
 # and reused by both sides.
 add_library(llama-agent-mcp-core
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-protocol.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-response.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-task.cpp
 )
 target_include_directories(llama-agent-mcp-core

@@ -1,4 +1,5 @@
 #include "agent-mcp-protocol.h"
+#include "agent-mcp-response.h"
 
 #include <utility>
 
@@ -304,6 +305,11 @@ bool parse_mcp_tool_call_result(
         return false;
     }
 
+    agent_mcp_response response;
+    if (!agent_mcp_parse_response(rpc_result, response, error)) return false;
+    if (response.kind != agent_mcp_response_kind::complete) {
+        error = "MCP tool operation is not complete"; return false;
+    }
     result.ok = !rpc_result.value("isError", false);
     const auto content = rpc_result.value("content", json::array());
     result.text_content = join_text_content(content);

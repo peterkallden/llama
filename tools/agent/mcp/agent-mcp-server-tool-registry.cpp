@@ -338,7 +338,7 @@ bool agent_mcp_server_tool_registry::call_tool(
 }
 
 agent_mcp_json agent_mcp_render_tools_list_result(
-        const agent_mcp_server_tool_registry & registry) {
+        const agent_mcp_server_tool_registry & registry, bool include_ui) {
     agent_mcp_json tools = agent_mcp_json::array();
     for (const auto & tool : registry.list_tools()) {
         agent_mcp_json schema = agent_mcp_json::parse(tool.input_schema_json, nullptr, false);
@@ -367,7 +367,7 @@ agent_mcp_json agent_mcp_render_tools_list_result(
                     tool.output_schema_json);
             }
         }
-        if (tool.ui_metadata.is_object() && !tool.ui_metadata.empty()) {
+        if (include_ui && tool.ui_metadata.is_object() && !tool.ui_metadata.empty()) {
             tools.back()["_meta"] = {{"ui", tool.ui_metadata}};
         }
     }

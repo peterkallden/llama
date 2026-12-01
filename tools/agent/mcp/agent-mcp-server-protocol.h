@@ -45,6 +45,7 @@ bool agent_mcp_normalize_request(const agent_mcp_json & message,
     agent_mcp_request_context & context, agent_mcp_json & rejection);
 agent_mcp_json agent_mcp_discover(const std::string & name, const std::string & version,
     bool resources, bool skills = false, bool tasks = false);
+bool agent_mcp_ui_capability(const agent_mcp_request_context & context);
 void agent_mcp_adapt_response(const agent_mcp_request_context & context,
     const std::string & method, agent_mcp_json & response);
 // Compare encoded HTTP header values to the authoritative request body.

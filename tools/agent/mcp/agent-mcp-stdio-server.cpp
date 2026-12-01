@@ -113,7 +113,7 @@ int agent_mcp_stdio_server::run(FILE * input, FILE * output, FILE * diagnostics)
                 }
                 return 11;
             }
-            response = agent_mcp_make_json_rpc_result(id, agent_mcp_render_tools_list_result(registry_));
+            response = agent_mcp_make_json_rpc_result(id, agent_mcp_render_tools_list_result(registry_, agent_mcp_ui_capability(context)));
         } else if (method == "resources/list") {
             if (!options_.list_resources) {
                 response = agent_mcp_make_json_rpc_error(id, -32601, "method not found");

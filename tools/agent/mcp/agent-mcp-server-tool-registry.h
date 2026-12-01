@@ -58,7 +58,7 @@ private:
 };
 
 agent_mcp_json agent_mcp_render_tools_list_result(
-    const agent_mcp_server_tool_registry & registry);
+    const agent_mcp_server_tool_registry & registry, bool include_ui = true);
 agent_mcp_json agent_mcp_canonical_output_schema(
     const std::string & result_schema_json);
 
