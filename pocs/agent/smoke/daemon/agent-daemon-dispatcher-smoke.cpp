@@ -203,6 +203,23 @@ bool has_typed_event(
 } // namespace
 
 int main() {
+    {
+        common_agent_daemon_dispatcher async_dispatcher(make_waiting_runtime(
+            common_agent_runtime_pending_operation_kind::tool, "async admission", "fixture tooling unavailable", 0));
+        std::string admission_error;
+        common_agent_daemon_operation operation;
+        const auto command = make_turn_command("async-admission", "fixture", "async-turn", 1);
+        bool admitted = false;
+        if (async_dispatcher.submit(command, operation, admission_error, [&](std::string & error) {
+                error = "fixture persistence failed"; return false;
+            }) || operation.completion.valid() || async_dispatcher.queued_command_count() != 0) return 1;
+        if (!async_dispatcher.submit(command, operation, admission_error, [&](std::string &) {
+                admitted = true; return true;
+            }) || !admitted || operation.request_id != command.request_id || !operation.completion.valid()) return 1;
+        const auto completion = operation.completion.get();
+        if (completion.result.request_id != command.request_id) return 1;
+    }
+
     common_agent_daemon_dispatcher dispatcher(
         make_waiting_runtime(
             common_agent_runtime_pending_operation_kind::inference,

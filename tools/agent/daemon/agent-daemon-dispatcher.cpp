@@ -258,9 +258,26 @@ bool common_agent_daemon_dispatcher::execute(
         return execute_session_lifecycle(command, result, error);
     }
 
+    common_agent_daemon_operation operation;
+    if (!submit(command, operation, error, {}, &result)) return false;
+    auto completed = operation.completion.get();
+    result = std::move(completed.result); error = std::move(completed.error);
+    return completed.ok;
+}
+
+bool common_agent_daemon_dispatcher::submit(const common_agent_daemon_command & command,
+        common_agent_daemon_operation & operation, std::string & error, admission admit, common_agent_daemon_command_result * rejection) {
+    operation = {};
+    if (command.type == common_agent_daemon_command_type::cancel_turn ||
+            command.type == common_agent_daemon_command_type::enqueue_flydelta_job || is_session_lifecycle_command(command)) {
+        error = "lifecycle commands use their existing execution path";
+        return false;
+    }
+    common_agent_daemon_command_result local_rejection;
+    auto & result = rejection ? *rejection : local_rejection;
     auto item = std::make_shared<queued_command>();
     item->command = command;
-    auto future = item->promise.get_future();
+    auto future = item->promise.get_future().share();
 
     {
         std::lock_guard<std::mutex> lock(mutex);
@@ -284,6 +301,7 @@ bool common_agent_daemon_dispatcher::execute(
                 common_agent_daemon_event_type::command_rejected,
                 command_turn_id(command));
         }
+        if (admit && !admit(error)) return false;
         common_agent_event_emitter(
             [&item](common_agent_daemon_event event) {
                 item->events.push_back(std::move(event));
@@ -296,10 +314,10 @@ bool common_agent_daemon_dispatcher::execute(
 
     condition.notify_one();
 
-    auto queued = future.get();
-    result = std::move(queued.result);
-    error = std::move(queued.error);
-    return queued.ok;
+    operation.request_id = command.request_id;
+    operation.completion = std::move(future);
+    error.clear();
+    return true;
 }
 
 bool common_agent_daemon_dispatcher::shutdown_requested() const {

@@ -52,6 +52,20 @@ struct common_agent_daemon_flydelta_worker_config {
     std::chrono::milliseconds poll_interval{250};
 };
 
+// A completion handle observes the existing dispatcher lane; it owns no worker.
+struct common_agent_daemon_completion {
+    bool ok = false;
+    common_agent_daemon_command_result result;
+    std::string error;
+};
+struct common_agent_daemon_operation {
+    std::string request_id;
+    std::shared_future<common_agent_daemon_completion> completion;
+    bool ready() const {
+        return completion.valid() && completion.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready;
+    }
+};
+
 class common_agent_daemon_dispatcher {
 public:
     explicit common_agent_daemon_dispatcher(
@@ -65,6 +79,12 @@ public:
         const common_agent_daemon_command & command,
         common_agent_daemon_command_result & result,
         std::string & error);
+
+    // Admission runs after capacity checks and before work becomes visible to a worker.
+    // It may persist a binding, but must not call back into this dispatcher.
+    using admission = std::function<bool(std::string &)>;
+    bool submit(const common_agent_daemon_command & command, common_agent_daemon_operation & operation,
+        std::string & error, admission admit = {}, common_agent_daemon_command_result * rejection = nullptr);
 
     bool shutdown_requested() const;
     common_agent_runtime_host_mode default_mode() const;
@@ -81,11 +101,7 @@ public:
         common_agent_event_stream_delivery & delivery,
         std::chrono::milliseconds timeout);
 private:
-    struct queued_result {
-        bool ok = false;
-        common_agent_daemon_command_result result;
-        std::string error;
-    };
+    using queued_result = common_agent_daemon_completion;
 
     struct queued_command {
         common_agent_daemon_command command;

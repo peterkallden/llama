@@ -1,0 +1,13 @@
+dispatcher_cancelled_request=turn-2
+dispatcher_active_turn=dispatcher-turn-1/awaiting_inference:wait_for_inference
+first_turn_error=turn cancelled by host
+second_turn_cancelled=yes
+second_turn_error=turn cancelled before execution
+reset_second_turn_event=turn_rejected
+reset_second_turn_error=session reset before queued turn reached session lane
+close_second_turn_event=turn_rejected
+close_second_turn_error=session closed before queued turn reached session lane
+tool_wait_event=yes
+inference_wait_event=yes
+flydelta_lane_callbacks=1
+flydelta_lane_scheduled_next_actions=1
