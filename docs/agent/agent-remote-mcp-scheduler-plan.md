@@ -4,6 +4,15 @@ This document records the next architecture phase after the resident runtime,
 operation manager, MCP validation, stdio hard-timeout handling, and beta smoke
 pack slices.
 
+## Documentation scope
+
+This document retains the architecture plan and remote-client hardening roadmap.
+For current inbound protocol behavior and method discovery, use
+[MCP protocol generations and method Skills](mcp-skills.md). For asynchronous
+agent assignments, durable ownership, restart behavior and stdio forwarding, use
+[MCP Tasks](mcp-tasks.md). Startup and configuration remain documented in
+[Agent Daemon Usage](agent-daemon-usage.md#inbound-mcp-http-in-the-daemon-host).
+
 ## Current implementation status
 
 The current branch has:
@@ -12,6 +21,12 @@ The current branch has:
 - a generation model with an optional separate embedding-model override;
   when omitted, the generation model is reused for embeddings;
 - stdio MCP client/server support;
+- backward-compatible inbound legacy sessions and stateless `2026-07-28` requests;
+- read-only Skills projected from verified blueprint/procedure/workflow libraries;
+- modern and legacy Tasks backed by existing dispatcher operations and private
+  Cozo records, with authenticated ownership and interruption recovery;
+- stdio Task forwarding through a selected configured daemon provider, without
+  another task store or an upgrade of the general outgoing MCP client;
 - MCP input-schema validation for native tools, outbound MCP providers, and
   inbound MCP server tool calls through the shared bounded validator;
 - hard request timeout handling for a hanging stdio server;
@@ -143,11 +158,13 @@ listener selects either opaque or jwt for one running endpoint.
 
 ## Standard transport and authorization
 
-Remote MCP should use MCP Streamable HTTP: one MCP endpoint supporting POST,
-with optional GET/SSE for server-to-client messages and optional
-`Mcp-Session-Id` state. The client must send the negotiated
-`MCP-Protocol-Version` on HTTP requests. The older HTTP+SSE transport should
-only be retained as an explicit compatibility mode.
+Remote MCP uses the existing HTTP endpoint. Legacy initialized clients retain
+negotiated versions, `Mcp-Session-Id` state and the existing optional GET/SSE
+path. Modern inbound `2026-07-28` requests use POST, per-request metadata and
+matching protocol/method/name headers; they require no initialization or session.
+Modern subscriptions are not advertised. The general outgoing MCP client keeps
+its existing initialized protocol behavior. The narrow stdio Task adapter is
+an exception at the host boundary, not a general client protocol upgrade.
 
 HTTP servers must validate Origin, bind locally by default, and require
 authentication before being exposed beyond localhost. TLS termination should

@@ -10,6 +10,58 @@ Modern methods are `tasks/get`, `tasks/update`, and `tasks/cancel`. `tasks/get` 
 
 The contract follows the [Tasks extension specification](https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks). Task creation is server-directed, not a modern `params.task` option. HTTP task-control requests use `Mcp-Name` equal to `params.taskId`, alongside the normal protocol/method headers. Existing header validation and encoding rules still apply.
 
+## Daemon setup and modern HTTP requests
+
+Enable the existing agent surface (`--http-agent-tools` or
+`mcp.inbound.agent_tools: true`) and configure durable data storage. For example,
+merge this fragment into the daemon host configuration, alongside its model,
+inbound authentication and listener settings:
+
+```json
+{
+  "stores": {
+    "data": {"backend": "cozo", "path": "./state/agent-data.cozo"}
+  },
+  "mcp": {
+    "inbound": {"agent_tools": true}
+  }
+}
+```
+
+This is a fragment, not a complete startup configuration. Without durable data
+storage the modern Tasks extension is not advertised. The existing
+[agent-to-agent example](../examples/agent-host-config-inbound-mcp-agent.json)
+shows model, listener and caller-token configuration; add the data-store fragment
+to enable durable modern Tasks. Keep secrets in the referenced environment.
+
+For modern `tools/call`, send `Authorization: Bearer ...`,
+`Content-Type: application/json`, `MCP-Protocol-Version: 2026-07-28`,
+`Mcp-Method: tools/call` and `Mcp-Name: delegate_task`. The body is:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {
+        "extensions": {"io.modelcontextprotocol/tasks": {}}
+      }
+    },
+    "name": "delegate_task",
+    "arguments": {"task": "Return a short readiness message."}
+  }
+}
+```
+
+Use the returned `taskId` to poll `tasks/get`, with the same `_meta` object in
+`params`. Set `Mcp-Method: tasks/get` and `Mcp-Name` to that task ID. A terminal
+`completed` response includes `result`; a `failed` response includes `error`.
+`tasks/cancel` takes the same task ID and metadata and acknowledges cancellation
+intent. Neither request uses an initialize call or `Mcp-Session-Id`.
+
 ## Admission and execution
 
 `common_agent_daemon_dispatcher::submit` exposes the existing queue and completion future. The synchronous dispatcher waits on the same future. Under the queue admission lock, capacity is checked and the task binding is persisted before the command becomes runnable. No second agent worker, workflow engine or execution store is created.
@@ -49,6 +101,15 @@ Stdio uses the same daemon rather than opening another task database. Select an 
   }
 }
 ```
+
+Save the provider configuration as a host config and start the stdio process:
+
+```sh
+llama-agent-mcp-stdio-server --config task-client.json --task-provider task-daemon
+```
+
+The configured daemon must already be running. Use the same MCP request bodies
+on stdio, one JSON-RPC object per line; HTTP headers are supplied by the adapter.
 
 Keep the token outside Git. The referenced daemon credential determines the remote caller/project scope; local stdio memory/project flags do not grant remote access. The selected provider is removed from ordinary outgoing-tool registration. This narrow adapter reuses the HTTP transport and does not upgrade the general outgoing MCP client.
 

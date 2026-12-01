@@ -1306,8 +1306,10 @@ $env:LLAMA_AGENT_AGENT_TOKEN = "replace-with-a-long-random-secret"
 ```
 
 The endpoint is then `http://127.0.0.1:8080/mcp`. An MCP client sends the
-token as `Authorization: Bearer ...`; it should first perform the normal MCP
-initialize handshake and call `tools/list` before invoking a tool.
+token as `Authorization: Bearer ...`. Legacy clients initialize a session before
+calling `tools/list` and invoking tools. Modern `2026-07-28` clients send per-request
+protocol metadata and use `server/discover`, without initialization or a transport
+session. See [MCP protocol generations and method Skills](mcp-skills.md).
 
 ### Connecting another agent
 
@@ -1339,15 +1341,31 @@ The caller cannot widen its namespace, project, tool allowlist or write
 policy. Keep the listener on localhost unless an authenticated private-network
 deployment is deliberately configured.
 
-The default inbound call remains synchronous at the MCP boundary and waits for
-the bounded dispatcher result. When `--http-agent-tools` is enabled, the HTTP
-server also advertises the experimental MCP Tasks capability using protocol
-version `2025-11-25`. A caller may add `params.task` to `tools/call`; the
-response contains a task handle, which can be inspected with `tasks/get` and
-completed with `tasks/result`. The task adapter still delegates execution to
-the existing daemon queue, session lane, operation and typed-event lifecycle;
-it does not create a second agent runtime. Task retention, cancellation and
-tool execution remain bounded by the daemon host policy.
+### Asynchronous assignments with MCP Tasks
+
+Clients without a per-request Tasks capability keep the synchronous agent-call
+path. Legacy `2025-11-25` clients can request a Task using `params.task`, then
+use `tasks/get`, `tasks/result`, `tasks/list` and `tasks/cancel`.
+
+Modern `2026-07-28` clients declare `io.modelcontextprotocol/tasks` in each
+request's capabilities. With agent tools enabled and durable task storage
+available, the server can return `resultType: "task"` for `delegate_task`,
+`summarize` or `review_plan`. Modern clients poll `tasks/get`, whose terminal
+response includes the result or error; they do not call `tasks/result` or
+`tasks/list`. `tasks/update` acknowledges input responses, but this release
+issues no input requests and does not use this method to change plans.
+
+Cozo task records use the configured data store. Admission, execution and
+cancellation reuse the existing daemon queue and session runtime. Terminal
+results survive daemon restart; interrupted resident work is marked failed
+without replay. Cancellation acknowledges intent and is confirmed cooperatively.
+Every task access checks authenticated caller, audience, namespace and project.
+
+For daemon setup, HTTP requests, retention limits, status semantics and stdio
+forwarding with `--task-provider`, see [MCP Tasks](mcp-tasks.md). A Task wraps
+one assignment; its internal planning, workflows and research remain ordinary
+runtime operations. Reading a [method Skill](mcp-skills.md) starts neither a
+Task nor a workflow.
 
 ## VS Code and Visual Studio
 

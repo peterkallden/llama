@@ -2,7 +2,7 @@
 
 The inbound MCP server supports legacy initialized sessions and per-request `2026-07-28` requests on the same endpoint. The outgoing MCP client retains its existing protocol behavior and default `2025-06-18` version.
 
-Modern requests declare `io.modelcontextprotocol/protocolVersion` and an object-valued `io.modelcontextprotocol/clientCapabilities` in `params._meta`. They need no initialize call or session. `server/discover` reports supported versions and implemented capabilities; results carry `resultType: "complete"`. Cacheable reads use `cacheScope: "private"` and `ttlMs: 0`.
+Modern requests declare `io.modelcontextprotocol/protocolVersion` and an object-valued `io.modelcontextprotocol/clientCapabilities` in `params._meta`. They need no initialize call or session. `server/discover` reports supported versions and implemented capabilities; ordinary results carry `resultType: "complete"`, while negotiated Task creation returns `resultType: "task"`. Cacheable reads use `cacheScope: "private"` and `ttlMs: 0`.
 
 HTTP authenticates each request with the existing caller policy and validates `MCP-Protocol-Version`, `Mcp-Method`, and applicable `Mcp-Name` headers against the body. Names support the standard Base64 sentinel encoding. Header mismatch returns HTTP 400 / -32020, unsupported versions HTTP 400 / -32022, and unknown modern methods HTTP 404 / -32601. Metadata does not grant namespace or project access. Legacy sessions retain the initialized client capabilities and negotiated version; requests continue to use current authenticated caller policy. A namespace or project change requires a new initialization.
 
