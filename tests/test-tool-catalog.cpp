@@ -14,6 +14,20 @@
 #include <string>
 
 int main() {
+    {
+        std::string render_error;
+        const std::string schema = R"({"type":"object","properties":{"rows":{"type":"array","x-agent-flat":{"directive":"row","positional":["id","value"]}},"empty":{"type":"array"},"metadata":{"type":"object"}}})";
+        const std::string value = R"({"rows":[{"id":"F1","value":"$literal"}],"empty":[],"metadata":{"complete":false},"extra":"line\nbreak"})";
+        const auto result = common_render_flat_tool_result("example.inspect", schema, value, render_error);
+        assert(render_error.empty() && result.find("row: F1 \"$literal\"") != std::string::npos);
+        assert(result.find("empty: []") != std::string::npos && result.find("metadata: {\"complete\":false}") != std::string::npos);
+        assert(result.find("extra: \"line\\nbreak\"") != std::string::npos);
+        const auto call = common_render_flat_tool_call("example.inspect", schema, value, render_error);
+        assert(call.find("open! example.inspect") == 0 && call.find("row: F1 $literal") != std::string::npos);
+        assert(call.find("extra:") == std::string::npos);
+        assert(common_render_flat_tool_result("bad\nname", schema, value, render_error).empty() && !render_error.empty());
+    }
+
     const auto codex_config_path = std::filesystem::path(__FILE__).parent_path().parent_path() /
         "docs/examples/agent-host-config-codex-mcp-tools.json";
     std::ifstream codex_config_file(codex_config_path);

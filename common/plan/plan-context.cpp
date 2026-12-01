@@ -272,6 +272,28 @@ static std::string render_flat_observation(
         auto rendered=render(content,shown,next);
         if (rendered.size()<=budget) return rendered;
     }
+    if (tool_name == "code.change_impact" && result.is_object() &&
+            result.value("schema", plan_context_json{}) == "code-change-impact-compact.v1" &&
+            result.contains("dsl") && result["dsl"].is_string()) {
+        std::string rendered = out.str();
+        for (const auto * key : {"resource_ref", "raw_dsl_ref"})
+            if (result.contains(key)) rendered += std::string(key) + ": " + observation_scalar(result[key]) + "\n";
+        const std::string omitted = "projection: truncated; read resource_ref or raw_dsl_ref for the complete retained evidence\n";
+        if (payload.value("result_truncated", plan_context_json(false)) == true && rendered.size() + omitted.size() <= budget)
+            return rendered + omitted;
+        std::istringstream lines(result["dsl"].get<std::string>());
+        std::string line;
+        while (std::getline(lines, line)) {
+            line = common_plan_escape_context_text(line) + "\n";
+            if (rendered.size() + line.size() + omitted.size() > budget) {
+                if (rendered.size() + omitted.size() <= budget) return rendered + omitted;
+                break;
+            }
+            rendered += line;
+        }
+        if (lines.eof() && rendered.size() <= budget) return rendered;
+        // If resource identifiers do not fit, use the generic bounded projection.
+    }
     size_t fact_count = 0;
     // The character allocation is the effective bound. A fixed field count
     // used to discard later records in otherwise small, complete result sets

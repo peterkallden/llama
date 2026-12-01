@@ -330,7 +330,7 @@ position is marked `position_kind: range_start`; it is not a name position.
 
 The host composes existing read adapters using the same repository root, scope and providers. It collects symbol definitions, references, bounded call relationships, a target excerpt, graph node/edge candidates and bounded symbol text matches under `tests`. Each retained observation records its tool and arguments. Graph proposals and text test candidates are observations, not verified contracts, test coverage or safety conclusions. `contracts` remains empty when no authoritative contract extraction is available.
 
-The brief limits traversal to 16 nodes and 24 edges, references to 16, graph nodes to two and outgoing graph edges to four per node. At most 12 subqueries are attempted and 48,000 bytes of observations retained. The shared deadline prevents starting further subqueries; an active provider call retains its own timeout and cannot be forcibly cancelled by this composition. Provider errors and budget omissions appear in `knowledge_gaps`. Partial results never assert complete project coverage. Tests elsewhere than `tests` are an explicit coverage gap.
+The brief limits each caller/callee traversal to 12 nodes and 16 edges, references to 16, graph nodes to two and outgoing graph edges to four per node. At most 12 subqueries are attempted and 48,000 bytes of observations retained. The shared deadline prevents starting further subqueries; an active provider call retains its own timeout and cannot be forcibly cancelled by this composition. Provider errors and budget omissions appear in `knowledge_gaps`. Partial results never assert complete project coverage. Tests elsewhere than `tests` are an explicit coverage gap.
 
 The target file is read before and after collection using the repository adapter's exact-byte SHA-256, together with Git observations. `target_content_unchanged_during_query` requires matching hashes and observed Git revisions. This detects endpoint changes but does not establish an atomic snapshot or bind a semantic index to those bytes; `coverage.revision_bound` remains false. Retained child observations preserve their own source metadata. Do not interpret stable HEAD or a dirty-worktree flag as proof of stable contents of all related files.
 
@@ -355,3 +355,67 @@ This snippet illustrates the target entry only. Ordinary host sandbox policy and
 `code.contracts` uses the source and symbol portion of the bounded evidence collector: one symbol query and two target reads for endpoint hash checks. It does not traverse calls or search tests and graphs. Section elapsed times expose provider latency. It adds provider signature candidates and text occurrences of `assert` or `requires` in the retained target excerpt. These are explicitly source-expression candidates: function scope, macro expansion and active compilation are not established. Use `code.change_impact` separately when test or graph candidates are needed. It is not an AST contract verifier, does not enumerate an entire function body, and does not claim to extract all language constraints or documented preconditions. Text fallback symbols are labeled separately from semantic signature candidates. Source hashes and coverage gaps have the same limitations as `code.change_impact`.
 
 All three tools are included in the `developer-read` and `code-analysis` profiles. Hosts with explicit custom capability lists must opt them in. The native registry supplies the same implementation to MCP; no new execution authority or workflow engine is added.
+
+## Observed index status and compact impact results
+
+Code inspection, symbols, references, calls and impact expose the same additive
+`index_status` observation. `state` is `indexing`, `starting`, `idle`,
+`not_started`, `needs_refresh`, `unavailable` or `unknown`. It is derived from
+provider progress, session and synchronization observations. Concurrent index
+progress tokens remain active until all observed index tasks have ended.
+`idle` means the observed work ended; it does not certify complete indexing.
+`coverage` remains `unknown` for the current clangd provider, and
+`result_may_be_incomplete` remains true even for an empty successful result.
+`retry_recommended` is a hint for active/starting indexing, not authorization for
+an automatic retry loop. Existing results are returned without waiting for full
+indexing. Use source search or a later bounded query when relations are missing.
+
+`code.change_impact` accepts `output_format: "compact_dsl"`; omission or `"json"`
+preserves the inline JSON result. Compact mode requires the existing resource
+store. It retains the full bounded JSON observations and a full relationship DSL
+as ordinary scoped resources, returning actual `resource_ref` and `raw_dsl_ref`
+handles plus a smaller DSL view. These handles use the existing resource authority
+and paging rules. No alternate store, parser, permissions or execution path is
+introduced. A missing store fails explicitly before collection; JSON remains
+available without a store. Resource-write or rendering failures do not produce
+invented resource handles.
+
+Rendering extends the shared flat DSL component in `tool-schema-compact.cpp`:
+`common_render_flat_tool_result` uses the same flattening, quoting and
+`x-agent-flat` directives as tool calls. The result variant preserves empty arrays,
+untyped objects and literal `$` values. Change-impact supplies structured view
+values and schema annotations; it does not implement its own DSL grammar. The
+existing plan-observation renderer shows this view within its normal evidence
+budget, escaping context delimiters and retaining a resource continuation when
+lines are omitted.
+
+```text
+result! code.change_impact
+schema: impact.v1
+target: F1
+symbol: F1 update_state src/state.cpp 42 1 project git_attribute:linguist-vendored
+symbol: F2 execute_plan src/runtime.cpp 80 1 project git_attribute:linguist-vendored
+call: F2 F1 project static_call e4 ["src/runtime.cpp#L92C5-L92C17"]
+```
+
+Aliases are local to one view. Source identity, observed revision, index status,
+coverage gaps, test candidates and child continuation counts remain visible.
+The resource contains full retained child observations and continuation arguments;
+`complete=false` is preserved. The view cannot recover relationships omitted by
+the upstream query/node/edge budgets.
+
+Library grouping uses Git's explicit `linguist-vendored` attribute, queried through
+the existing bounded repository subprocess path. `set`/`true` identifies a library;
+`unset`/`false` identifies project ownership. Missing metadata stays `unknown`.
+Project and unknown relations precede library details; compact mode reports the
+omitted library count and points to full evidence. This repository declares
+`vendor/** linguist-vendored` in `.gitattributes`; the implementation has no fixed
+vendor-directory or function-name list. Ownership metadata affects presentation
+only, never authority, evidence truth or execution eligibility.
+
+The functional smoke also checks the MCP boundary for reading issued resources.
+HTTP registration converts an unchanged native model-only input projection back
+to its canonical catalog schema, matching the existing stdio surface. Thus the
+model's `resource.read(id=r1)` aliases remain in the model runtime, while an MCP
+client uses `resource.read(uri=...)`. Profiles, risk flags and scoped resource
+read authority are unchanged. A provider with a different schema is preserved.

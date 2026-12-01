@@ -217,6 +217,34 @@ bool commit_id(const std::string & value) {
 }
 }
 
+nlohmann::ordered_json common_repository_path_roles(const std::string & root, const std::vector<std::string> & paths) {
+    json roles = json::object();
+    if (paths.empty() || paths.size() > 64) return roles;
+    std::vector<std::string> args = {"check-attr", "-z", "linguist-vendored", "--"};
+    for (const auto & path : paths) {
+        std::filesystem::path resolved; std::string error;
+        if (!repository_path(root, path, resolved, error)) continue;
+        roles[path] = {{"role", "unknown"}, {"basis", "no_explicit_vendored_attribute"}};
+        args.push_back(path);
+    }
+    if (args.size() == 4) return roles;
+    std::string output, error; bool truncated = false;
+    if (!git_read(root, args, output, error, &truncated, std::chrono::milliseconds(1000)) || truncated) return roles;
+    size_t cursor = 0;
+    auto field = [&]() {
+        auto end = output.find('\0', cursor);
+        if (end == std::string::npos) { cursor = output.size(); return std::string{}; }
+        auto value = output.substr(cursor, end - cursor); cursor = end + 1; return value;
+    };
+    while (cursor < output.size()) {
+        const auto path = field(), attribute = field(), value = field();
+        if (!roles.contains(path) || attribute != "linguist-vendored") continue;
+        if (value == "set" || value == "true") roles[path] = {{"role", "library"}, {"basis", "git_attribute:linguist-vendored"}};
+        else if (value == "unset" || value == "false") roles[path] = {{"role", "project"}, {"basis", "git_attribute:linguist-vendored"}};
+    }
+    return roles;
+}
+
 nlohmann::ordered_json common_repository_observation(const std::string & root, const std::string & path) {
     json result = {{"type", "git"}, {"status", "unknown"}};
     if (root.empty()) return result;

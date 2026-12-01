@@ -30,16 +30,24 @@ def main():
         for name in ("a", "b"):
             (root / name).mkdir()
             (root / name / "file.txt").write_text("repository " + name.upper() + "\n")
-        (root / "a/source.cpp").write_text("int source_smoke_symbol() { return 42; }\n")
+        (root / "a/dependency.hpp").write_text("inline int dependency_helper() { return 42; }\n")
+        (root / "a/.gitattributes").write_text("dependency.hpp linguist-vendored\nsource.cpp linguist-vendored=false\n")
+        (root / "a/source.cpp").write_text('#include "dependency.hpp"\nint source_smoke_symbol() { return dependency_helper(); }\n')
+        subprocess.run(["git", "init", "-q", str(root / "a")], check=True)
         database = root / "a/nonstandard-database.json"
         database.write_text(json.dumps([{"directory": str(root / "a"), "file": "source.cpp", "arguments": ["c++", "-c", "source.cpp"]}]))
         tcp, http, web = port(), port(), port()
         tokens = [{"id": name, "token_env": "SOURCE_SMOKE_" + name.upper(), "audience": "llama-agent",
-                   "namespace": "web", "project": project, "tool_profile": "analysis",
+                   "namespace": "web", "project": project, "tool_profile": "code-analysis" if name == "code" else "analysis",
                    "allow_writes": True, "allow_admin": True, "allow_project_selection": True}
-                  for name, project in (("web", "seed"), ("mcp", "scope-mcp"), ("other", "scope-other"))]
+                  for name, project in (("web", "seed"), ("mcp", "scope-mcp"), ("other", "scope-other"), ("code", "scope-mcp"))]
         config = {"schema_version": 1, "model": {"path": str(root / "unused.gguf")},
-                  "tools": {"profile": "analysis"}, "diagnostics": {"semantic_backend": "clangd"},
+                  "tools": {"profile": "source-smoke", "capabilities": {"source.smoke": [
+                      "project.sources.list", "project.sources.propose", "repository.read", "repository.search",
+                      "code.inspect", "code.symbols", "code.references", "code.calls", "code.impact", "code.change_impact",
+                      "graph.link.propose", "graph.find", "graph.search", "resource.read"]},
+                      "profiles": {"source-smoke": {"include_capabilities": ["source.smoke"], "allow_policy_gated_writes": True}}},
+                  "diagnostics": {"semantic_backend": "clangd"},
                   "stores": {"data": {"backend": "cozo", "path": str(root / "data.cozo")}},
                   "resources": {"blob_backend": "fs", "blob_root": str(root / "blobs"),
                                 "metadata_backend": "cozo", "metadata_db": str(root / "resources.cozo")},
@@ -138,6 +146,11 @@ def main():
                 _, result, _ = request(endpoint, {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
                     "name": "repository.read", "arguments": {"source_id": mcp_source, "path": "file.txt"}}}, token + "-fixture-token", session_headers)
                 assert (not result["result"].get("isError", False)) == allowed, result
+                if not allowed:
+                    _, denied_resource, _ = request(endpoint, {"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": {
+                        "name": "resource.read", "arguments": {"uri": raw_uri}}}, token + "-fixture-token", session_headers)
+                    assert denied_resource["result"].get("isError", False), denied_resource
+                    assert denied_resource["result"]["errorInfo"]["code"] == "tool.resource_read.unavailable", denied_resource
                 if allowed:
                     def call_mcp(name, arguments):
                         _, reply, _ = request(endpoint, {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {
@@ -169,6 +182,42 @@ def main():
                     assert not inspected["result"].get("isError", False), inspected
                     detail = inspected["result"]["structuredContent"]["result"]
                     assert detail["source_in_database"] is True, detail
+                    assert detail["index_status"]["coverage"] == "unknown", detail
+                    assert detail["index_status"]["result_may_be_incomplete"] is True, detail
+                    _, _, code_headers = request(endpoint, {"jsonrpc": "2.0", "id": 11, "method": "initialize", "params": {
+                        "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "code-smoke", "version": "1"}}}, "code-fixture-token")
+                    _, compact_reply, _ = request(endpoint, {"jsonrpc": "2.0", "id": 12, "method": "tools/call", "params": {
+                        "name": "code.change_impact", "arguments": {"source_id": mcp_source, "analysis_profile": "debug",
+                            "path": "source.cpp", "symbol": "source_smoke_symbol", "line": 2, "column": 5,
+                            "max_depth": 1, "output_format": "compact_dsl"}}}, "code-fixture-token",
+                        {"Mcp-Session-Id": code_headers["Mcp-Session-Id"], "MCP-Protocol-Version": "2025-06-18"})
+                    compact = compact_reply["result"]
+                    assert not compact.get("isError", False), compact
+                    compact_view = compact["structuredContent"]["result"]
+                    assert compact_view["dsl"].startswith("result! code.change_impact\n"), compact_view
+                    assert "symbol: F1" in compact_view["dsl"], compact_view
+                    raw_uri = compact_view["resource_ref"]
+                    raw_dsl_uri = compact_view["raw_dsl_ref"]
+                    def read_resource(uri):
+                        pieces, offset = [], 0
+                        for _ in range(32):
+                            reply = call_mcp("resource.read", {"uri": uri, "offset": offset, "max_bytes": 262144})
+                            assert not reply.get("isError", False), reply
+                            page = reply["structuredContent"]["result"]
+                            pieces.append(page["content"])
+                            if not page["range"]["has_more"]: return "".join(pieces)
+                            offset = page["range"]["next_offset"]
+                        raise AssertionError("resource exceeded smoke paging budget")
+                    raw_text = read_resource(raw_uri)
+                    raw = json.loads(raw_text)
+                    compact_measurement = {"inline_json_bytes": len(raw_text.encode()),
+                        "compact_result_bytes": len(json.dumps(compact_view).encode()),
+                        "compact_dsl_bytes": len(compact_view["dsl"].encode())}
+                    assert raw["schema"] == "code-change-impact.v1" and raw["evidence"], raw
+                    assert any(node["path"] == "dependency.hpp" and node["role"] == "library"
+                               for node in raw["presentation"]["symbols"]), raw
+                    assert "dependency_helper" in read_resource(raw_dsl_uri)
+                    (args.output / "compact-impact.json").write_text(json.dumps(compact_view, indent=2))
                     assert detail["provider_status"]["compile_commands_source"] == str(database), detail
                     assert Path(detail["compile_commands"]).name == "compile_commands.json", detail
                     database_contents = database.read_text()
@@ -227,9 +276,9 @@ def main():
             assert not stdio_read["result"].get("isError", False) and "repository B" in json.dumps(stdio_read), stdio_read
             stdio_inventory = next(value for value in stdio_results if value.get("id") == 3)
             assert not stdio_inventory["result"].get("isError", False), stdio_inventory
-            summary = {"status": "passed", "model_inference": False,
+            summary = {"status": "passed", "model_inference": False, "compact_measurement": compact_measurement,
                        "checks": ["web proposal and exact approval", "confirmation and origin rejection", "stale approval rejection",
-                                  "two sources with identical relative paths", "revocation", "host API approval", "MCP project isolation", "real clangd with a nonstandard database filename", "index failure preserves file access and fails semantic queries explicitly", "Cozo-backed source authority survives daemon restart", "MCP proposal cannot self-approve", "distinct graph identities survive Cozo reload", "stdio MCP resolves the same approved project source", "stdio exits cleanly after starting background source indexing"]}
+                                  "two sources with identical relative paths", "revocation", "host API approval", "MCP project isolation", "real clangd with a nonstandard database filename", "index failure preserves file access and fails semantic queries explicitly", "Cozo-backed source authority survives daemon restart", "MCP proposal cannot self-approve", "distinct graph identities survive Cozo reload", "stdio MCP resolves the same approved project source", "stdio exits cleanly after starting background source indexing", "shared compact DSL preserves full readable evidence and dependency metadata", "cross-project evidence resource access denied", "index status preserves unknown coverage"]}
             (args.output / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
             print(json.dumps(summary))
         finally:

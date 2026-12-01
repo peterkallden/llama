@@ -1571,3 +1571,10 @@ reused across phases and resume; a changed source, focus or unresolved coverage
 can justify a new read. Durable knowledge still uses the existing authorized
 comprehension-refresh procedure. See [project context](context-graph.md#project-context-in-development-workflows)
 for the contract and source authorization limits.
+
+When a change-impact brief would crowd out other evidence, the model can request
+`output_format: "compact_dsl"` and inspect its retained resources as needed. This
+uses the shared flat DSL renderer and the existing plan-observation lane. Indexing
+status is evidence: missing relations during active/unknown coverage can justify
+source search or a later bounded query, never an unbounded host retry loop or a
+claim that no callers exist. No new workflow phase is required.

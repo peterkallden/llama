@@ -2,6 +2,9 @@
 
 #include "agent/tooling/adapters/families/graph-adapters.h"
 #include "utf8-bounds.h"
+#include "agent/tooling/adapters/families/change-impact-presentation.h"
+#include "hash/hash.h"
+#include <ctime>
 #include <memory>
 
 // Compose existing read adapters with the same host scope and repository binding.
@@ -138,11 +141,57 @@ inline common_tool_execution_result common_change_impact(const common_native_too
     gaps.push_back({{"reason", "Project-wide semantic index coverage and freshness are unknown; source checks are not an atomic snapshot."}});
     if (collect_impact) gaps.push_back({{"reason", "Contracts require interpretation. Test candidates are text matches under tests, not verified test coverage; tests in other directories are not searched."}});
     if (!collect_impact) gaps.push_back({{"reason", "Contract collection reads only the bounded target excerpt and symbol candidates; callers, tests and saved graph notes are not collected."}});
-    return common_adapter_success_json({{"schema", "code-change-impact.v1"}, {"target", target},
+    json brief = {{"schema", "code-change-impact.v1"}, {"target", target},
         {"intent", args.value("intent", std::string{})}, {"affected_symbols", affected},
         {"contracts", json::array()}, {"test_candidates", tests}, {"knowledge_candidates", knowledge},
         {"knowledge_gaps", gaps}, {"evidence", evidence}, {"source", before}, {"source_after", after},
         {"target_content_unchanged_during_query", unchanged}, {"queries_used", requests},
         {"sections", sections},
-        {"coverage", {{"complete", false}, {"revision_bound", false}, {"limitations", gaps}}}});
+        {"coverage", {{"complete", false}, {"revision_bound", false}, {"limitations", gaps}}}};
+    brief["index_statuses"] = json::array();
+    for (const auto & item : evidence) if (item["observation"].contains("index_status"))
+        brief["index_statuses"].push_back({{"evidence_ref", item["id"]}, {"status", item["observation"]["index_status"]}});
+    if (!bindings.project_source.is_null()) brief["project_source"] = bindings.project_source;
+    if (!collect_impact || args.value("output_format", std::string("json")) == "json") return common_adapter_success_json(brief);
+
+    std::set<std::string> paths;
+    for (const auto & item : evidence) if (item["observation"].contains("visualization"))
+        for (const auto & node : item["observation"]["visualization"].value("nodes", json::array())) {
+            const auto id = node.value("id", std::string{});
+            const auto column = id.rfind(':'), line = column == std::string::npos ? column : id.rfind(':', column - 1);
+            if (id.rfind("function:", 0) == 0 && line != std::string::npos && line > 9) paths.insert(id.substr(9, line - 9));
+        }
+    paths.insert(path);
+    brief["presentation"] = common_change_impact_projection(brief,
+        common_repository_path_roles(bindings.repository_root, {paths.begin(), paths.end()}));
+    std::vector<common_runtime_resource_ref> resources;
+    auto retain = [&](const std::string & text, const std::string & mime, const std::string & extension) {
+        agent_resource_put_request put;
+        put.name = "change-impact-" + hash_sha256_hex(text.data(), text.size()).substr(0, 20) + extension;
+        put.description = "Bounded change-impact evidence; observations do not establish execution or safety.";
+        put.mime_type = mime; put.text = text;
+        put.scope = bindings.tool_scope.project_id.empty() ? common_runtime_resource_scope::session : common_runtime_resource_scope::project;
+        put.source_provider = "native"; put.source_tool = "code.change_impact";
+        put.created_at = static_cast<int64_t>(std::time(nullptr));
+        put.metadata.purpose = "code_change_impact_evidence";
+        put.metadata.content_hash = "sha256:" + hash_sha256_hex(text.data(), text.size());
+        apply_agent_resource_runtime(bindings.resource_runtime, put);
+        agent_resource_descriptor descriptor;
+        if (!bindings.resource_runtime.store->put_text(put, descriptor, error) || descriptor.uri.empty()) return std::string{};
+        resources.push_back(descriptor);
+        return descriptor.uri;
+    };
+    const auto raw_uri = retain(brief.dump(), "application/json", ".json");
+    if (raw_uri.empty()) return common_adapter_execution_failure("tool.code.change_impact.store_failed", error, "Change-impact evidence could not be retained.");
+    const auto full_dsl = common_change_impact_dsl(brief, brief["presentation"], false, raw_uri);
+    if (full_dsl.empty()) return common_adapter_execution_failure("tool.code.change_impact.projection_failed", "flat result budget or schema invalid", "The compact result could not be rendered.");
+    const auto compact_dsl = common_change_impact_dsl(brief, brief["presentation"], true, raw_uri);
+    if (compact_dsl.empty()) return common_adapter_execution_failure("tool.code.change_impact.projection_failed", "flat result budget or schema invalid", "The compact result could not be rendered.");
+    const auto dsl_uri = retain(full_dsl, "text/plain", ".dsl");
+    if (dsl_uri.empty()) return common_adapter_execution_failure("tool.code.change_impact.store_failed", error, "Change-impact DSL could not be retained.");
+    auto result = common_adapter_success_json({{"schema", "code-change-impact-compact.v1"},
+        {"dsl", compact_dsl},
+        {"resource_ref", raw_uri}, {"raw_dsl_ref", dsl_uri}, {"coverage", brief["coverage"]}});
+    result.resource_refs = std::move(resources);
+    return result;
 }

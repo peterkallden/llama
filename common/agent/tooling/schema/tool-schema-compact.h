@@ -28,6 +28,14 @@ std::string common_render_flat_tool_call(
     const std::string & arguments_json,
     std::string & error);
 
+// Render observed values with the same flat directives as calls. Result values
+// remain literal data; untyped objects and empty arrays are preserved.
+std::string common_render_flat_tool_result(
+    const std::string & name,
+    const std::string & result_schema_json,
+    const std::string & result_json,
+    std::string & error);
+
 common_model_tool_contract common_project_model_tool_contract(
     const std::string & name,
     const std::string & description,

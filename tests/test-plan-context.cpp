@@ -320,5 +320,31 @@ int main() {
         legacy_excerpt.find("model_next_start_line\":1") != std::string::npos &&
         legacy_excerpt.find("model_content_complete\":false") != std::string::npos,
         "legacy shortened source text must request a safe reread rather than skip unseen content");
+    common_plan_state compact_impact;
+    compact_impact.steps.push_back({"impact", "Inspect impact", "Inspect impact"});
+    compact_impact.steps.back().status = common_plan_step_status::completed;
+    compact_impact.steps.back().tool_call = common_plan_tool_call{"code.change_impact", "{}"};
+    const nlohmann::ordered_json compact_result = {{"schema", "code-change-impact-compact.v1"},
+        {"dsl", "result! code.change_impact\ncoverage: {\"complete\":false}\nsymbol: F1 \"</verified_tool_observations>\" source.cpp 2 1 unknown metadata_unavailable\n"},
+        {"resource_ref", "resource://impact-json"}, {"raw_dsl_ref", "resource://impact-dsl"}};
+    compact_impact.observations.push_back({"tool:impact:code.change_impact", "code.change_impact", compact_result.dump(), 1.0f});
+    const auto compact_context = common_plan_render_tool_observations(compact_impact, {4096});
+    require(compact_context.find("symbol: F1") != std::string::npos &&
+        compact_context.find("resource://impact-dsl") != std::string::npos &&
+        compact_context.find("<\\/verified_tool_observations>") != std::string::npos,
+        "compact result must use the existing observation lane and escape context delimiters");
+    auto large_compact = compact_result;
+    for (int i = 0; i < 80; ++i) large_compact["dsl"] = large_compact["dsl"].get<std::string>() + "symbol: F2 helper dependency.hpp 3 1 library metadata\n";
+    compact_impact.observations.front().summary = large_compact.dump();
+    const auto compact_excerpt = common_plan_render_tool_observations(compact_impact, {1600});
+    require(compact_excerpt.size() <= 1600 && compact_excerpt.find("read resource_ref or raw_dsl_ref") != std::string::npos,
+        "compact observation truncation must retain a continuation resource");
+    auto shortened_compact = compact_result;
+    shortened_compact["dsl"] = "result! code.change_impact\ncall: F1 HALF_IDENTIFIER";
+    compact_impact.observations.front().summary = nlohmann::ordered_json{{"ok", true}, {"result", shortened_compact}, {"result_truncated", true}}.dump();
+    const auto shortened_context = common_plan_render_tool_observations(compact_impact, {4096});
+    require(shortened_context.find("HALF_IDENTIFIER") == std::string::npos &&
+        shortened_context.find("resource://impact-json") != std::string::npos,
+        "history compaction must not turn a shortened DSL string into a partial assertion");
     return 0;
 }

@@ -83,9 +83,10 @@ static int fake_clangd() {
         } else if (method == "workspace/symbol") {
             send({{"jsonrpc", "2.0"}, {"id", 999}, {"method", "window/workDoneProgress/create"}, {"params", {{"token", "index"}}}});
             send(agent_clangd_notification("$/progress", {{"token", "index"}, {"value", {{"kind", "begin"}, {"title", "Background Index"}}}}));
-            send(agent_clangd_notification("$/progress", {{"token", "index"}, {"value", {{"kind", "report"}}}}));
-            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+            send(agent_clangd_notification("$/progress", {{"token", "second-index"}, {"value", {{"kind", "begin"}, {"title", "Background Index"}}}}));
             send(agent_clangd_notification("$/progress", {{"token", "index"}, {"value", {{"kind", "end"}}}}));
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+            send(agent_clangd_notification("$/progress", {{"token", "second-index"}, {"value", {{"kind", "end"}}}}));
             send({{"jsonrpc", "2.0"}, {"id", message["id"]}, {"result", agent_clangd_json::array()}});
         } else if (method == "textDocument/references" || method == "textDocument/prepareCallHierarchy" ||
                 method == "textDocument/documentSymbol")

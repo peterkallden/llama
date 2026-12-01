@@ -151,7 +151,9 @@ bool agent_clangd_session::send_request(const std::string & method, const agent_
                     }
                     const auto found = state_->progress_tokens.find(token);
                     if (found != state_->progress_tokens.end() && found->second && (kind == "begin" || kind == "report" || kind == "end")) {
-                        index_status_ = kind == "begin" ? 1 : kind == "report" ? 2 : 3;
+                        const bool other_active = std::any_of(state_->progress_tokens.begin(), state_->progress_tokens.end(),
+                            [&](const auto & entry) { return entry.first != token && entry.second; });
+                        index_status_ = kind == "end" ? (other_active ? 2 : 3) : kind == "begin" ? 1 : 2;
                         index_observed_ms_ = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
                     }
                     if (kind == "end") state_->progress_tokens.erase(token);

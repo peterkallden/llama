@@ -13,9 +13,10 @@ using json = nlohmann::ordered_json;
 
 namespace {
 
-std::string flat_scalar(const json & value) {
+std::string flat_scalar(const json & value, bool literal_result = false) {
     if (!value.is_string()) return value.dump();
     const auto text = value.get<std::string>();
+    if (literal_result && text.rfind("$", 0) == 0) return value.dump();
     if (text.rfind("$", 0) == 0 && text.find_first_of(" \t\r\n") == std::string::npos) return text;
     if (!text.empty() && text.find_first_not_of(
             "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./:-") == std::string::npos &&
@@ -178,7 +179,7 @@ void flatten_example_fields(
         const json & schema,
         const json & value,
         const std::string & prefix,
-        std::vector<std::string> & lines) {
+        std::vector<std::string> & lines, bool literal_result = false) {
     if (!schema.is_object() || !value.is_object()) return;
     // Pick example branches with the existing validator, rather than dropping
     // object-array fields whose properties live inside oneOf/anyOf.
@@ -189,7 +190,7 @@ void flatten_example_fields(
             std::string normalized, validation_error;
             if (std::string(key) == "allOf" || common_schema_normalize_and_validate_object(
                     value.dump(), branch.dump(), normalized, validation_error)) {
-                flatten_example_fields(branch, value, prefix, lines);
+                flatten_example_fields(branch, value, prefix, lines, literal_result);
             }
         }
     }
@@ -197,15 +198,24 @@ void flatten_example_fields(
     if (!properties.is_object()) return;
     for (const auto & entry : value.items()) {
         const auto & field = entry.value();
-        if (!properties.contains(entry.key())) continue;
+        if (!properties.contains(entry.key())) {
+            if (literal_result) lines.push_back(flat_scalar(json(prefix.empty() ? entry.key() : prefix + "." + entry.key()), true) + ": " + flat_scalar(field, true));
+            continue;
+        }
         const auto & field_schema = properties[entry.key()];
         const std::string path = prefix.empty() ? entry.key() : prefix + "." + entry.key();
-        if (field_schema.is_object() && field_schema.contains("x-agent-flat") &&
+        if (literal_result && ((field.is_array() && field.empty()) ||
+                (field.is_object() && !field_schema.contains("properties")))) {
+            lines.push_back(path + ": " + flat_scalar(field, true));
+        } else if (field_schema.is_object() && field_schema.contains("x-agent-flat") &&
                 field_schema["x-agent-flat"].is_object() && field.is_array()) {
             const auto slots = field_schema["x-agent-flat"].value("positional", json::array());
             const auto directive = field_schema["x-agent-flat"].value("directive", entry.key());
             for (const auto & item : field) {
-                if (!item.is_object()) continue;
+                if (!item.is_object()) {
+                    if (literal_result) lines.push_back(directive + ": " + flat_scalar(item, true));
+                    continue;
+                }
                 bool positional = slots.is_array() && !slots.empty();
                 std::vector<std::string> values;
                 for (const auto & slot : slots) {
@@ -213,37 +223,38 @@ void flatten_example_fields(
                         positional = false;
                         break;
                     }
-                    values.push_back(flat_scalar(item[slot.get<std::string>()]));
+                    values.push_back(flat_scalar(item[slot.get<std::string>()], literal_result));
                 }
+                if (literal_result && item.size() != slots.size()) positional = false;
                 std::string line = directive + ":";
                 if (positional) {
                     for (const auto & slot_value : values) line += " " + slot_value;
                 } else {
                     for (const auto & entry : item.items()) {
-                        line += " " + entry.key() + "=" + flat_scalar(entry.value());
+                        line += " " + (literal_result ? flat_scalar(json(entry.key()), true) : entry.key()) + "=" + flat_scalar(entry.value(), literal_result);
                     }
                 }
                 lines.push_back(std::move(line));
             }
         } else if (field.is_object()) {
-            flatten_example_fields(field_schema, field, path, lines);
+            flatten_example_fields(field_schema, field, path, lines, literal_result);
         } else if (field.is_array() && field_schema.value("type", std::string{}) == "array") {
             for (size_t index = 0; index < field.size(); ++index) {
                 if (field[index].is_object()) {
                     flatten_example_fields(field_schema.value("items", json::object()), field[index],
-                        path + "[" + std::to_string(index) + "]", lines);
+                        path + "[" + std::to_string(index) + "]", lines, literal_result);
                 } else {
                     lines.push_back(path + (prefix.empty() ? std::string{} : "[" + std::to_string(index) + "]") +
-                        ": " + flat_scalar(field[index]));
+                        ": " + flat_scalar(field[index], literal_result));
                 }
             }
         } else if (field.is_array()) {
             // Untyped JSON value slots can hold scalar lists, for example
             // membership predicate values. The schema-aware parser resolves
             // the entire path when admitting this bracketed representation.
-            lines.push_back(path + ": " + flat_scalar(field));
+            lines.push_back(path + ": " + flat_scalar(field, literal_result));
         } else {
-            lines.push_back(path + ": " + flat_scalar(field));
+            lines.push_back(path + ": " + flat_scalar(field, literal_result));
         }
     }
 }
@@ -513,6 +524,28 @@ std::string common_render_flat_tool_call(
     std::set<std::string> emitted;
     for (const auto & line : lines) if (emitted.insert(line).second) rendered += "\n" + line;
     return rendered;
+}
+
+std::string common_render_flat_tool_result(
+        const std::string & name, const std::string & result_schema_json,
+        const std::string & result_json, std::string & error) {
+    error.clear();
+    if (name.empty() || name.size() > 256 || result_schema_json.size() > 65536 || result_json.size() > 128 * 1024 ||
+            name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-") != std::string::npos) {
+        error = "flat result requires bounded tool name, schema and result";
+        return {};
+    }
+    const auto schema = json::parse(result_schema_json, nullptr, false);
+    const auto value = json::parse(result_json, nullptr, false);
+    if (!schema.is_object() || !value.is_object()) {
+        error = "flat result requires a tool name, object schema and bounded object result";
+        return {};
+    }
+    std::vector<std::string> lines;
+    flatten_example_fields(schema, value, {}, lines, true);
+    std::string rendered = "result! " + name;
+    for (const auto & line : lines) rendered += "\n" + line;
+    return rendered + "\n";
 }
 
 std::string common_render_compact_tool_schema(

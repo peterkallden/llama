@@ -16,6 +16,7 @@
 #include <set>
 
 #include "agent/tooling/adapters/families/change-impact.h"
+#include "agent/tooling/contracts/code-index-status.h"
 
 namespace {
 
@@ -49,6 +50,8 @@ bool register_code_definition(const common_native_tool_bindings & bindings,
                 if (parsed.is_object()) output["provider_status"] = parsed;
             }
         }
+        output["index_status"] = common_code_index_status(output.value("provider_status", json::object()),
+            output.value("complete", false), output.value("truncated", false));
         std::set<std::string> paths;
         bool paths_truncated = false;
         std::function<void(const json &)> collect = [&](const json & value) {
@@ -710,6 +713,8 @@ bool common_try_register_code_tool_adapter(
                 std::filesystem::path resolved;
                 if (!resolve_repository_path(bindings.repository_root, args.at("path").get<std::string>(), resolved, reason))
                     return common_adapter_validation_failure("tool.code.change_impact.invalid_path", reason);
+                if (!contracts && args.value("output_format", std::string("json")) == "compact_dsl" && !bindings.resource_runtime.store)
+                    return common_adapter_execution_failure("tool.code.change_impact.resources_unavailable", "resource store unavailable", "Compact change-impact requires a resource store; use output_format=json for inline evidence.");
                 auto result = common_change_impact(bindings, args, timeout_ms, !contracts);
                 if (!contracts || !result.ok) return result;
                 auto brief = json::parse(result.output);

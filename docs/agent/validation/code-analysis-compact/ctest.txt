@@ -1,0 +1,29 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start 191: test-plan-context
+1/5 Test #191: test-plan-context ................   Passed    0.01 sec
+    Start 197: test-tool-adapters
+2/5 Test #197: test-tool-adapters ...............   Passed    2.86 sec
+    Start 199: test-tool-catalog
+3/5 Test #199: test-tool-catalog ................   Passed    0.08 sec
+    Start 202: test-agent-tool-output-codec
+4/5 Test #202: test-agent-tool-output-codec .....   Passed    0.02 sec
+    Start 206: test-agent-clangd-protocol
+5/5 Test #206: test-agent-clangd-protocol .......   Passed    1.55 sec
+
+100% tests passed, 0 tests failed out of 5
+
+Label Time Summary:
+agent    =   4.51 sec*proc (5 tests)
+
+Total Test time (real) =   4.52 sec
+
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start 227: test-agent-mcp-app-bridge
+1/1 Test #227: test-agent-mcp-app-bridge ........   Passed    0.15 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+agent    =   0.15 sec*proc (1 test)
+
+Total Test time (real) =   0.16 sec

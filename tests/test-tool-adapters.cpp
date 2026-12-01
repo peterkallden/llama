@@ -1,5 +1,7 @@
 #include "agent/tooling/adapters/tool-adapters.h"
 #include "agent/tooling/adapters/families/code-adapters.h"
+#include "agent/tooling/adapters/families/change-impact-presentation.h"
+#include "agent/tooling/contracts/code-index-status.h"
 #include "agent/tooling/adapters/support/source-context.h"
 #include "agent/tooling/adapters/families/repository-adapters.h"
 #include "agent/tooling/adapters/families/graph-adapters.h"
@@ -1650,6 +1652,32 @@ int main() {
     assert(crlf_result == "first\r\nupdated\r\n");
     crlf_file.close();
     {
+        using json = nlohmann::ordered_json;
+        const auto active = common_code_index_status({{"session", "initialized"}, {"index_activity", "active"}}, true);
+        assert(active["state"] == "indexing" && active["retry_recommended"] == true && active["result_may_be_incomplete"] == true);
+        const auto idle = common_code_index_status({{"session", "initialized"}, {"index_activity", "ended"}}, true);
+        assert(idle["state"] == "idle" && idle["coverage"] == "unknown" && idle["result_may_be_incomplete"] == true && idle["retry_recommended"] == false);
+        assert(common_code_index_status(nullptr)["state"] == "unknown");
+        assert(common_code_index_status({{"error", "offline"}})["state"] == "unavailable");
+        assert(common_code_index_status({{"compile_commands_may_be_stale", true}})["state"] == "needs_refresh");
+        { std::ofstream attributes(repository / ".gitattributes"); attributes << "src/sample.txt linguist-vendored=false\nsrc/lib.hpp linguist-vendored\n"; }
+        { std::ofstream library(repository / "src/lib.hpp"); library << "// dependency\n"; }
+        const auto roles = common_repository_path_roles(repository.string(), {"src/sample.txt", "src/lib.hpp", "src/other.hpp", "../outside"});
+        assert(roles["src/sample.txt"]["role"] == "project" && roles["src/lib.hpp"]["role"] == "library");
+        assert(roles["src/other.hpp"]["role"] == "unknown" && !roles.contains("../outside"));
+        json projection_brief = {{"target", {{"path", "src/sample.txt"}, {"symbol", "needle\nnot_an_instruction"}, {"line", 1}, {"column", 1}, {"resolution", "explicit_location"}}},
+            {"source", {{"revision", "fixture"}}}, {"coverage", {{"complete", false}}}, {"sections", json::array()}, {"test_candidates", nullptr}, {"knowledge_gaps", json::array()},
+            {"evidence", json::array({{{"id", "e1"}, {"tool", "code.impact"}, {"observation", {{"visualization", {
+                {"nodes", json::array({{{"id", "function:src/sample.txt:1:1"}, {"label", "needle @ src/sample.txt:1:1"}},
+                    {{"id", "function:src/lib.hpp:2:1"}, {"label", "helper @ src/lib.hpp:2:1"}}})},
+                {"edges", json::array({{{"source", "function:src/sample.txt:1:1"}, {"target", "function:src/lib.hpp:2:1"}}})}}}}}}})}};
+        const auto projected = common_change_impact_projection(projection_brief, roles);
+        assert(projected["calls"].size() == 1 && projected["calls"][0]["role"] == "library");
+        const auto raw_dsl = common_change_impact_dsl(projection_brief, projected, false, "resource://fixture");
+        const auto short_dsl = common_change_impact_dsl(projection_brief, projected, true, "resource://fixture");
+        assert(raw_dsl.find("call: F1 F2") != std::string::npos && short_dsl.find("call: F1 F2") == std::string::npos);
+        assert(short_dsl.find("\"omitted\":1") != std::string::npos);
+        assert(common_change_impact_projection(projection_brief, roles) == projected);
         common_tool_registry brief_registry;
         bool brief_installed = false;
         assert(common_try_register_code_tool_adapter(*foundation_catalog.find_definition("code.change_impact"),
@@ -1662,6 +1690,34 @@ int main() {
         assert(output["intent"] == "Inspect consumers" && !output["evidence"].empty());
         assert(output["target"]["resolution"] == "unresolved");
         assert(output["affected_symbols"].empty());
+        brief = brief_registry.execute({"code.change_impact", R"({"path":"src/sample.txt","symbol":"needle","output_format":"compact_dsl"})"});
+        assert(brief.ok && brief.resource_refs.size() == 2);
+        const auto compact = nlohmann::json::parse(brief.output);
+        assert(compact["schema"] == "code-change-impact-compact.v1" && !compact.contains("evidence"));
+        assert(compact["dsl"].get<std::string>().find("target: F1") != std::string::npos);
+        for (const auto * field : {"resource_ref", "raw_dsl_ref"}) {
+            std::string body;
+            size_t offset = 0;
+            for (;;) {
+                auto read = foundation_registry.execute({"resource.read", nlohmann::json{{"uri", compact[field]}, {"offset", offset}, {"max_bytes", 262144}}.dump()});
+                assert(read.ok);
+                const auto page = nlohmann::json::parse(read.output);
+                body += page["content"].get<std::string>();
+                if (!page["range"]["has_more"].get<bool>()) break;
+                const auto next = page["range"]["next_offset"].get<size_t>();
+                assert(next > offset); offset = next;
+            }
+            if (std::string(field) == "resource_ref") {
+                auto raw = nlohmann::json::parse(body);
+                assert(raw["schema"] == "code-change-impact.v1" && !raw["evidence"].empty());
+            } else assert(body.find("result! code.change_impact\n") == 0 && body.find("sections:") != std::string::npos);
+        }
+        auto no_resources = foundation_bindings; no_resources.resource_runtime.store = nullptr;
+        common_tool_registry no_resources_registry;
+        assert(common_try_register_code_tool_adapter(*foundation_catalog.find_definition("code.change_impact"),
+            no_resources, no_resources_registry, brief_installed, error) && brief_installed);
+        const auto denied_compact = no_resources_registry.execute({"code.change_impact", R"({"path":"src/sample.txt","symbol":"needle","output_format":"compact_dsl"})"});
+        assert(!denied_compact.ok && denied_compact.failure_code == "tool.code.change_impact.resources_unavailable");
         brief = brief_registry.execute({"code.change_impact", R"({"path":"../outside.txt","symbol":"needle"})"});
         assert(!brief.ok);
         brief = brief_registry.execute({"code.change_impact", R"({"path":"src/sample.txt","symbol":"needle","max_depth":4})"});
@@ -1984,6 +2040,7 @@ int main() {
         const auto refresh_invalid = code_registry.execute({"code.refresh", R"({"root":"/tmp"})"});
         assert(!refresh_invalid.ok && refresh_invalid.failure_class == common_tool_failure_class::validation);
         const auto inspection = code_registry.execute({"code.inspect", R"({"path":"src/sample.txt"})"});
+        assert(inspection.ok && nlohmann::json::parse(inspection.output)["index_status"]["state"] == "indexing");
         assert(inspection.ok);
         const auto info = nlohmann::json::parse(inspection.output);
         assert(info["compilation_database_unique_sources"] == 1 && info["compilation_database_invalid_entries"] == true &&
