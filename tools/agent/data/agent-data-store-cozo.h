@@ -19,6 +19,10 @@ public:
 
     bool open(const std::string & path, std::string & error);
     void close();
+    bool supports_task_records() const override { return true; }
+    bool load_task_records(std::vector<common_agent_task_row> &, std::string &) override;
+    bool publish_task_record(const common_agent_task_row &, uint64_t, common_agent_task_row &, std::string &) override;
+    bool erase_task_record(const std::string &, uint64_t, std::string &) override;
     bool get_context_graph(const common_agent_scope &, common_context_graph_state &, std::string &) override;
     bool find_context_graph_edges(const common_agent_scope &, uint64_t, const std::string &,
         const std::string &, const std::string &, std::vector<std::string> &, std::string &) override;
@@ -66,6 +70,7 @@ private:
     // Call only while investigation_mutex_ is held. Revision zero selects current.
     bool load_investigation_case(const std::string &, const common_agent_scope &, uint64_t,
         common_investigation_case_revision &, std::string &);
+    mutable std::mutex task_mutex_;
     int32_t db_id_ = -1;
     mutable std::mutex investigation_mutex_;
     mutable std::mutex graph_mutex_;

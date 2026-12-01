@@ -651,12 +651,14 @@ bool common_agent_cozo_data_store::open(const std::string & path, std::string & 
     std::string relations;
     if (!run("::relations", "{}", relations, error)) { close(); return false; }
     const auto parsed = json::parse(relations, nullptr, false);
+    bool tasks_present = false;
     bool rows_present = false, values_present = false, order_present = false, dataset_present = false,
         investigation_present = false, investigation_index_present = false, investigation_report_index_present = false,
         research_current_present = false, research_revisions_present = false, research_drafts_present = false,
         graph_present = false, graph_nodes_present = false, graph_edges_present = false, graph_history_present = false,
         graph_forward_present = false, graph_reverse_present = false, graph_relation_present = false;
     if (parsed.is_object() && parsed.contains("rows")) for (const auto & row : parsed["rows"]) if (row.is_array() && !row.empty() && row[0].is_string()) {
+        tasks_present |= row[0] == "agent_host_tasks";
         rows_present |= row[0] == "agent_data_rows";
         values_present |= row[0] == "agent_data_values";
         order_present |= row[0] == "agent_data_row_order";
@@ -674,6 +676,12 @@ bool common_agent_cozo_data_store::open(const std::string & path, std::string & 
         graph_forward_present |= row[0] == "agent_context_edge_forward";
         graph_reverse_present |= row[0] == "agent_context_edge_reverse";
         graph_relation_present |= row[0] == "agent_context_edge_relation";
+    }
+    if (!tasks_present) {
+        std::string ignored;
+        if (!run(":create agent_host_tasks { id: String => revision: Int, payload: String }", "{}", ignored, error)) {
+            close(); return false;
+        }
     }
     if (!(graph_present || graph_nodes_present || graph_edges_present || graph_history_present) &&
             (graph_forward_present || graph_reverse_present || graph_relation_present)) {

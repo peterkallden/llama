@@ -35,9 +35,27 @@ public:
 
 // Host-owned backend seam for structured data tools. Tool arguments remain
 // semantic JSON; the selected backend owns storage and query translation.
+// Host-private operation records. Never published as datasets, graph or model memory.
+struct common_agent_task_row {
+    std::string id;
+    uint64_t revision = 0;
+    std::string payload;
+};
+
 class common_agent_data_store {
 public:
     virtual ~common_agent_data_store() = default;
+    virtual bool supports_task_records() const { return false; }
+    virtual bool load_task_records(std::vector<common_agent_task_row> &, std::string & error) {
+        error = "durable task records are unavailable"; return false;
+    }
+    virtual bool publish_task_record(const common_agent_task_row &, uint64_t, common_agent_task_row &, std::string & error) {
+        error = "durable task records are unavailable"; return false;
+    }
+    virtual bool erase_task_record(const std::string &, uint64_t, std::string & error) {
+        error = "durable task records are unavailable"; return false;
+    }
+
 
     // Graph methods use a host-resolved project scope and optimistic revision.
     virtual bool get_context_graph(const common_agent_scope &, common_context_graph_state &, std::string & error) {

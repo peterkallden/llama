@@ -1,0 +1,99 @@
+#include "tools/agent/mcp/agent-mcp-task.h"
+#ifdef LLAMA_MEMORY_USE_COZO
+#include "tools/agent/data/agent-data-store-cozo.h"
+#endif
+#include <filesystem>
+#include <iostream>
+#include <stdexcept>
+
+static void check(bool valid, const std::string & why) { if (!valid) throw std::runtime_error(why); }
+class fixture_store : public common_agent_data_store {
+public:
+    std::map<std::string, common_agent_task_row> rows;
+    bool fail = false;
+    bool supports_task_records() const override { return true; }
+    bool execute(const std::string &, const std::string &, std::string &, std::string &) override { return false; }
+    bool load_task_records(std::vector<common_agent_task_row> & out, std::string &) override {
+        out.clear(); for (const auto & p : rows) out.push_back(p.second); return true;
+    }
+    bool publish_task_record(const common_agent_task_row & in, uint64_t expected, common_agent_task_row & out, std::string & error) override {
+        if (fail || (rows.count(in.id) ? rows[in.id].revision : 0) != expected) { error = "fixture CAS/storage failure"; return false; }
+        out = {in.id, expected + 1, in.payload}; rows[in.id] = out; return true;
+    }
+    bool erase_task_record(const std::string & id, uint64_t expected, std::string &) override {
+        if (fail || !rows.count(id) || rows[id].revision != expected) return false;
+        rows.erase(id); return true;
+    }
+};
+static void contracts(common_agent_data_store & backend, fixture_store * faults = nullptr) {
+    int64_t now = 100000; int submits = 0, cancels = 0; bool ready = false;
+    agent_mcp_caller_policy owner; owner.caller_id = "owner"; owner.namespace_id = "ns"; owner.project_id = "project";
+    auto other = owner; other.project_id = "other";
+    agent_mcp_task_completion completion;
+    completion.result = {{"isError", true}, {"content", agent_mcp_json::array()}};
+    const auto submit = [&](agent_mcp_task_store::admission admit, agent_mcp_task_operation & operation, std::string & error) {
+        if (!admit(error)) return false;
+        ++submits;
+        operation.poll = [&](bool & done, agent_mcp_task_completion & value, std::string &) { done = ready; value = completion; return true; };
+        operation.cancel = [&](std::string &) { ++cancels; return true; };
+        return true;
+    };
+    std::string finished_id, interrupted_id;
+    {
+        agent_mcp_task_store store(1000, 10, &backend, [&] { return now; }, false);
+        agent_mcp_task_snapshot task; std::string error;
+        if (faults) {
+            faults->fail = true;
+            check(!store.create_external(owner, "delegate_task", "request", "turn", submit, task, error) && submits == 0, "storage failure executed work");
+            faults->fail = false;
+        }
+        check(store.create_external(owner, "delegate_task", "request", "turn", submit, task, error), error);
+        finished_id = task.task_id;
+        check(!store.get(finished_id, task, &other) && store.list(&other).empty() && !store.cancel(finished_id, &other), "cross-project task access");
+        check(store.cancel(finished_id, &owner) && cancels == 1, "cancel not forwarded");
+        check(store.get(finished_id, task, &owner) && task.status == agent_mcp_task_status::working, "cancel intent claimed terminal cancellation");
+        ready = true;
+        if (faults) faults->fail = true;
+        store.refresh();
+        if (faults) {
+            check(store.get(finished_id, task, &owner) && task.status == agent_mcp_task_status::working, "unpersisted terminal result was published");
+            faults->fail = false; store.refresh();
+        }
+        check(store.get(finished_id, task, &owner) && task.status == agent_mcp_task_status::completed, "tool error mapped to protocol failure");
+        check(agent_mcp_render_modern_task(task)["result"]["isError"] == true && agent_mcp_render_task_snapshot(task)["status"] == "failed", "era result mapping changed");
+        check(store.cancel(finished_id, &owner) && cancels == 1, "late cancellation overwrote completion");
+        ready = false;
+        check(store.create_external(owner, "delegate_task", "pending-request", "pending-turn", submit, task, error), error);
+        interrupted_id = task.task_id;
+    }
+    {
+        agent_mcp_task_store reopened(1000, 10, &backend, [&] { return now; }, false);
+        agent_mcp_task_snapshot task;
+        check(reopened.get(finished_id, task, &owner) && task.status == agent_mcp_task_status::completed, "lost persisted result");
+        check(reopened.get(interrupted_id, task, &owner) && task.status == agent_mcp_task_status::failed && task.protocol_error["code"] == -32603, "restart did not interrupt resident work");
+        check(submits == 2, "restart replayed operation");
+        now += 1001; reopened.refresh();
+        check(!reopened.get(finished_id, task, &owner) && reopened.list(&owner).empty(), "expired task is visible");
+    }
+    std::vector<common_agent_task_row> rows; std::string error;
+    check(backend.load_task_records(rows, error) && rows.empty(), "TTL did not clean terminal storage");
+}
+int main() {
+    fixture_store memory; contracts(memory, &memory);
+#ifdef LLAMA_MEMORY_USE_COZO
+    const auto path = std::filesystem::temp_directory_path() / agent_mcp_new_operation_id();
+    {
+        common_agent_cozo_data_store cozo; std::string error; check(cozo.open(path.string(), error), error); contracts(cozo);
+    }
+    {
+        common_agent_cozo_data_store cozo; std::string error; check(cozo.open(path.string(), error), error);
+        std::vector<common_agent_task_row> rows; check(cozo.load_task_records(rows, error) && rows.empty(), "Cozo restart lost cleanup");
+        common_agent_task_row published;
+        check(cozo.publish_task_record({"cas", 0, "{}"}, 0, published, error), error);
+        check(!cozo.publish_task_record({"cas", 0, "{}"}, 0, published, error), "CAS accepted stale creation");
+        check(!cozo.erase_task_record("cas", 9, error), "CAS deleted a new revision");
+    }
+    std::filesystem::remove(path);
+#endif
+    std::cout << "MCP task ownership, persistence, cancellation, recovery and TTL contracts passed\n";
+}

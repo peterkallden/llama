@@ -427,6 +427,7 @@ endif()
 
 if (LLAMA_MEMORY_COZO)
     add_library(llama-agent-storage-cozo
+        ${PROJECT_SOURCE_DIR}/tools/agent/data/agent-data-store-cozo-tasks.cpp
         ${PROJECT_SOURCE_DIR}/tools/agent/data/agent-data-store-cozo.cpp
         ${PROJECT_SOURCE_DIR}/tools/agent/data/agent-data-store-cozo-schema.cpp
         ${PROJECT_SOURCE_DIR}/tools/agent/data/agent-data-store-cozo-query.cpp
