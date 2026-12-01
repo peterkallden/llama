@@ -1,0 +1,34 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+      Start 227: test-agent-mcp-app-bridge
+ 1/11 Test #227: test-agent-mcp-app-bridge .......................   Passed    0.15 sec
+      Start 256: test-agent-mcp-dual-era
+ 2/11 Test #256: test-agent-mcp-dual-era .........................   Passed    0.02 sec
+      Start 257: test-agent-mcp-skills
+ 3/11 Test #257: test-agent-mcp-skills ...........................   Passed    0.73 sec
+      Start 258: llama-agent-mcp-skills-transport-smoke
+ 4/11 Test #258: llama-agent-mcp-skills-transport-smoke ..........   Passed    1.02 sec
+      Start 259: test-agent-mcp-tasks
+ 5/11 Test #259: test-agent-mcp-tasks ............................   Passed    0.03 sec
+      Start 260: llama-agent-mcp-tasks-transport-smoke
+ 6/11 Test #260: llama-agent-mcp-tasks-transport-smoke ...........   Passed    3.54 sec
+      Start 296: llama-agent-runtime-session-manager-ctest
+ 7/11 Test #296: llama-agent-runtime-session-manager-ctest .......   Passed    0.69 sec
+      Start 307: llama-agent-mcp-stdio-server-ctest
+ 8/11 Test #307: llama-agent-mcp-stdio-server-ctest ..............   Passed    1.69 sec
+      Start 308: llama-agent-mcp-http-client-ctest
+ 9/11 Test #308: llama-agent-mcp-http-client-ctest ...............   Passed    0.02 sec
+      Start 310: llama-agent-mcp-http-inbound-dispatcher-ctest
+10/11 Test #310: llama-agent-mcp-http-inbound-dispatcher-ctest ...   Passed    0.08 sec
+      Start 317: llama-agent-daemon-mcp-config-ctest
+11/11 Test #317: llama-agent-daemon-mcp-config-ctest .............   Passed    3.60 sec
+
+100% tests passed, 0 tests failed out of 11
+
+Label Time Summary:
+agent               =  11.56 sec*proc (11 tests)
+mcp                 =   5.32 sec*proc (5 tests)
+model-free          =   5.32 sec*proc (5 tests)
+smoke               =   4.55 sec*proc (2 tests)
+template-library    =   0.73 sec*proc (1 test)
+
+Total Test time (real) =  11.57 sec

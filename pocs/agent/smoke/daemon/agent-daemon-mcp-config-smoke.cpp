@@ -1216,10 +1216,15 @@ int main(int argc, char ** argv) {
 
 #ifdef LLAMA_AGENT_TOOLS_USE_CLANG
     {
-        // Exercise the daemon tool resolver with the same host-owned watcher
-        // across independent selections, without loading a model or GPU.
+        // Authorize this fixture's source/profile in its own project. Exercise
+        // the retained source provider across selections without model inference.
         daemon_options code_options = options;
         code_options.repository_root = config_root.string();
+        code_options.repository_namespace = "code-namespace";
+        code_options.repository_project = "code-project";
+        const auto compilation_database = config_root / "compile_commands.json";
+        { std::ofstream output(compilation_database); output << "[]\n"; }
+        code_options.diagnostics.compile_commands_source = compilation_database.string();
         code_options.tool_profile = "code-analysis";
         code_options.diagnostics.semantic_backend = "clangd";
         code_options.diagnostics.compile_commands = "auto";
@@ -1242,7 +1247,7 @@ int main(int argc, char ** argv) {
             return 1;
         }
         const auto initial = code_tooling.tool_view->call({"inspect-initial", "code.inspect", "{}"}, error);
-        if (!initial.ok) { std::fprintf(stderr, "daemon code.inspect failed: %s\n", error.c_str()); return 1; }
+        if (!initial.ok) { std::fprintf(stderr, "daemon code.inspect failed: %s / %s\n", error.c_str(), initial.content_json.c_str()); return 1; }
         const auto watched = config_root / "daemon-watched.cpp";
         { std::ofstream output(watched); output << "int daemon_watched;\n"; }
         // Leave one bounded interval for either inotify delivery or the
@@ -1283,6 +1288,7 @@ int main(int argc, char ** argv) {
         next_selection.tool_view = nullptr;
         next_selection.owned_resources.clear();
         std::filesystem::remove(watched);
+        std::filesystem::remove(compilation_database);
     }
 #endif
 

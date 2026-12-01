@@ -1137,3 +1137,10 @@ if (LLAMA_AGENT_RUNTIME)
     add_test(NAME test-agent-mcp-tasks COMMAND test-agent-mcp-tasks)
     set_tests_properties(test-agent-mcp-tasks PROPERTIES LABELS "agent;model-free;mcp" TIMEOUT 120)
 endif()
+
+if (LLAMA_AGENT_RUNTIME AND LLAMA_MEMORY_COZO AND LLAMA_PLAN_COZO)
+    add_test(NAME llama-agent-mcp-tasks-transport-smoke
+        COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/scripts/agent-mcp-tasks-smoke.py
+            ${CMAKE_BINARY_DIR} --output ${CMAKE_BINARY_DIR}/mcp-tasks-smoke)
+    set_tests_properties(llama-agent-mcp-tasks-transport-smoke PROPERTIES LABELS "agent;model-free;mcp;smoke" TIMEOUT 180 RUN_SERIAL TRUE)
+endif()

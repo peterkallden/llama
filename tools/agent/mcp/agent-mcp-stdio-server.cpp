@@ -2,6 +2,7 @@
 
 #include "agent-mcp-server-protocol.h"
 #include "agent-mcp-protocol.h"
+#include "agent-mcp-agent-tools.h"
 
 #include <utility>
 #include <thread>
@@ -60,6 +61,10 @@ int agent_mcp_stdio_server::run(FILE * input, FILE * output, FILE * diagnostics)
             legacy_capabilities = params.value("capabilities", agent_mcp_json::object());
             agent_mcp_json capabilities = {{"tools", agent_mcp_json::object()}};
             if (options_.list_resources) capabilities["resources"] = agent_mcp_json::object();
+            if (options_.task_forward && version == "2025-11-25") capabilities["tasks"] = {
+                {"list", agent_mcp_json::object()}, {"cancel", agent_mcp_json::object()},
+                {"requests", {{"tools", {{"call", agent_mcp_json::object()}}}}}};
+
             capabilities["extensions"]["io.modelcontextprotocol/ui"] = {
                 {"mimeTypes", agent_mcp_json::array({"text/html;profile=mcp-app"})},
             };
@@ -86,7 +91,7 @@ int agent_mcp_stdio_server::run(FILE * input, FILE * output, FILE * diagnostics)
 
         if (method == "server/discover") {
             response = agent_mcp_make_json_rpc_result(id, agent_mcp_discover(
-                options_.server_name, options_.server_version, bool(options_.list_resources), bool(options_.skills)));
+                options_.server_name, options_.server_version, bool(options_.list_resources), bool(options_.skills), bool(options_.task_forward)));
         } else if (method == "ping") {
             response = agent_mcp_make_json_rpc_result(id, agent_mcp_json::object());
         } else if (method == "shutdown") {
@@ -141,6 +146,15 @@ int agent_mcp_stdio_server::run(FILE * input, FILE * output, FILE * diagnostics)
             else if (!options_.skills(context, method, message.value("params", agent_mcp_json::object()), result, error))
                 response = agent_mcp_make_json_rpc_error(id, -32602, error);
             else response = agent_mcp_make_json_rpc_result(id, std::move(result));
+        } else if (options_.task_forward && (method.rfind("tasks/", 0) == 0 ||
+                (method == "tools/call" && agent_mcp_is_agent_tool(message.value("params", agent_mcp_json::object()).value("name", ""))))) {
+            const auto params = message.value("params", agent_mcp_json::object());
+            if (method == "tools/call" && !registry_.validate_tool_arguments(params.value("name", ""),
+                    params.value("arguments", agent_mcp_json::object()), error)) {
+                response = agent_mcp_make_json_rpc_error(id, -32602, error);
+            } else if (!options_.task_forward(context, message, response, error)) {
+                response = agent_mcp_make_json_rpc_error(id, -32603, error.empty() ? "Task provider failed" : error);
+            }
         } else if (method == "tools/call") {
             const auto params = message.value("params", agent_mcp_json::object());
             const std::string name = params.value("name", "");

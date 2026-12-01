@@ -6,7 +6,7 @@ Modern requests declare `io.modelcontextprotocol/protocolVersion` and an object-
 
 HTTP authenticates each request with the existing caller policy and validates `MCP-Protocol-Version`, `Mcp-Method`, and applicable `Mcp-Name` headers against the body. Names support the standard Base64 sentinel encoding. Header mismatch returns HTTP 400 / -32020, unsupported versions HTTP 400 / -32022, and unknown modern methods HTTP 404 / -32601. Metadata does not grant namespace or project access. Legacy sessions retain the initialized client capabilities and negotiated version; requests continue to use current authenticated caller policy. A namespace or project change requires a new initialization.
 
-Legacy tools, resources, initialization, sessions, Apps and existing Tasks remain on their existing paths. Modern Tasks, subscriptions, server-initiated interactions, file uploads, and workflow execution endpoints are not advertised. Reading method material does not execute it.
+Legacy tools, resources, initialization, sessions, Apps and existing Tasks remain on their existing paths. Modern Tasks are described in [MCP Tasks](mcp-tasks.md) and advertised only with a ready durable backend. Subscriptions, server-initiated interactions, file uploads, and workflow execution endpoints are not advertised. Reading method material does not execute it.
 
 References: [versioning](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning), [HTTP binding](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http), [Skills](https://modelcontextprotocol.io/extensions/skills/overview).
 

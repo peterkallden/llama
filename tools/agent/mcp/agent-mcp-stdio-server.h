@@ -18,6 +18,10 @@ struct agent_mcp_stdio_server_options {
     std::function<bool(const agent_mcp_request_context &, const agent_mcp_json & params, agent_mcp_json & result, std::string & error)> read_resource;
     agent_mcp_method_reader skills;
     agent_mcp_caller_policy caller_policy;
+    // Forwards to the configured daemon; this server owns no task execution or storage.
+    std::function<bool(const agent_mcp_request_context &, const agent_mcp_json &,
+        agent_mcp_json &, std::string &)> task_forward;
+
 };
 
 class agent_mcp_stdio_server {

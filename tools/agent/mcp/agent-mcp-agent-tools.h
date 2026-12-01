@@ -9,6 +9,7 @@ struct agent_mcp_agent_tool_options {
     size_t max_task_bytes = 4096;
     size_t max_result_bytes = 16384;
     size_t max_delegation_depth = 1;
+    std::vector<std::string> allowed_operations;
 };
 
 bool agent_mcp_register_agent_tools(

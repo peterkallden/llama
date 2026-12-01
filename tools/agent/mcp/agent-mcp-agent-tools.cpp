@@ -1,4 +1,5 @@
 #include "agent-mcp-agent-tools.h"
+#include <algorithm>
 
 namespace {
 
@@ -17,6 +18,8 @@ bool register_one(
         const char * description,
         const char * schema,
         std::string & error) {
+    if (!options.allowed_operations.empty() && std::find(options.allowed_operations.begin(),
+            options.allowed_operations.end(), name) == options.allowed_operations.end()) return true;
     return registry.register_tool({
         name,
         description,

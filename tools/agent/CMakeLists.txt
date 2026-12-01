@@ -1064,6 +1064,7 @@ target_compile_features(${TARGET} PRIVATE cxx_std_17)
 set(TARGET llama-agent-mcp-stdio-server)
 add_executable(${TARGET}
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-stdio-server-main.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-task-bridge.cpp
 )
 target_include_directories(${TARGET} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}

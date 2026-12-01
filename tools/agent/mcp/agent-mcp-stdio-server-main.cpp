@@ -1,3 +1,5 @@
+#include "agent-mcp-task-bridge.h"
+#include "agent-mcp-agent-tools.h"
 #include "agent-mcp-library-skills.h"
 #include "../daemon/agent-template-library.h"
 #include "tools/agent/host/agent-project-source-bindings.h"
@@ -309,6 +311,7 @@ bool parse_server_args(
         args & options,
         std::vector<agent_host_mcp_provider_config> & configured_mcp_providers,
         server_http_options & http,
+        std::string & task_provider_id,
         std::vector<common_agent_template_library_config> & libraries,
         std::string & library_config_path,
         std::string & error) {
@@ -357,6 +360,8 @@ bool parse_server_args(
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--config") == 0) {
             const char * value = need_value(argv[i], i); if (!value) return false; (void) value;
+        } else if (std::strcmp(argv[i], "--task-provider") == 0) {
+            const char * value = need_value(argv[i], i); if (!value) return false; task_provider_id = value;
         } else if (std::strcmp(argv[i], "--tool-profile") == 0) {
             const char * value = need_value(argv[i], i); if (!value) return false; options.tool_profile = value;
         } else if (std::strcmp(argv[i], "--repository-root") == 0) {
@@ -731,12 +736,34 @@ int main(int argc, char ** argv) {
     args options;
     std::vector<agent_host_mcp_provider_config> configured_mcp_providers;
     server_http_options http_options;
+    std::string task_provider_id;
     std::vector<common_agent_template_library_config> libraries;
     std::string library_config_path;
     std::string error;
-    if (!parse_server_args(argc, argv, options, configured_mcp_providers, http_options, libraries, library_config_path, error)) {
+    if (!parse_server_args(argc, argv, options, configured_mcp_providers, http_options, task_provider_id, libraries, library_config_path, error)) {
         std::fprintf(stderr, "failed to parse MCP stdio server args: %s\n", error.c_str());
         return 1;
+    }
+
+    std::shared_ptr<agent_mcp_task_bridge> task_bridge;
+    if (!task_provider_id.empty()) {
+        if (http_options.enabled) {
+            std::fprintf(stderr, "--task-provider is only supported by stdio; use daemon HTTP for Tasks\n");
+            return 1;
+        }
+        auto provider = std::find_if(configured_mcp_providers.begin(), configured_mcp_providers.end(),
+            [&](const auto & item) { return item.id == task_provider_id; });
+        if (provider == configured_mcp_providers.end()) {
+            std::fprintf(stderr, "configured task provider was not found\n"); return 1;
+        }
+        const bool required = provider->required;
+        task_bridge = std::make_shared<agent_mcp_task_bridge>(*provider);
+        configured_mcp_providers.erase(provider);
+        if (!task_bridge->initialize(error)) {
+            std::fprintf(stderr, "task provider unavailable: %s\n", error.c_str());
+            task_bridge.reset();
+            if (required) return 1;
+        }
     }
 
     std::string repository_root;
@@ -939,12 +966,21 @@ int main(int argc, char ** argv) {
         return 0;
     }
 
+    if (task_bridge) {
+        agent_mcp_agent_tool_options agent_options;
+        agent_options.allowed_operations = task_bridge->operations();
+        if (!agent_mcp_register_agent_tools(registry, agent_options, error)) {
+            std::fprintf(stderr, "failed to register task operations: %s\n", error.c_str()); return 1;
+        }
+    }
     agent_mcp_stdio_server_options server_options;
     server_options.server_name = "llama-agent-mcp-stdio-server";
     server_options.server_version = "0.2";
     server_options.list_resources = list_resources;
     server_options.read_resource = read_resource;
     server_options.skills = skills;
+    if (task_bridge) server_options.task_forward = [task_bridge](const auto & context, const auto & message,
+            auto & response, auto & error) { return task_bridge->forward(context, message, response, error); };
     server_options.caller_policy.caller_id = "local-stdio";
     server_options.caller_policy.namespace_id = options.memory_namespace;
     server_options.caller_policy.project_id = options.memory_project;

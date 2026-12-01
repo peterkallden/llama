@@ -1,0 +1,15 @@
+{
+  "checks": [
+    "stdio forwarding, cross-client ownership and optional/required readiness",
+    "stdio agent task stays in daemon after client disconnect",
+    "modern task admission and terminal outcome through real dispatcher",
+    "project isolation, capability negotiation and task routing headers",
+    "legacy task creation/result and private listing",
+    "update acknowledgement and cancellation/completion race semantics",
+    "terminal task result survived daemon, client and Cozo restart; legacy session recovered",
+    "active cancellation and interrupted-task recovery without replay"
+  ],
+  "model_inference": false,
+  "inference_success": false,
+  "quality_evaluation": false
+}

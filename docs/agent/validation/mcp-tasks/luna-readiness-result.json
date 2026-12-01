@@ -1,0 +1,45 @@
+{
+  "resultType": "complete",
+  "taskId": "task-92c85884c13c3629142fecea5792ae27",
+  "status": "completed",
+  "createdAt": "2026-12-01T18:01:25Z",
+  "lastUpdatedAt": "2026-12-01T18:01:31Z",
+  "ttlMs": 3600000,
+  "pollIntervalMs": 250,
+  "statusMessage": "completed",
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "Ready."
+      }
+    ],
+    "isError": false,
+    "structuredContent": {
+      "operation": "delegate_task",
+      "request_id": "delegation-task-ebe0c956181cf2ffbbd8c245662063d6",
+      "operation_id": "delegation-task-ebe0c956181cf2ffbbd8c245662063d6",
+      "thinking_mode": "research",
+      "response": "Ready.",
+      "plan_id": "",
+      "event_count": 1,
+      "trace_count": 4,
+      "turn_summary": {
+        "mode": "agent",
+        "status": "completed",
+        "objective": "Return a short readiness message.",
+        "phases": [
+          "plan"
+        ],
+        "tools_used": [],
+        "plan_revisions": 0,
+        "sources": 0,
+        "evidence_items": 0,
+        "unresolved_items": 0,
+        "verified": true,
+        "stop_reason": "eos",
+        "unresolved": []
+      }
+    }
+  }
+}
