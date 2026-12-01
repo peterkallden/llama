@@ -18,6 +18,7 @@ std::unique_ptr<agent_mcp_tool_client> make_agent_mcp_client(
             request.allowed_tools,
             request.request_timeout_ms,
             request.shutdown_timeout_ms,
+            request.probe_modern,
         });
     }
 
@@ -38,5 +39,6 @@ std::unique_ptr<agent_mcp_tool_client> make_agent_mcp_client(
         {},
         request.credential_ref,
         request.credential_provider,
+        request.probe_modern,
     });
 }

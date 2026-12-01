@@ -21,6 +21,7 @@ struct agent_mcp_client_factory_request {
     size_t max_result_bytes = 1024 * 1024;
     std::string credential_ref;
     std::shared_ptr<common_agent_credential_provider> credential_provider;
+    bool probe_modern = true;
 };
 
 std::unique_ptr<agent_mcp_tool_client> make_agent_mcp_client(

@@ -1,0 +1,21 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start 262: test-agent-mcp-peer
+1/5 Test #262: test-agent-mcp-peer ...................   Passed    0.02 sec
+    Start 263: test-agent-mcp-peer-transport
+2/5 Test #263: test-agent-mcp-peer-transport .........   Passed    0.14 sec
+    Start 309: llama-agent-mcp-stdio-client-ctest
+3/5 Test #309: llama-agent-mcp-stdio-client-ctest ....   Passed    0.27 sec
+    Start 311: llama-agent-mcp-http-client-ctest
+4/5 Test #311: llama-agent-mcp-http-client-ctest .....   Passed    0.04 sec
+    Start 312: llama-agent-mcp-tool-provider-ctest
+5/5 Test #312: llama-agent-mcp-tool-provider-ctest ...   Passed    0.03 sec
+
+100% tests passed, 0 tests failed out of 5
+
+Label Time Summary:
+agent         =   0.50 sec*proc (5 tests)
+mcp           =   0.16 sec*proc (2 tests)
+model-free    =   0.16 sec*proc (2 tests)
+smoke         =   0.14 sec*proc (1 test)
+
+Total Test time (real) =   0.51 sec

@@ -1,4 +1,5 @@
 #include "agent-mcp-protocol.h"
+#include "agent-mcp-peer.h"
 #include "../tooling/agent-tool-provider.h"
 
 #include <sheredom/subprocess.h>
@@ -101,6 +102,9 @@ struct agent_mcp_stdio_client::impl {
     int exit_code = 1;
     bool running = false;
     bool initialized = false;
+    bool modern = false;
+    bool probed = false;
+    json capabilities = json::object();
     bool joined = false;
     std::string stdout_buffer;
     std::string stderr_tail;
@@ -161,6 +165,18 @@ bool agent_mcp_stdio_client::ensure_started(
         state->stderr_tail.clear();
     }
 
+    if (config.probe_modern && !state->probed) {
+        state->probed = true; state->modern = true;
+        if (!agent_mcp_probe_peer([this](const auto & method, const auto & params, auto & out, auto & failure, auto limit) {
+                return send_request(method, params, out, failure, limit, true);
+            }, state->modern, state->capabilities, error, deadline)) {
+            state->modern = false;
+            if (!state->running) return ensure_started(error, deadline);
+            state->probed = false;
+            return false;
+        }
+        if (state->modern) { state->initialized = true; return true; }
+    }
     json response;
     if (!send_request("initialize", make_mcp_initialize_params(), response, error, deadline)) {
         return false;
@@ -203,7 +219,7 @@ bool agent_mcp_stdio_client::send_request(
         const json & params,
         json & response,
         std::string & error,
-        std::optional<std::chrono::steady_clock::time_point> deadline) {
+        std::optional<std::chrono::steady_clock::time_point> deadline, bool allow_rpc_error) {
     std::lock_guard<std::mutex> request_lock(state->request_mutex);
     response = json();
     deadline = effective_deadline(deadline);
@@ -215,7 +231,7 @@ bool agent_mcp_stdio_client::send_request(
     const int request_id = state->next_request_id++;
     if (!write_mcp_stdio_message(
             state->in,
-            make_mcp_jsonrpc_request(request_id, method, params),
+            make_mcp_jsonrpc_request(request_id, method, state->modern ? agent_mcp_modern_params(params) : params),
             error)) {
         return false;
     }
@@ -256,7 +272,7 @@ bool agent_mcp_stdio_client::send_request(
         }
 
         if (message.contains("id") && message["id"] == request_id) {
-            if (message.contains("error")) {
+            if (message.contains("error") && !allow_rpc_error) {
                 collect_stderr_tail();
                 capture_exit_if_needed();
                 error = with_transport_context(
@@ -305,7 +321,7 @@ void agent_mcp_stdio_client::shutdown_process() {
     if (state->running) {
         std::string ignored_error;
         json ignored_response;
-        if (state->initialized) {
+        if (state->initialized && !state->modern) {
             std::optional<std::chrono::steady_clock::time_point> shutdown_deadline;
             if (config.shutdown_timeout_ms > 0) {
                 shutdown_deadline = std::chrono::steady_clock::now() +
@@ -490,8 +506,12 @@ bool agent_mcp_stdio_client::call_tool(
         return false;
     }
 
-    const auto & rpc_result = response["result"];
-    if (!parse_mcp_tool_call_result(rpc_result, result, error)) {
+    json terminal;
+    if (!response.contains("result") || !agent_mcp_complete_remote_call(
+            [this](const auto & method, const auto & params, auto & out, auto & failure, auto limit) {
+                return send_request(method, params, out, failure, limit);
+            }, context, response["result"], terminal, error, deadline)) return false;
+    if (!parse_mcp_tool_call_result(terminal, result, error)) {
         collect_stderr_tail();
         capture_exit_if_needed();
         error = with_transport_context(error);
@@ -555,4 +575,17 @@ bool agent_mcp_stdio_client::read_resource(
 
     error.clear();
     return true;
+}
+
+bool agent_mcp_stdio_client::protocol_request(const agent_tool_context & context, const std::string & method,
+        const json & params, json & result, std::string & error) {
+    if (!agent_mcp_host_protocol_method(method)) { error = "Unsupported host MCP protocol method"; return false; }
+    const auto deadline = mcp_request_deadline(context, config.request_timeout_ms);
+    if (!ensure_started(error, deadline)) return false;
+    if (!state->modern && method.rfind("skills/", 0) == 0) { error = "Legacy MCP peer has no Skills protocol"; return false; }
+    json reply;
+    if (!send_request(method, params, reply, error, deadline) || !reply.contains("result")) return false;
+    agent_mcp_response decoded;
+    if (!agent_mcp_parse_response(reply["result"], decoded, error)) return false;
+    result = decoded.value; return true;
 }

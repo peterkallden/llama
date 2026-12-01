@@ -32,3 +32,11 @@ Implementation progress and results are recorded per verified sweep below.
 Shared `agent-mcp-response` classification rejects unknown result variants and prevents Task/input-required results from being decoded as successful terminal tool results. HTTP reuses the same tool renderer as stdio after caller-policy filtering. Modern Apps metadata follows the request capability and MIME type; legacy presentation and text fallback remain available. Discovery advertises UI support only when resource callbacks exist.
 
 Built affected MCP contracts, both servers and the daemon with ccache. Six focused CTests passed: modern classification/HTTP Apps, dual-era compatibility, Apps bridge, Tasks, Skills transport and Tasks transport. The result decoder is the first seam for the outgoing-client and interaction sweeps; those later sweeps are not yet complete.
+
+### Sweep 2: verified
+
+Configured outgoing HTTP and stdio clients now probe modern discovery before execution, with legacy initialization fallback only for a legacy discovery response. Direct client configurations retain their legacy default; the normal client factory enables probing. Shared metadata includes client identity, version and supported extensions. Host-only protocol reads expose resource and Skills discovery without adding a model-facing raw executor or importing external methods into the native library.
+
+Remote Tasks are followed to a typed final tool result, preserving tool errors. Cancellation and deadlines attempt remote cancellation; intermediate input-required responses are explicit unsupported interactions until the suspension sweep is wired. Task polling currently occupies the existing tool worker, so this sweep does not claim nonblocking runtime suspension.
+
+Five focused CTests passed: peer contracts, real HTTP/stdio peer transport fixtures, and the existing HTTP client, stdio client and tool-provider smokes. Fixtures verify a single original tool invocation, Task result retrieval, modern headers, Skills/resource reads and host-method restrictions. No model or production service was used.

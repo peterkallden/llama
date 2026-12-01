@@ -244,6 +244,7 @@ set(AGENT_DAEMON_SOURCES
 list(REMOVE_ITEM AGENT_RUNTIME_SOURCES ${AGENT_DAEMON_SOURCES})
 
 set(AGENT_MCP_CLIENT_SOURCES
+    ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-peer.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-http-client.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-resource-materializer.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-http-transport.cpp

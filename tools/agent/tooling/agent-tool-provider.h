@@ -278,6 +278,14 @@ public:
         mcp_agent_tool_call_result & result,
         std::string & error) = 0;
 
+    // Host-only protocol reads/control. Never exposed as an unrestricted model tool.
+    virtual bool protocol_request(const agent_tool_context &, const std::string &,
+            const nlohmann::ordered_json &, nlohmann::ordered_json &, std::string & error) {
+        error = "MCP provider does not support protocol requests"; return false;
+    }
+    virtual bool list_resources(std::vector<mcp_agent_resource_definition> &, std::string & error) {
+        error = "MCP provider does not support resources/list"; return false;
+    }
     virtual bool read_resource(
         const std::string &, mcp_agent_resource_read_result &, std::string & error) {
         error = "MCP provider does not support resources/read";
@@ -343,6 +351,7 @@ struct agent_mcp_stdio_client_config {
     std::vector<std::string> allowed_tools;
     uint32_t request_timeout_ms = 30000;
     uint32_t shutdown_timeout_ms = 1000;
+    bool probe_modern = false;
 };
 
 class agent_mcp_stdio_client : public agent_mcp_tool_client {
@@ -369,7 +378,9 @@ public:
 
     bool list_resources(
         std::vector<mcp_agent_resource_definition> & resources,
-        std::string & error);
+        std::string & error) override;
+    bool protocol_request(const agent_tool_context &, const std::string &,
+        const nlohmann::ordered_json &, nlohmann::ordered_json &, std::string &) override;
 
 private:
     bool ensure_started(
@@ -381,7 +392,7 @@ private:
         const nlohmann::ordered_json & params,
         nlohmann::ordered_json & response,
         std::string & error,
-        std::optional<std::chrono::steady_clock::time_point> deadline = {});
+        std::optional<std::chrono::steady_clock::time_point> deadline = {}, bool allow_rpc_error = false);
     void collect_stderr_tail();
     void capture_exit_if_needed();
     std::string with_transport_context(const std::string & base_error) const;
@@ -407,6 +418,7 @@ struct agent_mcp_http_client_config {
     std::shared_ptr<agent_mcp_http_transport> transport;
     std::string credential_ref;
     std::shared_ptr<common_agent_credential_provider> credential_provider;
+    bool probe_modern = false;
 };
 
 class agent_mcp_http_client : public agent_mcp_tool_client {
@@ -433,7 +445,9 @@ public:
 
     bool list_resources(
         std::vector<mcp_agent_resource_definition> & resources,
-        std::string & error);
+        std::string & error) override;
+    bool protocol_request(const agent_tool_context &, const std::string &,
+        const nlohmann::ordered_json &, nlohmann::ordered_json &, std::string &) override;
 
 private:
     bool initialize(
@@ -449,7 +463,7 @@ private:
         const nlohmann::ordered_json & params,
         nlohmann::ordered_json & response,
         std::string & error,
-        std::optional<std::chrono::steady_clock::time_point> deadline = {});
+        std::optional<std::chrono::steady_clock::time_point> deadline = {}, bool allow_rpc_error = false);
 
     agent_mcp_http_client_config config;
     struct impl;

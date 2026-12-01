@@ -1,21 +1,16 @@
 #include "agent-mcp-task-bridge.h"
 #include "agent-mcp-agent-tools.h"
 #include "agent-mcp-task.h"
-#include "common/base64.hpp"
+#include "agent-mcp-peer.h"
 #include <algorithm>
 #include <cstdlib>
 #include <cctype>
 
 namespace {
 agent_mcp_json modern_metadata() {
-    return {{"io.modelcontextprotocol/protocolVersion", "2026-07-28"},
-        {"io.modelcontextprotocol/clientCapabilities", {{"extensions", {{"io.modelcontextprotocol/tasks", agent_mcp_json::object()}}}}}};
-}
-std::string header_value(const std::string & value) {
-    if ((!value.empty() && (value.front() == ' ' || value.back() == ' ' || value.front() == '\t' || value.back() == '\t')) ||
-            value.rfind("=?base64?", 0) == 0 || std::any_of(value.begin(), value.end(), [](unsigned char ch) { return ch < 32 || ch > 126; }))
-        return "=?base64?" + base64::encode(value) + "?=";
-    return value;
+    auto metadata = agent_mcp_client_metadata();
+    metadata["io.modelcontextprotocol/clientCapabilities"] = {{"extensions", {{"io.modelcontextprotocol/tasks", agent_mcp_json::object()}}}};
+    return metadata;
 }
 }
 agent_mcp_task_bridge::agent_mcp_task_bridge(agent_host_mcp_provider_config provider)
@@ -34,9 +29,9 @@ bool agent_mcp_task_bridge::exchange(agent_mcp_json message, bool modern, const 
         {"Accept", "application/json, text/event-stream"}};
     if (modern) {
         request.headers["MCP-Protocol-Version"] = "2026-07-28"; request.headers["Mcp-Method"] = method;
-        if (method == "tools/call") request.headers["Mcp-Name"] = header_value(params.value("name", ""));
+        if (method == "tools/call") request.headers["Mcp-Name"] = agent_mcp_encode_header_name(params.value("name", ""));
         if (method == "tasks/get" || method == "tasks/update" || method == "tasks/cancel")
-            request.headers["Mcp-Name"] = header_value(params.value("taskId", ""));
+            request.headers["Mcp-Name"] = agent_mcp_encode_header_name(params.value("taskId", ""));
     } else if (!session.empty()) {
         request.headers["MCP-Protocol-Version"] = "2025-11-25"; request.headers["Mcp-Session-Id"] = session;
     }
@@ -98,8 +93,12 @@ bool agent_mcp_task_bridge::forward(const agent_mcp_request_context & context, c
         response = agent_mcp_make_json_rpc_error(message.value("id", agent_mcp_json()), -32602, "Agent operation is unavailable"); return true;
     }
     auto outgoing = message;
-    if (context.modern) outgoing["params"]["_meta"] = {{"io.modelcontextprotocol/protocolVersion", context.version},
-        {"io.modelcontextprotocol/clientCapabilities", context.client_capabilities}};
+    if (context.modern) {
+        outgoing["params"]["_meta"]["io.modelcontextprotocol/protocolVersion"] = context.version;
+        outgoing["params"]["_meta"]["io.modelcontextprotocol/clientCapabilities"] = context.client_capabilities;
+        if (!outgoing["params"]["_meta"].contains("io.modelcontextprotocol/clientInfo"))
+            outgoing["params"]["_meta"]["io.modelcontextprotocol/clientInfo"] = agent_mcp_client_metadata()["io.modelcontextprotocol/clientInfo"];
+    }
     std::string session;
     if (!context.modern && !legacy_session(context, session, error)) return false;
     agent_mcp_http_response http;
