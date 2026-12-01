@@ -977,6 +977,7 @@ target_link_libraries(llama-agent-mcp-server
         Threads::Threads
         llama-agent-dataset-contracts
         llama-agent-mcp-core
+        llama-agent-tooling
     PRIVATE
         cpp-httplib
 )

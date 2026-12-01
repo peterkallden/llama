@@ -26,6 +26,12 @@ int agent_mcp_stdio_server::run(FILE * input, FILE * output, FILE * diagnostics)
             return error.empty() ? 0 : 1;
         }
 
+        agent_mcp_request_context context;
+        agent_mcp_json rejection;
+        if (!agent_mcp_normalize_request(message, context, rejection)) {
+            if (message.contains("id") && !agent_mcp_write_json_rpc_message(output, rejection, error)) return 1;
+            continue;
+        }
         const std::string method = message.value("method", "");
         if (method == "exit") {
             return shutdown_requested ? 0 : 1;
@@ -70,7 +76,10 @@ int agent_mcp_stdio_server::run(FILE * input, FILE * output, FILE * diagnostics)
             continue;
         }
 
-        if (method == "ping") {
+        if (method == "server/discover") {
+            response = agent_mcp_make_json_rpc_result(id, agent_mcp_discover(
+                options_.server_name, options_.server_version, bool(options_.list_resources)));
+        } else if (method == "ping") {
             response = agent_mcp_make_json_rpc_result(id, agent_mcp_json::object());
         } else if (method == "shutdown") {
             shutdown_requested = true;
@@ -148,6 +157,7 @@ int agent_mcp_stdio_server::run(FILE * input, FILE * output, FILE * diagnostics)
             response = agent_mcp_make_json_rpc_error(id, -32601, "method not found");
         }
 
+        agent_mcp_adapt_response(context, method, response);
         if (!agent_mcp_write_json_rpc_message(output, response, error)) {
             return 1;
         }

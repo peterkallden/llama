@@ -29,3 +29,19 @@ agent_mcp_json agent_mcp_make_json_rpc_error(
     const agent_mcp_json & id,
     int code,
     std::string message);
+
+// Per-request protocol state. Caller policy is supplied by the transport, never metadata.
+struct agent_mcp_request_context {
+    bool modern = false;
+    std::string version;
+    agent_mcp_json client_capabilities = agent_mcp_json::object();
+};
+
+bool agent_mcp_normalize_request(const agent_mcp_json & message,
+    agent_mcp_request_context & context, agent_mcp_json & rejection);
+agent_mcp_json agent_mcp_discover(const std::string & name, const std::string & version,
+    bool resources, bool skills = false);
+void agent_mcp_adapt_response(const agent_mcp_request_context & context,
+    const std::string & method, agent_mcp_json & response);
+// Compare encoded HTTP header values to the authoritative request body.
+bool agent_mcp_header_matches(const std::string & header, const std::string & body);

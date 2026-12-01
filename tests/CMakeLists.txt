@@ -1100,3 +1100,11 @@ test-agent-flydelta-alpha-response-search.cpp
         target_compile_features(llama-agent-data-store-cozo-seed PRIVATE cxx_std_17)
     endif()
 endif()
+
+if (LLAMA_AGENT_RUNTIME)
+    add_executable(test-agent-mcp-dual-era test-agent-mcp-dual-era.cpp)
+    target_link_libraries(test-agent-mcp-dual-era PRIVATE llama-agent-mcp-server llama-agent-tool-provider cpp-httplib)
+    target_compile_options(test-agent-mcp-dual-era PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-UNDEBUG>)
+    add_test(NAME test-agent-mcp-dual-era COMMAND test-agent-mcp-dual-era)
+    set_tests_properties(test-agent-mcp-dual-era PROPERTIES LABELS "agent;model-free;mcp" TIMEOUT 60)
+endif()

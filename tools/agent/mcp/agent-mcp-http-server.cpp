@@ -1,5 +1,6 @@
 #include "agent-mcp-http-server.h"
 #include "agent-mcp-protocol.h"
+#include "agent-mcp-server-protocol.h"
 #include "agent-mcp-agent-tools.h"
 
 #include <algorithm>
@@ -204,6 +205,11 @@ bool agent_mcp_http_server::handle_message(
         return true;
     }
 
+    if (method == "server/discover") {
+        response = agent_mcp_make_json_rpc_result(id, agent_mcp_discover(
+            options_.server_name, options_.server_version, bool(options_.list_resources)));
+        return true;
+    }
     if (method == "initialize") {
         const std::string configured_version = common_mcp_negotiate_protocol_version(options_.protocol_version);
         if (configured_version.empty()) {
@@ -237,6 +243,10 @@ bool agent_mcp_http_server::handle_message(
                 {"version", options_.server_version},
             }},
         });
+        return true;
+    }
+    if (method == "ping") {
+        response = agent_mcp_make_json_rpc_result(id, agent_mcp_json::object());
         return true;
     }
     if (method == "tools/list") {
@@ -481,8 +491,33 @@ void agent_mcp_http_server::install_routes() {
             response.set_content(R"({"error":"invalid JSON body"})", "application/json");
             return;
         }
+        agent_mcp_request_context context;
+        agent_mcp_json rejection;
+        const bool valid = agent_mcp_normalize_request(message, context, rejection);
+        if (!valid) {
+            response.status = 400;
+            response.set_content(rejection.dump(), "application/json");
+            return;
+        }
+        if (context.modern || request.get_header_value("MCP-Protocol-Version") == "2026-07-28") {
+            const auto method = message.value("method", "");
+            const auto params = message.value("params", agent_mcp_json::object());
+            const std::string name_key = method == "resources/read" ? "uri" : "name";
+            const bool needs_name = method == "tools/call" || method == "resources/read" || method == "prompts/get";
+            if (!context.modern || request.get_header_value_count("MCP-Protocol-Version") != 1 ||
+                    request.get_header_value("MCP-Protocol-Version") != context.version ||
+                    request.get_header_value_count("Mcp-Method") != 1 || request.get_header_value("Mcp-Method") != method ||
+                    (needs_name && (!params.contains(name_key) || !params[name_key].is_string() ||
+                        request.get_header_value_count("Mcp-Name") != 1 ||
+                        !agent_mcp_header_matches(request.get_header_value("Mcp-Name"), params[name_key].get<std::string>())))) {
+                response.status = 400;
+                response.set_content(agent_mcp_make_json_rpc_error(message.value("id", agent_mcp_json()),
+                    -32020, "Header mismatch").dump(), "application/json");
+                return;
+            }
+        }
         const bool is_initialize = message.value("method", "") == "initialize";
-        if (!is_initialize && !validate_session(request, response, policy)) return;
+        if (!context.modern && !is_initialize && !validate_session(request, response, policy)) return;
         agent_mcp_json result;
         std::string error;
         if (!handle_message(message, policy, result, error)) {
@@ -491,9 +526,11 @@ void agent_mcp_http_server::install_routes() {
             return;
         }
         if (result.is_null()) {
-            response.status = 204;
+            response.status = context.modern ? 202 : 204;
             return;
         }
+        agent_mcp_adapt_response(context, message.value("method", ""), result);
+        if (context.modern && result.contains("error") && result["error"].value("code", 0) == -32601) response.status = 404;
         const std::string body = result.dump();
         if (body.size() > options_.max_result_bytes) {
             response.status = 413;
