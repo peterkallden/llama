@@ -45,7 +45,13 @@ std::string database_cache(const common_agent_scope & scope, const json & source
 class source_providers {
 public:
     source_providers() : worker_([this] { work(); }) {}
-    ~source_providers() { { std::lock_guard<std::mutex> lock(mutex_); stop_ = true; queue_.clear(); } ready_.notify_all(); worker_.join(); }
+    ~source_providers() { shutdown(); }
+    void shutdown() {
+        { std::lock_guard<std::mutex> lock(mutex_); stop_ = true; queue_.clear(); }
+        ready_.notify_all();
+        if (worker_.joinable()) worker_.join();
+        providers_.clear();
+    }
     std::shared_ptr<agent_clangd_code_provider> get(const common_agent_scope & scope, const json & source,
             const json & profile, const agent_host_diagnostics_config & diagnostics) {
 #ifdef LLAMA_AGENT_TOOLS_USE_CLANG
@@ -57,6 +63,7 @@ public:
             throw std::runtime_error("The approved compilation database is unavailable or moved.");
         const auto key = provider_key(scope, source, profile, diagnostics);
         std::lock_guard<std::mutex> lock(mutex_);
+        if (stop_) throw std::runtime_error("Source indexing is shutting down.");
         auto & entry = providers_[key];
         if (!entry) {
             if (providers_.size() > 128) { providers_.erase(key); throw std::runtime_error("Source provider capacity reached."); }
@@ -296,4 +303,8 @@ json agent_project_source_index_status(const common_agent_scope & scope, const j
         result.push_back({{"profile", profile.at("id")}, {"status", status}});
     }
     return result;
+}
+
+agent_project_source_index_lifetime::~agent_project_source_index_lifetime() {
+    pool().shutdown();
 }

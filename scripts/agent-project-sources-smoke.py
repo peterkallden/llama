@@ -171,6 +171,7 @@ def main():
                     assert detail["source_in_database"] is True, detail
                     assert detail["provider_status"]["compile_commands_source"] == str(database), detail
                     assert Path(detail["compile_commands"]).name == "compile_commands.json", detail
+                    database_contents = database.read_text()
                     database.unlink()
                     _, still_readable, _ = request(endpoint, {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {
                         "name": "repository.read", "arguments": {"source_id": mcp_source, "path": "file.txt"}}}, token + "-fixture-token", session_headers)
@@ -207,11 +208,13 @@ def main():
 
             stopped = daemon({"command": "shutdown"}); assert stopped.get("ok"), stopped
             processes[0].wait(timeout=15)
+            database.write_text(database_contents)
             stdio_messages = [
                 {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {},
                     "clientInfo": {"name": "source-stdio-smoke", "version": "1"}}},
                 {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "repository.read", "arguments": {
-                    "source_id": mcp_b, "path": "file.txt"}}}]
+                    "source_id": mcp_b, "path": "file.txt"}}},
+                {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "project.sources.list", "arguments": {}}}]
             stdio = subprocess.run([str(build / "llama-agent-mcp-stdio-server"), "--config", str(path),
                 "--memory-namespace", "web", "--memory-project", "scope-mcp"],
                 input="".join(json.dumps(message) + "\n" for message in stdio_messages), text=True,
@@ -222,9 +225,11 @@ def main():
             stdio_results = [json.loads(line) for line in stdio.stdout.splitlines() if line.startswith("{")]
             stdio_read = next(value for value in stdio_results if value.get("id") == 2)
             assert not stdio_read["result"].get("isError", False) and "repository B" in json.dumps(stdio_read), stdio_read
+            stdio_inventory = next(value for value in stdio_results if value.get("id") == 3)
+            assert not stdio_inventory["result"].get("isError", False), stdio_inventory
             summary = {"status": "passed", "model_inference": False,
                        "checks": ["web proposal and exact approval", "confirmation and origin rejection", "stale approval rejection",
-                                  "two sources with identical relative paths", "revocation", "host API approval", "MCP project isolation", "real clangd with a nonstandard database filename", "index failure preserves file access and fails semantic queries explicitly", "Cozo-backed source authority survives daemon restart", "MCP proposal cannot self-approve", "distinct graph identities survive Cozo reload", "stdio MCP resolves the same approved project source"]}
+                                  "two sources with identical relative paths", "revocation", "host API approval", "MCP project isolation", "real clangd with a nonstandard database filename", "index failure preserves file access and fails semantic queries explicitly", "Cozo-backed source authority survives daemon restart", "MCP proposal cannot self-approve", "distinct graph identities survive Cozo reload", "stdio MCP resolves the same approved project source", "stdio exits cleanly after starting background source indexing"]}
             (args.output / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
             print(json.dumps(summary))
         finally:

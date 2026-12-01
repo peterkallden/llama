@@ -1,3 +1,4 @@
+#include "tools/agent/host/agent-project-source-bindings.h"
 #include "agent/tooling/contracts/tool-budget.h"
 #include "agent-mcp-stdio-server.h"
 #include "agent-mcp-http-server.h"
@@ -712,6 +713,7 @@ bool register_resolved_profile_tools(
 } // namespace
 
 int main(int argc, char ** argv) {
+    agent_project_source_index_lifetime source_index_lifetime;
 #ifdef _WIN32
     _setmode(_fileno(stdin), _O_BINARY);
     _setmode(_fileno(stdout), _O_BINARY);

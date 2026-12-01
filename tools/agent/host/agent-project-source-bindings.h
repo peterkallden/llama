@@ -20,3 +20,9 @@ void agent_validate_project_source_profiles(const nlohmann::ordered_json & sourc
 
 nlohmann::ordered_json agent_project_source_index_status(const common_agent_scope & scope,
     const nlohmann::ordered_json & source, const agent_host_diagnostics_config & diagnostics);
+
+// Declare before host services in main. Join index workers and release providers
+// before process-wide watcher and parser dependencies enter static destruction.
+struct agent_project_source_index_lifetime {
+    ~agent_project_source_index_lifetime();
+};

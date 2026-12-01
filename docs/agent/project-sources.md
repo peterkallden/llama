@@ -159,3 +159,11 @@ model path; it exercises host/tool behavior without model inference. It does not
 prove model selection quality or cross-repository semantic-index completeness.
 
 See the [executed integration verification](validation/project-sources/README.md) for results and evidence limits.
+
+### Host shutdown
+
+CLI, daemon and stdio hosts own a source-index lifetime guard. Shutdown joins the
+background worker and releases clangd providers before static watcher/parser
+dependencies are destroyed. In-flight warmup finishes before process exit; queued
+warmups are discarded. The stdio smoke closes input immediately after listing an
+approved source with an analysis profile to exercise this path.

@@ -1,3 +1,4 @@
+#include "tools/agent/host/agent-project-source-bindings.h"
 #include "agent-daemon-adapter.h"
 #include "agent-daemon-dispatcher.h"
 #include "agent-daemon-tcp.h"
@@ -270,6 +271,7 @@ bool configured_profile_allows_policy_gated_writes(const daemon_options & option
 } // namespace
 
 int main(int argc, char ** argv) {
+    agent_project_source_index_lifetime source_index_lifetime;
     daemon_options options;
     if (!parse_agent_daemon_args(argc, argv, options)) {
         print_agent_daemon_usage(argv[0]);

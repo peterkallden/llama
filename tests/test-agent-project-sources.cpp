@@ -14,6 +14,7 @@ void require(bool condition, const char * message) { if (!condition) throw std::
 template<class F> void denied(F action) { bool failed = false; try { action(); } catch (const std::exception &) { failed = true; } require(failed, "expected rejection"); }
 }
 int main() {
+    agent_project_source_index_lifetime source_index_lifetime;
     namespace fs = std::filesystem;
     const auto root = fs::temp_directory_path() / ("llama-project-sources-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     fs::create_directories(root / "a"); fs::create_directories(root / "b");

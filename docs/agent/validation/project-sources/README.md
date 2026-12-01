@@ -32,3 +32,16 @@ existing read-only invariant rather than weakening it.
 Detailed local build/web/smoke logs were retained under `/tmp/project-sources-*`.
 The committed artifacts preserve the final passing results; temporary log paths
 are not durable archives. The scientific Recirculation artifacts were not changed.
+
+## Installed-host shutdown follow-up (2026-12-01)
+
+The first real Codex-profile exit check exposed a static-destruction race: the
+source-index worker was still subscribing its watcher after the watcher's excluded
+directory set had been destroyed. A main-scope lifetime guard now joins the worker
+and releases providers before static destruction in CLI, daemon and stdio hosts.
+
+The same initialize/list/source-inventory/EOF sequence completed with exit code 0
+in three consecutive runs using the existing Codex configuration. The isolated
+smoke passed 14 checks, now including EOF after background index startup. Six
+source/tool/daemon CTests passed; the additional file-watch executable was initially
+absent, then built and passed separately. No model inference was used.
