@@ -10,6 +10,7 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <stdexcept>
 
 namespace {
 
@@ -97,6 +98,7 @@ common_agent_daemon_runtime make_waiting_runtime(
                 const common_agent_runtime_session_host_turn_request & request,
                 std::optional<common_agent_runtime_session_manager_pending_operation> & pending_operation,
                 std::string & error) {
+            if (request.turn_id == "throw-dispatcher") throw std::runtime_error("fixture dispatcher failure");
             pending_operation = common_agent_runtime_session_manager_pending_operation{};
             pending_operation->pending_operation.operation_id =
                 std::string(kind == common_agent_runtime_pending_operation_kind::tool ? "tool:" : "inference:") +
@@ -218,6 +220,11 @@ int main() {
             }) || !admitted || operation.request_id != command.request_id || !operation.completion.valid()) return 1;
         const auto completion = operation.completion.get();
         if (completion.result.request_id != command.request_id) return 1;
+        const auto throwing = make_turn_command("throw-request", "fixture", "throw-dispatcher", 1);
+        if (!async_dispatcher.submit(throwing, operation, admission_error)) return 1;
+        if (operation.completion.get().infrastructure_error.empty()) return 1;
+        if (!async_dispatcher.submit(command, operation, admission_error) || operation.completion.get().result.request_id != command.request_id) return 1;
+
     }
 
     common_agent_daemon_dispatcher dispatcher(

@@ -1,4 +1,5 @@
 #include "tools/agent/mcp/agent-mcp-task.h"
+#include "tools/agent/mcp/agent-mcp-task-dispatch.h"
 #ifdef LLAMA_MEMORY_USE_COZO
 #include "tools/agent/data/agent-data-store-cozo.h"
 #endif
@@ -49,6 +50,24 @@ static void contracts(common_agent_data_store & backend, fixture_store * faults 
         }
         check(store.create_external(owner, "delegate_task", "request", "turn", submit, task, error), error);
         finished_id = task.task_id;
+        agent_mcp_request_context context; context.modern = true; context.version = "2026-07-28"; context.caller = owner;
+        agent_mcp_json reply;
+        const agent_mcp_json get = {{"jsonrpc", "2.0"}, {"id", 1}, {"method", "tasks/get"}, {"params", {{"taskId", finished_id}}}};
+        agent_mcp_dispatch_task_request(&store, context, get, reply);
+        check(reply["error"]["code"] == -32021, "missing capability was accepted");
+        context.client_capabilities = {{"extensions", {{"io.modelcontextprotocol/tasks", agent_mcp_json::object()}}}};
+        agent_mcp_dispatch_task_request(&store, context, get, reply);
+        check(reply["result"]["status"] == "working", "task get did not return current state");
+        auto update = get; update["method"] = "tasks/update"; update["params"]["inputResponses"] = {{"never-issued", {{"action", "accept"}}}};
+        agent_mcp_dispatch_task_request(&store, context, update, reply);
+        check(reply["result"]["resultType"] == "complete" && submits == 1, "update executed work or rejected ignorable keys");
+        auto unsupported = get; unsupported["method"] = "tasks/result";
+        agent_mcp_dispatch_task_request(&store, context, unsupported, reply);
+        check(reply["error"]["code"] == -32601, "modern legacy method was accepted");
+        auto creation = agent_mcp_make_json_rpc_result(1, agent_mcp_render_modern_task(task, true));
+        agent_mcp_adapt_response(context, "tools/call", creation);
+        check(creation["result"]["resultType"] == "task", "response adaptation overwrote task creation");
+
         check(!store.get(finished_id, task, &other) && store.list(&other).empty() && !store.cancel(finished_id, &other), "cross-project task access");
         check(store.cancel(finished_id, &owner) && cancels == 1, "cancel not forwarded");
         check(store.get(finished_id, task, &owner) && task.status == agent_mcp_task_status::working, "cancel intent claimed terminal cancellation");
@@ -80,6 +99,23 @@ static void contracts(common_agent_data_store & backend, fixture_store * faults 
 }
 int main() {
     fixture_store memory; contracts(memory, &memory);
+    {
+        fixture_store backend;
+        agent_mcp_task_store store(1000, 10, &backend, {}, false);
+        agent_mcp_caller_policy owner; owner.caller_id = "owner";
+        agent_mcp_task_snapshot task; std::string error; int cancellations = 0;
+        check(store.create_external(owner, "delegate_task", "request", "turn",
+            [&](auto admit, auto & operation, std::string & e) {
+                if (!admit(e)) return false;
+                const auto listed = store.list(&owner);
+                check(listed.size() == 1 && store.cancel(listed[0].task_id, &owner), "early cancellation failed");
+                operation.poll = [](bool & ready, auto &, std::string &) { ready = false; return true; };
+                operation.cancel = [&](std::string &) { ++cancellations; return true; };
+                return true;
+            }, task, error), error);
+        check(cancellations == 1 && task.cancellation_requested, "admission/observer cancellation race lost intent");
+    }
+
 #ifdef LLAMA_MEMORY_USE_COZO
     const auto path = std::filesystem::temp_directory_path() / agent_mcp_new_operation_id();
     {

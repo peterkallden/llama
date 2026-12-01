@@ -57,6 +57,7 @@ struct common_agent_daemon_completion {
     bool ok = false;
     common_agent_daemon_command_result result;
     std::string error;
+    std::string infrastructure_error;
 };
 struct common_agent_daemon_operation {
     std::string request_id;

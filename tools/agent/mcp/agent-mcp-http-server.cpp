@@ -1,3 +1,4 @@
+#include "agent-mcp-task-dispatch.h"
 #include "agent-mcp-http-server.h"
 #include "agent-mcp-protocol.h"
 #include "agent-mcp-server-protocol.h"
@@ -78,8 +79,9 @@ agent_mcp_http_server::agent_mcp_http_server(
             options_.max_delegation_depth,
         }, error);
     }
-    if (options_.tasks_enabled) {
-        tasks_ = std::make_unique<agent_mcp_task_store>(
+    tasks_ = options_.task_store;
+    if (!tasks_ && options_.tasks_enabled) {
+        tasks_ = std::make_shared<agent_mcp_task_store>(
             options_.task_ttl_ms,
             options_.task_poll_interval_ms);
     }
@@ -223,7 +225,7 @@ bool agent_mcp_http_server::handle_message(
     context.transport = "http"; context.caller = policy;
     if (method == "server/discover") {
         response = agent_mcp_make_json_rpc_result(id, agent_mcp_discover(
-            options_.server_name, options_.server_version, bool(options_.list_resources), bool(options_.skills)));
+            options_.server_name, options_.server_version, bool(options_.list_resources), bool(options_.skills), tasks_ && tasks_->durable()));
         return true;
     }
     if (method == "initialize") {
@@ -339,7 +341,18 @@ bool agent_mcp_http_server::handle_message(
     }
     if (method == "tools/call") {
         const auto params = message.value("params", agent_mcp_json::object());
-        if (tasks_ && params.contains("task") && params["task"].is_object()) {
+        if (!context.modern && tasks_ && params.contains("task") &&
+                (!agent_mcp_is_agent_tool(params.value("name", "")) || !options_.submit_agent_tool || !tasks_->durable())) {
+            agent_mcp_server_tool_registry registry;
+            { std::lock_guard<std::mutex> lock(registry_mutex_); registry = registry_; }
+            const auto name = params.value("name", "");
+            const auto listed = registry.list_tools();
+            const auto tool = std::find_if(listed.begin(), listed.end(), [&](const auto & t) { return t.name == name; });
+            if (tool == listed.end() || !agent_mcp_policy_allows_tool(policy, name, tool->read_only, tool->requires_confirmation) ||
+                    !registry.validate_tool_arguments(name, params.value("arguments", agent_mcp_json::object()), error) ||
+                    !params["task"].is_object() || (params["task"].contains("ttl") && !params["task"]["ttl"].is_number_unsigned())) {
+                response = json_rpc_error(id, -32602, "Invalid or unauthorized task request"); return true;
+            }
             const uint64_t requested_ttl = params["task"].value("ttl", options_.task_ttl_ms);
             agent_mcp_json task_message = message;
             task_message["params"].erase("task");
@@ -353,9 +366,11 @@ bool agent_mcp_http_server::handle_message(
                     if (execution.contains("result")) return execution["result"];
                     return agent_mcp_json{{"isError", true}, {"error", execution.value("error", "task failed")}};
                 },
-                requested_ttl);
+                requested_ttl, policy, params.value("name", ""));
             agent_mcp_task_snapshot snapshot;
-            tasks_->get(task_id, snapshot);
+            if (task_id.empty() || !tasks_->get(task_id, snapshot, &policy)) {
+                response = json_rpc_error(id, -32603, "Task admission failed"); return true;
+            }
             response = agent_mcp_make_json_rpc_result(id, {
                 {"task", agent_mcp_render_task_snapshot(snapshot)},
             });
@@ -400,7 +415,7 @@ bool agent_mcp_http_server::handle_message(
             result.failure_class = "validation";
             result.safe_summary = error;
             result.content = agent_mcp_json::array({{{"type", "text"}, {"text", result.safe_summary}}});
-        } else if (agent_mcp_is_agent_tool(name) && options_.execute_agent_tool) {
+        } else if (agent_mcp_is_agent_tool(name) && (options_.execute_agent_tool || options_.submit_agent_tool)) {
             const auto depth = arguments.value("delegation_depth", 0U);
             if (depth >= options_.max_delegation_depth) {
                 error = "agent delegation depth limit exceeded";
@@ -409,8 +424,24 @@ bool agent_mcp_http_server::handle_message(
                 result.failure_class = "policy";
                 result.safe_summary = error;
                 result.content = agent_mcp_json::array({{{"type", "text"}, {"text", error}}});
+            } else if (tasks_ && tasks_->durable() && options_.submit_agent_tool &&
+                    ((context.modern && agent_mcp_task_capability(context)) || (!context.modern && params.contains("task")))) {
+                uint64_t ttl = context.modern ? 0 : options_.task_ttl_ms;
+                if (!context.modern) {
+                    if (!params["task"].is_object() || (params["task"].contains("ttl") && !params["task"]["ttl"].is_number_unsigned())) {
+                        response = json_rpc_error(id, -32602, "Invalid task TTL"); return true;
+                    }
+                    ttl = params["task"].value("ttl", ttl);
+                }
+                agent_mcp_task_snapshot task;
+                if (!options_.submit_agent_tool(policy, name, arguments, *tasks_, task, error, ttl)) {
+                    response = json_rpc_error(id, -32603, error.empty() ? "Agent task admission failed" : error); return true;
+                }
+                response = agent_mcp_make_json_rpc_result(id, context.modern ? agent_mcp_render_modern_task(task, true)
+                    : agent_mcp_json{{"task", agent_mcp_render_task_snapshot(task)}});
+                return true;
             } else {
-                if (!options_.execute_agent_tool(policy, name, arguments, result, error)) {
+                if (!options_.execute_agent_tool || !options_.execute_agent_tool(policy, name, arguments, result, error)) {
                     result.ok = false;
                     result.failure_code = result.failure_code.empty() ? "agent.delegation_failed" : result.failure_code;
                     result.failure_class = result.failure_class.empty() ? "execution" : result.failure_class;
@@ -457,49 +488,8 @@ bool agent_mcp_http_server::handle_message(
         response = agent_mcp_make_json_rpc_result(id, agent_mcp_render_tool_call_result(result));
         return true;
     }
-    if (method == "tasks/get" || method == "tasks/result" || method == "tasks/cancel" || method == "tasks/list") {
-        if (!tasks_) {
-            response = json_rpc_error(id, -32601, "MCP Tasks are not enabled");
-            return true;
-        }
-        const auto params = message.value("params", agent_mcp_json::object());
-        if (method == "tasks/list") {
-            agent_mcp_json items = agent_mcp_json::array();
-            for (const auto & task : tasks_->list()) items.push_back(agent_mcp_render_task_snapshot(task));
-            response = agent_mcp_make_json_rpc_result(id, {{"tasks", std::move(items)}});
-            return true;
-        }
-        const std::string task_id = params.value("taskId", "");
-        if (task_id.empty()) {
-            response = json_rpc_error(id, -32602, "taskId is required");
-            return true;
-        }
-        agent_mcp_task_snapshot snapshot;
-        if (method == "tasks/cancel") {
-            if (!tasks_->cancel(task_id) || !tasks_->get(task_id, snapshot)) {
-                response = json_rpc_error(id, -32001, "task not found");
-                return true;
-            }
-            response = agent_mcp_make_json_rpc_result(id, agent_mcp_render_task_snapshot(snapshot));
-            return true;
-        }
-        if (method == "tasks/result") {
-            if (!tasks_->wait_result(task_id, snapshot)) {
-                response = json_rpc_error(id, -32001, "task not found");
-                return true;
-            }
-            if (snapshot.status == agent_mcp_task_status::cancelled) {
-                response = json_rpc_error(id, -32800, "task cancelled");
-            } else {
-                response = agent_mcp_make_json_rpc_result(id, snapshot.result);
-            }
-            return true;
-        }
-        if (!tasks_->get(task_id, snapshot)) {
-            response = json_rpc_error(id, -32001, "task not found");
-            return true;
-        }
-        response = agent_mcp_make_json_rpc_result(id, agent_mcp_render_task_snapshot(snapshot));
+    if (method.rfind("tasks/", 0) == 0) {
+        agent_mcp_dispatch_task_request(tasks_.get(), context, message, response);
         return true;
     }
 
@@ -529,8 +519,9 @@ void agent_mcp_http_server::install_routes() {
         if (context.modern || request.get_header_value("MCP-Protocol-Version") == "2026-07-28") {
             const auto method = message.value("method", "");
             const auto params = message.value("params", agent_mcp_json::object());
-            const std::string name_key = method == "resources/read" ? "uri" : "name";
-            const bool needs_name = method == "tools/call" || method == "resources/read" || method == "prompts/get";
+            const bool task_method = method == "tasks/get" || method == "tasks/update" || method == "tasks/cancel";
+            const std::string name_key = task_method ? "taskId" : method == "resources/read" ? "uri" : "name";
+            const bool needs_name = task_method || method == "tools/call" || method == "resources/read" || method == "prompts/get";
             if (!context.modern || request.get_header_value_count("MCP-Protocol-Version") != 1 ||
                     request.get_header_value("MCP-Protocol-Version") != context.version ||
                     request.get_header_value_count("Mcp-Method") != 1 || request.get_header_value("Mcp-Method") != method ||

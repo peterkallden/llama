@@ -304,7 +304,34 @@ bool common_agent_runtime_session_manager::drain_lane(
         }
 
         while (true) {
-            const bool completed = run_lane_turn(lane, message);
+            bool completed = false;
+            try {
+                completed = run_lane_turn(lane, message);
+            } catch (...) {
+                // Release the lane and all waiters before the dispatcher reports the failure.
+                std::deque<std::shared_ptr<common_agent_runtime_session_lane_message>> pending;
+                std::string pending_id;
+                {
+                    std::lock_guard<std::mutex> lock(lane.mutex);
+                    if (lane.pending_operation) pending_id = lane.pending_operation->pending_operation.operation_id;
+                    lane.pending_operation.reset();
+                    lane.active_turn.reset();
+                    lane.current_message.reset();
+                    pending.swap(lane.mailbox);
+                    lane.state = common_agent_runtime_session_lane_state::idle;
+                }
+                if (!pending_id.empty()) {
+                    std::string ignored;
+                    try { operation_manager.cancel(pending_id, ignored); } catch (...) {}
+                    operation_manager.complete(pending_id, "session execution failed unexpectedly");
+                    operation_manager.cleanup_terminal();
+                }
+                complete_lane_message(message, false, "session execution failed unexpectedly");
+                for (const auto & waiting : pending) {
+                    complete_lane_message(waiting, false, "session execution failed unexpectedly");
+                }
+                throw;
+            }
             if (completed) {
                 std::lock_guard<std::mutex> message_lock(message->mutex);
                 message->ok = true;

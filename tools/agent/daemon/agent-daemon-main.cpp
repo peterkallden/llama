@@ -1,3 +1,4 @@
+#include "agent-daemon-mcp-agent-tools.h"
 #include "../mcp/agent-mcp-library-skills.h"
 #include "tools/agent/host/agent-project-source-bindings.h"
 #include "agent-daemon-adapter.h"
@@ -57,73 +58,6 @@ bool daemon_clangd_configuration_changed(const daemon_options & a, const daemon_
         a.diagnostics.compile_commands_source != b.diagnostics.compile_commands_source ||
         a.diagnostics.compile_commands_destination != b.diagnostics.compile_commands_destination ||
         a.diagnostics.semantic_request_timeout_ms != b.diagnostics.semantic_request_timeout_ms;
-}
-
-bool read_optional_inbound_limit(
-        const agent_mcp_json & arguments,
-        const char * name,
-        std::optional<int> & value,
-        std::string & error) {
-    if (!arguments.contains(name)) return true;
-    if (!arguments.at(name).is_number_integer()) {
-        error = std::string(name) + " must be an integer";
-        return false;
-    }
-    const int parsed = arguments.at(name).get<int>();
-    if (parsed < 0) {
-        error = std::string(name) + " must be non-negative";
-        return false;
-    }
-    value = parsed;
-    return true;
-}
-
-bool resolve_inbound_deliberation_policy(
-        const common_agent_inbound_request & inbound,
-        const daemon_options & options,
-        common_agent_deliberation_policy & policy,
-        std::string & error) {
-    if (!resolve_common_agent_deliberation_policy(
-            inbound.thinking_request, policy, error)) {
-        return false;
-    }
-
-    if (inbound.limits.max_reflection_rounds.has_value()) {
-        policy.max_reflection_rounds = *inbound.limits.max_reflection_rounds;
-    }
-    if (inbound.limits.max_plan_revisions.has_value()) {
-        policy.max_plan_revisions = *inbound.limits.max_plan_revisions;
-    }
-    if (inbound.limits.max_research_iterations.has_value()) {
-        policy.max_research_iterations = *inbound.limits.max_research_iterations;
-    }
-    if (inbound.limits.max_tool_rounds.has_value()) {
-        policy.max_tool_rounds = *inbound.limits.max_tool_rounds;
-    }
-
-    if (options.max_reflection_rounds > 0 &&
-            policy.max_reflection_rounds > options.max_reflection_rounds) {
-        error = "inbound max_reflection_rounds exceeds host limit";
-        return false;
-    }
-    if (options.max_plan_revisions > 0 &&
-            policy.max_plan_revisions > options.max_plan_revisions) {
-        error = "inbound max_plan_revisions exceeds host limit";
-        return false;
-    }
-    if (options.max_research_iterations > 0 &&
-            policy.max_research_iterations > options.max_research_iterations) {
-        error = "inbound max_research_iterations exceeds host limit";
-        return false;
-    }
-    if (options.max_tool_rounds > 0) {
-        if (policy.max_tool_rounds > options.max_tool_rounds) {
-            error = "inbound max_tool_rounds exceeds host limit";
-            return false;
-        }
-    }
-    error.clear();
-    return true;
 }
 
 bool build_inbound_mcp_authenticator(
@@ -1243,162 +1177,55 @@ int main(int argc, char ** argv) {
             callback_error = daemon_result.error;
             return result.ok;
         };
-        http_options.execute_agent_tool = [&dispatcher, &options](
-                const agent_mcp_caller_policy & policy,
-                const std::string & operation,
-                const agent_mcp_json & arguments,
-                agent_mcp_server_tool_result & result,
-                std::string & callback_error) {
-            const std::string input = arguments.value("task", arguments.value("text", std::string()));
-            if (input.empty()) {
-                callback_error = "agent delegation requires a non-empty task or text";
-                return false;
-            }
-
-            static std::atomic<uint64_t> next_inbound_id = 1;
-            const uint64_t inbound_id = next_inbound_id.fetch_add(1);
-            common_agent_inbound_request inbound;
-            inbound.request_id = policy.caller_id + "-delegation-" + std::to_string(inbound_id);
-            inbound.caller_id = policy.caller_id;
-            inbound.task = input;
-            inbound.namespace_id = policy.namespace_id;
-            inbound.project_id = policy.project_id;
-            inbound.session_id = policy.caller_id + "-delegated";
-            inbound.turn_id = "delegated-" + std::to_string(inbound_id);
-            inbound.delegation_depth = arguments.value("delegation_depth", 0);
-
-            const std::string thinking_mode = arguments.value("thinking_mode", "reflective");
-            if (!parse_common_agent_thinking_request(thinking_mode, inbound.thinking_request)) {
-                callback_error = "unsupported inbound thinking_mode: " + thinking_mode;
-                return false;
-            }
-            if (!read_optional_inbound_limit(
-                    arguments, "max_reflection_rounds", inbound.limits.max_reflection_rounds, callback_error) ||
-                    !read_optional_inbound_limit(
-                    arguments, "max_plan_revisions", inbound.limits.max_plan_revisions, callback_error)) {
-                return false;
-            }
-            if (arguments.contains("max_research_iterations")) {
-                if (!arguments["max_research_iterations"].is_number_integer() ||
-                        arguments["max_research_iterations"].get<int>() < 0) {
-                    callback_error = "max_research_iterations must be a non-negative integer";
-                    return false;
-                }
-                inbound.limits.max_research_iterations =
-                    static_cast<size_t>(arguments["max_research_iterations"].get<int>());
-            }
-            if (arguments.contains("max_tool_rounds")) {
-                if (!arguments["max_tool_rounds"].is_number_integer() ||
-                        arguments["max_tool_rounds"].get<int>() < 0) {
-                    callback_error = "max_tool_rounds must be a non-negative integer";
-                    return false;
-                }
-                inbound.limits.max_tool_rounds =
-                    static_cast<size_t>(arguments["max_tool_rounds"].get<int>());
-            }
-            if (arguments.contains("resource_refs")) {
-                if (!arguments["resource_refs"].is_array()) {
-                    callback_error = "resource_refs must be an array";
-                    return false;
-                }
-                for (const auto & value : arguments["resource_refs"]) {
-                    if (!value.is_string() || value.get<std::string>().empty()) {
-                        callback_error = "resource_refs must contain non-empty strings";
-                        return false;
-                    }
-                    common_agent_input_resource input_resource;
-                    input_resource.resource.uri = value.get<std::string>();
-                    input_resource.role = "reference";
-                    inbound.input_resources.push_back(std::move(input_resource));
-                }
-            }
-
-            common_agent_deliberation_policy inbound_policy;
-            if (!resolve_inbound_deliberation_policy(inbound, options, inbound_policy, callback_error)) {
-                return false;
-            }
-
-            common_agent_daemon_command command;
-            command.request_id = inbound.request_id;
-            command.type = common_agent_daemon_command_type::run_turn;
-            command.turn = common_agent_daemon_turn_payload{};
-            // Agent-to-agent callers need a compact handoff summary by default.
-            // This remains scoped to the delegated turn; ordinary client turns
-            // still opt in through their own include_summary field.
-            command.turn->include_summary = true;
-            command.turn->request.request_id = command.request_id;
-            command.turn->request.turn.mode = common_agent_runtime_host_mode::agent;
-            command.turn->request.turn.prompt = operation == "summarize"
-                ? "Summarize the following text concisely:\n\n" + input
-                : operation == "review_plan"
-                    ? "Review the following plan for risks, omissions, and next steps:\n\n" + input
-                    : input;
-            command.turn->request.turn.session_id = inbound.session_id;
-            command.turn->request.turn.namespace_id = inbound.namespace_id;
-            command.turn->request.turn.project_id = inbound.project_id;
-            command.turn->request.turn.turn_id = inbound.turn_id;
-            command.turn->request.turn.deliberation_policy_override = inbound_policy;
-            command.turn->request.turn.input_resources = std::move(inbound.input_resources);
-            command.turn->request.turn.allow_policy_gated_writes = policy.allow_writes;
-            if (!policy.allowed_tools.empty()) {
-                command.turn->request.turn.allowed_exposed_tool_names = policy.allowed_tools;
-            }
-            command.turn->request.turn.n_predict = static_cast<int>(options.n_predict);
-            command.turn->request.turn.execution_control = make_common_agent_runtime_execution_control({
-                options.turn_timeout_ms,
-                options.inference_step_timeout_ms,
-                options.tool_timeout_ms,
-                options.mcp_connect_timeout_ms,
-                options.mcp_request_timeout_ms,
-                options.mcp_shutdown_timeout_ms,
-            });
-            common_agent_daemon_command_result command_result;
-            if (!dispatcher.execute(command, command_result, callback_error) && !command_result.turn_result.unverified_draft &&
-                    !(command_result.turn_result.review_progress &&
-                      !command_result.turn_result.review_progress->blocked_reason.empty())) {
-                return false;
-            }
-            result.ok = command_result.turn_result.ok;
-            result.structured_content = {
-                {"operation", operation},
-                {"request_id", command.request_id},
-                {"operation_id", command.request_id},
-                {"thinking_mode", common_agent_thinking_mode_name(inbound_policy.mode)},
-                {"response", command_result.turn_result.response},
-                {"plan_id", command_result.turn_result.plan_id},
-                {"event_count", command_result.turn_result.event_count},
-                {"trace_count", command_result.turn_result.trace_count},
-            };
-            if(command_result.turn_result.review_progress)
-                result.structured_content["review_progress"]=common_agent_review_progress_json(*command_result.turn_result.review_progress);
-            if(command_result.turn_result.unverified_draft)
-                result.structured_content["unverified_draft"]=common_agent_unverified_draft_json(*command_result.turn_result.unverified_draft);
-            if (command_result.turn_summary.has_value()) {
-                const auto & summary = *command_result.turn_summary;
-                result.structured_content["turn_summary"] = {
-                    {"mode", summary.mode},
-                    {"status", summary.status},
-                    {"objective", summary.objective},
-                    {"phases", summary.phases},
-                    {"tools_used", summary.tools_used},
-                    {"plan_revisions", summary.plan_revisions},
-                    {"sources", summary.sources},
-                    {"evidence_items", summary.evidence_items},
-                    {"unresolved_items", summary.unresolved_items},
-                    {"verified", summary.verified},
-                    {"stop_reason", summary.stop_reason},
-                    {"unresolved", summary.unresolved},
-                };
-            }
-            result.content = {{{"type", "text"}, {"text", command_result.turn_result.response}}};
-            result.safe_summary = command_result.turn_result.response;
-            if (!result.ok) {
-                result.failure_code = "agent.delegation_failed";
-                result.failure_class = command_result.turn_result.failure_class == common_agent_failure_class::timeout
-                    ? "timeout" : "execution";
-                callback_error = command_result.turn_result.error;
-            }
-            return result.ok;
+        if (http_options.tasks_enabled && catalog_data_store && catalog_data_store->supports_task_records()) {
+            http_options.task_store = std::make_shared<agent_mcp_task_store>(3600000, http_options.task_poll_interval_ms, catalog_data_store);
+        }
+        http_options.execute_agent_tool = [&dispatcher, &options](const agent_mcp_caller_policy & policy,
+                const std::string & operation, const agent_mcp_json & arguments,
+                agent_mcp_server_tool_result & result, std::string & callback_error) {
+            agent_daemon_mcp_command prepared;
+            if (!prepare_agent_daemon_mcp_command(options, policy, operation, arguments, prepared, callback_error)) return false;
+            common_agent_daemon_command_result outcome;
+            dispatcher.execute(prepared.command, outcome, callback_error);
+            return render_agent_daemon_mcp_result(prepared, outcome, result, callback_error);
+        };
+        http_options.submit_agent_tool = [&dispatcher, &options](const agent_mcp_caller_policy & policy,
+                const std::string & operation, const agent_mcp_json & arguments, agent_mcp_task_store & tasks,
+                agent_mcp_task_snapshot & snapshot, std::string & callback_error, uint64_t ttl) {
+            agent_daemon_mcp_command prepared;
+            if (!prepare_agent_daemon_mcp_command(options, policy, operation, arguments, prepared, callback_error)) return false;
+            return tasks.create_external(policy, operation, prepared.command.request_id,
+                prepared.command.turn->request.turn.turn_id,
+                [&dispatcher, prepared](agent_mcp_task_store::admission admit, agent_mcp_task_operation & observed, std::string & error) {
+                    common_agent_daemon_operation handle;
+                    if (!dispatcher.submit(prepared.command, handle, error, std::move(admit))) return false;
+                    observed.poll = [handle, prepared](bool & ready, agent_mcp_task_completion & completion, std::string & error) {
+                        ready = handle.ready(); if (!ready) return true;
+                        const auto outcome = handle.completion.get();
+                        if (!outcome.infrastructure_error.empty()) {
+                            completion.protocol_error = {{"code", -32603}, {"message", "Agent executor failed"}};
+                            return true;
+                        }
+                        agent_mcp_server_tool_result result;
+                        render_agent_daemon_mcp_result(prepared, outcome.result, result, error);
+                        completion.result = agent_mcp_render_tool_call_result(result);
+                        completion.cancelled = outcome.result.turn_result.cancelled || outcome.result.event == "turn_cancelled";
+                        return true;
+                    };
+                    observed.cancel = [&dispatcher, control = prepared.command.turn->request.turn.execution_control,
+                            request_id = prepared.command.request_id,
+                            turn_id = prepared.command.turn->request.turn.turn_id](std::string & error) {
+                        if (control.cancellation) control.cancellation->request_cancel("MCP task cancellation requested");
+                        common_agent_daemon_command command;
+                        command.type = common_agent_daemon_command_type::cancel_turn;
+                        command.request_id = "cancel-" + request_id;
+                        command.cancel = common_agent_daemon_cancel_payload{};
+                        command.cancel->target_request_id = request_id; command.cancel->target_turn_id = turn_id;
+                        common_agent_daemon_command_result result;
+                        return dispatcher.execute(command, result, error);
+                    };
+                    return true;
+                }, snapshot, callback_error, ttl);
         };
         http_options.subscribe_events = [&dispatcher](common_agent_event_stream_subscription subscription) {
             return dispatcher.subscribe_events(std::move(subscription));

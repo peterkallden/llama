@@ -209,6 +209,7 @@ list(REMOVE_ITEM AGENT_RUNTIME_SOURCES ${AGENT_CLI_SOURCES})
 list(REMOVE_ITEM AGENT_CLI_SOURCES ${AGENT_RUNTIME_ADAPTER_SOURCES})
 
 set(AGENT_DAEMON_SOURCES
+    ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-mcp-agent-tools.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-client-admin.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-client-status.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-client.cpp
@@ -866,6 +867,7 @@ endif()
 target_link_libraries(llama-agent-runtime-support PUBLIC llama-agent-daemon-protocol)
 
 set(AGENT_MCP_SERVER_SOURCES
+    ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-task-dispatch.cpp
     ${PROJECT_SOURCE_DIR}/common/agent/tooling/contracts/schema-contract.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-skills.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-server-protocol.cpp

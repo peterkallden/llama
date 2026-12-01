@@ -99,7 +99,9 @@ std::shared_ptr<agent_mcp_task_store::entry> agent_mcp_task_store::prepare(
     s.poll_interval_ms = default_poll_interval_ms_; return task;
 }
 bool agent_mcp_task_store::persist(entry & task, const agent_mcp_task_snapshot & snapshot, std::string & error) {
-    auto payload = encode(snapshot).dump();
+    std::string payload;
+    try { payload = encode(snapshot).dump(); }
+    catch (...) { error = "task result serialization failed"; return false; }
     if (payload.size() > 4 * 1024 * 1024) { error = "task result exceeds storage budget"; return false; }
     if (payload.size() > 64 * 1024 * 1024 - (payload_bytes_ - task.payload_bytes)) {
         error = "task storage byte budget exceeded"; return false;
@@ -126,9 +128,13 @@ bool agent_mcp_task_store::create_external(const agent_mcp_caller_policy & owner
     agent_mcp_task_operation operation;
     if (!submit_operation([this, task](std::string & e) { return admit(task, e); }, operation, error)) return false;
     if (!operation.poll) { error = "submitted task has no observation callback"; finish(task, {{}, {{"code", -32603}, {"message", error}}, false}); return false; }
+    std::function<bool(std::string &)> cancel_operation;
     { std::lock_guard<std::mutex> lock(mutex_);
       if (!tasks_.count(task->snapshot.task_id) || task->revision == 0) { error = "operation was not admitted"; return false; }
-      task->operation = std::move(operation); snapshot = task->snapshot; }
+      task->operation = std::move(operation); snapshot = task->snapshot;
+      if (snapshot.cancellation_requested) cancel_operation = task->operation.cancel; }
+    // Legacy listing can expose the durable record before its observer is attached.
+    if (cancel_operation) { std::string ignored; cancel_operation(ignored); }
     condition_.notify_all(); return true;
 }
 std::string agent_mcp_task_store::create(work operation, uint64_t ttl, agent_mcp_caller_policy owner, std::string tool) {
@@ -198,14 +204,17 @@ void agent_mcp_task_store::finish(const std::shared_ptr<entry> & task, const age
         ? agent_mcp_task_status::failed : agent_mcp_task_status::completed;
     next.updated_ms = std::max(now_(), next.updated_ms); next.last_updated_at = timestamp(next.updated_ms);
     next.status_message = agent_mcp_task_status_name(next.status);
-    if (encode(next).dump().size() > 4 * 1024 * 1024) {
-        next.result = nullptr; next.status = agent_mcp_task_status::failed;
+    bool oversized = false;
+    try { oversized = encode(next).dump().size() > 4 * 1024 * 1024; }
+    catch (...) { oversized = true; }
+    if (oversized || (!completion.cancelled && !completion.protocol_error.is_object() && !completion.result.is_object())) {
+        next.result = nullptr; next.status = agent_mcp_task_status::failed; next.status_message = "failed";
         next.protocol_error = {{"code", -32603}, {"message", "Task result exceeds storage budget"}};
     }
     std::string error;
     if (!persist(*task, next, error)) {
         if (error == "task storage byte budget exceeded") {
-            next.result = nullptr; next.status = agent_mcp_task_status::failed;
+            next.result = nullptr; next.status = agent_mcp_task_status::failed; next.status_message = "failed";
             next.protocol_error = {{"code", -32603}, {"message", "Task result exceeds host storage budget"}};
             if (persist(*task, next, error)) task->operation = {};
         }

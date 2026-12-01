@@ -832,23 +832,32 @@ void common_agent_daemon_dispatcher::worker_loop() {
             },
             make_dispatcher_command_event_context(item->command))
             .emit(common_agent_daemon_event_type::command_started);
-        if (item->command.type == common_agent_daemon_command_type::get_status) {
-            std::lock_guard<std::mutex> lock(mutex);
-            queued.ok = service.populate_status_outcome(execution.outcome, execution.events, queued.error);
-        } else {
-            queued.ok = service.execute_outcome(item->command, execution.outcome, execution.events, queued.error);
+        try {
+            if (item->command.type == common_agent_daemon_command_type::get_status) {
+                std::lock_guard<std::mutex> lock(mutex);
+                queued.ok = service.populate_status_outcome(execution.outcome, execution.events, queued.error);
+            } else {
+                queued.ok = service.execute_outcome(item->command, execution.outcome, execution.events, queued.error);
+            }
+            auto internal_events = service.take_internal_events();
+            if (!internal_events.empty()) {
+                execution.events.insert(
+                    execution.events.end(),
+                    std::make_move_iterator(internal_events.begin()),
+                    std::make_move_iterator(internal_events.end()));
+            }
+            queued.result = project_agent_daemon_command_execution(common_agent_daemon_command_execution{
+                std::move(execution.outcome),
+                std::move(execution.events),
+            });
+        } catch (...) {
+            queued.ok = false;
+            queued.error = "daemon command execution failed unexpectedly";
+            queued.infrastructure_error = queued.error;
+            queued.result.request_id = item->command.request_id;
+            queued.result.ok = false;
+            queued.result.error = queued.error;
         }
-        auto internal_events = service.take_internal_events();
-        if (!internal_events.empty()) {
-            execution.events.insert(
-                execution.events.end(),
-                std::make_move_iterator(internal_events.begin()),
-                std::make_move_iterator(internal_events.end()));
-        }
-        queued.result = project_agent_daemon_command_execution(common_agent_daemon_command_execution{
-            std::move(execution.outcome),
-            std::move(execution.events),
-        });
         {
             std::lock_guard<std::mutex> lock(mutex);
             ++commands_completed;

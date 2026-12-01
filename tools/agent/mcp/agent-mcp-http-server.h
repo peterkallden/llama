@@ -55,6 +55,10 @@ struct agent_mcp_http_server_options {
     uint64_t task_ttl_ms = 60000;
     uint64_t task_poll_interval_ms = 250;
     agent_mcp_method_reader skills;
+    std::function<bool(const agent_mcp_caller_policy &, const std::string &, const agent_mcp_json &,
+        agent_mcp_task_store &, agent_mcp_task_snapshot &, std::string &, uint64_t)> submit_agent_tool;
+    std::shared_ptr<agent_mcp_task_store> task_store;
+
 };
 
 class agent_mcp_http_server {
@@ -83,7 +87,7 @@ private:
     mutable std::mutex policy_mutex_;
     agent_mcp_http_server_options options_;
     httplib::Server server_;
-    std::unique_ptr<agent_mcp_task_store> tasks_;
+    std::shared_ptr<agent_mcp_task_store> tasks_;
     int port_ = 0;
     mutable std::mutex session_mutex_;
     struct session_state {

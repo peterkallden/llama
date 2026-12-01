@@ -98,7 +98,7 @@ bool agent_mcp_normalize_request(const agent_mcp_json & message,
         return reject(-32602, "params must be an object");
     }
     const auto params = message.value("params", agent_mcp_json::object());
-    for (const auto * key : {"name", "uri", "protocolVersion"})
+    for (const auto * key : {"name", "uri", "protocolVersion", "taskId"})
         if (params.contains(key) && !params[key].is_string()) return reject(-32602, "name, uri and protocolVersion must be strings");
     if (params.contains("capabilities") && !params["capabilities"].is_object()) return reject(-32602, "capabilities must be an object");
     const auto meta = params.value("_meta", agent_mcp_json());
@@ -125,7 +125,7 @@ bool agent_mcp_normalize_request(const agent_mcp_json & message,
         return reject(-32602, "client extensions must be an object");
     if (message.contains("id") && !(message["id"].is_string() || message["id"].is_number_integer()))
         return reject(-32600, "request id must be a string or integer");
-    if (message["method"] == "initialize" || message["method"] == "exit" || message["method"] == "shutdown" || message["method"].get<std::string>().rfind("tasks/", 0) == 0 ||
+    if (message["method"] == "initialize" || message["method"] == "exit" || message["method"] == "shutdown" ||
             (message["method"] == "tools/call" && params.contains("task"))) {
         return reject(-32601, "Method or extension is not supported for this protocol version");
     }
@@ -133,9 +133,10 @@ bool agent_mcp_normalize_request(const agent_mcp_json & message,
 }
 
 agent_mcp_json agent_mcp_discover(const std::string & name, const std::string & version,
-        bool resources, bool skills) {
+        bool resources, bool skills, bool tasks) {
     agent_mcp_json capabilities = {{"tools", agent_mcp_json::object()}};
     if (resources) capabilities["resources"] = agent_mcp_json::object();
+    if (tasks) capabilities["extensions"]["io.modelcontextprotocol/tasks"] = agent_mcp_json::object();
     if (skills) capabilities["extensions"]["io.modelcontextprotocol/skills"] = {{"directoryRead", false}};
     return {{"supportedVersions", supported_versions()}, {"capabilities", capabilities},
         {"_meta", {{"io.modelcontextprotocol/serverInfo", {{"name", name}, {"version", version}}}}}};
@@ -145,7 +146,7 @@ void agent_mcp_adapt_response(const agent_mcp_request_context & context,
         const std::string & method, agent_mcp_json & response) {
     if (!context.modern || !response.is_object() || !response.contains("result") || !response["result"].is_object()) return;
     auto & result = response["result"];
-    result["resultType"] = "complete";
+    if (!result.contains("resultType")) result["resultType"] = "complete";
     if (method == "server/discover" || method == "tools/list" || method == "resources/list" ||
             method == "resources/read" || method == "resources/templates/list" ||
             method == "skills/list" || method == "skills/get") {
