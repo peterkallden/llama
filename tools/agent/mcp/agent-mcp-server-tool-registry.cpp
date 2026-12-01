@@ -3,6 +3,7 @@
 #include "agent/dataset-contracts.h"
 #include "agent/tooling/contracts/schema-contract.h"
 #include "agent/tooling/contracts/tool-result-schema.h"
+#include "agent/tooling/catalog/tool-catalog.h"
 
 #include <nlohmann/json.hpp>
 
@@ -379,6 +380,9 @@ bool agent_mcp_register_native_tool_view(
         const std::function<bool(const std::string &)> & is_policy_gated,
         agent_mcp_server_tool_registry & registry,
         std::string & error) {
+    common_tool_catalog canonical_catalog;
+    common_tool_bootstrap_result bootstrap;
+    if (!canonical_catalog.bootstrap("minimal", bootstrap, error)) return false;
     for (const auto & tool : tools) {
         if (tool.name.empty()) {
             error = "native MCP tool view contains an unnamed tool";
@@ -398,6 +402,13 @@ bool agent_mcp_register_native_tool_view(
                     return false;
                 },
             };
+        // MCP callers use canonical arguments. Scoped model aliases are
+        // normalized by the model runtime, which this dispatcher path bypasses.
+        const auto * canonical = canonical_catalog.find_definition(tool.name);
+        if (canonical && !canonical->model_input_schema_json.empty() &&
+                agent_mcp_json::parse(tool.parameters, nullptr, false) ==
+                    agent_mcp_json::parse(canonical->model_input_schema_json, nullptr, false))
+            server_tool.input_schema_json = canonical->input_schema_json;
         if (!tool.output_schema.empty()) {
             const auto schema = common_tool_success_payload_schema(tool.output_schema);
             if (schema.is_object()) server_tool.output_schema_json = schema.dump();

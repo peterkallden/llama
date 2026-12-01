@@ -76,6 +76,28 @@ mcp_agent_tool_definition tool(std::string name, bool app_visible) {
 } // namespace
 
 int main() {
+    {
+        common_tool_catalog catalog;
+        common_tool_bootstrap_result bootstrap;
+        std::string error;
+        assert(catalog.bootstrap("minimal", bootstrap, error));
+        const auto * resource = catalog.find_definition("resource.read");
+        assert(resource);
+        common_chat_tool projected;
+        projected.name = resource->name;
+        projected.parameters = common_tool_model_input_schema(*resource);
+        agent_mcp_server_tool_registry registry;
+        assert(agent_mcp_register_native_tool_view({projected}, {}, {}, registry, error));
+        assert(registry.validate_tool_arguments("resource.read", {{"uri", "resource://issued-evidence"}}, error));
+        assert(!registry.validate_tool_arguments("resource.read", {{"id", "r1"}}, error));
+        // A provider with a different contract must retain its own schema.
+        projected.parameters = R"({"type":"object","required":["custom"],"properties":{"custom":{"type":"string"}}})";
+        agent_mcp_server_tool_registry custom_registry;
+        assert(agent_mcp_register_native_tool_view({projected}, {}, {}, custom_registry, error));
+        assert(custom_registry.validate_tool_arguments("resource.read", {{"custom", "value"}}, error));
+        assert(!custom_registry.validate_tool_arguments("resource.read", {{"uri", "resource://issued-evidence"}}, error));
+    }
+
     const auto init = make_mcp_initialize_params();
     assert(init["capabilities"]["extensions"]["io.modelcontextprotocol/ui"]["mimeTypes"][0] ==
         "text/html;profile=mcp-app");
