@@ -149,7 +149,8 @@ bool agent_mcp_http_server::authorize(
 bool agent_mcp_http_server::validate_session(
         const httplib::Request & request,
         httplib::Response & response,
-        agent_mcp_caller_policy & policy) const {
+        agent_mcp_caller_policy & policy,
+        agent_mcp_request_context * context) const {
     const std::string session_id = request.get_header_value("Mcp-Session-Id");
     if (session_id.empty()) {
         response.status = 400;
@@ -175,7 +176,15 @@ bool agent_mcp_http_server::validate_session(
         response.set_content(R"({"error":"invalid MCP protocol version for session"})", "application/json");
         return false;
     }
-    policy = it->second.policy;
+    if (policy.namespace_id != it->second.policy.namespace_id || policy.project_id != it->second.policy.project_id) {
+        response.status = 403;
+        response.set_content(R"({"error":"MCP session scope changed; initialize again"})", "application/json");
+        return false;
+    }
+    if (context) {
+        context->version = it->second.protocol_version;
+        context->client_capabilities = it->second.client_capabilities;
+    }
     return true;
 }
 
@@ -189,7 +198,8 @@ bool agent_mcp_http_server::handle_message(
         const agent_mcp_json & message,
         const agent_mcp_caller_policy & policy,
         agent_mcp_json & response,
-        std::string & error) {
+        std::string & error,
+        const agent_mcp_request_context * request_context) {
     if (!message.is_object() || message.value("jsonrpc", "") != "2.0") {
         error = "invalid JSON-RPC message";
         return false;
@@ -205,9 +215,15 @@ bool agent_mcp_http_server::handle_message(
         return true;
     }
 
+    agent_mcp_request_context context;
+    agent_mcp_json rejection;
+    if (!agent_mcp_normalize_request(message, context, rejection)) { response = std::move(rejection); return true; }
+    if (request_context) context = *request_context;
+    if (!context.modern && context.version.empty()) context.version = options_.protocol_version;
+    context.transport = "http"; context.caller = policy;
     if (method == "server/discover") {
         response = agent_mcp_make_json_rpc_result(id, agent_mcp_discover(
-            options_.server_name, options_.server_version, bool(options_.list_resources)));
+            options_.server_name, options_.server_version, bool(options_.list_resources), bool(options_.skills)));
         return true;
     }
     if (method == "initialize") {
@@ -289,7 +305,7 @@ bool agent_mcp_http_server::handle_message(
             return true;
         }
         agent_mcp_json result;
-        if (!options_.list_resources(result, error)) {
+        if (!options_.list_resources(context, message.value("params", agent_mcp_json::object()), result, error)) {
             response = json_rpc_error(id, -32000, error.empty() ? "resources/list failed" : error);
         } else {
             response = agent_mcp_make_json_rpc_result(id, std::move(result));
@@ -303,11 +319,22 @@ bool agent_mcp_http_server::handle_message(
         }
         agent_mcp_json result;
         const auto params = message.value("params", agent_mcp_json::object());
-        if (!options_.read_resource(params, result, error)) {
-            response = json_rpc_error(id, -32000, error.empty() ? "resources/read failed" : error);
+        if (!options_.read_resource(context, params, result, error)) {
+            response = json_rpc_error(id, context.modern ? -32602 : -32000, error.empty() ? "resources/read failed" : error);
         } else {
             response = agent_mcp_make_json_rpc_result(id, std::move(result));
         }
+        return true;
+    }
+    if (method == "skills/list" || method == "skills/get") {
+        agent_mcp_json result;
+        const auto extensions = context.client_capabilities.value("extensions", agent_mcp_json::object());
+        if (!context.modern || !options_.skills) response = json_rpc_error(id, -32601, "method not found");
+        else if (!extensions.is_object() || !extensions.contains("io.modelcontextprotocol/skills"))
+            response = json_rpc_error(id, -32021, "Skills client capability is required");
+        else if (!options_.skills(context, method, message.value("params", agent_mcp_json::object()), result, error))
+            response = json_rpc_error(id, -32602, error);
+        else response = agent_mcp_make_json_rpc_result(id, std::move(result));
         return true;
     }
     if (method == "tools/call") {
@@ -317,10 +344,10 @@ bool agent_mcp_http_server::handle_message(
             agent_mcp_json task_message = message;
             task_message["params"].erase("task");
             const std::string task_id = tasks_->create(
-                [this, task_message, policy]() mutable {
+                [this, task_message, policy, request_context = context]() mutable {
                     agent_mcp_json execution;
                     std::string task_error;
-                    if (!handle_message(task_message, policy, execution, task_error)) {
+                    if (!handle_message(task_message, policy, execution, task_error, &request_context)) {
                         return agent_mcp_json{{"isError", true}, {"error", task_error}};
                     }
                     if (execution.contains("result")) return execution["result"];
@@ -517,10 +544,10 @@ void agent_mcp_http_server::install_routes() {
             }
         }
         const bool is_initialize = message.value("method", "") == "initialize";
-        if (!context.modern && !is_initialize && !validate_session(request, response, policy)) return;
+        if (!context.modern && !is_initialize && !validate_session(request, response, policy, &context)) return;
         agent_mcp_json result;
         std::string error;
-        if (!handle_message(message, policy, result, error)) {
+        if (!handle_message(message, policy, result, error, &context)) {
             response.status = 400;
             response.set_content(agent_mcp_json{{"error", error}}.dump(), "application/json");
             return;
@@ -530,7 +557,11 @@ void agent_mcp_http_server::install_routes() {
             return;
         }
         agent_mcp_adapt_response(context, message.value("method", ""), result);
-        if (context.modern && result.contains("error") && result["error"].value("code", 0) == -32601) response.status = 404;
+        if (context.modern && result.contains("error")) {
+            const auto code = result["error"].value("code", 0);
+            if (code == -32601) response.status = 404;
+            if (code == -32021 || code == -32022 || code == -32020) response.status = 400;
+        }
         const std::string body = result.dump();
         if (body.size() > options_.max_result_bytes) {
             response.status = 413;
@@ -543,7 +574,8 @@ void agent_mcp_http_server::install_routes() {
                 .value("protocolVersion", "");
             {
                 std::lock_guard<std::mutex> lock(session_mutex_);
-                sessions_[session_id] = {policy, protocol_version};
+                sessions_[session_id] = {policy, protocol_version,
+                    message.value("params", agent_mcp_json::object()).value("capabilities", agent_mcp_json::object())};
             }
             response.set_header("Mcp-Session-Id", session_id);
             response.set_header("MCP-Protocol-Version", protocol_version);
@@ -554,6 +586,11 @@ void agent_mcp_http_server::install_routes() {
     server_.Get(options_.path, [this](const httplib::Request & request, httplib::Response & response) {
         agent_mcp_caller_policy policy;
         if (!authorize(request, response, policy)) return;
+        if (request.get_header_value("MCP-Protocol-Version") == "2026-07-28") {
+            response.status = 405;
+            response.set_header("Allow", "POST");
+            return;
+        }
         if (!validate_session(request, response, policy)) return;
         if (!request.has_header("Accept") ||
                 request.get_header_value("Accept").find("text/event-stream") == std::string::npos) {
@@ -615,6 +652,11 @@ void agent_mcp_http_server::install_routes() {
     server_.Delete(options_.path, [this](const httplib::Request & request, httplib::Response & response) {
         agent_mcp_caller_policy policy;
         if (!authorize(request, response, policy)) return;
+        if (request.get_header_value("MCP-Protocol-Version") == "2026-07-28") {
+            response.status = 405;
+            response.set_header("Allow", "POST");
+            return;
+        }
         const std::string session_id = request.get_header_value("Mcp-Session-Id");
         std::lock_guard<std::mutex> lock(session_mutex_);
         const auto it = sessions_.find(session_id);

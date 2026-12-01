@@ -1,8 +1,7 @@
 #include "agent-template-library.h"
 #include "agent/agent-package-json.h"
+#include "plan/plan-blueprint.h"
 #include "tools/agent/resource/agent-resource-store.h"
-#include "memory/memory-in-memory.h"
-#include "plan/plan-in-memory.h"
 #include "hash/hash.h"
 #include <fstream>
 #include <sstream>
@@ -69,16 +68,24 @@ bool verify(const common_agent_bootstrap_package & package,const common_agent_te
         error = "library receipt membership does not match its package";
         return false;
     }
-    common_memory_in_memory_store expected_memories;common_plan_in_memory_store expected_plans;
-    if(!expected_memories.open("",error)||!expected_plans.open("",error))return false;
-    common_agent_bootstrap_result receipt;
-    auto c=installation(manifest);
-    if(!common_agent_install_bootstrap_package(expected_memories,expected_plans,c,package,
-        [](const std::string &,std::vector<float> & v,std::string &){v={1.0f};return true;},receipt,error) ||
-        !receipt.rejected_items.empty()){if(error.empty())error="library package has rejected definitions";return false;}
-    std::string expected,actual;
-    if(!project_package(package,manifest,expected_memories,expected_plans,expected,error)||
-            !project_package(package,manifest,memories,plans,actual,error))return false;
+    for (const auto & blueprint : package.blueprints) {
+        for (const auto & binding : blueprint.workflow_bindings) {
+            if (!workflow_identities.count({binding.workflow_ref, binding.workflow_revision})) {
+                error = "library workflow binding is unavailable in its package";
+                return false;
+            }
+        }
+        if (blueprint.phase_review_required || !blueprint.supersedes_blueprints.empty()) {
+            auto plan = plans.get(manifest.definition_prefix + "blueprint:" + blueprint.id, error);
+            if (!plan) { error = "library blueprint is missing"; return false; }
+            plan->phase_review_required = blueprint.phase_review_required;
+            plan->supersedes_blueprints = blueprint.supersedes_blueprints;
+            if (!common_plan_validate_blueprint(*plan, {}, error)) return false;
+        }
+    }
+    std::string expected, actual;
+    if (!common_agent_package_to_json(common_agent_bootstrap_package_defaults(package), expected, error, false) ||
+            !project_package(package, manifest, memories, plans, actual, error)) return false;
     if(actual!=expected){
         error="immutable library definitions differ from their package receipt";
         const auto differences = json::diff(json::parse(expected), json::parse(actual));
@@ -188,4 +195,100 @@ bool load_agent_template_libraries(const std::vector<common_agent_template_libra
         for(const auto & id:m.procedures){auto p=memories.get(id,error);if(!p)return false;staged.procedures.emplace(id,*p);}
     }
     snapshot=std::move(staged);candidates=std::move(staged_candidates);return true;
+}
+
+bool read_agent_template_libraries(
+        const std::vector<common_agent_template_library_config> & libraries,
+        common_memory_store & memories, common_plan_store & plans, agent_resource_store & resources,
+        common_agent_template_library_snapshot & snapshot,
+        std::map<std::string, common_agent_bootstrap_package> & packages,
+        std::vector<std::string> & diagnostics,
+        const common_agent_template_library_snapshot * verified) {
+    snapshot = {}; packages.clear(); diagnostics.clear();
+    agent_resource_read_authority authority;
+    authority.namespace_id = "llama-agent-host"; authority.session_id = "bootstrap"; authority.now = std::time(nullptr);
+    std::vector<agent_resource_descriptor> receipts;
+    std::string error;
+    if (!resources.list(authority, receipts, error)) {
+        diagnostics.push_back("library receipts unavailable: " + error);
+        return false;
+    }
+    for (const auto & config : libraries) {
+        error.clear();
+        std::ifstream input(config.package, std::ios::binary | std::ios::ate);
+        const auto size = input ? input.tellg() : std::streampos(-1);
+        if (size < 0 || static_cast<uint64_t>(size) > max_package_bytes) {
+            diagnostics.push_back(config.id + ": package unavailable or exceeds limit"); continue;
+        }
+        input.seekg(0);
+        std::string bytes(static_cast<size_t>(size), '\0');
+        if (!bytes.empty() && !input.read(bytes.data(), bytes.size())) {
+            diagnostics.push_back(config.id + ": package read failed"); continue;
+        }
+        common_agent_bootstrap_package package;
+        std::string canonical;
+        if (!common_agent_package_parse_json(bytes, package, error) ||
+                !common_agent_package_to_json(package, canonical, error, false)) {
+            diagnostics.push_back(config.id + ": " + error); continue;
+        }
+        const auto expected = fingerprint(config, canonical);
+        bool found = false;
+        for (const auto & descriptor : receipts) {
+            if (descriptor.source_provider != "builtin.template-library" || descriptor.source_tool != "host-import") continue;
+            if (!resources.read_text(descriptor.uri, authority, max_receipt_bytes, bytes, error)) continue;
+            const auto receipt = json::parse(bytes, nullptr, false);
+            common_agent_template_library_manifest manifest;
+            if (!receipt.is_object() || !receipt.contains("manifest") || !receipt.contains("package") ||
+                    !common_agent_template_library_manifest_parse(receipt["manifest"].dump(), manifest, error)) continue;
+            if (manifest.library_id != config.id || manifest.level != config.level ||
+                    manifest.namespace_id != config.namespace_id || manifest.project_id != config.project_id ||
+                    manifest.fingerprint != expected) continue;
+            common_agent_bootstrap_package stored;
+            std::string stored_text;
+            if (!common_agent_package_parse_json(receipt["package"].dump(), stored, error) ||
+                    !common_agent_package_to_json(stored, stored_text, error, false) || stored_text != canonical ||
+                    (!verified && !verify(package, manifest, memories, plans, error))) continue;
+            if (verified && std::none_of(verified->revisions.begin(), verified->revisions.end(), [&](const auto & active) {
+                    return active.current && active.library_id == manifest.library_id && active.fingerprint == manifest.fingerprint &&
+                        active.level == manifest.level && active.namespace_id == manifest.namespace_id && active.project_id == manifest.project_id;
+                })) continue;
+            common_agent_template_library_snapshot staged;
+            bool complete = true;
+            for (const auto & b : manifest.blueprints) {
+                std::optional<common_plan_state> plan;
+                if (verified) {
+                    const auto cached = verified->definitions.find(b.second);
+                    if (cached != verified->definitions.end()) plan = cached->second;
+                } else plan = plans.get(b.second, error);
+                if (!plan) { complete = false; break; }
+                staged.definitions.emplace(plan->id, *plan);
+            }
+            for (const auto & id : manifest.workflows) {
+                std::optional<common_plan_state> plan;
+                if (verified) {
+                    const auto cached = verified->definitions.find(id);
+                    if (cached != verified->definitions.end()) plan = cached->second;
+                } else plan = plans.get(id, error);
+                if (!plan) { complete = false; break; }
+                staged.definitions.emplace(plan->id, *plan);
+            }
+            for (const auto & id : manifest.procedures) {
+                std::optional<common_memory_record> record;
+                if (verified) {
+                    const auto cached = verified->procedures.find(id);
+                    if (cached != verified->procedures.end()) record = cached->second;
+                } else record = memories.get(id, error);
+                if (!record) { complete = false; break; }
+                staged.procedures.emplace(id, *record);
+            }
+            if (!complete) continue;
+            manifest.current = true; manifest.resource_uri = descriptor.uri;
+            snapshot.revisions.push_back(manifest);
+            snapshot.definitions.insert(staged.definitions.begin(), staged.definitions.end());
+            snapshot.procedures.insert(staged.procedures.begin(), staged.procedures.end());
+            packages.emplace(config.id, std::move(package)); found = true; break;
+        }
+        if (!found) diagnostics.push_back(config.id + ": no matching verified receipt" + (error.empty() ? "" : ": " + error));
+    }
+    return true;
 }

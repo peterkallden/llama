@@ -1,3 +1,5 @@
+#include "agent-mcp-library-skills.h"
+#include "../daemon/agent-template-library.h"
 #include "tools/agent/host/agent-project-source-bindings.h"
 #include "agent/tooling/contracts/tool-budget.h"
 #include "agent-mcp-stdio-server.h"
@@ -307,6 +309,8 @@ bool parse_server_args(
         args & options,
         std::vector<agent_host_mcp_provider_config> & configured_mcp_providers,
         server_http_options & http,
+        std::vector<common_agent_template_library_config> & libraries,
+        std::string & library_config_path,
         std::string & error) {
     options = {};
     configured_mcp_providers.clear();
@@ -332,6 +336,11 @@ bool parse_server_args(
         }
         apply_agent_host_config_to_args(config, options);
         configured_mcp_providers = config.mcp_providers;
+        library_config_path = resolved_config_path;
+        libraries = config.bootstrap_libraries;
+        if (!config.bootstrap_package.empty()) libraries.push_back({"bootstrap.default", config.bootstrap_package, "host", {}, {}});
+        if (config.investigation.enabled && !config.investigation.workflow_package.empty())
+            libraries.push_back({"investigation.default", config.investigation.workflow_package, "host", {}, {}});
     } else if (!config_resolution_error.empty()) {
         error = config_resolution_error;
         return false;
@@ -722,8 +731,10 @@ int main(int argc, char ** argv) {
     args options;
     std::vector<agent_host_mcp_provider_config> configured_mcp_providers;
     server_http_options http_options;
+    std::vector<common_agent_template_library_config> libraries;
+    std::string library_config_path;
     std::string error;
-    if (!parse_server_args(argc, argv, options, configured_mcp_providers, http_options, error)) {
+    if (!parse_server_args(argc, argv, options, configured_mcp_providers, http_options, libraries, library_config_path, error)) {
         std::fprintf(stderr, "failed to parse MCP stdio server args: %s\n", error.c_str());
         return 1;
     }
@@ -822,7 +833,31 @@ int main(int argc, char ** argv) {
         return 1;
     }
 
-    const auto list_resources = [resource_store = resource_store.get(), resource_authority](agent_mcp_json & result, std::string & callback_error) {
+    auto verified_libraries = std::make_shared<common_agent_template_library_snapshot>();
+    std::map<std::string, common_agent_bootstrap_package> verified_packages;
+    std::vector<std::string> library_diagnostics;
+    read_agent_template_libraries(libraries, *memory_store, *plan_store, *resource_store,
+        *verified_libraries, verified_packages, library_diagnostics);
+    for (const auto & diagnostic : library_diagnostics) std::fprintf(stderr, "MCP Skills unavailable: %s\n", diagnostic.c_str());
+    verified_packages.clear();
+    const auto skills = [verified_libraries, &libraries, &library_config_path, &memory_store, &plan_store, &resource_store](
+            const agent_mcp_request_context & context, const std::string & method,
+            const agent_mcp_json & params, agent_mcp_json & result, std::string & callback_error) {
+        auto active_libraries = libraries;
+        if (!library_config_path.empty()) {
+            agent_host_config active;
+            if (!load_agent_host_config(library_config_path, active, callback_error)) return false;
+            active_libraries = active.bootstrap_libraries;
+            if (!active.bootstrap_package.empty()) active_libraries.push_back({"bootstrap.default", active.bootstrap_package, "host", {}, {}});
+            if (active.investigation.enabled && !active.investigation.workflow_package.empty())
+                active_libraries.push_back({"investigation.default", active.investigation.workflow_package, "host", {}, {}});
+        }
+        agent_mcp_skill_catalog catalog;
+        return agent_mcp_load_library_skills(active_libraries, *memory_store, *plan_store, *resource_store,
+            context.caller, verified_libraries.get(), catalog, callback_error) &&
+            agent_mcp_read_skill_method(catalog, method, params, result, callback_error);
+    };
+    const auto list_resources = [resource_store = resource_store.get(), resource_authority, skills](const agent_mcp_request_context & context, const agent_mcp_json & params, agent_mcp_json & result, std::string & callback_error) {
                 std::vector<agent_resource_descriptor> descriptors;
                 if (!resource_store->list(resource_authority, descriptors, callback_error)) {
                     return false;
@@ -835,16 +870,20 @@ int main(int argc, char ** argv) {
                 }
                 const auto apps = agent_mcp_first_party_app_resources();
                 for (const auto & app : apps["resources"]) result["resources"].push_back(app);
+                agent_mcp_json methods;
+                if (!skills(context, "resources/list", params, methods, callback_error)) return false;
+                for (const auto & method : methods["resources"]) result["resources"].push_back(method);
                 callback_error.clear();
                 return true;
             };
-    const auto read_resource = [resource_store = resource_store.get(), resource_authority](const agent_mcp_json & params, agent_mcp_json & result, std::string & callback_error) {
+    const auto read_resource = [resource_store = resource_store.get(), resource_authority, skills](const agent_mcp_request_context & context, const agent_mcp_json & params, agent_mcp_json & result, std::string & callback_error) {
                 const std::string uri = params.value("uri", "");
                 if (uri.empty()) {
                     callback_error = "resources/read requires a uri";
                     return false;
                 }
 
+                if (uri.rfind("skill://", 0) == 0) return skills(context, "resources/read", params, result, callback_error);
                 if (uri.rfind("ui://llama-agent/apps/", 0) == 0) {
                     return agent_mcp_read_first_party_app_resource(uri, result, callback_error);
                 }
@@ -878,25 +917,21 @@ int main(int argc, char ** argv) {
             {},
             configured_profile_allows_policy_gated_writes(options),
         };
-        agent_mcp_http_server http_server(
-            std::move(registry),
-            {
-                http_options.listen_address,
-                http_options.port,
-                http_options.path,
-                http_options.allowed_origin,
-                http_options.bearer_token,
-                nullptr,
-                {},
-                http_options.max_body_bytes,
-                http_options.max_result_bytes,
-                "llama-agent-mcp-http-server",
-                "0.2",
-                common_mcp_default_protocol_version(),
-                list_resources,
-                read_resource,
-                {},
-            });
+        agent_mcp_http_server_options server_options;
+        server_options.listen_address = http_options.listen_address;
+        server_options.port = http_options.port;
+        server_options.path = http_options.path;
+        server_options.allowed_origin = http_options.allowed_origin;
+        server_options.bearer_token = http_options.bearer_token;
+        server_options.default_policy = http_options.default_policy;
+        server_options.max_body_bytes = http_options.max_body_bytes;
+        server_options.max_result_bytes = http_options.max_result_bytes;
+        server_options.server_name = "llama-agent-mcp-http-server";
+        server_options.server_version = "0.2";
+        server_options.list_resources = list_resources;
+        server_options.read_resource = read_resource;
+        server_options.skills = skills;
+        agent_mcp_http_server http_server(std::move(registry), std::move(server_options));
         if (!http_server.listen(error)) {
             std::fprintf(stderr, "failed to run MCP HTTP server: %s\n", error.c_str());
             return 1;
@@ -904,17 +939,16 @@ int main(int argc, char ** argv) {
         return 0;
     }
 
-    agent_mcp_stdio_server server(
-        std::move(registry),
-        {
-            "llama-agent-mcp-stdio-server",
-            "0.2",
-            common_mcp_default_protocol_version(),
-            false,
-            false,
-            false,
-            list_resources,
-            read_resource,
-        });
+    agent_mcp_stdio_server_options server_options;
+    server_options.server_name = "llama-agent-mcp-stdio-server";
+    server_options.server_version = "0.2";
+    server_options.list_resources = list_resources;
+    server_options.read_resource = read_resource;
+    server_options.skills = skills;
+    server_options.caller_policy.caller_id = "local-stdio";
+    server_options.caller_policy.namespace_id = options.memory_namespace;
+    server_options.caller_policy.project_id = options.memory_project;
+    server_options.caller_policy.tool_profile = options.tool_profile;
+    agent_mcp_stdio_server server(std::move(registry), std::move(server_options));
     return server.run(stdin, stdout, stderr);
 }

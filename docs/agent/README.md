@@ -252,6 +252,8 @@ remote MCP providers, status/readiness, and Docker usage.
 
 ## MCP integration
 
+Inbound legacy and stateless modern protocol support, and read-only Skills derived from existing method libraries, are documented in [MCP protocol generations and method Skills](mcp-skills.md).
+
 The runtime can expose approved agent tools to MCP clients and can connect to
 approved external MCP providers. Stdio, HTTP, JSONL, authentication,
 delegation, and provider configuration are covered by

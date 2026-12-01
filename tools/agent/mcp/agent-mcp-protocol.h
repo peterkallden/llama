@@ -7,8 +7,8 @@
 #include <cstdio>
 #include <string>
 
-// Transport implementations share this version set.  Negotiation belongs to
-// the MCP protocol contract, not to an individual HTTP or stdio adapter.
+// Legacy client negotiation remains separate from modern inbound per-request
+// validation in agent-mcp-server-protocol. Keep the outgoing default stable.
 const char * common_mcp_default_protocol_version();
 bool common_mcp_is_supported_protocol_version(const std::string & version);
 std::string common_mcp_negotiate_protocol_version(const std::string & requested);

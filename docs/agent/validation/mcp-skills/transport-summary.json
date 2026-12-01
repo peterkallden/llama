@@ -1,0 +1,11 @@
+{
+  "checks": [
+    "stdio allowed restart 0: scope, manifest and legacy reads passed",
+    "stdio other restart 1: scope, manifest and legacy reads passed",
+    "stdio allowed restart 2: scope, manifest and legacy reads passed",
+    "HTTP modern stateless + legacy session reads, digests and header validation passed",
+    "daemon restart 0: verified snapshot and both protocol generations isolate projects",
+    "daemon restart 1: verified snapshot and both protocol generations isolate projects"
+  ],
+  "model_inference": false
+}

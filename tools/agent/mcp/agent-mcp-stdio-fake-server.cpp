@@ -139,7 +139,7 @@ int main(int argc, char ** argv) {
             mode == "bad-tools-list",
             mode == "hang-tools-list",
             mode == "exit-after-initialize",
-            [](agent_mcp_json & result, std::string & error) {
+            [](const agent_mcp_request_context &, const agent_mcp_json &, agent_mcp_json & result, std::string & error) {
                 result = {
                     {"resources", agent_mcp_json::array({
                         {
@@ -154,7 +154,7 @@ int main(int argc, char ** argv) {
                 error.clear();
                 return true;
             },
-            [](const agent_mcp_json & params, agent_mcp_json & result, std::string & error) {
+            [](const agent_mcp_request_context &, const agent_mcp_json & params, agent_mcp_json & result, std::string & error) {
                 const auto uri = params.value("uri", "");
                 if (uri != "mcp-resource://github/search_issues/stub-1") {
                     error = "resource was not found";

@@ -106,3 +106,6 @@ bool common_agent_install_bootstrap_package(
     common_agent_bootstrap_embedder embed,
     common_agent_bootstrap_result & result,
     std::string & error);
+
+// Resolve installation defaults without stores, embedding, or execution.
+common_agent_bootstrap_package common_agent_bootstrap_package_defaults(common_agent_bootstrap_package package);

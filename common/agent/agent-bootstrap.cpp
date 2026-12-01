@@ -109,6 +109,17 @@ bool common_agent_install_default_bootstrap(
     return common_agent_install_bootstrap_package(memory_store, plan_store, config, common_agent_default_bootstrap_package(), std::move(embed), result, error);
 }
 
+common_agent_bootstrap_package common_agent_bootstrap_package_defaults(common_agent_bootstrap_package package) {
+    for (auto & procedure : package.procedures) if (procedure.summary.empty()) procedure.summary = procedure.id;
+    for (auto & blueprint : package.blueprints) {
+        if (blueprint.source_revision.empty()) blueprint.source_revision = package.name + "@" + package.version;
+        if (blueprint.purpose.empty()) blueprint.purpose = blueprint.goal;
+    }
+    for (auto & workflow : package.workflows)
+        if (workflow.source_revision.empty()) workflow.source_revision = package.name + "@" + package.version;
+    return package;
+}
+
 bool common_agent_install_bootstrap_package(
         common_memory_store & memory_store,
         common_plan_store & plan_store,
@@ -128,11 +139,12 @@ bool common_agent_install_bootstrap_package(
         return false;
     }
 
+    const auto resolved_package = common_agent_bootstrap_package_defaults(package);
     const auto prefix = bootstrap_prefix(config);
     const common_memory_scope memory_scope = config.project_id.empty()
         ? common_memory_scope::global : common_memory_scope::project;
     if (config.install_procedures) {
-        for (const auto & definition : package.procedures) {
+        for (const auto & definition : resolved_package.procedures) {
             if (definition.id.empty() || definition.content.empty() || definition.content.size() > 8192 || definition.importance < 0.0f || definition.importance > 1.0f || definition.confidence < 0.0f || definition.confidence > 1.0f) {
                 error = "bootstrap procedure has invalid id, content, or scores";
                 return false;
@@ -178,7 +190,7 @@ bool common_agent_install_bootstrap_package(
         // Workflows are durable plan-store records. Install them before
         // blueprints so a blueprint can be admitted only when all of its
         // declared references are present in this package or store.
-        for (const auto & definition : package.workflows) {
+        for (const auto & definition : resolved_package.workflows) {
             if (definition.id.empty() || definition.definition.workflow_ref.empty() ||
                     definition.definition.workflow_revision.empty() || definition.definition.family.empty() ||
                     definition.definition.graph_revision.empty() ||
@@ -262,7 +274,7 @@ bool common_agent_install_bootstrap_package(
             result.installed_workflow_ids.push_back(workflow.id);
         }
 
-        for (const auto & definition : package.blueprints) {
+        for (const auto & definition : resolved_package.blueprints) {
             if (definition.id.empty() || definition.goal.empty() || definition.success_criteria.empty() ||
                     definition.steps.empty() || definition.source_revision.size() > 128) {
                 error = "bootstrap blueprint has missing id, goal, success criteria, or steps";

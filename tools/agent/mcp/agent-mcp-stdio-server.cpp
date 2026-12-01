@@ -15,6 +15,9 @@ agent_mcp_stdio_server::agent_mcp_stdio_server(
 
 int agent_mcp_stdio_server::run(FILE * input, FILE * output, FILE * diagnostics) {
     bool shutdown_requested = false;
+    agent_mcp_json legacy_capabilities = agent_mcp_json::object();
+    std::string legacy_version = common_mcp_negotiate_protocol_version(options_.protocol_version);
+    if (legacy_version.empty()) legacy_version = common_mcp_default_protocol_version();
     for (;;) {
         agent_mcp_json message;
         std::string error;
@@ -32,6 +35,9 @@ int agent_mcp_stdio_server::run(FILE * input, FILE * output, FILE * diagnostics)
             if (message.contains("id") && !agent_mcp_write_json_rpc_message(output, rejection, error)) return 1;
             continue;
         }
+        if (!context.modern) { context.version = legacy_version; context.client_capabilities = legacy_capabilities; }
+        context.transport = "stdio";
+        context.caller = options_.caller_policy;
         const std::string method = message.value("method", "");
         if (method == "exit") {
             return shutdown_requested ? 0 : 1;
@@ -50,6 +56,8 @@ int agent_mcp_stdio_server::run(FILE * input, FILE * output, FILE * diagnostics)
                 version = common_mcp_negotiate_protocol_version(options_.protocol_version);
                 if (version.empty()) version = common_mcp_default_protocol_version();
             }
+            legacy_version = version;
+            legacy_capabilities = params.value("capabilities", agent_mcp_json::object());
             agent_mcp_json capabilities = {{"tools", agent_mcp_json::object()}};
             if (options_.list_resources) capabilities["resources"] = agent_mcp_json::object();
             capabilities["extensions"]["io.modelcontextprotocol/ui"] = {
@@ -78,7 +86,7 @@ int agent_mcp_stdio_server::run(FILE * input, FILE * output, FILE * diagnostics)
 
         if (method == "server/discover") {
             response = agent_mcp_make_json_rpc_result(id, agent_mcp_discover(
-                options_.server_name, options_.server_version, bool(options_.list_resources)));
+                options_.server_name, options_.server_version, bool(options_.list_resources), bool(options_.skills)));
         } else if (method == "ping") {
             response = agent_mcp_make_json_rpc_result(id, agent_mcp_json::object());
         } else if (method == "shutdown") {
@@ -106,7 +114,7 @@ int agent_mcp_stdio_server::run(FILE * input, FILE * output, FILE * diagnostics)
                 response = agent_mcp_make_json_rpc_error(id, -32601, "method not found");
             } else {
                 agent_mcp_json result;
-                if (!options_.list_resources(result, error)) {
+                if (!options_.list_resources(context, message.value("params", agent_mcp_json::object()), result, error)) {
                     response = agent_mcp_make_json_rpc_error(id, -32000, error.empty() ? "resources/list failed" : error);
                 } else {
                     response = agent_mcp_make_json_rpc_result(id, std::move(result));
@@ -118,12 +126,21 @@ int agent_mcp_stdio_server::run(FILE * input, FILE * output, FILE * diagnostics)
             } else {
                 const auto params = message.value("params", agent_mcp_json::object());
                 agent_mcp_json result;
-                if (!options_.read_resource(params, result, error)) {
-                    response = agent_mcp_make_json_rpc_error(id, -32000, error.empty() ? "resources/read failed" : error);
+                if (!options_.read_resource(context, params, result, error)) {
+                    response = agent_mcp_make_json_rpc_error(id, context.modern ? -32602 : -32000, error.empty() ? "resources/read failed" : error);
                 } else {
                     response = agent_mcp_make_json_rpc_result(id, std::move(result));
                 }
             }
+        } else if (method == "skills/list" || method == "skills/get") {
+            agent_mcp_json result;
+            const auto extensions = context.client_capabilities.value("extensions", agent_mcp_json::object());
+            if (!context.modern || !options_.skills) response = agent_mcp_make_json_rpc_error(id, -32601, "method not found");
+            else if (!extensions.is_object() || !extensions.contains("io.modelcontextprotocol/skills"))
+                response = agent_mcp_make_json_rpc_error(id, -32021, "Skills client capability is required");
+            else if (!options_.skills(context, method, message.value("params", agent_mcp_json::object()), result, error))
+                response = agent_mcp_make_json_rpc_error(id, -32602, error);
+            else response = agent_mcp_make_json_rpc_result(id, std::move(result));
         } else if (method == "tools/call") {
             const auto params = message.value("params", agent_mcp_json::object());
             const std::string name = params.value("name", "");

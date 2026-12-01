@@ -1,0 +1,30 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start 213: test-agent-config-bootstrap
+1/9 Test #213: test-agent-config-bootstrap .....................   Passed    0.00 sec
+    Start 219: test-agent-bootstrap
+2/9 Test #219: test-agent-bootstrap ............................   Passed    0.07 sec
+    Start 229: test-agent-template-library-store
+3/9 Test #229: test-agent-template-library-store ...............   Passed    0.02 sec
+    Start 230: test-agent-template-library
+4/9 Test #230: test-agent-template-library .....................   Passed    0.02 sec
+    Start 256: test-agent-mcp-dual-era
+5/9 Test #256: test-agent-mcp-dual-era .........................   Passed    0.02 sec
+    Start 257: test-agent-mcp-skills
+6/9 Test #257: test-agent-mcp-skills ...........................   Passed    0.77 sec
+    Start 258: llama-agent-mcp-skills-transport-smoke
+7/9 Test #258: llama-agent-mcp-skills-transport-smoke ..........   Passed    1.30 sec
+    Start 305: llama-agent-mcp-stdio-server-ctest
+8/9 Test #305: llama-agent-mcp-stdio-server-ctest ..............   Passed    1.72 sec
+    Start 308: llama-agent-mcp-http-inbound-dispatcher-ctest
+9/9 Test #308: llama-agent-mcp-http-inbound-dispatcher-ctest ...   Passed    0.08 sec
+
+100% tests passed, 0 tests failed out of 9
+
+Label Time Summary:
+agent               =   4.00 sec*proc (9 tests)
+mcp                 =   2.09 sec*proc (3 tests)
+model-free          =   2.13 sec*proc (5 tests)
+smoke               =   1.30 sec*proc (1 test)
+template-library    =   0.81 sec*proc (3 tests)
+
+Total Test time (real) =   4.01 sec

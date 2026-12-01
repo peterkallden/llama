@@ -1,3 +1,4 @@
+#include "../mcp/agent-mcp-library-skills.h"
 #include "tools/agent/host/agent-project-source-bindings.h"
 #include "agent-daemon-adapter.h"
 #include "agent-daemon-dispatcher.h"
@@ -1152,14 +1153,33 @@ int main(int argc, char ** argv) {
         http_options.max_body_bytes = options.http_max_body_bytes;
         http_options.max_result_bytes = options.http_max_result_bytes;
         http_options.server_name = "llama-agent-daemon-mcp";
-        http_options.list_resources = [](agent_mcp_json & result, std::string & callback_error) {
+        const auto skills = [config_store, catalog_memory_store, catalog_plan_store, catalog_resource_store,
+                verified = runtime.template_libraries](const agent_mcp_request_context & context,
+                const std::string & method, const agent_mcp_json & params, agent_mcp_json & result, std::string & callback_error) {
+            const auto active = config_store->snapshot();
+            auto libraries = active->bootstrap_libraries;
+            if (!active->bootstrap_package.empty()) libraries.push_back({"bootstrap.default", active->bootstrap_package, "host", {}, {}});
+            if (active->investigation.enabled && !active->investigation.workflow_package.empty())
+                libraries.push_back({"investigation.default", active->investigation.workflow_package, "host", {}, {}});
+            agent_mcp_skill_catalog catalog;
+            return agent_mcp_load_library_skills(libraries, *catalog_memory_store, *catalog_plan_store,
+                *catalog_resource_store, context.caller, verified.get(), catalog, callback_error) &&
+                agent_mcp_read_skill_method(catalog, method, params, result, callback_error);
+        };
+        http_options.skills = skills;
+        http_options.list_resources = [skills](const agent_mcp_request_context & context, const agent_mcp_json & params,
+                agent_mcp_json & result, std::string & callback_error) {
             result = agent_mcp_first_party_app_resources();
-            callback_error.clear();
+            agent_mcp_json methods;
+            if (!skills(context, "resources/list", params, methods, callback_error)) return false;
+            for (const auto & method : methods["resources"]) result["resources"].push_back(method);
             return true;
         };
-        http_options.read_resource = [](const agent_mcp_json & params, agent_mcp_json & result, std::string & callback_error) {
+        http_options.read_resource = [skills](const agent_mcp_request_context & context, const agent_mcp_json & params,
+                agent_mcp_json & result, std::string & callback_error) {
             const std::string uri = params.value("uri", "");
             if (uri.empty()) { callback_error = "resources/read requires a uri"; return false; }
+            if (uri.rfind("skill://", 0) == 0) return skills(context, "resources/read", params, result, callback_error);
             return agent_mcp_read_first_party_app_resource(uri, result, callback_error);
         };
         http_options.agent_tools_enabled = options.http_agent_tools_enabled;

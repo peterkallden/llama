@@ -10,6 +10,7 @@ if (LLAMA_AGENT_TOOLS_CLANG)
 endif()
 
 set(AGENT_RUNTIME_SOURCES
+    ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-library-skills.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/cli/agent-cli-config.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-runtime-generation-utils.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/cli/agent-cli-run-adapter.cpp
@@ -214,7 +215,6 @@ set(AGENT_DAEMON_SOURCES
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-event-collector.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-adapter.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-protocol.cpp
-    ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-template-library.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-runtime.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-flydelta.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/flydelta/state.cpp
@@ -867,6 +867,7 @@ target_link_libraries(llama-agent-runtime-support PUBLIC llama-agent-daemon-prot
 
 set(AGENT_MCP_SERVER_SOURCES
     ${PROJECT_SOURCE_DIR}/common/agent/tooling/contracts/schema-contract.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-skills.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-server-protocol.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-server-tool-registry.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-http-server.cpp
@@ -978,7 +979,9 @@ target_link_libraries(llama-agent-mcp-server
         llama-agent-dataset-contracts
         llama-agent-mcp-core
         llama-agent-tooling
+        llama-agent-core
     PRIVATE
+        vendor::hash
         cpp-httplib
 )
 target_link_libraries(llama-agent-runtime-support PUBLIC llama-agent-mcp-server)

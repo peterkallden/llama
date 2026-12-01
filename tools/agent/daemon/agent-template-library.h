@@ -15,3 +15,13 @@ bool load_agent_template_libraries(
     // Only the daemon's fresh in-memory startup may reconstruct definitions
     // from verified receipts. Live reload and persistent stores remain strict.
     bool restore_fresh_ephemeral_definitions = false);
+
+// Verify existing receipts and definitions only. Never installs, embeds, or repairs.
+// A bad library is diagnosed and omitted without hiding other valid libraries.
+bool read_agent_template_libraries(
+    const std::vector<common_agent_template_library_config> & libraries,
+    common_memory_store & memories, common_plan_store & plans, agent_resource_store & resources,
+    common_agent_template_library_snapshot & snapshot,
+    std::map<std::string, common_agent_bootstrap_package> & packages,
+    std::vector<std::string> & diagnostics,
+    const common_agent_template_library_snapshot * verified = nullptr);

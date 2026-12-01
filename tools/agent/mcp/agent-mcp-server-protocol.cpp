@@ -98,6 +98,9 @@ bool agent_mcp_normalize_request(const agent_mcp_json & message,
         return reject(-32602, "params must be an object");
     }
     const auto params = message.value("params", agent_mcp_json::object());
+    for (const auto * key : {"name", "uri", "protocolVersion"})
+        if (params.contains(key) && !params[key].is_string()) return reject(-32602, "name, uri and protocolVersion must be strings");
+    if (params.contains("capabilities") && !params["capabilities"].is_object()) return reject(-32602, "capabilities must be an object");
     const auto meta = params.value("_meta", agent_mcp_json());
     if (!meta.is_null() && !meta.is_object()) return reject(-32602, "_meta must be an object");
     if (!meta.is_object() || !meta.contains("io.modelcontextprotocol/protocolVersion")) {
@@ -118,7 +121,11 @@ bool agent_mcp_normalize_request(const agent_mcp_json & message,
         return reject(-32602, "clientCapabilities must be an object");
     }
     context.client_capabilities = meta["io.modelcontextprotocol/clientCapabilities"];
-    if (message["method"] == "initialize" || message["method"].get<std::string>().rfind("tasks/", 0) == 0 ||
+    if (context.client_capabilities.contains("extensions") && !context.client_capabilities["extensions"].is_object())
+        return reject(-32602, "client extensions must be an object");
+    if (message.contains("id") && !(message["id"].is_string() || message["id"].is_number_integer()))
+        return reject(-32600, "request id must be a string or integer");
+    if (message["method"] == "initialize" || message["method"] == "exit" || message["method"] == "shutdown" || message["method"].get<std::string>().rfind("tasks/", 0) == 0 ||
             (message["method"] == "tools/call" && params.contains("task"))) {
         return reject(-32601, "Method or extension is not supported for this protocol version");
     }

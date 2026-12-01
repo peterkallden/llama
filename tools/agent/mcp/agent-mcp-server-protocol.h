@@ -1,5 +1,7 @@
 #pragma once
 
+#include "agent-mcp-auth.h"
+#include <functional>
 #include <cstdio>
 #include <nlohmann/json.hpp>
 #include <string>
@@ -34,6 +36,8 @@ agent_mcp_json agent_mcp_make_json_rpc_error(
 struct agent_mcp_request_context {
     bool modern = false;
     std::string version;
+    std::string transport;
+    agent_mcp_caller_policy caller;
     agent_mcp_json client_capabilities = agent_mcp_json::object();
 };
 
@@ -45,3 +49,6 @@ void agent_mcp_adapt_response(const agent_mcp_request_context & context,
     const std::string & method, agent_mcp_json & response);
 // Compare encoded HTTP header values to the authoritative request body.
 bool agent_mcp_header_matches(const std::string & header, const std::string & body);
+
+using agent_mcp_method_reader = std::function<bool(const agent_mcp_request_context &,
+    const std::string &, const agent_mcp_json &, agent_mcp_json &, std::string &)>;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "agent-mcp-server-tool-registry.h"
+#include "agent-mcp-server-protocol.h"
 
 #include <functional>
 #include <cstdio>
@@ -13,8 +14,10 @@ struct agent_mcp_stdio_server_options {
     bool emit_malformed_tools_list = false;
     bool hang_on_tools_list = false;
     bool exit_after_initialize = false;
-    std::function<bool(agent_mcp_json & result, std::string & error)> list_resources;
-    std::function<bool(const agent_mcp_json & params, agent_mcp_json & result, std::string & error)> read_resource;
+    std::function<bool(const agent_mcp_request_context &, const agent_mcp_json &, agent_mcp_json & result, std::string & error)> list_resources;
+    std::function<bool(const agent_mcp_request_context &, const agent_mcp_json & params, agent_mcp_json & result, std::string & error)> read_resource;
+    agent_mcp_method_reader skills;
+    agent_mcp_caller_policy caller_policy;
 };
 
 class agent_mcp_stdio_server {

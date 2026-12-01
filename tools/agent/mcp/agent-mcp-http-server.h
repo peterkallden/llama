@@ -2,6 +2,7 @@
 
 #include "../daemon/agent-daemon-events.h"
 #include "agent-mcp-server-tool-registry.h"
+#include "agent-mcp-server-protocol.h"
 #include "agent-mcp-auth.h"
 #include "agent-mcp-task.h"
 
@@ -28,8 +29,8 @@ struct agent_mcp_http_server_options {
     std::string server_name = "llama-agent-mcp";
     std::string server_version = "0.1";
     std::string protocol_version = "2025-06-18";
-    std::function<bool(agent_mcp_json & result, std::string & error)> list_resources;
-    std::function<bool(const agent_mcp_json & params, agent_mcp_json & result, std::string & error)> read_resource;
+    std::function<bool(const agent_mcp_request_context &, const agent_mcp_json &, agent_mcp_json & result, std::string & error)> list_resources;
+    std::function<bool(const agent_mcp_request_context &, const agent_mcp_json & params, agent_mcp_json & result, std::string & error)> read_resource;
     std::function<bool(
         const agent_mcp_caller_policy & policy,
         const std::string & tool_name,
@@ -53,6 +54,7 @@ struct agent_mcp_http_server_options {
     bool tasks_enabled = false;
     uint64_t task_ttl_ms = 60000;
     uint64_t task_poll_interval_ms = 250;
+    agent_mcp_method_reader skills;
 };
 
 class agent_mcp_http_server {
@@ -71,8 +73,8 @@ public:
 
 private:
     bool authorize(const httplib::Request & request, httplib::Response & response, agent_mcp_caller_policy & policy) const;
-    bool validate_session(const httplib::Request & request, httplib::Response & response, agent_mcp_caller_policy & policy) const;
-    bool handle_message(const agent_mcp_json & message, const agent_mcp_caller_policy & policy, agent_mcp_json & response, std::string & error);
+    bool validate_session(const httplib::Request & request, httplib::Response & response, agent_mcp_caller_policy & policy, agent_mcp_request_context * context = nullptr) const;
+    bool handle_message(const agent_mcp_json & message, const agent_mcp_caller_policy & policy, agent_mcp_json & response, std::string & error, const agent_mcp_request_context * request_context = nullptr);
     std::string make_session_id();
     void install_routes();
 
@@ -87,6 +89,7 @@ private:
     struct session_state {
         agent_mcp_caller_policy policy;
         std::string protocol_version;
+        agent_mcp_json client_capabilities = agent_mcp_json::object();
     };
     std::unordered_map<std::string, session_state> sessions_;
     uint64_t next_session_id_ = 1;
