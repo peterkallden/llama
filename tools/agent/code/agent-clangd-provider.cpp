@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <set>
 #include <system_error>
 #include <utility>
 #include <chrono>
@@ -69,6 +70,7 @@ bool valid_arguments(const json & args, int limit) {
     for (const auto * key : {"definition_line", "definition_column", "line", "column", "max_results"})
         if (args.contains(key) && (!args[key].is_number_integer() || args[key] < 1 ||
                 args[key] > (std::string(key) == "max_results" ? limit : 1000000))) return false;
+    if (args.contains("include_declarations") && !args["include_declarations"].is_boolean()) return false;
     if (args.contains("include_context") && !args["include_context"].is_boolean()) return false;
     return !args.contains("direction") || (args["direction"].is_string() &&
         (args["direction"] == "callers" || args["direction"] == "callees" || args["direction"] == "both"));
@@ -498,6 +500,7 @@ common_tool_execution_result agent_clangd_code_provider::workspace_symbol(const 
     if (result.empty()) result = local_definitions;
     const auto limit = std::min<size_t>(arguments.value("max_results", 64), 64);
     bool incomplete = false;
+    size_t declaration_queries = 0;
     for (const auto & item : result) {
         if (definitions.size() >= limit) break;
         json definition;
@@ -533,6 +536,31 @@ common_tool_execution_result agent_clangd_code_provider::workspace_symbol(const 
                 definition["line"].get<int64_t>() - 1, definition["column"].get<int64_t>() - 1,
                 definition["uri"].get<std::string>(), repository_root_);
             if (function.is_object() && function.contains("function_extent")) definition["function_extent"] = function["function_extent"];
+        }
+        // Declaration lookup is opt-in and does not broaden the repository boundary.
+        if (arguments.value("include_declarations", false)) {
+            definition["declarations"] = json::array();
+            definition["declaration_status"] = "not_queried_limit";
+            if (declaration_queries++ < 4) {
+                json declarations;
+                if (!session_->request("textDocument/declaration", {
+                        {"textDocument", {{"uri", definition["uri"]}}},
+                        {"position", {{"line", definition["line"].get<int64_t>() - 1}, {"character", definition["column"].get<int64_t>() - 1}}}}, declarations, error) ||
+                        !declarations.contains("result")) definition["declaration_status"] = "unavailable";
+                else {
+                    auto locations = declarations["result"];
+                    if (locations.is_null()) locations = json::array();
+                    else if (locations.is_object()) locations = json::array({locations});
+                    bool partial = !locations.is_array() || locations.size() > 4;
+                    std::set<std::string> seen_declarations;
+                    if (locations.is_array()) for (size_t i = 0; i < std::min<size_t>(4, locations.size()); ++i) {
+                        json projected;
+                        if (!agent_clangd_project_location(locations[i], repository_root_, projected, error)) { partial = true; continue; }
+                        if (seen_declarations.insert(projected.dump()).second) definition["declarations"].push_back(std::move(projected));
+                    }
+                    definition["declaration_status"] = partial ? "partial" : definition["declarations"].empty() ? "none" : "observed";
+                }
+            }
         }
         definitions.push_back(std::move(definition));
     }

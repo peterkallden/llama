@@ -63,7 +63,9 @@ inline common_tool_execution_result common_change_impact(const common_native_too
     const auto path = args.at("path").get<std::string>();
     const auto symbol = args.at("symbol").get<std::string>();
     const auto before = common_repository_observation(bindings.repository_root, path);
-    auto definitions = query("code.symbols", {{"symbol", symbol}, {"path_hint", path}, {"max_results", 16}});
+    json symbol_args = {{"symbol", symbol}, {"path_hint", path}, {"max_results", 16}};
+    if (!collect_impact && args.value("include_documentation", true)) symbol_args["include_declarations"] = true;
+    auto definitions = query("code.symbols", symbol_args);
     json target = {{"path", path}, {"symbol", symbol}, {"resolution", "unresolved"}};
     if (args.contains("line")) {
         target["line"] = args["line"];
@@ -122,6 +124,40 @@ inline common_tool_execution_result common_change_impact(const common_native_too
         const int first = function_scope["start_line"];
         const auto observed = query("repository.read", {{"path", path}, {"start_line", std::max(1, first - 8)}, {"end_line", first - 1}});
         if (observed.is_object()) documentation = {{"status", "observed"}, {"observation", observed}, {"evidence_ref", "e" + std::to_string(evidence.size())}};
+    }
+    if (!collect_impact && args.value("include_documentation", true)) {
+        documentation["sources"] = json::array();
+        if (documentation.contains("observation")) documentation["sources"].push_back({
+            {"path", path}, {"basis", "implementation_adjacent"}, {"observation", documentation["observation"]}, {"evidence_ref", documentation["evidence_ref"]}});
+        std::set<std::pair<std::string, int>> seen_docs;
+        size_t declarations_read = 0;
+        if (definitions.is_object() && function_scope.value("status", std::string{}) == "provider_extent")
+            for (const auto & item : definitions.value("items", json::array())) {
+                if (item.value("path", std::string{}) != path || !item.contains("function_extent")) continue;
+                auto extent = function_scope; extent.erase("status"); extent.erase("complete"); extent.erase("requested_end_line");
+                if (item["function_extent"] != extent) continue;
+                documentation["declaration_status"] = item.contains("declaration_status") && item["declaration_status"].is_string() ? item["declaration_status"] : json("unavailable");
+                const auto links = item.value("declarations", json::array());
+                if (!links.is_array()) { documentation["declaration_status"] = "invalid_provider_metadata"; continue; }
+                for (const auto & declaration : links) {
+                    if (!declaration.is_object() || !declaration.contains("path") || !declaration["path"].is_string() ||
+                            !declaration.contains("line") || !declaration["line"].is_number_integer()) {
+                        documentation["declaration_status"] = "invalid_provider_metadata"; continue;
+                    }
+                    const auto file = declaration["path"].get<std::string>();
+                    const auto at_raw = declaration["line"].get<int64_t>();
+                    if (at_raw < 1 || at_raw > 1000000) { documentation["declaration_status"] = "invalid_provider_metadata"; continue; }
+                    const int at = static_cast<int>(at_raw);
+                    if (file.empty() || file == path || at <= 1 || at > 1000000 || !seen_docs.insert({file, at}).second) continue;
+                    if (declarations_read++ >= 2) { documentation["declaration_status"] = "partial"; break; }
+                    const auto observed = query("repository.read", {{"path", file}, {"start_line", std::max(1, at - 8)}, {"end_line", at - 1}});
+                    if (observed.is_object()) {
+                        documentation["sources"].push_back({{"path", file}, {"basis", "clangd_declaration"}, {"declaration", declaration},
+                            {"observation", observed}, {"evidence_ref", "e" + std::to_string(evidence.size())}});
+                        documentation["status"] = "observed";
+                    } else documentation["declaration_status"] = "read_failed";
+                }
+            }
     }
     json affected = json::array(), referenced_tests = json::array();
     if ((collect_impact || include_tests) && target.contains("line")) {

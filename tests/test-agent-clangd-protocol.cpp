@@ -77,6 +77,24 @@ static int fake_clangd() {
             std::ofstream log(log_path, std::ios::app);
             log << message.dump() << '\n';
         }
+        if (std::getenv("LLAMA_TEST_CLANGD_CONTEXT") && method == "textDocument/declaration") {
+            auto uri = message["params"]["textDocument"]["uri"].get<std::string>();
+            if (uri.find("unsupported.cpp") != std::string::npos) {
+                send({{"jsonrpc", "2.0"}, {"id", message["id"]}, {"error", {{"code", -32601}, {"message", "unsupported"}}}}); continue;
+            }
+            const bool single = uri.find("single.cpp") != std::string::npos;
+            const bool none = uri.find("none.cpp") != std::string::npos;
+            uri.replace(uri.find_last_of('/') + 1, std::string::npos, "fixture.h");
+            const auto position = agent_clangd_json{{"start", {{"line", 1}, {"character", 4}}}, {"end", {{"line", 1}, {"character", 11}}}};
+            if (single || none) {
+                const auto result = none ? agent_clangd_json(nullptr) : agent_clangd_json{{"uri", uri}, {"range", position}};
+                send({{"jsonrpc", "2.0"}, {"id", message["id"]}, {"result", result}}); continue;
+            }
+            send({{"jsonrpc", "2.0"}, {"id", message["id"]}, {"result", agent_clangd_json::array({
+                {{"targetUri", uri}, {"targetRange", position}, {"targetSelectionRange", position}},
+                {{"uri", "file:///outside/forbidden.h"}, {"range", position}}})}});
+            continue;
+        }
         if (std::getenv("LLAMA_TEST_CLANGD_CONTEXT") && (method == "textDocument/documentSymbol" || method == "textDocument/references")) {
             using json = agent_clangd_json;
             const auto range = [](int first, int column, int last, int end_column) {
@@ -260,6 +278,10 @@ int main(int argc, char ** argv) {
         const auto root = fs::temp_directory_path() / ("llama-clangd-context-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
         fs::create_directories(root);
         { std::ofstream file(root / "source.cpp"); file << "namespace demo {\nint fixture() {\n return fixture();\n}\n}\n"; }
+        { std::ofstream file(root / "fixture.h"); file << "// Function documentation.\nint fixture();\n"; }
+        for (const auto * name : {"single.cpp", "none.cpp", "unsupported.cpp"}) {
+            std::ofstream file(root / name); file << "namespace demo {\nint fixture() {\n return fixture();\n}\n}\n";
+        }
 #ifdef _WIN32
         _putenv_s("LLAMA_TEST_CLANGD_CONTEXT", "1");
 #else
@@ -297,6 +319,17 @@ int main(int argc, char ** argv) {
             assert(definition["container_name"] == "demo" && definition["detail"] == "int ()");
             assert(definition["function_extent"]["start_line"] == 2 && definition["function_extent"]["end_line"] == 5);
             assert(definition["function_extent"]["end_exclusive"] == true && definition["function_extent"]["column_encoding"] == "utf-16");
+            assert(!definition.contains("declarations"));
+            const auto with_declarations = provider.symbol(R"({"symbol":"fixture","path_hint":"source.cpp","include_declarations":true})");
+            assert(with_declarations.ok);
+            const auto linked = agent_clangd_json::parse(with_declarations.output)["definitions"][0];
+            assert(linked["declarations"].size() == 1 && linked["declarations"][0]["path"] == "fixture.h");
+            assert(linked["declaration_status"] == "partial");
+            for (const auto & variant : {std::make_pair("single.cpp", "observed"), std::make_pair("none.cpp", "none"), std::make_pair("unsupported.cpp", "unavailable")}) {
+                const auto resolved = provider.symbol(agent_clangd_json{{"symbol", "fixture"}, {"path_hint", variant.first}, {"include_declarations", true}}.dump());
+                assert(resolved.ok);
+                assert(agent_clangd_json::parse(resolved.output)["definitions"][0]["declaration_status"] == variant.second);
+            }
         }
 #ifdef _WIN32
         _putenv_s("LLAMA_TEST_CLANGD_CONTEXT", "");

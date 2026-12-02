@@ -1,0 +1,48 @@
+{
+  "model_used": false,
+  "compilation_units": 1,
+  "function_scope": {
+    "start_line": 535,
+    "start_column": 1,
+    "end_line": 611,
+    "end_column": 2,
+    "column_encoding": "utf-16",
+    "end_exclusive": true,
+    "provider": "clangd.documentSymbol",
+    "status": "provider_extent",
+    "requested_end_line": 611,
+    "complete": true
+  },
+  "validation_ranges": [
+    {
+      "start_line": 538,
+      "end_line": 540
+    },
+    {
+      "start_line": 570,
+      "end_line": 570
+    },
+    {
+      "start_line": 604,
+      "end_line": 604
+    },
+    {
+      "start_line": 605,
+      "end_line": 609
+    }
+  ],
+  "documentation": [
+    {
+      "path": "common/plan/plan-context.h",
+      "line": 25,
+      "basis": "clangd_declaration"
+    },
+    {
+      "path": "common/plan/plan-context.h",
+      "line": 26,
+      "basis": "clangd_declaration"
+    }
+  ],
+  "declaration_status": "observed",
+  "source_changed_during_query": false
+}

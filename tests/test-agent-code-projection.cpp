@@ -1,4 +1,5 @@
 #include "agent-clangd-projection.h"
+#include "agent/tooling/adapters/families/code-contract-evidence.h"
 
 #include <chrono>
 #include <cstdio>
@@ -15,6 +16,34 @@ json range(int line, int column) {
 }
 
 int main() {
+    const auto guards = [](const std::vector<std::string> & source, bool & limited) {
+        common_adapter_json lines = common_adapter_json::array();
+        for (size_t i = 0; i < source.size(); ++i) lines.push_back({{"line", i + 1}, {"text", source[i]}});
+        return common_code_contract_guard_spans(lines, limited);
+    };
+    bool limited = false;
+    auto spans = guards({"if (bad ||", "    missing) {", "  error = \"bad input\";", "  return false;", "}",
+        "", "if (other)", "  throw failure();"}, limited);
+    require(spans.size() == 2 && spans[0].first == 0 && spans[0].second == 4 && spans[1].first == 6 && spans[1].second == 7,
+        "multiline and unbraced guard spans must preserve their source range without blank-line duplicates");
+    spans = guards({"if (ready) { work(); }", "return false;", "// if (bad) return false;", "/*", "if (bad) return false;", "*/",
+        "const char * example = R\"doc(", "if (bad) return false;", ")doc\";", "if (ready) { auto f = [] { return false; }; }", "if (ready) { while (poll()) return false; }"}, limited);
+    require(spans.empty(), "sibling exits, comments, raw strings and nested lambda exits must not become parent guards");
+    std::vector<std::string> long_guard = {"if (bad) {"};
+    for (int i = 0; i < 20; ++i) long_guard.push_back("work();");
+    long_guard.push_back("return false; }");
+    spans = guards(long_guard, limited);
+    require(spans.empty() && limited, "oversized guard scan must report its bound without crossing the window");
+    common_adapter_json documented = {{"evidence", common_adapter_json::array()},
+        {"documentation", {{"status", "observed"}, {"sources", common_adapter_json::array({{
+            {"path", "fixture.h"}, {"basis", "clangd_declaration"}, {"evidence_ref", "e2"},
+            {"observation", {{"lines", common_adapter_json::array({
+                {{"line", 1}, {"text", "// Other overload."}}, {{"line", 2}, {"text", "int other();"}},
+                {{"line", 3}, {"text", ""}}, {{"line", 4}, {"text", "/** Selected declaration."}},
+                {{"line", 5}, {"text", "plain comment content"}}, {{"line", 6}, {"text", " */"}}})}}}}})}}}};
+    common_code_contract_evidence(documented, {{"path", "fixture.cpp"}});
+    require(documented["documentation_candidates"].size() == 3 && documented["documentation_candidates"][0]["source_line"]["line"] == 4,
+        "declaration documentation must preserve the adjacent block without attaching the previous overload's comment");
     const auto root = std::filesystem::temp_directory_path() /
         ("llama-code-projection-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     try {

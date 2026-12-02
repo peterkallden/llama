@@ -26,10 +26,11 @@ def main():
         source = root / "source"
         source.mkdir()
         (source / "tests").mkdir()
+        (source / "fixture.h").write_text("// Header contract: input must be positive.\nint lookup(int value);\n// Other overload.\nint lookup(double value);\n")
         (source / "fixture.cpp").write_text(
-            "#include <cassert>\n// Input must be positive.\nint lookup(int value) {\n" +
+            "#include <cassert>\n#include \"fixture.h\"\n// Input must be positive.\nint lookup(int value) {\n" +
             "  // Deliberately exceed the old snippet length.\n" * 20 +
-            "  assert(value > 0);\n  if (value < 0) return 0;\n  return value;\n}\n"
+            "  assert(value > 0);\n  if (value < 0 ||\n      value > 100) {\n    return 0;\n  }\n  if (value == 0)\n    throw \"bad input\";\n  return value;\n}\n"
             "int unrelated() { assert(false); return 0; }\n")
         (source / "tests/test.cpp").write_text("int lookup(int);\nint check() { return lookup(1); }\n")
         database = [{"directory": str(source), "file": str(source / file),
@@ -91,17 +92,21 @@ def main():
                 rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {}})
                 definitions = {tool["name"]: tool for tool in rpc("tools/list", {})["tools"]}
                 assert "include_tests" in definitions["code.contracts"]["inputSchema"]["properties"]
-                target = {"path": "fixture.cpp", "symbol": "lookup", "line": 3, "column": 5}
+                target = {"path": "fixture.cpp", "symbol": "lookup", "line": 4, "column": 5}
                 contracts = call("code.contracts", target)
                 assert contracts["function_scope"]["status"] == "provider_extent", contracts
                 assert contracts["function_scope"]["complete"] is True, contracts
                 assert len(contracts["assertion_candidates"]) == 1, contracts
-                assert contracts["assertion_candidates"][0]["source_line"]["line"] == 24, contracts
-                assert len(contracts["validation_candidates"]) == 1, contracts
-                assert len(contracts["documentation_candidates"]) == 1, contracts
+                assert contracts["assertion_candidates"][0]["source_line"]["line"] == 25, contracts
+                assert len(contracts["validation_candidates"]) == 2, contracts
+                assert len(contracts["documentation_candidates"]) == 2, contracts
                 assert contracts["test_candidates"]["status"] == "not_requested", contracts
+                assert any(item["path"] == "fixture.h" and item["basis"] == "clangd_declaration" for item in contracts["documentation_candidates"]), contracts
+                assert all("Other overload" not in item["source_line"]["text"] for item in contracts["documentation_candidates"]), contracts
+                assert contracts["validation_candidates"][0]["source_range"]["end_line"] > contracts["validation_candidates"][0]["source_range"]["start_line"], contracts
                 contracts = call("code.contracts", dict(target, include_documentation=False, include_tests=True))
                 assert contracts["documentation_status"] == "not_requested", contracts
+                assert all(not item["arguments"].get("include_declarations") for item in contracts["evidence"] if item["tool"] == "code.symbols"), contracts
                 assert any(item["tool"] == "repository.search" for item in contracts["sections"]), contracts
                 compact = call("code.change_impact", dict(target, output_format="compact_dsl", include_tests=False))
                 assert "target_excerpt:" not in compact["dsl"], compact
@@ -135,7 +140,7 @@ def main():
     (args.output / "result.json").write_text(json.dumps({"model_used": False, "clangd": clangd,
         "checks": ["real_function_extent", "deep_assertion", "unrelated_function_excluded",
                    "separate_documentation_validation", "optional_tests", "compact_excerpt_opt_in",
-                   "retained_raw_evidence", "legacy_json_excerpts"]}, indent=2) + "\n")
+                   "retained_raw_evidence", "legacy_json_excerpts", "header_declaration_documentation", "multiline_guard_ranges", "overload_documentation_isolation"]}, indent=2) + "\n")
     print("Code evidence MCP smoke passed")
     return 0
 

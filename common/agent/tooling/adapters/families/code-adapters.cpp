@@ -854,6 +854,8 @@ bool common_try_register_code_tool_adapter(
                     !valid_optional_integer(args, "column", 1, 1000000, parse_error) ||
                     !valid_optional_integer(args, "max_results", 1, references ? 128 : 64, parse_error))
                 return common_adapter_validation_failure("tool.code.invalid_arguments", std::move(parse_error));
+            if (args.contains("include_declarations") && (references || !args["include_declarations"].is_boolean()))
+                return common_adapter_validation_failure("tool.code.invalid_arguments", "include_declarations must be a boolean for symbols");
             if (args.contains("include_context") && (!references || !args["include_context"].is_boolean()))
                 return common_adapter_validation_failure("tool.code.invalid_arguments", "include_context must be a boolean for references");
             const auto & semantic = references
