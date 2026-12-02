@@ -11,7 +11,11 @@
 #include <deque>
 #include <thread>
 #include <map>
-#include <random>
+#include "common.h"
+#ifndef _WIN32
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 namespace {
 using json = nlohmann::ordered_json;
@@ -20,27 +24,40 @@ std::string provider_key(const common_agent_scope & scope, const json & source, 
     return json::array({scope.namespace_id, scope.project_id, source.at("source_id"), source.at("root"), profile,
         diagnostics.clangd_executable, diagnostics.semantic_request_timeout_ms}).dump();
 }
-const std::filesystem::path & private_index_cache() {
-    static const auto root = [] {
-        std::random_device random;
-        for (size_t attempt = 0; attempt < 8; ++attempt) {
-            const auto suffix = std::to_string(random()) + "-" + std::to_string(random());
-            auto path = std::filesystem::temp_directory_path() / ("llama-agent-source-index-" + suffix);
-            std::error_code ec;
-            if (!std::filesystem::create_directory(path, ec)) continue;
-            std::filesystem::permissions(path, std::filesystem::perms::owner_all, std::filesystem::perm_options::replace, ec);
-            if (ec) { std::filesystem::remove(path); throw std::runtime_error("Cannot protect the source index cache."); }
-            return path;
-        }
-        throw std::runtime_error("Cannot create a private source index cache.");
-    }();
-    return root;
+void private_directory(const std::filesystem::path & path) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    fs::create_directory(path, ec);
+    if (ec && ec != std::errc::file_exists) throw std::runtime_error("Cannot create the source index cache directory.");
+    const auto status = fs::symlink_status(path, ec);
+    if (ec || !fs::is_directory(status) || fs::is_symlink(status))
+        throw std::runtime_error("Source index cache must be a real private directory.");
+#ifndef _WIN32
+    struct stat owner{};
+    if (lstat(path.c_str(), &owner) || owner.st_uid != geteuid())
+        throw std::runtime_error("Source index cache is not owned by the current user.");
+#endif
+    fs::permissions(path, fs::perms::owner_all, fs::perm_options::replace, ec);
+    if (ec) throw std::runtime_error("Cannot protect the source index cache.");
 }
 std::string database_cache(const common_agent_scope & scope, const json & source, const json & profile,
         const agent_host_diagnostics_config & diagnostics) {
+    namespace fs = std::filesystem;
     const auto key = provider_key(scope, source, profile, diagnostics);
-    return (private_index_cache() /
-        hash_sha256_hex(key.data(), key.size()) / "compile_commands.json").string();
+    const auto parent = fs::absolute(fs_get_cache_directory());
+    std::error_code ec;
+    fs::create_directories(parent, ec);
+    if (ec) throw std::runtime_error("Cannot create the source index cache parent.");
+    const auto root = parent / "agent-source-index-v1";
+    private_directory(root);
+    const auto directory = root / hash_sha256_hex(key.data(), key.size());
+    private_directory(directory);
+    const auto database = directory / "compile_commands.json";
+    const auto status = fs::symlink_status(database, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory) throw std::runtime_error("Cannot inspect the cached compilation database.");
+    if (fs::is_symlink(status) || (fs::exists(status) && !fs::is_regular_file(status)))
+        throw std::runtime_error("Cached compilation database must be a regular file, not a link.");
+    return database.string();
 }
 class source_providers {
 public:
@@ -132,6 +149,11 @@ common_tool_execution_result failure(const std::exception & e) {
     return common_tool_execution_result::failure("tool.project.sources.invalid", common_tool_failure_class::validation, false, e.what());
 }
 }
+std::string agent_project_source_index_database(const common_agent_scope & scope, const json & source,
+        const json & profile, const agent_host_diagnostics_config & diagnostics) {
+    return database_cache(scope, source, profile, diagnostics);
+}
+
 void agent_start_project_source_index(const common_agent_scope & scope, const json & source, const agent_host_diagnostics_config & diagnostics) {
     pool().enqueue(scope, source, diagnostics);
 }

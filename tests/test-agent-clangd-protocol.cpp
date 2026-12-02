@@ -31,6 +31,14 @@
     } \
 } while (false)
 
+static void test_environment(const char * name, const char * value) {
+#ifdef _WIN32
+    _putenv_s(name, value ? value : "");
+#else
+    if (value) setenv(name, value, 1); else unsetenv(name);
+#endif
+}
+
 static int fake_clangd() {
 #ifdef _WIN32
     // LSP framing is byte-oriented. The CRT's default text mode rewrites
@@ -38,6 +46,11 @@ static int fake_clangd() {
     _setmode(_fileno(stdin), _O_BINARY);
     _setmode(_fileno(stdout), _O_BINARY);
 #endif
+    if (std::getenv("LLAMA_TEST_CLANGD_FLOOD")) {
+        const std::string log(262144, 'X');
+        std::fwrite(log.data(), 1, log.size(), stderr);
+        std::fflush(stderr);
+    }
     agent_clangd_message_decoder decoder;
     std::string error;
     agent_clangd_json message;
@@ -54,7 +67,11 @@ static int fake_clangd() {
             if (!decoder.feed(std::string(1, static_cast<char>(byte)), error)) return 1;
             continue;
         }
-        if (!message.contains("method")) continue;
+        if (!message.contains("method")) {
+            if (std::getenv("LLAMA_TEST_CLANGD_IDLE") && message.value("id", 0) == 999)
+                send(agent_clangd_notification("$/progress", {{"token", "idle-index"}, {"value", {{"kind", "end"}}}}));
+            continue;
+        }
         const auto method = message["method"].get<std::string>();
         if (const char * log_path = std::getenv("LLAMA_TEST_CLANGD_LOG")) {
             std::ofstream log(log_path, std::ios::app);
@@ -80,6 +97,10 @@ static int fake_clangd() {
             hierarchical = message["params"]["capabilities"].value("textDocument", agent_clangd_json::object()).value("documentSymbol", agent_clangd_json::object()).value("hierarchicalDocumentSymbolSupport", false);
             if (std::getenv("LLAMA_TEST_CLANGD_CONTEXT") && !hierarchical) return 2;
             send({{"jsonrpc", "2.0"}, {"id", message["id"]}, {"result", {{"capabilities", agent_clangd_json::object()}}}});
+            if (std::getenv("LLAMA_TEST_CLANGD_IDLE")) {
+                send({{"jsonrpc", "2.0"}, {"id", 999}, {"method", "window/workDoneProgress/create"}, {"params", {{"token", "idle-index"}}}});
+                send(agent_clangd_notification("$/progress", {{"token", "idle-index"}, {"value", {{"kind", "begin"}, {"title", "Background Index"}}}}));
+            }
         } else if (method == "workspace/symbol") {
             send({{"jsonrpc", "2.0"}, {"id", 999}, {"method", "window/workDoneProgress/create"}, {"params", {{"token", "index"}}}});
             send(agent_clangd_notification("$/progress", {{"token", "index"}, {"value", {{"kind", "begin"}, {"title", "Background Index"}}}}));
@@ -89,8 +110,15 @@ static int fake_clangd() {
             send(agent_clangd_notification("$/progress", {{"token", "second-index"}, {"value", {{"kind", "end"}}}}));
             send({{"jsonrpc", "2.0"}, {"id", message["id"]}, {"result", agent_clangd_json::array()}});
         } else if (method == "textDocument/references" || method == "textDocument/prepareCallHierarchy" ||
-                method == "textDocument/documentSymbol")
+                method == "textDocument/documentSymbol") {
+            if (std::getenv("LLAMA_TEST_CLANGD_TIMEOUT")) continue;
+            if (std::getenv("LLAMA_TEST_CLANGD_EOF")) return 0;
+            if (std::getenv("LLAMA_TEST_CLANGD_MALFORMED")) {
+                std::fputs("Content-Length: 9\r\n\r\nnot-json!", stdout); std::fflush(stdout); continue;
+            }
+            for (int i = 0; i < 128; ++i) send({{"jsonrpc", "2.0"}, {"id", 10000 + i}, {"result", nullptr}});
             send({{"jsonrpc", "2.0"}, {"id", message["id"]}, {"result", agent_clangd_json::array()}});
+        }
         else if (method == "shutdown") send({{"jsonrpc", "2.0"}, {"id", message["id"]}, {"result", nullptr}});
         else if (method == "exit") return 0;
     }
@@ -140,6 +168,32 @@ int main(int argc, char ** argv) {
         assert(during["session"] == "initialized" && during["observation_may_be_stale"] == true);
         worker.join();
         assert(success && fake.status_snapshot()["index_activity"] == "ended");
+    }
+
+    {
+        test_environment("LLAMA_TEST_CLANGD_FLOOD", "1");
+        test_environment("LLAMA_TEST_CLANGD_IDLE", "1");
+        agent_clangd_session fake({std::filesystem::absolute(argv[0]).string(), "", "", 5000, 1000, "", "", {}});
+        assert(fake.open_document("file:///idle.cpp", "cpp", "int idle;\n", error));
+        for (int i = 0; i < 1000 && fake.status_snapshot()["index_activity"] != "ended"; ++i)
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        const auto status = fake.status_snapshot();
+        assert(status["index_activity"] == "ended" && status["reader_running"] == true);
+        assert(status["stderr_bytes"].get<uint64_t>() >= 262144 && status["stderr_tail_bytes"].get<size_t>() <= 8192);
+        assert(status.dump().find(std::string(32, 'X')) == std::string::npos);
+        test_environment("LLAMA_TEST_CLANGD_FLOOD", nullptr);
+        test_environment("LLAMA_TEST_CLANGD_IDLE", nullptr);
+        fake.stop_for_refresh();
+        assert(fake.status_snapshot()["reader_running"] == false);
+        assert(fake.request("textDocument/references", agent_clangd_json::object(), decoded, error));
+    }
+    for (const char * failure : {"LLAMA_TEST_CLANGD_TIMEOUT", "LLAMA_TEST_CLANGD_EOF", "LLAMA_TEST_CLANGD_MALFORMED"}) {
+        test_environment(failure, "1");
+        agent_clangd_session fake({std::filesystem::absolute(argv[0]).string(), "", "", 1500, 100, "", "", {}});
+        assert(!fake.request("textDocument/references", agent_clangd_json::object(), decoded, error));
+        assert(!error.empty() && fake.status_snapshot()["reader_running"] == false);
+        test_environment(failure, nullptr);
+        assert(fake.request("textDocument/references", agent_clangd_json::object(), decoded, error));
     }
 
     {

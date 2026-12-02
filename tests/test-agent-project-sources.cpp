@@ -7,18 +7,84 @@
 #include <fstream>
 #include <stdexcept>
 #include <thread>
+#include <cstdlib>
+#include <sheredom/subprocess.h>
 
 namespace {
 using json = nlohmann::ordered_json;
 void require(bool condition, const char * message) { if (!condition) throw std::runtime_error(message); }
 template<class F> void denied(F action) { bool failed = false; try { action(); } catch (const std::exception &) { failed = true; } require(failed, "expected rejection"); }
 }
-int main() {
+static std::string cache_fixture(const std::filesystem::path & root) {
+    common_agent_scope scope; scope.namespace_id = "cache-tests"; scope.project_id = "one";
+    return agent_project_source_index_database(scope, {{"source_id", "source-one"}, {"root", root.string()}},
+        {{"id", "cpu"}, {"compile_commands", (root / "database.json").string()}}, {});
+}
+int main(int argc, char ** argv) {
+    if (argc == 4 && std::string(argv[1]) == "--cache-check") return cache_fixture(argv[2]) == argv[3] ? 0 : 1;
     agent_project_source_index_lifetime source_index_lifetime;
     namespace fs = std::filesystem;
     const auto root = fs::temp_directory_path() / ("llama-project-sources-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     fs::create_directories(root / "a"); fs::create_directories(root / "b");
     { std::ofstream(root / "a/file.txt") << "repository A\n"; std::ofstream(root / "b/file.txt") << "repository B\n"; }
+    {
+        const char * original = std::getenv("LLAMA_CACHE");
+        const bool had_original = original != nullptr;
+        const std::string saved = original ? original : "";
+        const auto base = (root / "persistent-cache").string();
+#ifdef _WIN32
+        _putenv_s("LLAMA_CACHE", base.c_str());
+#else
+        setenv("LLAMA_CACHE", base.c_str(), 1);
+#endif
+        const auto cache = cache_fixture(root);
+        require(cache == cache_fixture(root), "cache is not stable");
+        const auto directory = fs::path(cache).parent_path();
+        require(fs::is_directory(directory), "cache directory missing");
+        { std::ofstream(directory / "restart-marker") << "retained"; }
+        const auto executable = fs::absolute(argv[0]).string();
+        const auto fixture_root = root.string();
+        const char * command[] = {executable.c_str(), "--cache-check", fixture_root.c_str(), cache.c_str(), nullptr};
+        subprocess_s child{};
+        require(subprocess_create(command, subprocess_option_inherit_environment, &child) == 0, "cache restart process");
+        int exit_code = -1;
+        subprocess_join(&child, &exit_code); subprocess_destroy(&child);
+        require(exit_code == 0 && fs::exists(directory / "restart-marker"), "cache not reused across processes");
+        common_agent_scope key_scope; key_scope.namespace_id = "cache-tests"; key_scope.project_id = "one";
+        const json source = {{"source_id", "source-one"}, {"root", root.string()}};
+        const json profile = {{"id", "cpu"}, {"compile_commands", (root / "database.json").string()}};
+        const auto path_for = [&](const auto & scope, const auto & src, const auto & prof) {
+            return agent_project_source_index_database(scope, src, prof, {});
+        };
+        auto different_scope = key_scope; different_scope.project_id = "two";
+        require(path_for(different_scope, source, profile) != cache, "project cache collision");
+        different_scope = key_scope; different_scope.namespace_id = "other";
+        require(path_for(different_scope, source, profile) != cache, "namespace cache collision");
+        auto different_source = source; different_source["source_id"] = "source-two";
+        require(path_for(key_scope, different_source, profile) != cache, "source cache collision");
+        auto different_profile = profile; different_profile["id"] = "gpu";
+        require(path_for(key_scope, source, different_profile) != cache, "profile cache collision");
+        different_profile = profile; different_profile["compile_commands"] = (root / "other.json").string();
+        require(path_for(key_scope, source, different_profile) != cache, "database cache collision");
+#ifndef _WIN32
+        const auto forbidden = fs::perms::group_all | fs::perms::others_all;
+        require((fs::status(directory).permissions() & forbidden) == fs::perms::none, "cache directory is not private");
+        { std::ofstream(root / "target.json") << "[]"; }
+        fs::create_symlink(root / "target.json", cache);
+        denied([&] { cache_fixture(root); });
+        fs::remove(cache);
+        const auto cache_root = directory.parent_path();
+        fs::rename(cache_root, root / "saved-cache");
+        fs::create_directory_symlink(root / "saved-cache", cache_root);
+        denied([&] { cache_fixture(root); });
+        fs::remove(cache_root); fs::rename(root / "saved-cache", cache_root);
+#endif
+#ifdef _WIN32
+        _putenv_s("LLAMA_CACHE", had_original ? saved.c_str() : "");
+#else
+        if (had_original) setenv("LLAMA_CACHE", saved.c_str(), 1); else unsetenv("LLAMA_CACHE");
+#endif
+    }
     agent_resource_store_config config;
     config.blob_backend = "in-memory"; config.metadata_backend = "in-memory";
     std::string error;

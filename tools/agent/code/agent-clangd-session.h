@@ -21,6 +21,8 @@ struct agent_clangd_session_config {
     std::shared_ptr<agent_project_file_watch_service> file_watch_service;
 };
 
+// Owns one serialized request stream, one stdout reader and one bounded stderr
+// drain. Readers stop before subprocess pipes are destroyed, including refresh.
 class agent_clangd_session {
 public:
     explicit agent_clangd_session(agent_clangd_session_config config);
@@ -50,6 +52,10 @@ private:
     bool send_notification(const std::string & method, const agent_clangd_json & params, std::string & error);
     bool send_request(const std::string & method, const agent_clangd_json & params, agent_clangd_json & response, std::string & error);
     bool read_message(agent_clangd_json & message, std::string & error);
+    bool write_message(const agent_clangd_json & message, std::string & error);
+    void read_stdout();
+    void read_stderr();
+    void handle_progress(const agent_clangd_json & params);
     void shutdown();
     void shutdown_locked();
 

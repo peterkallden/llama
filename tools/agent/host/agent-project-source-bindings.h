@@ -26,3 +26,9 @@ nlohmann::ordered_json agent_project_source_index_status(const common_agent_scop
 struct agent_project_source_index_lifetime {
     ~agent_project_source_index_lifetime();
 };
+
+// Host-only cache preparation for an already authorized source/profile. The
+// deterministic private path enables restart reuse; it grants no source access.
+std::string agent_project_source_index_database(const common_agent_scope & scope,
+    const nlohmann::ordered_json & source, const nlohmann::ordered_json & profile,
+    const agent_host_diagnostics_config & diagnostics);
