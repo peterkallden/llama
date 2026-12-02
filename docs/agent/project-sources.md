@@ -99,7 +99,7 @@ explicitly labeled text analysis available. A plain directory needs no semantic
 profile. This version does not add Python, TypeScript or document embeddings.
 
 Source listings expose queued/indexing/provider status. Provider readiness is not
-proof of complete index coverage. Approved databases are synchronized into a source/profile-specific temporary
+proof of complete index coverage. Approved databases are synchronized into a source/profile-specific persistent
 `compile_commands.json` cache using the existing managed-copy mechanism; the
 approved source file is not rewritten. Nonstandard database filenames therefore
 do not accidentally select another database in the same directory. Existing
@@ -167,3 +167,11 @@ background worker and releases clangd providers before static watcher/parser
 dependencies are destroyed. In-flight warmup finishes before process exit; queued
 warmups are discarded. The stdio smoke closes input immediately after listing an
 approved source with an analysis profile to exercise this path.
+
+## Persistent source index cache
+
+The host uses the existing `fs_get_cache_directory()` location: `LLAMA_CACHE` when set, otherwise the platform's llama.cpp user cache. Under it, `agent-source-index-v1/<identity>/compile_commands.json` is deterministic for the existing provider identity (namespace, project, source ID/root, analysis profile/database, clangd executable and request timeout configuration). Clangd stores its own `.cache/clangd/index` shards beside that managed database, so a process restart can reuse them. Compilation database edits still go through existing validation, atomic publication and session refresh; reuse does not establish index completeness.
+
+The dedicated root and each identity directory must be real directories, not symlinks. On POSIX, the host checks ownership and applies owner-only permissions; other platforms use their existing per-user cache access controls and filesystem permission support. A symlink or non-regular cached database is rejected. No raw source paths are used as directory names, and no new cache database or authorization route is introduced. Source removal still denies future tool access and releases queued/in-memory providers; persisted shards are not automatically deleted and cannot authorize a removed source.
+
+`test-agent-project-sources` verifies reuse from a second process, scope/source/profile/database separation, private permissions and link rejection. The real-clangd reference smoke separately checks emitted index shards and correct cross-file symbol identity after session restart.

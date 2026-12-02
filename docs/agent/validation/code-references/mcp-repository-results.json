@@ -1,0 +1,28 @@
+[
+  {
+    "pass": 0,
+    "references": 9,
+    "paths": [
+      "tests/test-agent-mcp-dual-era.cpp",
+      "tools/agent/mcp/agent-mcp-http-server.cpp",
+      "tools/agent/mcp/agent-mcp-server-protocol.cpp",
+      "tools/agent/mcp/agent-mcp-server-protocol.h",
+      "tools/agent/mcp/agent-mcp-stdio-server.cpp"
+    ],
+    "cache": "agent-source-index-v1/3427928937e3f5853d6a5c1ecc25900740c496cf7ec377153442aa3dbf4a3f50/compile_commands.json",
+    "reader_running": true
+  },
+  {
+    "pass": 1,
+    "references": 9,
+    "paths": [
+      "tests/test-agent-mcp-dual-era.cpp",
+      "tools/agent/mcp/agent-mcp-http-server.cpp",
+      "tools/agent/mcp/agent-mcp-server-protocol.cpp",
+      "tools/agent/mcp/agent-mcp-server-protocol.h",
+      "tools/agent/mcp/agent-mcp-stdio-server.cpp"
+    ],
+    "cache": "agent-source-index-v1/3427928937e3f5853d6a5c1ecc25900740c496cf7ec377153442aa3dbf4a3f50/compile_commands.json",
+    "reader_running": true
+  }
+]

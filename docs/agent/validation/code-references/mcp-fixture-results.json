@@ -1,0 +1,26 @@
+[
+  {
+    "pass": 0,
+    "references": 4,
+    "paths": [
+      "caller-a.cpp",
+      "caller-b.cpp",
+      "definition.cpp",
+      "fixture.h"
+    ],
+    "cache": "agent-source-index-v1/12e17ef9751c1be74324e18139a1e38e0400872c8e96f0412eee5b01edf523d6/compile_commands.json",
+    "reader_running": true
+  },
+  {
+    "pass": 1,
+    "references": 4,
+    "paths": [
+      "caller-a.cpp",
+      "caller-b.cpp",
+      "definition.cpp",
+      "fixture.h"
+    ],
+    "cache": "agent-source-index-v1/12e17ef9751c1be74324e18139a1e38e0400872c8e96f0412eee5b01edf523d6/compile_commands.json",
+    "reader_running": true
+  }
+]

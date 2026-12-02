@@ -40,3 +40,21 @@ Implement process I/O first, then rerun the real caller query before changing in
 ## Verification in this sweep
 
 The CPU/Cozo build used eight jobs and the existing ccache. Four model-free CTests passed: `test-agent-mcp-modern`, `test-agent-mcp-dual-era`, `test-agent-mcp-peer-transport`, and `test-agent-clangd-protocol`. The expanded MCP test covers the new argument diagnostics; existing clangd tests remain unchanged. The real-clangd experiment and stderr-flood diagnostic are separate observations, not claims that the follow-up fixes are implemented.
+
+
+## Implemented follow-up
+
+The follow-up replaces per-request stdout reading with one continuous reader and a single expected-response slot. It acknowledges progress creation and consumes notifications while idle, drains stderr into a private 8 KiB tail and joins both readers before process-pipe destruction. Public calls remain serialized and existing frame limits remain. Timeout, malformed output and unexpected EOF release the failed session; a subsequent request can start a clean session. Status exposes reader liveness and diagnostic byte counts, never log contents. Progress observations still do not establish complete source coverage.
+
+Source providers now reuse `fs_get_cache_directory()/agent-source-index-v1/<provider-identity>/compile_commands.json`. The existing namespace/project/source/profile/configuration key remains the partition boundary. Dedicated directories are private, POSIX ownership is checked and directory/database symlinks are rejected. No new authorization path, semantic fallback or index database was added. See [code analysis](../../code-analysis.md) and [project sources](../../project-sources.md).
+
+### Final verification
+
+- CPU/Cozo build: passed with eight jobs and the existing ccache.
+- Seven CTests: passed, zero failures or skips; see [results](fix-ctest.txt). The initial broader run found one unbuilt projection-test executable; it was built and the complete selection was rerun.
+- Ten consecutive process-lifecycle contract runs: passed; see [repeat log](fix-repeat.txt). The contracts include 256 KiB stderr flooding, progress during idle, unrelated response IDs, timeout, malformed output, EOF, refresh and restart.
+- Real-clangd smoke: both cross-file callers found, unrelated overload excluded, fresh provider session repeated successfully and `.idx` files present in the persistent cache. Missing clangd is an explicit skip, not a passing empty result.
+- Full MCP fixture with temporary Cozo stores: two separate server processes returned four semantic references each (definition, declaration, both callers), reused the same cache and exited zero. See [fixture observations](mcp-fixture-results.json).
+- Full MCP query on the actual repository, limited to the four predeclared compilation database entries above: two separate server processes returned nine references each for `agent_mcp_normalize_request`, including HTTP and stdio callers, reused the same cache and exited zero. See [repository observations](mcp-repository-results.json). This is not a full 963-unit index-coverage claim.
+
+All tests used isolated state and cache directories. The active Codex MCP connection and production daemon were not replaced or restarted. Source files were not edited by the smokes. The implementation and evidence were verified locally; no push is part of this delivery.

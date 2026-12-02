@@ -1,0 +1,27 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start 206: test-agent-clangd-protocol
+1/7 Test #206: test-agent-clangd-protocol ..........   Passed    3.08 sec
+    Start 207: test-agent-project-file-watch
+2/7 Test #207: test-agent-project-file-watch .......   Passed    1.72 sec
+    Start 208: test-agent-project-sources
+3/7 Test #208: test-agent-project-sources ..........   Passed    0.08 sec
+    Start 209: test-agent-code-projection
+4/7 Test #209: test-agent-code-projection ..........   Passed    0.00 sec
+    Start 261: test-agent-mcp-modern
+5/7 Test #261: test-agent-mcp-modern ...............   Passed    0.02 sec
+    Start 263: test-agent-mcp-peer-transport
+6/7 Test #263: test-agent-mcp-peer-transport .......   Passed    0.15 sec
+    Start 267: test-agent-clangd-reference-smoke
+7/7 Test #267: test-agent-clangd-reference-smoke ...   Passed    0.15 sec
+
+100% tests passed, 0 tests failed out of 7
+
+Label Time Summary:
+agent            =   5.20 sec*proc (7 tests)
+code             =   0.00 sec*proc (1 test)
+code-analysis    =   0.15 sec*proc (1 test)
+mcp              =   0.17 sec*proc (2 tests)
+model-free       =   0.32 sec*proc (4 tests)
+smoke            =   0.30 sec*proc (2 tests)
+
+Total Test time (real) =   5.21 sec

@@ -65,9 +65,9 @@ whether the source is present, or null when this cannot be determined. It also
 reports the number of unique source paths and whether invalid entries were
 encountered; that count is not an index coverage measurement. `provider_status` reports `start_on: semantic_query`: inspection does not start clangd.
 A `not_running` session before the first semantic query is expected.
-`provider_status` is a non-blocking snapshot of the session and last observed clangd index
-activity. Progress notifications are read during requests, so the observation
-may be stale even when an activity reports that it ended.
+`provider_status` is a non-blocking snapshot of the session and last observed clangd index activity. One continuous stdout reader handles responses, progress notifications and server progress requests even while the session is idle. Public requests remain serialized; only the expected response ID is retained. The existing 4 MiB frame bound remains, and progress-token bookkeeping is bounded. An observed progress end still does not establish full project coverage or an atomic source snapshot; `observation_may_be_stale` remains conservative.
+
+A separate reader continuously drains stderr into a private tail of at most 8192 bytes. `stderr_bytes` and `stderr_tail_bytes` expose counts only, and `reader_running` reports reader liveness. Source contents and raw log bytes are not exported through these status fields. This prevents clangd's diagnostic pipe from filling and blocking indexing. Refresh, timeout and shutdown stop the child and join both readers before destroying its pipes. Request/reply writes are serialized with progress acknowledgments; no replacement parser or background tool executor is introduced.
 
 The host-owned file-watch service is backend-neutral and can be shared by
 multiple consumers registered for the same canonical project root. Linux uses
@@ -419,3 +419,9 @@ to its canonical catalog schema, matching the existing stdio surface. Thus the
 model's `resource.read(id=r1)` aliases remain in the model runtime, while an MCP
 client uses `resource.read(uri=...)`. Profiles, risk flags and scoped resource
 read authority are unchanged. A provider with a different schema is preserved.
+
+## Cross-file reference verification
+
+`test-agent-clangd-protocol` exercises stderr flooding, idle progress acknowledgments, unrelated response IDs, timeout, malformed output, EOF and subsequent session restart with a fake server. `test-agent-clangd-reference-smoke` uses real clangd on three small translation units and a header. It requires both cross-file callers, rejects an unrelated overload, repeats with a fresh session and checks that persistent index shards exist. Missing clangd produces an explicit skip (77), never a passing empty result.
+
+The source-scoped cache and full MCP transport observations are recorded in [the reference investigation](validation/code-references/README.md). Early empty or definition-only results remain incomplete observations while indexing; they are not converted to semantic text-search results.

@@ -1,0 +1,28 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start 206: test-agent-clangd-protocol
+    Test #206: test-agent-clangd-protocol .......   Passed    3.08 sec
+    Start 206: test-agent-clangd-protocol
+    Test #206: test-agent-clangd-protocol .......   Passed    3.09 sec
+    Start 206: test-agent-clangd-protocol
+    Test #206: test-agent-clangd-protocol .......   Passed    3.09 sec
+    Start 206: test-agent-clangd-protocol
+    Test #206: test-agent-clangd-protocol .......   Passed    3.08 sec
+    Start 206: test-agent-clangd-protocol
+    Test #206: test-agent-clangd-protocol .......   Passed    3.08 sec
+    Start 206: test-agent-clangd-protocol
+    Test #206: test-agent-clangd-protocol .......   Passed    3.17 sec
+    Start 206: test-agent-clangd-protocol
+    Test #206: test-agent-clangd-protocol .......   Passed    3.19 sec
+    Start 206: test-agent-clangd-protocol
+    Test #206: test-agent-clangd-protocol .......   Passed    3.18 sec
+    Start 206: test-agent-clangd-protocol
+    Test #206: test-agent-clangd-protocol .......   Passed    3.14 sec
+    Start 206: test-agent-clangd-protocol
+1/1 Test #206: test-agent-clangd-protocol .......   Passed    3.13 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+agent    =   3.13 sec*proc (1 test)
+
+Total Test time (real) =  31.24 sec
