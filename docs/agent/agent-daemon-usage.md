@@ -1352,8 +1352,13 @@ request's capabilities. With agent tools enabled and durable task storage
 available, the server can return `resultType: "task"` for `delegate_task`,
 `summarize` or `review_plan`. Modern clients poll `tasks/get`, whose terminal
 response includes the result or error; they do not call `tasks/result` or
-`tasks/list`. `tasks/update` acknowledges input responses, but this release
-issues no input requests and does not use this method to change plans.
+`tasks/list`. Negotiated external form input can suspend the same plan in
+`input_required`; `tasks/update` durably accepts validated replies before
+continuation. It does not expose arbitrary plan editing. Modern
+`subscriptions/listen` can observe committed Task states without polling.
+Direct MRTR is available to capable clients that do not request Tasks.
+See [MCP interactions and subscriptions](mcp-interactions.md) for exact scope,
+restart behavior, outgoing clients and Apps negotiation.
 
 Cozo task records use the configured data store. Admission, execution and
 cancellation reuse the existing daemon queue and session runtime. Terminal
@@ -1451,8 +1456,9 @@ Before connecting another agent or IDE:
 4. Test a read-only delegated task before enabling any write-capable profile.
 5. Preserve `request_id`, `session_id`, `turn_id`, namespace and project values
    in the caller-side trace where the client supports them.
-6. Treat long-running research as bounded synchronous work until MCP Tasks and
-   polling are implemented.
+6. Use a Task-capable client for long-running research, and observe the same
+   assignment through `tasks/get` or a modern Task subscription. Internal
+   research still follows its existing host budgets and verification rules.
 
 ## Daemon lifecycle
 

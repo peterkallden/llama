@@ -6,7 +6,7 @@ An external Task represents one agent assignment. Planning, blueprint selection,
 
 The daemon serves modern `2026-07-28` Tasks and legacy `2025-11-25` Tasks from the same owned records. Older synchronous MCP clients keep their existing behavior. Modern clients declare `io.modelcontextprotocol/tasks` in each request's capabilities. Eligible agent operations (`delegate_task`, `summarize`, `review_plan`) then return a durable task handle. Without that declaration, their synchronous path remains available.
 
-Modern methods are `tasks/get`, `tasks/update`, and `tasks/cancel`. `tasks/get` includes the final result or JSON-RPC error. Modern `tasks/list` and `tasks/result` are not implemented; legacy clients retain those methods. No Tasks subscriptions, notifications, server-initiated input requests, or new workflow-start tool is introduced. `tasks/update` accepts an `inputResponses` object and acknowledges unknown/already-satisfied keys; this release issues no input requests and does not use this method to edit plans.
+Modern methods are `tasks/get`, `tasks/update`, and `tasks/cancel`. `tasks/get` includes the final result or JSON-RPC error. Modern `tasks/list` and `tasks/result` are not implemented; legacy clients retain those methods. Negotiated external form requests can produce `input_required`; `tasks/update` validates and durably accepts replies before continuation, and ignores unknown/already-satisfied keys. It does not expose arbitrary plan editing. Modern subscriptions deliver committed detailed Task states. No new workflow-start tool is introduced. See [interactions and subscriptions](mcp-interactions.md) for the exact producer and runtime boundaries.
 
 The contract follows the [Tasks extension specification](https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks). Task creation is server-directed, not a modern `params.task` option. HTTP task-control requests use `Mcp-Name` equal to `params.taskId`, alongside the normal protocol/method headers. Existing header validation and encoding rules still apply.
 
@@ -78,7 +78,7 @@ Ownership includes authenticated caller, audience, namespace and project. Every 
 
 Completed tool calls, including `isError: true`, have modern status `completed`; JSON-RPC/infrastructure errors have status `failed`. The legacy projection preserves its earlier tool-error status behavior. Results become terminal only after successful persistence; storage failure retries observation/persistence without executing the command again.
 
-After daemon restart, terminal results remain readable. Previously resident work becomes an explicit interrupted-execution error and is **not replayed**. Task retention is separate from runtime deadlines: modern default retention is one hour, bounded to 24 hours, with at most 32 active tasks and 4096 retained records. Storage is bounded to 4 MiB per record and 64 MiB total. An expired active task becomes unavailable externally but remains internally observed until terminal cleanup. Polling is suggested at 250 ms by default.
+After daemon restart, terminal results remain readable. Previously resident work becomes an explicit interrupted-execution error and is **not replayed**. Task retention is separate from runtime deadlines: modern default retention is one hour, bounded to 24 hours, with at most 32 active tasks and 4096 retained records. Storage is bounded to 4 MiB per record and 64 MiB total. An expired active task becomes unavailable externally, requests cancellation, and is retired through the existing terminal cleanup. Polling is suggested at 250 ms by default.
 
 ## Stdio forwarding
 
@@ -111,7 +111,7 @@ llama-agent-mcp-stdio-server --config task-client.json --task-provider task-daem
 The configured daemon must already be running. Use the same MCP request bodies
 on stdio, one JSON-RPC object per line; HTTP headers are supplied by the adapter.
 
-Keep the token outside Git. The referenced daemon credential determines the remote caller/project scope; local stdio memory/project flags do not grant remote access. The selected provider is removed from ordinary outgoing-tool registration. This narrow adapter reuses the HTTP transport and does not upgrade the general outgoing MCP client.
+Keep the token outside Git. The referenced daemon credential determines the remote caller/project scope; local stdio memory/project flags do not grant remote access. The selected provider is removed from ordinary outgoing-tool registration. This narrow adapter reuses the HTTP transport; the general outgoing client now negotiates modern peers separately.
 
 Startup probes discovery and intersects the daemon's agent operations with the provider allowlist. An unavailable optional provider leaves ordinary local tools usable and omits Tasks; a required provider fails startup. The bridge owns no tasks, results or database. New stdio processes can poll the same daemon-owned task. Legacy session recovery can retry task-control operations after daemon restart, but never resubmits `tools/call`. `--task-provider` is intentionally stdio-only; daemon HTTP serves authenticated HTTP clients directly.
 
@@ -124,3 +124,7 @@ python3 scripts/agent-mcp-tasks-smoke.py build-agent-cpu-luna --output build-age
 ```
 
 The missing-model arm verifies error reporting. A controlled local inference fixture verifies active cancellation and interruption recovery. Neither is evidence of model quality. An optional `--inference-config PATH` copies only the model definitions into isolated stores and loads this repository's workflow library; credentials remain environment references. It performs real inference but is still an integration smoke, not a research-quality benchmark.
+
+## Form input and notifications
+
+Tasks may now enter `input_required` for negotiated external MCP form requests. Validated replies are durably accepted before another runtime slice is submitted. Direct MRTR uses the same operation records. Modern subscriptions publish current committed detailed Tasks over HTTP POST/SSE or stdio. See [MCP interactions and subscriptions](mcp-interactions.md) for capability negotiation, suspension, deadlines, ownership, restart limits and validation.

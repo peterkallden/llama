@@ -1,0 +1,38 @@
+UpdateCTestConfiguration  from :/home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/DartConfiguration.tcl
+Parse Config file:/home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/DartConfiguration.tcl
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 302
+    Start 302: llama-agent-runtime-session-manager-ctest
+
+302: Test command: /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/bin/llama-agent-runtime-session-manager-smoke
+302: Working Directory: /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/pocs/agent
+302: Test timeout computed to be: 60
+302: inference_admission_boundaries=exception_cancel_timeout_next_turn
+302: input_suspension=released_capacity_next_assignment_completed
+302: resident_input_plan=explicit_same_plan_wrong_turn_stale_version
+302: inference_admission=priority_fifo_cancel
+302: inference_registration_failure_cancel=exactly_once
+302: cancelled_executor_lifetime=next_turn_admitted
+302: session_manager_tooling_calls=2
+302: session_manager_queued_calls=2
+302: session_manager_lifecycle_calls=2
+302: session_manager_waiting_tool_polls=1
+302: session_manager_waiting_inference_polls=1
+302: inference_capacity_gate=single_active
+1/1 Test #302: llama-agent-runtime-session-manager-ctest ...   Passed    0.69 sec
+
+The following tests passed:
+	llama-agent-runtime-session-manager-ctest
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+agent    =   0.69 sec*proc (1 test)
+
+Total Test time (real) =   0.70 sec

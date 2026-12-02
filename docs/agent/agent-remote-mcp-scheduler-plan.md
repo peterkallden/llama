@@ -26,7 +26,10 @@ The current branch has:
 - modern and legacy Tasks backed by existing dispatcher operations and private
   Cozo records, with authenticated ownership and interruption recovery;
 - stdio Task forwarding through a selected configured daemon provider, without
-  another task store or an upgrade of the general outgoing MCP client;
+  another task store;
+- modern outgoing discovery, Skills/resource reads and remote Task lifecycle handling;
+- negotiated form input, suspended plan slices, and bounded HTTP/stdio subscriptions
+  described in [MCP interactions and subscriptions](mcp-interactions.md);
 - MCP input-schema validation for native tools, outbound MCP providers, and
   inbound MCP server tool calls through the shared bounded validator;
 - hard request timeout handling for a hanging stdio server;
@@ -162,9 +165,12 @@ Remote MCP uses the existing HTTP endpoint. Legacy initialized clients retain
 negotiated versions, `Mcp-Session-Id` state and the existing optional GET/SSE
 path. Modern inbound `2026-07-28` requests use POST, per-request metadata and
 matching protocol/method/name headers; they require no initialization or session.
-Modern subscriptions are not advertised. The general outgoing MCP client keeps
-its existing initialized protocol behavior. The narrow stdio Task adapter is
-an exception at the host boundary, not a general client protocol upgrade.
+Modern subscriptions use POST/SSE or the multiplexed stdio channel, with
+negotiated filters and current-state resynchronization. Configured outgoing
+clients probe modern discovery before falling back to legacy initialization;
+the narrow stdio Task adapter remains a separate host forwarding surface.
+See [MCP interactions and subscriptions](mcp-interactions.md) for limits and
+input suspension behavior.
 
 HTTP servers must validate Origin, bind locally by default, and require
 authentication before being exposed beyond localhost. TLS termination should

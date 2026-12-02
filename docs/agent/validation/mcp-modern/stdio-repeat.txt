@@ -1,0 +1,48 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start 312: llama-agent-mcp-stdio-client-ctest
+    Test #312: llama-agent-mcp-stdio-client-ctest ...   Passed    0.25 sec
+    Start 312: llama-agent-mcp-stdio-client-ctest
+    Test #312: llama-agent-mcp-stdio-client-ctest ...   Passed    0.24 sec
+    Start 312: llama-agent-mcp-stdio-client-ctest
+    Test #312: llama-agent-mcp-stdio-client-ctest ...   Passed    0.25 sec
+    Start 312: llama-agent-mcp-stdio-client-ctest
+    Test #312: llama-agent-mcp-stdio-client-ctest ...   Passed    0.24 sec
+    Start 312: llama-agent-mcp-stdio-client-ctest
+    Test #312: llama-agent-mcp-stdio-client-ctest ...   Passed    0.25 sec
+    Start 312: llama-agent-mcp-stdio-client-ctest
+    Test #312: llama-agent-mcp-stdio-client-ctest ...   Passed    0.25 sec
+    Start 312: llama-agent-mcp-stdio-client-ctest
+    Test #312: llama-agent-mcp-stdio-client-ctest ...   Passed    0.24 sec
+    Start 312: llama-agent-mcp-stdio-client-ctest
+    Test #312: llama-agent-mcp-stdio-client-ctest ...   Passed    0.24 sec
+    Start 312: llama-agent-mcp-stdio-client-ctest
+    Test #312: llama-agent-mcp-stdio-client-ctest ...   Passed    0.25 sec
+    Start 312: llama-agent-mcp-stdio-client-ctest
+1/2 Test #312: llama-agent-mcp-stdio-client-ctest ...   Passed    0.24 sec
+    Start 313: llama-agent-mcp-stdio-server-ctest
+    Test #313: llama-agent-mcp-stdio-server-ctest ...   Passed    1.86 sec
+    Start 313: llama-agent-mcp-stdio-server-ctest
+    Test #313: llama-agent-mcp-stdio-server-ctest ...   Passed    1.85 sec
+    Start 313: llama-agent-mcp-stdio-server-ctest
+    Test #313: llama-agent-mcp-stdio-server-ctest ...   Passed    1.86 sec
+    Start 313: llama-agent-mcp-stdio-server-ctest
+    Test #313: llama-agent-mcp-stdio-server-ctest ...   Passed    1.86 sec
+    Start 313: llama-agent-mcp-stdio-server-ctest
+    Test #313: llama-agent-mcp-stdio-server-ctest ...   Passed    1.84 sec
+    Start 313: llama-agent-mcp-stdio-server-ctest
+    Test #313: llama-agent-mcp-stdio-server-ctest ...   Passed    1.85 sec
+    Start 313: llama-agent-mcp-stdio-server-ctest
+    Test #313: llama-agent-mcp-stdio-server-ctest ...   Passed    1.87 sec
+    Start 313: llama-agent-mcp-stdio-server-ctest
+    Test #313: llama-agent-mcp-stdio-server-ctest ...   Passed    1.86 sec
+    Start 313: llama-agent-mcp-stdio-server-ctest
+    Test #313: llama-agent-mcp-stdio-server-ctest ...   Passed    1.85 sec
+    Start 313: llama-agent-mcp-stdio-server-ctest
+2/2 Test #313: llama-agent-mcp-stdio-server-ctest ...   Passed    1.85 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Label Time Summary:
+agent    =   2.08 sec*proc (2 tests)
+
+Total Test time (real) =  21.01 sec
