@@ -83,12 +83,15 @@ bool validate_value(
             error = "contract schema has an invalid type declaration";
             return false;
         }
-        if (!type_ok) { error = "contract field '" + field + "' has invalid type"; return false; }
+        if (!type_ok) { error = "contract field '" + field + "' has invalid type; expected " + declared.dump() + ", received " + value.type_name(); return false; }
     }
     if (schema.contains("enum")) {
         bool found = false;
         for (const auto & allowed : schema["enum"]) if (allowed == value) { found = true; break; }
-        if (!found) { error = "contract field '" + field + "' is not an allowed value"; return false; }
+        if (!found) {
+            error = "contract field '" + field + "' is not an allowed value; expected one of " + schema["enum"].dump().substr(0, 512);
+            return false;
+        }
     }
     if (schema.contains("const") && schema.at("const") != value) {
         error = "contract field '" + field + "' is not the required constant";
@@ -109,12 +112,12 @@ bool validate_value(
     }
     if (value.is_number()) {
         const auto number = value.get<double>();
-        if (schema.contains("minimum") && number < schema["minimum"].get<double>()) { error = "contract field '" + field + "' is below its minimum"; return false; }
-        if (schema.contains("maximum") && number > schema["maximum"].get<double>()) { error = "contract field '" + field + "' exceeds its maximum"; return false; }
+        if (schema.contains("minimum") && number < schema["minimum"].get<double>()) { error = "contract field '" + field + "' is below its minimum (minimum " + schema["minimum"].dump() + ")"; return false; }
+        if (schema.contains("maximum") && number > schema["maximum"].get<double>()) { error = "contract field '" + field + "' exceeds its maximum (maximum " + schema["maximum"].dump() + ")"; return false; }
     }
     if (value.is_array()) {
-        if (schema.contains("minItems") && value.size() < schema["minItems"].get<size_t>()) { error = "contract field '" + field + "' has too few items"; return false; }
-        if (schema.contains("maxItems") && value.size() > schema["maxItems"].get<size_t>()) { error = "contract field '" + field + "' has too many items"; return false; }
+        if (schema.contains("minItems") && value.size() < schema["minItems"].get<size_t>()) { error = "contract field '" + field + "' has too few items (minimum " + schema["minItems"].dump() + ")"; return false; }
+        if (schema.contains("maxItems") && value.size() > schema["maxItems"].get<size_t>()) { error = "contract field '" + field + "' has too many items (maximum " + schema["maxItems"].dump() + ")"; return false; }
         if (schema.contains("items")) for (size_t i = 0; i < value.size(); ++i) if (!validate_value(value[i], schema["items"], field + "[" + std::to_string(i) + "]", error, depth + 1)) return false;
     }
     if (value.is_object()) {

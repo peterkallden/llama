@@ -274,6 +274,9 @@ bool agent_mcp_server_tool_registry::call_tool(
         return false;
     }
     if (!validate_tool_arguments(name, arguments, error)) {
+        // Validation diagnostics describe the contract, never executor output.
+        agent_mcp_set_tool_call_result(result, false, agent_mcp_json::object(),
+            error, "tool.invalid_arguments", "validation", false, "");
         return false;
     }
 
