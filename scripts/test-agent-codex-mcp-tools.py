@@ -64,6 +64,13 @@ def probe(launcher, workdir, check_web_limit=False, resource_uri=None, timeout=1
             graph = rpc(19, "tools/call", {"name": "graph.find", "arguments": {"query": "planning"}})
             if graph.get("isError") or not graph.get("structuredContent", {}).get("ok"):
                 raise RuntimeError(f"graph lookup failed: {graph}")
+            if "context.resolve" not in names:
+                raise RuntimeError("context.resolve is missing from the Codex audit profile")
+            context = rpc(20, "tools/call", {"name": "context.resolve", "arguments": {
+                "query": "planning", "budget_chars": 6000}})
+            context_data = context.get("structuredContent", {}).get("result", {})
+            if context.get("isError") or context_data.get("schema") != "project-context.v1" or context_data.get("persisted") is not False:
+                raise RuntimeError(f"context resolution failed: {context}")
             if check_web_limit:
                 bounded = rpc(5, "tools/call", {"name": "web.fetch", "arguments": {
                     "url": "https://example.com/", "max_bytes": 32}})

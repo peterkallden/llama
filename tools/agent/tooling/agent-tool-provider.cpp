@@ -882,6 +882,11 @@ private:
             while (data.dump().size() > budget && !data["edges"].empty()) { data["edges"].erase(data["edges"].end() - 1); data["truncated"] = true; }
             while (data.dump().size() > budget && !data["nodes"].empty()) { data["nodes"].erase(data["nodes"].end() - 1); data["truncated"] = true; }
             while (data.dump().size() > budget && !data["sections"].empty()) { data["sections"].erase(data["sections"].end() - 1); data["truncated"] = true; data["omitted_sections"] = data["omitted_sections"].get<size_t>() + 1; }
+            if (data.dump().size() > budget) {
+                return make_failure_result(call, "tool.context.output_budget", common_tool_failure_class::limit,
+                    false, "Context metadata exceeds budget_chars; increase the budget.",
+                    "Mandatory context metadata exceeded the requested serialized output budget.");
+            }
             execution.output = data.dump();
         }
         if (execution.ok && call.name != "context.resolve" && !active_bindings->project_source.is_null()) {

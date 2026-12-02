@@ -344,6 +344,13 @@ int main() {
         assert(source_view);
         result = source_view->call({"source-budget", "context.resolve", request}, error);
         assert(result.ok && resolutions == 1 && observed_sources.size() == 1);
+        source_view = source_provider.resolve_tools(graph_context, error);
+        assert(source_view);
+        const auto metadata_request = nlohmann::json{{"query", "source"}, {"budget_chars", 512},
+            {"source_id", std::string(128, 's')}}.dump();
+        result = source_view->call({"source-metadata-budget", "context.resolve", metadata_request}, error);
+        assert(!result.ok && result.failure_code == "tool.context.output_budget" &&
+            result.failure_class == common_tool_failure_class::limit);
     }
     {
         auto unbound = graph_provider.resolve_tools(graph_context, error);

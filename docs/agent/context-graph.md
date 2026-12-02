@@ -310,7 +310,7 @@ omitted reads. The character budget bounds the serialized result, not tokens;
 the existing inference context allocator remains responsible for token limits.
 Whole source observations are omitted rather than returning fragments as complete
 evidence. A provider call already admitted can finish after the admission timeout.
-No atomic source snapshot or complete project coverage is claimed.
+No atomic source snapshot or complete project coverage is claimed. If mandatory source identity and coverage metadata alone exceed the requested budget, resolution returns `tool.context.output_budget` with failure class `limit` and asks the caller to increase `budget_chars`. It does not silently exceed the budget or remove provenance to make the answer fit.
 
 Saved descriptions and assertions retain their proposal status. Authorized source
 checks add currentness without establishing truth. Automatic startup orientation
@@ -514,3 +514,12 @@ reported inspected context-adapter findings and explicitly stated that the full
 research-to-plan handoff still needed tracing. This validates delivery of a
 reviewed partial answer, not completion of the original investigation. The check
 used the web API; browser rendering was not tested.
+
+
+### Codex exposure and plan ownership
+
+The Codex audit example explicitly includes `context.resolve`. Hosts using a copied custom capability list must add it to that list and reconnect the MCP client. It uses the same graph/data store and source scope as the existing graph tools; enabling it introduces no new store, inference call or write authority.
+
+`plan.get` is an optional context source, not a way to create or choose a plan. The native adapter registers it only when the host supplies a plan store and a nonempty bound plan ID. A standalone Codex MCP server may therefore expose `context.resolve` while `plan.get` remains unavailable. That absence is reported in the requested section and does not invalidate other context. Codex's own internal task plan is not automatically a llama-agent plan.
+
+A plan remains the execution runtime's canonical versioned state. Context can read a bounded projection of the authorized bound plan; graph and memory do not become alternate plan stores. See [the evidence improvement proposal](code-evidence-improvement-plan.md) for the proposed next steps, which are separate from this exposure correction.

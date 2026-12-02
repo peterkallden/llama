@@ -1,0 +1,20 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start 208: test-agent-project-sources
+1/4 Test #208: test-agent-project-sources ....................   Passed    0.08 sec
+    Start 227: test-agent-mcp-app-bridge
+2/4 Test #227: test-agent-mcp-app-bridge .....................   Passed    0.18 sec
+    Start 261: test-agent-mcp-modern
+3/4 Test #261: test-agent-mcp-modern .........................   Passed    0.02 sec
+    Start 268: llama-agent-context-resolve-transport-smoke
+4/4 Test #268: llama-agent-context-resolve-transport-smoke ...   Passed    0.40 sec
+
+100% tests passed, 0 tests failed out of 4
+
+Label Time Summary:
+agent         =   0.67 sec*proc (4 tests)
+context       =   0.40 sec*proc (1 test)
+mcp           =   0.42 sec*proc (2 tests)
+model-free    =   0.42 sec*proc (2 tests)
+smoke         =   0.40 sec*proc (1 test)
+
+Total Test time (real) =   0.68 sec

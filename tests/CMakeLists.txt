@@ -1201,3 +1201,10 @@ if (LLAMA_AGENT_RUNTIME)
     endif()
     set_tests_properties(test-agent-clangd-reference-smoke PROPERTIES LABELS "agent;code-analysis;model-free;smoke" TIMEOUT 90 SKIP_RETURN_CODE 77)
 endif()
+
+if (LLAMA_AGENT_RUNTIME AND LLAMA_MEMORY_COZO AND LLAMA_PLAN_COZO)
+    add_test(NAME llama-agent-context-resolve-transport-smoke
+        COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/scripts/agent-context-resolve-smoke.py
+            ${CMAKE_BINARY_DIR} --output ${CMAKE_BINARY_DIR}/context-resolve-smoke)
+    set_tests_properties(llama-agent-context-resolve-transport-smoke PROPERTIES LABELS "agent;model-free;mcp;context;smoke" TIMEOUT 90 RUN_SERIAL TRUE)
+endif()

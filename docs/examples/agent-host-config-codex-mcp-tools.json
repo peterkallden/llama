@@ -130,6 +130,7 @@
         "code.references",
         "code.calls",
         "code.impact",
+        "context.resolve",
         "graph.find",
         "graph.get",
         "graph.expand",
