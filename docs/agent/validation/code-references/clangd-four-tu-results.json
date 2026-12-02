@@ -1,0 +1,417 @@
+{
+  "translation_units": 4,
+  "history": [
+    {
+      "iteration": 0,
+      "count": 1,
+      "references": [
+        {
+          "range": {
+            "end": {
+              "character": 32,
+              "line": 84
+            },
+            "start": {
+              "character": 5,
+              "line": 84
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tools/agent/mcp/agent-mcp-server-protocol.cpp"
+        }
+      ]
+    },
+    {
+      "iteration": 1,
+      "count": 1,
+      "references": [
+        {
+          "range": {
+            "end": {
+              "character": 32,
+              "line": 84
+            },
+            "start": {
+              "character": 5,
+              "line": 84
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tools/agent/mcp/agent-mcp-server-protocol.cpp"
+        }
+      ]
+    },
+    {
+      "iteration": 2,
+      "count": 1,
+      "references": [
+        {
+          "range": {
+            "end": {
+              "character": 32,
+              "line": 84
+            },
+            "start": {
+              "character": 5,
+              "line": 84
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tools/agent/mcp/agent-mcp-server-protocol.cpp"
+        }
+      ]
+    },
+    {
+      "iteration": 3,
+      "count": 1,
+      "references": [
+        {
+          "range": {
+            "end": {
+              "character": 32,
+              "line": 84
+            },
+            "start": {
+              "character": 5,
+              "line": 84
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tools/agent/mcp/agent-mcp-server-protocol.cpp"
+        }
+      ]
+    },
+    {
+      "iteration": 4,
+      "count": 1,
+      "references": [
+        {
+          "range": {
+            "end": {
+              "character": 32,
+              "line": 84
+            },
+            "start": {
+              "character": 5,
+              "line": 84
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tools/agent/mcp/agent-mcp-server-protocol.cpp"
+        }
+      ]
+    },
+    {
+      "iteration": 5,
+      "count": 7,
+      "references": [
+        {
+          "range": {
+            "end": {
+              "character": 32,
+              "line": 84
+            },
+            "start": {
+              "character": 5,
+              "line": 84
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tools/agent/mcp/agent-mcp-server-protocol.cpp"
+        },
+        {
+          "range": {
+            "end": {
+              "character": 38,
+              "line": 17
+            },
+            "start": {
+              "character": 11,
+              "line": 17
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tests/test-agent-mcp-dual-era.cpp"
+        },
+        {
+          "range": {
+            "end": {
+              "character": 39,
+              "line": 19
+            },
+            "start": {
+              "character": 12,
+              "line": 19
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tests/test-agent-mcp-dual-era.cpp"
+        },
+        {
+          "range": {
+            "end": {
+              "character": 42,
+              "line": 23
+            },
+            "start": {
+              "character": 15,
+              "line": 23
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tests/test-agent-mcp-dual-era.cpp"
+        },
+        {
+          "range": {
+            "end": {
+              "character": 39,
+              "line": 27
+            },
+            "start": {
+              "character": 12,
+              "line": 27
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tests/test-agent-mcp-dual-era.cpp"
+        },
+        {
+          "range": {
+            "end": {
+              "character": 32,
+              "line": 43
+            },
+            "start": {
+              "character": 5,
+              "line": 43
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tools/agent/mcp/agent-mcp-server-protocol.h"
+        },
+        {
+          "range": {
+            "end": {
+              "character": 40,
+              "line": 51
+            },
+            "start": {
+              "character": 13,
+              "line": 51
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tools/agent/mcp/agent-mcp-stdio-server.cpp"
+        }
+      ]
+    },
+    {
+      "iteration": 6,
+      "count": 7,
+      "references": [
+        {
+          "range": {
+            "end": {
+              "character": 32,
+              "line": 84
+            },
+            "start": {
+              "character": 5,
+              "line": 84
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tools/agent/mcp/agent-mcp-server-protocol.cpp"
+        },
+        {
+          "range": {
+            "end": {
+              "character": 38,
+              "line": 17
+            },
+            "start": {
+              "character": 11,
+              "line": 17
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tests/test-agent-mcp-dual-era.cpp"
+        },
+        {
+          "range": {
+            "end": {
+              "character": 39,
+              "line": 19
+            },
+            "start": {
+              "character": 12,
+              "line": 19
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tests/test-agent-mcp-dual-era.cpp"
+        },
+        {
+          "range": {
+            "end": {
+              "character": 42,
+              "line": 23
+            },
+            "start": {
+              "character": 15,
+              "line": 23
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tests/test-agent-mcp-dual-era.cpp"
+        },
+        {
+          "range": {
+            "end": {
+              "character": 39,
+              "line": 27
+            },
+            "start": {
+              "character": 12,
+              "line": 27
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tests/test-agent-mcp-dual-era.cpp"
+        },
+        {
+          "range": {
+            "end": {
+              "character": 32,
+              "line": 43
+            },
+            "start": {
+              "character": 5,
+              "line": 43
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tools/agent/mcp/agent-mcp-server-protocol.h"
+        },
+        {
+          "range": {
+            "end": {
+              "character": 40,
+              "line": 51
+            },
+            "start": {
+              "character": 13,
+              "line": 51
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tools/agent/mcp/agent-mcp-stdio-server.cpp"
+        }
+      ]
+    },
+    {
+      "iteration": 7,
+      "count": 9,
+      "references": [
+        {
+          "range": {
+            "end": {
+              "character": 32,
+              "line": 84
+            },
+            "start": {
+              "character": 5,
+              "line": 84
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tools/agent/mcp/agent-mcp-server-protocol.cpp"
+        },
+        {
+          "range": {
+            "end": {
+              "character": 38,
+              "line": 17
+            },
+            "start": {
+              "character": 11,
+              "line": 17
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tests/test-agent-mcp-dual-era.cpp"
+        },
+        {
+          "range": {
+            "end": {
+              "character": 39,
+              "line": 19
+            },
+            "start": {
+              "character": 12,
+              "line": 19
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tests/test-agent-mcp-dual-era.cpp"
+        },
+        {
+          "range": {
+            "end": {
+              "character": 42,
+              "line": 23
+            },
+            "start": {
+              "character": 15,
+              "line": 23
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tests/test-agent-mcp-dual-era.cpp"
+        },
+        {
+          "range": {
+            "end": {
+              "character": 39,
+              "line": 27
+            },
+            "start": {
+              "character": 12,
+              "line": 27
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tests/test-agent-mcp-dual-era.cpp"
+        },
+        {
+          "range": {
+            "end": {
+              "character": 36,
+              "line": 223
+            },
+            "start": {
+              "character": 9,
+              "line": 223
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tools/agent/mcp/agent-mcp-http-server.cpp"
+        },
+        {
+          "range": {
+            "end": {
+              "character": 54,
+              "line": 540
+            },
+            "start": {
+              "character": 27,
+              "line": 540
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tools/agent/mcp/agent-mcp-http-server.cpp"
+        },
+        {
+          "range": {
+            "end": {
+              "character": 32,
+              "line": 43
+            },
+            "start": {
+              "character": 5,
+              "line": 43
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tools/agent/mcp/agent-mcp-server-protocol.h"
+        },
+        {
+          "range": {
+            "end": {
+              "character": 40,
+              "line": 51
+            },
+            "start": {
+              "character": 13,
+              "line": 51
+            }
+          },
+          "uri": "file:///home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/tools/agent/mcp/agent-mcp-stdio-server.cpp"
+        }
+      ]
+    }
+  ]
+}
