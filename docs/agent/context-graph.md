@@ -523,3 +523,12 @@ The Codex audit example explicitly includes `context.resolve`. Hosts using a cop
 `plan.get` is an optional context source, not a way to create or choose a plan. The native adapter registers it only when the host supplies a plan store and a nonempty bound plan ID. A standalone Codex MCP server may therefore expose `context.resolve` while `plan.get` remains unavailable. That absence is reported in the requested section and does not invalidate other context. Codex's own internal task plan is not automatically a llama-agent plan.
 
 A plan remains the execution runtime's canonical versioned state. Context can read a bounded projection of the authorized bound plan; graph and memory do not become alternate plan stores. See [the evidence improvement proposal](code-evidence-improvement-plan.md) for the proposed next steps, which are separate from this exposure correction.
+
+
+### Bound plan read projection
+
+`plan.get` retains its existing default response. `{"view":"context"}` reads the same bound canonical plan and returns `plan-context.v1`: identity/version, goal, active step, next action, status counts, step dependencies/blockers/required evidence, result summaries and observation evidence/resource references. It does not create, revise, persist or execute a plan, and never selects a project plan heuristically.
+
+The serialized view is bounded by `budget_chars` (512–12000, default 6000), with at most eight steps and four observations per page. `step_page` and `observation_page` expose independent offsets/totals/next offsets. Continue with `step_offset` and/or `observation_offset`, together with the first response's `expected_version`. A changed plan rejects the read, requiring a fresh first page. Text clipping is marked separately from paging; `complete` is true only for an unabridged first-page view. An entry that cannot fit returns an explicit limit rather than a nonadvancing cursor. Tool arguments and raw observation payloads are not added as new structured fields; summaries remain untrusted evidence text.
+
+`context.resolve` may request this view explicitly as a `plan.get` source. The tool still requires the host's existing bound plan ID and store. An external client's private plan is not implicitly available, and no plan is mirrored into graph or memory. Legacy `include_completed` behavior is preserved; the context view reports all statuses rather than filtering away completed prerequisites.

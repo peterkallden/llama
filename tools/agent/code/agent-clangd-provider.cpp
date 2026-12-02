@@ -528,6 +528,12 @@ common_tool_execution_result agent_clangd_code_provider::workspace_symbol(const 
                     definition[std::string(field) == "containerName" ? "container_name" : field] = local[field];
             break;
         }
+        if (hinted_symbols.is_array() && (definition.value("kind", 0) == 6 || definition.value("kind", 0) == 9 || definition.value("kind", 0) == 12)) {
+            const auto function = agent_clangd_enclosing_function(hinted_symbols,
+                definition["line"].get<int64_t>() - 1, definition["column"].get<int64_t>() - 1,
+                definition["uri"].get<std::string>(), repository_root_);
+            if (function.is_object() && function.contains("function_extent")) definition["function_extent"] = function["function_extent"];
+        }
         definitions.push_back(std::move(definition));
     }
     auto output = coverage(result.size() > definitions.size() && definitions.size() >= limit, incomplete);

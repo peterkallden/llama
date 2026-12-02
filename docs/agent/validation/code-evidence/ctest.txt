@@ -1,0 +1,34 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+      Start 206: test-agent-clangd-protocol
+      Start 197: test-tool-adapters
+ 1/10 Test #206: test-agent-clangd-protocol ....................   Passed    3.08 sec
+      Start 267: test-agent-clangd-reference-smoke
+ 2/10 Test #267: test-agent-clangd-reference-smoke .............   Passed    0.14 sec
+      Start 199: test-tool-catalog
+ 3/10 Test #199: test-tool-catalog .............................   Passed    0.09 sec
+      Start 227: test-agent-mcp-app-bridge
+ 4/10 Test #197: test-tool-adapters ............................   Passed    3.34 sec
+      Start 191: test-plan-context
+ 5/10 Test #191: test-plan-context .............................   Passed    0.02 sec
+      Start 209: test-agent-code-projection
+ 6/10 Test #209: test-agent-code-projection ....................   Passed    0.01 sec
+      Start 261: test-agent-mcp-modern
+ 7/10 Test #261: test-agent-mcp-modern .........................   Passed    0.02 sec
+ 8/10 Test #227: test-agent-mcp-app-bridge .....................   Passed    0.17 sec
+      Start 269: llama-agent-code-evidence-transport-smoke
+ 9/10 Test #269: llama-agent-code-evidence-transport-smoke .....   Passed    0.99 sec
+      Start 268: llama-agent-context-resolve-transport-smoke
+10/10 Test #268: llama-agent-context-resolve-transport-smoke ...   Passed    0.31 sec
+
+100% tests passed, 0 tests failed out of 10
+
+Label Time Summary:
+agent            =   8.16 sec*proc (10 tests)
+code             =   0.01 sec*proc (1 test)
+code-analysis    =   1.13 sec*proc (2 tests)
+context          =   0.31 sec*proc (1 test)
+mcp              =   1.31 sec*proc (3 tests)
+model-free       =   1.45 sec*proc (5 tests)
+smoke            =   1.43 sec*proc (3 tests)
+
+Total Test time (real) =   4.79 sec

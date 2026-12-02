@@ -161,6 +161,10 @@ agent_clangd_json agent_clangd_enclosing_function(const agent_clangd_json & symb
                     else if (flat && entry.contains("containerName") && entry["containerName"].is_string()) projected["container_name"] = entry["containerName"];
                     if (entry.contains("detail") && entry["detail"].is_string() && entry["detail"].get_ref<const std::string &>().size() <= 1024)
                         projected["detail"] = entry["detail"];
+                    if (!flat) projected["function_extent"] = {
+                        {"start_line", first_line + 1}, {"start_column", first_column + 1},
+                        {"end_line", last_line + 1}, {"end_column", last_column + 1},
+                        {"column_encoding", "utf-16"}, {"end_exclusive", true}, {"provider", "clangd.documentSymbol"}};
                     selected = std::move(projected);
                 }
             }

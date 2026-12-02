@@ -21,6 +21,7 @@
 #include "http.h"
 #include "memory/memory-retrieval.h"
 #include "memory/memory-tool-service.h"
+#include "plan/plan-context.h"
 
 #include <algorithm>
 #include <atomic>
@@ -1738,6 +1739,26 @@ bool common_register_native_tool_adapters(const common_tool_catalog & catalog, c
                 const auto plan = bindings.plan_store->get(*bindings.plan_id, err);
                 if (!err.empty()) return tool_execution_failure("tool.plan_get.load_failed", std::move(err), "Plan could not be loaded.");
                 if (!plan) return tool_not_found_failure("tool.plan_get.unavailable", "bound plan is unavailable", "Bound plan is unavailable.");
+                if (arguments.contains("expected_version") && arguments["expected_version"].get<uint64_t>() != plan->version)
+                    return tool_validation_failure("tool.plan_get.version_conflict", "Bound plan changed; restart listing at offset zero.");
+                if (arguments.value("view", std::string("legacy")) == "context") {
+                    const auto steps = arguments.value("step_offset", size_t(0));
+                    const auto observations = arguments.value("observation_offset", size_t(0));
+                    if ((steps || observations) && !arguments.contains("expected_version"))
+                        return tool_validation_failure("tool.plan_get.version_required", "Paged reads require expected_version from the first response.");
+                    const auto budget = arguments.value("budget_chars", size_t(6000));
+                    json projected;
+                    if (!common_plan_read_projection(*plan, budget, steps, observations, projected, err))
+                        return tool_limit_failure("tool.plan_get.projection_limit", err, "Plan projection unavailable for this budget or offset.");
+                    if (arguments.value("include_history", false)) {
+                        const auto history = bindings.plan_store->history(*bindings.plan_id, err);
+                        if (!err.empty()) return tool_execution_failure("tool.plan_get.history_failed", err, "Plan history could not be loaded.");
+                        projected["history_count"] = history.size();
+                        if (projected.dump().size() > budget)
+                            return tool_limit_failure("tool.plan_get.projection_limit", "History metadata exceeds budget_chars.", "Increase the projection budget.");
+                    }
+                    return tool_success_text(projected.dump());
+                }
                 common_tool_plan_get_payload response;
                 response.plan_id = plan->id;
                 response.version = plan->version;

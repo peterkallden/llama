@@ -80,15 +80,56 @@ inline common_tool_execution_result common_change_impact(const common_native_too
         } else { target["candidates"] = matches; gaps.push_back({{"reason", "ambiguous_or_incomplete_symbol_resolution"}}); }
     }
     const int line = target.value("line", 1);
-    const auto read_args = json{{"path", path}, {"start_line", std::max(1, line - 3)}, {"end_line", line + 12}};
+    const bool include_tests = args.value("include_tests", collect_impact);
+    const bool excerpts = args.value("include_excerpts", args.value("output_format", std::string("json")) != "compact_dsl");
+    json function_scope = {{"status", "unavailable"}, {"complete", false}};
+    auto read_args = json{{"path", path}, {"start_line", std::max(1, line - 3)}, {"end_line", line + 12}};
+    if (!collect_impact && definitions.is_object() && definitions.value("semantic", false)) {
+        json matches = json::array();
+        for (const auto & item : definitions.value("items", json::array())) {
+            if (item.value("path", std::string{}) != path || !item.contains("function_extent")) continue;
+            const auto & extent = item["function_extent"];
+            const auto coordinate = [&](const char * name) {
+                if (!extent.is_object() || !extent.contains(name) || !extent[name].is_number_integer()) return 0;
+                const auto value = extent[name].get<int64_t>();
+                return value > 0 && value <= 1000000 ? static_cast<int>(value) : 0;
+            };
+            const int first = coordinate("start_line"), last = coordinate("end_line");
+            const int first_column = coordinate("start_column"), last_column = coordinate("end_column");
+            if (!first || !last || !first_column || !last_column ||
+                    !extent.contains("end_exclusive") || extent["end_exclusive"] != true ||
+                    (!extent.contains("column_encoding") || extent["column_encoding"] != "utf-16")) continue;
+            const int column = target.value("column", item.value("column", 1));
+            const auto point = std::make_pair(line, column);
+            if (point < std::make_pair(first, first_column) || point >= std::make_pair(last, last_column)) continue;
+            matches.push_back(extent);
+        }
+        if (matches.size() == 1) {
+            function_scope = matches[0]; function_scope["status"] = "provider_extent";
+            const int first = function_scope["start_line"];
+            int last = function_scope["end_line"];
+            if (function_scope.value("end_column", 1) == 1 && last > first) --last;
+            function_scope["requested_end_line"] = std::min(last, first + 199);
+            function_scope["complete"] = last <= first + 199;
+            read_args["start_line"] = first; read_args["end_line"] = function_scope["requested_end_line"];
+        } else gaps.push_back({{"reason", "function_extent_unavailable_or_ambiguous"}});
+    }
     const auto source = query("repository.read", read_args);
+    if (!collect_impact && (!source.is_object() || source.value("range_has_more", true))) function_scope["complete"] = false;
+    json documentation = {{"status", args.value("include_documentation", true) ? "unavailable" : "not_requested"}};
+    if (!collect_impact && args.value("include_documentation", true) && function_scope.value("status", std::string{}) == "provider_extent" &&
+            function_scope.value("start_line", 1) > 1) {
+        const int first = function_scope["start_line"];
+        const auto observed = query("repository.read", {{"path", path}, {"start_line", std::max(1, first - 8)}, {"end_line", first - 1}});
+        if (observed.is_object()) documentation = {{"status", "observed"}, {"observation", observed}, {"evidence_ref", "e" + std::to_string(evidence.size())}};
+    }
     json affected = json::array(), referenced_tests = json::array();
-    if (collect_impact && target.contains("line")) {
+    if ((collect_impact || include_tests) && target.contains("line")) {
         json location = {{"symbol", symbol}, {"path_hint", path}, {"line", target["line"]}};
         if (target.contains("column")) location["column"] = target["column"];
-        auto refs = location; refs["max_results"] = 16; refs["include_context"] = true;
+        auto refs = location; refs["max_results"] = 16; refs["include_context"] = excerpts || !collect_impact;
         const auto references = query("code.references", refs);
-        if (references.is_object() && references.value("semantic", false))
+        if (include_tests && references.is_object() && references.value("semantic", false))
             for (const auto & item : references.value("items", json::array())) {
                 const auto file = item.value("path", std::string{});
                 if (file.compare(0, 6, "tests/") == 0)
@@ -97,7 +138,7 @@ inline common_tool_execution_result common_change_impact(const common_native_too
             }
         // Reserve separate traversal budgets so outgoing library calls cannot crowd out callers.
         std::set<std::string> seen;
-        for (const auto * direction : {"callers", "callees"}) {
+        if (collect_impact) for (const auto * direction : {"callers", "callees"}) {
             auto impact = location; impact["direction"] = direction;
             impact["max_depth"] = args.value("max_depth", 2); impact["max_nodes"] = 12; impact["max_edges"] = 16;
             const auto calls = query("code.impact", impact);
@@ -128,9 +169,12 @@ inline common_tool_execution_result common_change_impact(const common_native_too
                 query("graph.search", {{"from", node["id"]}, {"limit", 4}});
         }
     }
-    auto tests = collect_impact ? query("repository.search", {{"query", symbol}, {"path", "tests"}, {"max_results", 8}, {"context_lines", 2}}) : json(nullptr);
-
-    if (tests.is_object()) tests["semantic_reference_candidates"] = referenced_tests;
+    auto tests = include_tests ? query("repository.search", {{"query", symbol}, {"path", "tests"}, {"max_results", 8}, {"context_lines", excerpts ? 2 : 0}})
+        : json{{"status", "not_requested"}};
+    if (include_tests && tests.is_object()) {
+        tests["semantic_reference_candidates"] = referenced_tests;
+        tests["evidence_ref"] = "e" + std::to_string(evidence.size());
+    }
 
     const auto after_source = query("repository.read", read_args);
     const auto after = common_repository_observation(bindings.repository_root, path);
@@ -139,8 +183,8 @@ inline common_tool_execution_result common_change_impact(const common_native_too
         before.value("status", std::string{}) == "observed" && after.value("status", std::string{}) == "observed" &&
         before["revision"] == after["revision"];
     gaps.push_back({{"reason", "Project-wide semantic index coverage and freshness are unknown; source checks are not an atomic snapshot."}});
-    if (collect_impact) gaps.push_back({{"reason", "Contracts require interpretation. Test candidates are text matches under tests, not verified test coverage; tests in other directories are not searched."}});
-    if (!collect_impact) gaps.push_back({{"reason", "Contract collection reads only the bounded target excerpt and symbol candidates; callers, tests and saved graph notes are not collected."}});
+    if (collect_impact) gaps.push_back({{"reason", include_tests ? "Test candidates combine semantic references and text matches under tests, not verified coverage; other test directories are not searched." : "Test discovery was not requested; ordinary call relationships may still include tests."}});
+    if (!collect_impact) gaps.push_back({{"reason", "Contract candidates are bounded source observations, not verified behavioral invariants; no caller traversal or graph lookup is performed."}});
     json brief = {{"schema", "code-change-impact.v1"}, {"target", target},
         {"intent", args.value("intent", std::string{})}, {"affected_symbols", affected},
         {"contracts", json::array()}, {"test_candidates", tests}, {"knowledge_candidates", knowledge},
@@ -152,7 +196,12 @@ inline common_tool_execution_result common_change_impact(const common_native_too
     for (const auto & item : evidence) if (item["observation"].contains("index_status"))
         brief["index_statuses"].push_back({{"evidence_ref", item["id"]}, {"status", item["observation"]["index_status"]}});
     if (!bindings.project_source.is_null()) brief["project_source"] = bindings.project_source;
-    if (!collect_impact || args.value("output_format", std::string("json")) == "json") return common_adapter_success_json(brief);
+    if (!collect_impact) { brief["function_scope"] = function_scope; brief["documentation"] = documentation; }
+    brief["include_excerpts"] = excerpts;
+    if (!collect_impact || args.value("output_format", std::string("json")) == "json") {
+        if (collect_impact && !excerpts) common_change_impact_omit_excerpts(brief);
+        return common_adapter_success_json(brief);
+    }
 
     std::set<std::string> paths;
     for (const auto & item : evidence) if (item["observation"].contains("visualization"))
@@ -191,7 +240,7 @@ inline common_tool_execution_result common_change_impact(const common_native_too
     if (dsl_uri.empty()) return common_adapter_execution_failure("tool.code.change_impact.store_failed", error, "Change-impact DSL could not be retained.");
     auto result = common_adapter_success_json({{"schema", "code-change-impact-compact.v1"},
         {"dsl", compact_dsl},
-        {"resource_ref", raw_uri}, {"raw_dsl_ref", dsl_uri}, {"coverage", brief["coverage"]}});
+        {"resource_ref", raw_uri}, {"raw_dsl_ref", dsl_uri}, {"coverage", {{"complete", false}, {"revision_bound", false}, {"details", raw_uri}}}});
     result.resource_refs = std::move(resources);
     return result;
 }

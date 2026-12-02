@@ -522,6 +522,14 @@ int main() {
     assert(result.ok && result.output.find("optimistic version checks") != std::string::npos);
     result = registry.execute({"plan.get", "{}"});
     assert(result.ok && result.output.find("plan-1") != std::string::npos);
+    result = registry.execute({"plan.get", R"({"view":"context"})"});
+    assert(result.ok);
+    const auto plan_projection = nlohmann::json::parse(result.output);
+    assert(plan_projection["schema"] == "plan-context.v1" && plan_projection["persisted"] == false);
+    result = registry.execute({"plan.get", R"({"view":"context","step_offset":1})"});
+    assert(!result.ok && result.failure_code == "tool.plan_get.version_required");
+    result = registry.execute({"plan.get", nlohmann::json{{"view", "context"}, {"expected_version", plan_projection["version"].get<int64_t>() + 1}}.dump()});
+    assert(!result.ok && result.failure_code == "tool.plan_get.version_conflict");
     result = registry.execute({"memory.remember", "{}"});
     assert(!result.ok);
 
@@ -1712,6 +1720,21 @@ int main() {
                 assert(raw["schema"] == "code-change-impact.v1" && !raw["evidence"].empty());
             } else assert(body.find("result! code.change_impact\n") == 0 && body.find("sections:") != std::string::npos);
         }
+        brief = brief_registry.execute({"code.change_impact", R"({"path":"src/sample.txt","symbol":"needle","include_tests":false,"include_excerpts":false})"});
+        assert(brief.ok);
+        const auto lean = nlohmann::json::parse(brief.output);
+        assert(lean["test_candidates"]["status"] == "not_requested");
+        for (const auto & item : lean["evidence"]) {
+            assert(item["tool"] != "repository.search");
+            if (item["tool"] == "repository.read") assert(!item["observation"].contains("lines"));
+        }
+        brief = brief_registry.execute({"code.change_impact", R"({"path":"src/sample.txt","symbol":"needle","output_format":"compact_dsl","include_excerpts":true,"include_tests":false})"});
+        assert(brief.ok && nlohmann::json::parse(brief.output)["dsl"].get<std::string>().find("target_excerpt:") != std::string::npos);
+        const json duplicate_tests = {{"complete", true}, {"evidence_ref", "e2"},
+            {"matches", json::array({{{"path", "tests/test.cpp"}, {"line", 4}, {"preview", "needle()"}}})},
+            {"semantic_reference_candidates", json::array({{{"location", {{"path", "tests/test.cpp"}, {"line", 4}}}, {"evidence_ref", "e1"}}})}};
+        const auto deduped = common_change_impact_test_summary(duplicate_tests, false);
+        assert(deduped["count"] == 1 && deduped["candidates"][0]["bases"].size() == 2 && !deduped["candidates"][0].contains("excerpt"));
         auto no_resources = foundation_bindings; no_resources.resource_runtime.store = nullptr;
         common_tool_registry no_resources_registry;
         assert(common_try_register_code_tool_adapter(*foundation_catalog.find_definition("code.change_impact"),
@@ -1828,10 +1851,48 @@ int main() {
         auto contracts = selected_registry.execute({"code.contracts", R"({"path":"src/sample.txt","symbol":"needle","line":1})"});
         assert(contracts.ok && nlohmann::json::parse(contracts.output)["schema"] == "code-contracts.v1");
         const auto contract_output = nlohmann::json::parse(contracts.output);
-        assert(contract_output["queries_used"] == 3);
+        assert(contract_output["queries_used"] == 3 && contract_output["function_scope"]["status"] == "unavailable" && contract_output["function_scope"]["complete"] == false);
         for (const auto & section : contract_output["sections"]) {
             assert(section.contains("elapsed_ms"));
             assert(section["tool"] == "code.symbols" || section["tool"] == "repository.read");
+        }
+
+        // A provider extent reaches assertions beyond the old fixed snippet.
+        { std::ofstream source(repository / "src/contract.cpp");
+          source << "// Preserve positive input.\nint needle(int value) {\n";
+          for (int i = 0; i < 20; ++i) source << (i == 0 ? "  if constexpr (requires { value + 1; }) {}\n" : "  // body\n");
+          source << "  assert(value > 0);\n  if (value < 0) return 0;\n  return value;\n}\nint unrelated() { assert(false); }\n"; }
+        auto scoped_bindings = foundation_bindings;
+        scoped_bindings.code_symbols = [](const std::string &) {
+            return common_tool_execution_result::success(R"({"backend":"clangd","semantic":true,"definitions":[{"path":"src/contract.cpp","name":"needle","line":2,"column":5,"kind":12,"function_extent":{"start_line":2,"start_column":1,"end_line":27,"end_column":1,"column_encoding":"utf-16","end_exclusive":true,"provider":"clangd.documentSymbol"}}],"count":1,"complete":true,"truncated":false})");
+        };
+        common_tool_registry scoped_registry;
+        bool scoped_installed = false;
+        assert(common_try_register_code_tool_adapter(*foundation_catalog.find_definition("code.contracts"), scoped_bindings, scoped_registry, scoped_installed, error) && scoped_installed);
+        auto scoped = scoped_registry.execute({"code.contracts", R"({"path":"src/contract.cpp","symbol":"needle","line":2,"column":5})"});
+        assert(scoped.ok);
+        const auto scoped_output = nlohmann::json::parse(scoped.output);
+        assert(scoped_output["function_scope"]["complete"] == true && scoped_output["language_constraint_candidates"].size() == 1);
+        assert(scoped_output["assertion_candidates"].size() == 1 && scoped_output["validation_candidates"].size() == 1);
+        assert(scoped_output["documentation_candidates"].size() == 1 && scoped_output["declaration_candidates"].size() == 1);
+        assert(scoped_output["test_candidates"]["status"] == "not_requested");
+        for (const auto & item : scoped_output["assertion_candidates"]) assert(item.dump().find("assert(false)") == std::string::npos);
+        scoped = scoped_registry.execute({"code.contracts", R"({"path":"src/contract.cpp","symbol":"needle","line":2,"include_documentation":false,"include_tests":true})"});
+        assert(scoped.ok && nlohmann::json::parse(scoped.output)["documentation_status"] == "not_requested");
+
+        for (const bool malformed : {false, true}) {
+            auto limited_bindings = scoped_bindings;
+            limited_bindings.code_symbols = [scoped_bindings, malformed](const std::string & input) {
+                auto result = scoped_bindings.code_symbols(input);
+                auto output = nlohmann::json::parse(result.output);
+                if (malformed) output["definitions"][0]["function_extent"]["start_column"] = "invalid";
+                else output["definitions"][0]["function_extent"]["end_line"] = 400;
+                result.output = output.dump(); return result;
+            };
+            common_tool_registry limited_registry;
+            assert(common_try_register_code_tool_adapter(*foundation_catalog.find_definition("code.contracts"), limited_bindings, limited_registry, scoped_installed, error) && scoped_installed);
+            auto limited = limited_registry.execute({"code.contracts", R"({"path":"src/contract.cpp","symbol":"needle","line":2})"});
+            assert(limited.ok && nlohmann::json::parse(limited.output)["function_scope"]["complete"] == false);
         }
 
         assert(!selected_registry.execute({"diagnostics.failure_summary", R"({"receipt_ref":"resource://missing"})"}).ok);

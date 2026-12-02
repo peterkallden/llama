@@ -281,3 +281,10 @@ For clangd-backed diagnostics, the direct stdio probe can be run with
 known source position and `diagnostics.symbol`; the latter reports whether
 the result came from clangd or the non-semantic text fallback. This is an
 integration check through the real server, not just the LSP codec unit test.
+
+
+## Development evidence read options
+
+The server exposes `code.change_impact` flags `include_excerpts` and `include_tests` through the canonical input schema. JSON retains legacy excerpt defaults; compact DSL omits inline excerpts by default and retains evidence resources. `code.contracts` uses clangd hierarchical function extents when available and separates declaration, assertion, validation, adjacent documentation and optional test evidence. These remain observations/candidates rather than verified invariants. See [code analysis](code-analysis.md).
+
+`plan.get` additionally supports `view="context"`, bounded paging and `expected_version`. Its availability still depends on a host-bound plan; adding a capability to the standalone Codex profile does not bind or copy Codex's own plan. See [context graph](context-graph.md#bound-plan-read-projection). Restart a long-running MCP client after replacing its server to discover the new schemas.

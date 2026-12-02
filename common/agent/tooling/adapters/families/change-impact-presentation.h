@@ -2,6 +2,7 @@
 
 #include "agent/tooling/adapters/families/repository-adapters.h"
 #include "agent/tooling/adapters/support/adapter-support.h"
+#include <algorithm>
 #include <map>
 #include <set>
 #include "agent/tooling/schema/tool-schema-compact.h"
@@ -65,6 +66,47 @@ inline common_adapter_json common_change_impact_projection(const common_adapter_
     return {{"target", "F1"}, {"resolution", target.at("resolution")}, {"symbols", symbols}, {"calls", calls}};
 }
 
+// Keep compact candidate identity and provenance without duplicating source text.
+inline common_adapter_json common_change_impact_test_summary(const common_adapter_json & tests, bool excerpts) {
+    using json = common_adapter_json;
+    if (!tests.is_object() || tests.value("status", std::string{}) == "not_requested") return tests;
+    std::map<std::pair<std::string, int>, json> candidates;
+    auto add = [&](const json & location, const std::string & basis, const std::string & evidence) {
+        const auto path = location.value("path", std::string{});
+        const int line = location.value("line", 0);
+        if (path.empty() || line < 1) return;
+        auto & item = candidates[{path, line}];
+        if (item.is_null()) item = {{"path", path}, {"line", line}, {"bases", json::array()}, {"evidence_refs", json::array()}};
+        for (const auto & pair : {std::make_pair("bases", basis), std::make_pair("evidence_refs", evidence)})
+            if (!pair.second.empty() && std::find(item[pair.first].begin(), item[pair.first].end(), pair.second) == item[pair.first].end())
+                item[pair.first].push_back(pair.second);
+        if (excerpts) {
+            if (location.contains("context")) item["excerpt"] = location["context"];
+            else if (location.contains("preview")) item["excerpt"] = location["preview"];
+        }
+    };
+    for (const auto & item : tests.value("matches", json::array())) add(item, "text_match", tests.value("evidence_ref", std::string{}));
+    for (const auto & item : tests.value("semantic_reference_candidates", json::array()))
+        if (item.contains("location")) add(item["location"], "semantic_reference", item.value("evidence_ref", std::string{}));
+    json result = {{"candidates", json::array()}, {"complete", false},
+        {"text_search_complete", tests.value("complete", false)}, {"semantic_coverage", "unknown"},
+        {"truncated", tests.value("truncated", false)},
+        {"details", "full_evidence_resource"}};
+    for (const auto & item : candidates) result["candidates"].push_back(item.second);
+    result["count"] = result["candidates"].size();
+    return result;
+}
+
+// Only used for an explicit JSON opt-out; the legacy default remains unchanged.
+inline void common_change_impact_omit_excerpts(common_adapter_json & value) {
+    if (value.is_array()) { for (auto & item : value) common_change_impact_omit_excerpts(item); }
+    else if (value.is_object()) {
+        for (const auto * key : {"lines", "context", "preview", "source_line"}) value.erase(key);
+        if (value.contains("context_status")) value["context_status"] = "not_included";
+        for (auto & item : value.items()) common_change_impact_omit_excerpts(item.value());
+    }
+}
+
 // Supply data and x-agent-flat annotations to the shared compact renderer.
 inline std::string common_change_impact_dsl(const common_adapter_json & brief,
         const common_adapter_json & projection, bool compact, const std::string & evidence_uri) {
@@ -83,8 +125,25 @@ inline std::string common_change_impact_dsl(const common_adapter_json & brief,
         view["calls"].push_back(call);
     }
     view["library_calls"] = {{"omitted", library}, {"details", evidence_uri}};
-    view["test_candidates"] = brief.at("test_candidates");
-    view["knowledge_gaps"] = brief.at("knowledge_gaps");
+    view["test_candidates"] = compact ? common_change_impact_test_summary(brief.at("test_candidates"),
+        brief.value("include_excerpts", false)) : brief.at("test_candidates");
+    if (compact && brief.value("include_excerpts", false)) {
+        for (const auto & item : brief.at("evidence")) if (item.value("tool", std::string{}) == "repository.read") {
+            view["target_excerpt"] = {{"evidence_ref", item["id"]}, {"lines", item["observation"].value("lines", json::array())}};
+            break;
+        }
+    }
+    if (compact) {
+        view["coverage"] = {{"complete", false}, {"revision_bound", false},
+            {"limitation_count", brief.at("knowledge_gaps").size()}, {"details", evidence_uri}};
+        json statuses = json::array();
+        for (const auto & item : view["index_statuses"]) {
+            auto found = std::find_if(statuses.begin(), statuses.end(), [&](const auto & other) { return other["status"] == item["status"]; });
+            if (found == statuses.end()) statuses.push_back({{"status", item["status"]}, {"evidence_refs", json::array({item["evidence_ref"]})}});
+            else (*found)["evidence_refs"].push_back(item["evidence_ref"]);
+        }
+        view["index_statuses"] = std::move(statuses);
+    } else view["knowledge_gaps"] = brief.at("knowledge_gaps");
     view["sections"] = json::array();
     for (const auto & section : brief.at("sections")) {
         if (!compact) view["sections"].push_back(section);

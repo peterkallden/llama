@@ -290,11 +290,13 @@ int main(int argc, char ** argv) {
             const agent_clangd_json flat = agent_clangd_json::array({{{"name", "fixture"}, {"kind", 12}, {"containerName", "demo"},
                 {"location", {{"uri", uri}, {"range", {{"start", {{"line", 1}, {"character", 0}}}, {"end", {{"line", 4}, {"character", 0}}}}}}}}});
             const auto projected = agent_clangd_enclosing_function(flat, 2, 8, uri, root.string());
-            assert(projected["name"] == "fixture" && projected["position_kind"] == "range_start");
+            assert(projected["name"] == "fixture" && projected["position_kind"] == "range_start" && !projected.contains("function_extent"));
             const auto symbols = provider.symbol(R"({"symbol":"fixture","path_hint":"source.cpp"})");
             assert(symbols.ok);
             const auto definition = agent_clangd_json::parse(symbols.output)["definitions"][0];
             assert(definition["container_name"] == "demo" && definition["detail"] == "int ()");
+            assert(definition["function_extent"]["start_line"] == 2 && definition["function_extent"]["end_line"] == 5);
+            assert(definition["function_extent"]["end_exclusive"] == true && definition["function_extent"]["column_encoding"] == "utf-16");
         }
 #ifdef _WIN32
         _putenv_s("LLAMA_TEST_CLANGD_CONTEXT", "");

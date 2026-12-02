@@ -1,5 +1,6 @@
 #pragma once
 #include "plan/plan-types.h"
+#include <nlohmann/json_fwd.hpp>
 struct common_plan_context_config {
     size_t char_budget = 2048;
     // Full runtime renderers retain raw observations for host diagnostics.
@@ -20,3 +21,8 @@ std::string common_plan_render_step_context(const common_plan_state & plan, cons
 // Retain the complete original method outline as provenance, never evidence.
 common_plan_observation common_plan_make_blueprint_outline(
     const common_plan_state & blueprint, const std::string & instance_id);
+
+// Bounded read-only projection of the canonical bound plan. Paging is tied to
+// the caller-observed plan version by plan.get, never to a copied context store.
+bool common_plan_read_projection(const common_plan_state & plan, size_t budget_chars,
+    size_t step_offset, size_t observation_offset, nlohmann::ordered_json & output, std::string & error);

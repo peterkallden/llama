@@ -1,0 +1,14 @@
+{
+  "model_used": false,
+  "clangd": "/usr/bin/clangd",
+  "checks": [
+    "real_function_extent",
+    "deep_assertion",
+    "unrelated_function_excluded",
+    "separate_documentation_validation",
+    "optional_tests",
+    "compact_excerpt_opt_in",
+    "retained_raw_evidence",
+    "legacy_json_excerpts"
+  ]
+}

@@ -530,3 +530,82 @@ common_plan_observation common_plan_make_blueprint_outline(
     }
     return {"blueprint-outline:" + instance_id, "blueprint_outline", outline.dump(), 0.0f};
 }
+
+
+bool common_plan_read_projection(const common_plan_state & plan, size_t budget_chars,
+        size_t step_offset, size_t observation_offset, nlohmann::ordered_json & output, std::string & error) {
+    using json = nlohmann::ordered_json;
+    if (budget_chars < 512 || budget_chars > 12000 || step_offset > plan.steps.size() || observation_offset > plan.observations.size()) {
+        error = "Plan projection budget or offset is invalid."; return false;
+    }
+    const char * names[] = {"pending", "active", "completed", "blocked", "skipped", "failed"};
+    const auto status_name = [&](common_plan_step_status status) {
+        const auto index = static_cast<size_t>(status);
+        return index < 6 ? names[index] : "unknown";
+    };
+    json counts = json::object();
+    for (const auto * name : names) counts[name] = 0;
+    for (const auto & step : plan.steps) counts[status_name(step.status)] = counts.value(status_name(step.status), 0) + 1;
+    bool text_truncated = false;
+    const auto bounded = [&](const std::string & text, size_t limit) {
+        const auto size = common_utf8_prefix_bytes(text, limit);
+        if (size < text.size()) text_truncated = true;
+        return text.substr(0, size);
+    };
+    const auto references = [&](const std::vector<std::string> & values) {
+        json result = json::array();
+        for (size_t i = 0; i < std::min<size_t>(8, values.size()); ++i) result.push_back(values[i]);
+        if (values.size() > 8) text_truncated = true;
+        return result;
+    };
+    output = {{"schema", "plan-context.v1"}, {"plan_id", plan.id}, {"version", plan.version},
+        {"goal", bounded(plan.goal, 512)}, {"status", static_cast<int>(plan.status)},
+        {"active_step", plan.active_step_id}, {"next_action", plan.next_action}, {"step_counts", counts},
+        {"steps", json::array()}, {"observations", json::array()}, {"complete", false}, {"persisted", false},
+        {"truncated", true}, {"text_truncated", text_truncated},
+        {"step_page", {{"offset", step_offset}, {"total", plan.steps.size()}, {"next_offset", step_offset}}},
+        {"observation_page", {{"offset", observation_offset}, {"total", plan.observations.size()}, {"next_offset", observation_offset}}}};
+    if (plan.next_action) output["next_action"] = bounded(*plan.next_action, 512);
+    const auto fits = [&] { return output.dump().size() <= budget_chars; };
+    if (!fits()) { error = "Plan metadata exceeds budget_chars; increase the budget."; return false; }
+    size_t steps = step_offset, observations = observation_offset;
+    for (; steps < plan.steps.size() && steps - step_offset < 8; ++steps) {
+        const auto & step = plan.steps[steps];
+        json entry = {{"id", step.id}, {"title", bounded(step.title, 256)}, {"objective", bounded(step.objective, 512)},
+            {"status", status_name(step.status)}, {"depends_on", references(step.depends_on)},
+            {"blocked_by", references(step.blocked_by)}, {"required_evidence", references(step.required_evidence)},
+            {"selected_tool", step.selected_tool}};
+        if (step.result_summary) entry["result_summary"] = bounded(*step.result_summary, 512);
+        output["steps"].push_back(std::move(entry));
+        output["step_page"]["next_offset"] = steps + 1;
+        output["text_truncated"] = text_truncated;
+        if (!fits() || (observation_offset < plan.observations.size() && output.dump().size() > budget_chars - std::min<size_t>(2000, budget_chars / 3))) { output["steps"].erase(output["steps"].end() - 1); break; }
+    }
+    // Independent offsets allow callers to page steps and observations separately.
+    for (; observations < plan.observations.size() && observations - observation_offset < 4; ++observations) {
+        const auto & observation = plan.observations[observations];
+        json entry = {{"id", observation.id}, {"source", observation.source},
+            {"summary", bounded(observation.summary, 512)}, {"evidence_ids", references(observation.evidence_ids)},
+            {"resource_refs", json::array()}, {"created_at", observation.created_at}};
+        for (size_t i = 0; i < std::min<size_t>(4, observation.resource_refs.size()); ++i)
+            entry["resource_refs"].push_back(observation.resource_refs[i].uri);
+        if (observation.resource_refs.size() > 4) text_truncated = true;
+        if (const auto * step = common_plan_find_tool_observation_step(plan, observation)) entry["step_id"] = step->id;
+        output["observations"].push_back(std::move(entry));
+        output["observation_page"]["next_offset"] = observations + 1;
+        output["text_truncated"] = text_truncated;
+        if (!fits()) { output["observations"].erase(output["observations"].end() - 1); break; }
+    }
+    output["step_page"]["next_offset"] = steps < plan.steps.size() ? json(steps) : json(nullptr);
+    output["observation_page"]["next_offset"] = observations < plan.observations.size() ? json(observations) : json(nullptr);
+    output["text_truncated"] = text_truncated;
+    output["complete"] = step_offset == 0 && observation_offset == 0 && steps == plan.steps.size() && observations == plan.observations.size() && !text_truncated;
+    output["truncated"] = !output["complete"].get<bool>();
+    if (!fits()) { error = "Plan metadata exceeds budget_chars; increase the budget."; return false; }
+    if ((steps == step_offset && steps < plan.steps.size()) ||
+            (observations == observation_offset && observations < plan.observations.size())) {
+        error = "A remaining plan entry cannot fit in this page; increase budget_chars or advance the other offset.";
+        return false;
+    }
+    error.clear(); return true;
+}

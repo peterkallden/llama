@@ -16,6 +16,7 @@
 #include <set>
 
 #include "agent/tooling/adapters/families/change-impact.h"
+#include "agent/tooling/adapters/families/code-contract-evidence.h"
 #include "agent/tooling/contracts/code-index-status.h"
 
 namespace {
@@ -718,23 +719,7 @@ bool common_try_register_code_tool_adapter(
                 auto result = common_change_impact(bindings, args, timeout_ms, !contracts);
                 if (!contracts || !result.ok) return result;
                 auto brief = json::parse(result.output);
-                json observations = json::array();
-                bool source_collected = false;
-                for (const auto & entry : brief["evidence"]) {
-                    if (entry["tool"] == "code.symbols")
-                        for (const auto & item : entry["observation"].value("items", json::array()))
-                            observations.push_back({{"kind", entry["observation"].value("semantic", false) ? "provider_signature_candidate" : "text_symbol_candidate"}, {"location", item}, {"evidence_ref", entry["id"]}});
-                    if (entry["tool"] == "repository.read" && !source_collected) {
-                        source_collected = true;
-                        for (const auto & line : entry["observation"].value("lines", json::array())) {
-                            const auto text = line.value("text", std::string{});
-                            if (text.find("assert") != std::string::npos || text.find("requires") != std::string::npos)
-                                observations.push_back({{"kind", "source_expression_candidate"}, {"path", args["path"]},
-                                    {"source_line", line}, {"evidence_ref", entry["id"]}, {"interpretation", "Text occurrence only; lexical scope and active compilation are not established."}});
-                        }
-                    }
-                }
-                brief["schema"] = "code-contracts.v1"; brief["contract_candidates"] = observations;
+                common_code_contract_evidence(brief, args);
                 return common_adapter_success_json(brief);
             }, error);
     } else if (refresh) {

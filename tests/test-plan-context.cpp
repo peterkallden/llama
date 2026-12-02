@@ -346,5 +346,36 @@ int main() {
     require(shortened_context.find("HALF_IDENTIFIER") == std::string::npos &&
         shortened_context.find("resource://impact-json") != std::string::npos,
         "history compaction must not turn a shortened DSL string into a partial assertion");
+    // Reading the canonical plan must preserve it and expose bounded evidence.
+    common_plan_state readable;
+    readable.id = "bound-plan"; readable.version = 9; readable.goal = "Inspect recovery";
+    readable.steps.push_back({"inspect", "Inspect", "Read evidence"});
+    readable.steps.back().status = common_plan_step_status::completed;
+    readable.steps.back().result_summary = "Located guard";
+    readable.steps.push_back({"repair", "Repair", "Preserve checks"});
+    readable.steps.back().status = common_plan_step_status::blocked;
+    readable.steps.back().depends_on = {"inspect"};
+    readable.steps.back().blocked_by = {"approval"};
+    readable.steps.back().required_evidence = {"test-receipt"};
+    readable.observations.push_back({"tool:inspect:repository.read", "tool:inspect", "Observed guard", 1.0f});
+    readable.observations.back().evidence_ids = {"e1"};
+    nlohmann::ordered_json read_view;
+    std::string read_error;
+    CHECK_CONTRACT(common_plan_read_projection(readable, 6000, 0, 0, read_view, read_error));
+    CHECK_CONTRACT(read_view["complete"] == true && read_view["persisted"] == false);
+    CHECK_CONTRACT(read_view["steps"][1]["depends_on"][0] == "inspect" && read_view["steps"][1]["blocked_by"][0] == "approval");
+    CHECK_CONTRACT(read_view["step_counts"]["completed"] == 1 && read_view["step_counts"]["blocked"] == 1);
+    CHECK_CONTRACT(read_view["observations"][0]["evidence_ids"][0] == "e1");
+    CHECK_CONTRACT(readable.version == 9 && readable.steps.back().status == common_plan_step_status::blocked);
+    for (int i = 0; i < 10; ++i) readable.steps.push_back({"extra-" + std::to_string(i), "Follow up", "Verify"});
+    CHECK_CONTRACT(common_plan_read_projection(readable, 6000, 0, 0, read_view, read_error));
+    CHECK_CONTRACT(read_view["complete"] == false && read_view["step_page"]["next_offset"].get<size_t>() > 0);
+    const auto offset = read_view["step_page"]["next_offset"].get<size_t>();
+    CHECK_CONTRACT(common_plan_read_projection(readable, 6000, offset, 1, read_view, read_error));
+    CHECK_CONTRACT(read_view["steps"][0]["id"] == readable.steps[offset].id && read_view.dump().size() <= 6000);
+    CHECK_CONTRACT(!common_plan_read_projection(readable, 6000, 100, 0, read_view, read_error));
+    CHECK_CONTRACT(!common_plan_read_projection(readable, 511, 0, 0, read_view, read_error));
+    readable.steps.front().objective = std::string(1000, 'x');
+    CHECK_CONTRACT(common_plan_read_projection(readable, 6000, 0, 0, read_view, read_error) && read_view["text_truncated"] == true);
     return 0;
 }

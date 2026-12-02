@@ -2,9 +2,9 @@
 
 ## Status
 
-Implemented in this sweep: Codex profile exposure for `context.resolve`, a mandatory-metadata budget guard, a focused native regression and an isolated MCP/Cozo context smoke. The changes below to impact options, contract extraction and plan projection are proposals, not new tool contracts.
+Implemented in this sweep: Codex profile exposure for `context.resolve`, a mandatory-metadata budget guard, a focused native regression and an isolated MCP/Cozo context smoke. The follow-up implementation adds impact options and a tighter shared DSL projection, clangd function-scoped contract categories, and a version-aware bound-plan read projection. See code-analysis.md, context-graph.md and the validation report for the implemented contracts.
 
-## Findings from the current implementation
+## Findings before the follow-up implementation
 
 - `change-impact.h` requests contextual references and searches `tests/` with two context lines unconditionally. `change-impact-presentation.h` copies the complete test-candidate object into the compact view. In the observed request, test data occupied about 8500 of 13600 inline DSL characters. The shared flat renderer itself is already reused.
 - `code.contracts` shares the small evidence collector. It reads a window from three lines before the target through twelve lines after it, then recognizes text containing `assert` or `requires`. The function signature may be the only returned candidate even when validation exists later in the function.
@@ -51,6 +51,6 @@ The plan is an independent canonical execution object: step identity/dependencie
 
 For llama-agent execution, use the host's bound plan ID. For external Codex work, do not assume its private plan is present in our store and do not select the newest project plan heuristically. An explicit authorized task/plan binding would be needed for cross-client inspection.
 
-A future compact plan view can reuse the existing `common_plan_render_context` and observation projections, exposing identity/version, goal, active step, pending work, blockers and evidence references within budget. Preserve links to canonical details instead of copying mutable plan state into graph notes or memory. A separate plan-list/read API, if needed later, must be scope-bound and justified by an actual consumer.
+The implemented bounded plan view reuses canonical plan state alongside the existing `common_plan_render_context` and observation projections, exposing identity/version, goal, active step, pending work, blockers and evidence references within budget. Preserve links to canonical details instead of copying mutable plan state into graph notes or memory. A separate plan-list/read API, if needed later, must be scope-bound and justified by an actual consumer.
 
-Recommended implementation order after the context correction: tighten impact presentation and its options, improve function-scoped contract evidence, then extend a bound plan's read projection only where existing callers need more information.
+Original implementation order after the context correction: tighten impact presentation and its options, improve function-scoped contract evidence, then extend a bound plan's read projection only where existing callers need more information.
