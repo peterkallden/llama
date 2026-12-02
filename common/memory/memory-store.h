@@ -62,3 +62,8 @@ inline bool common_memory_validate_relation(
     error.clear();
     return true;
 }
+
+// Pure scoring shared by scoped memory stores; lifecycle relations retain their timestamps.
+std::vector<common_memory_hit> common_memory_search_records(
+    const std::vector<common_memory_record> &, const std::vector<common_memory_relation> &,
+    const common_memory_query &, std::string & error);

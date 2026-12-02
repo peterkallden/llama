@@ -55,6 +55,7 @@ std::string common_memory_render_context(const std::vector<common_memory_hit> & 
             one << "Turn: " << common_memory_escape_context_text(hit.memory.turn_id) << "\n";
         }
         one << "Confidence: " << std::fixed << std::setprecision(3) << hit.memory.confidence << "\n";
+        if (!hit.match_basis.empty()) one << "Match basis: " << common_memory_escape_context_text(hit.match_basis) << " (relevance, not verification)\n";
         if (!hit.provenance.empty()) {
             one << "Provenance: " << common_memory_escape_context_text(hit.provenance) << "\n";
         }

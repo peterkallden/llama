@@ -501,6 +501,7 @@ if (LLAMA_AGENT_RUNTIME)
         test-agent-loop.cpp
         test-agent-tool-failure.cpp
         test-agent-tool-rounds.cpp
+        test-agent-memory-search-fallback.cpp
         test-memory-learning.cpp
         test-agent-learning-observation.cpp
         test-agent-learning-domain-policy.cpp
@@ -586,6 +587,7 @@ test-agent-flydelta-alpha-response-search.cpp
         test-memory-policy.cpp
         test-memory-store.cpp
         test-memory-retrieval.cpp
+        test-memory-context.cpp
         test-memory-tool-service.cpp
         test-memory-cozo.cpp
         test-plan-context.cpp
@@ -727,7 +729,7 @@ test-agent-flydelta-alpha-response-search.cpp
             target_link_libraries(${TEST_NAME} PRIVATE llama-agent-runtime-support)
             set_property(TEST ${TEST_NAME} PROPERTY LABELS "agent;investigation;model-free")
         endif()
-        if (TEST_NAME MATCHES "^test-memory-(store|retrieval|tool-service|cozo)$")
+        if (TEST_NAME MATCHES "^test-memory-(store|retrieval|context|tool-service|cozo)$")
             target_link_libraries(${TEST_NAME} PRIVATE llama-agent-memory)
         endif()
         if (TEST_NAME MATCHES "^test-agent-(flydelta-daemon-seams|daemon-tool-events)$")

@@ -145,6 +145,9 @@ struct common_memory_hit {
     float final_score = 0.0f;
 
     std::string provenance;
+    std::string match_basis = {};
+    std::vector<std::string> matched_terms = {};
+    std::vector<common_memory_relation> matched_relations = {};
 };
 
 const char * common_memory_kind_name(common_memory_kind kind);

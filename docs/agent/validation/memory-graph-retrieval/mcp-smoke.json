@@ -1,0 +1,11 @@
+{
+  "checks": [
+    "exposed_and_composed_repository_and_memory",
+    "cozo_relevance_and_relation_explanations_without_unrelated_rule",
+    "explicit_graph_limit_exposed_and_bounded",
+    "unbound_plan_and_hidden_source_reported_without_execution",
+    "delegated_repository_boundary_preserved",
+    "small_budget_bounded_or_explicit_limit"
+  ],
+  "model_used": false
+}

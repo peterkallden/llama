@@ -19,13 +19,7 @@ public:
     bool erase(const std::string & id, std::string & error) override;
 
 private:
-    struct edge {
-        std::string from;
-        std::string relation;
-        std::string to;
-        float weight = 0.0f;
-        int64_t created_at = 0;
-    };
+    using edge = common_memory_relation;
 
     bool opened = false;
     std::map<std::string, common_memory_record> records;

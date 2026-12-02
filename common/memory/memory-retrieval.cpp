@@ -28,9 +28,11 @@ std::vector<common_memory_hit> common_memory_retrieval::retrieve(const common_me
         }
     }
 
+    const bool searching = query.text.find_first_not_of(" \t\r\n") != std::string::npos || !query.embedding.empty();
     std::set<std::string> seen;
     std::vector<common_memory_hit> out;
     for (auto & hit : hits) {
+        if (searching && !(std::max(hit.semantic_score, hit.graph_score) > 0.0f)) continue;
         if (!seen.insert(hit.memory.id).second) {
             continue;
         }

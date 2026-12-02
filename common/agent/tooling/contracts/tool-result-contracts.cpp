@@ -11,11 +11,16 @@ using json = nlohmann::ordered_json;
 namespace {
 
 json common_tool_memory_hit_to_json(const common_memory_hit & hit) {
-    return {
+    json result = {
         {"memory", common_tool_memory_record_to_json(hit.memory)},
-        {"score", hit.final_score},
-        {"provenance", hit.provenance},
-    };
+        {"score", hit.final_score}, {"provenance", hit.provenance}};
+    if (!hit.match_basis.empty()) {
+        result["match"] = {{"basis", hit.match_basis}, {"direct_score", hit.semantic_score}, {"graph_score", hit.graph_score},
+            {"recency_score", hit.recency_score}, {"terms", hit.matched_terms}, {"relations", json::array()}, {"establishes_truth", false}};
+        for (const auto & edge : hit.matched_relations) result["match"]["relations"].push_back({
+            {"from", edge.from}, {"relation", edge.relation}, {"to", edge.to}, {"weight", edge.weight}, {"created_at", edge.created_at}});
+    }
+    return result;
 }
 
 } // namespace

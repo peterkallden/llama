@@ -1,3 +1,7 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+
 #include "memory/memory-context.h"
 
 #include <cassert>
@@ -26,6 +30,11 @@ int main() {
     assert(rendered.find("Scope: session") != std::string::npos);
     assert(rendered.find("Namespace: local") != std::string::npos);
     assert(rendered.size() <= cfg.char_budget);
+
+    hit.match_basis = "text";
+    auto match_config = cfg; match_config.char_budget = 1024;
+    const auto explained = common_memory_render_context({hit}, match_config);
+    assert(explained.find("Match basis: text (relevance, not verification)") != std::string::npos);
 
     common_memory_context_config tiny;
     tiny.char_budget = 128;

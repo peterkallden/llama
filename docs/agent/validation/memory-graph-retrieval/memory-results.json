@@ -1,0 +1,51 @@
+{
+  "model_used": false,
+  "fixture_scope": "isolated temporary project",
+  "observations": [
+    {
+      "query": "fixture",
+      "results": [
+        {
+          "id": "fixture-seed",
+          "score": 0.6649999022483826,
+          "match": {
+            "basis": "text",
+            "direct_score": 1.0,
+            "graph_score": 0.0,
+            "recency_score": 0.9999996423721313,
+            "terms": [
+              "fixture"
+            ],
+            "relations": [],
+            "establishes_truth": false
+          }
+        },
+        {
+          "id": "fixture-related",
+          "score": 0.31499993801116943,
+          "match": {
+            "basis": "relations",
+            "direct_score": 0.0,
+            "graph_score": 0.5,
+            "recency_score": 0.9999996423721313,
+            "terms": [],
+            "relations": [
+              {
+                "from": "fixture-seed",
+                "relation": "supports",
+                "to": "fixture-related",
+                "weight": 1.0,
+                "created_at": 1796248805
+              }
+            ],
+            "establishes_truth": false
+          }
+        }
+      ]
+    },
+    {
+      "query": "absentneedle",
+      "results": []
+    }
+  ]
+}

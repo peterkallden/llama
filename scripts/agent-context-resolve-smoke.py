@@ -14,6 +14,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("build", type=Path)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--fixture-builder", type=Path)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     repository = Path(__file__).resolve().parents[1]
@@ -33,6 +34,7 @@ def main():
                             "profiles": {"context-smoke": {"include_capabilities": ["context-smoke"]}}}}
         config_path = root / "config.json"
         config_path.write_text(json.dumps(config))
+        subprocess.run([str((args.fixture_builder or args.build / "bin/test-memory-retrieval").resolve()), "--seed-mcp-fixture", str(root / "memory.cozo")], check=True)
         command = [str(args.build.resolve() / "bin/llama-agent-mcp-stdio-server"),
                    "--config", str(config_path), "--tool-profile", "context-smoke",
                    "--repository-root", str(source), "--memory-scope", "project",
@@ -86,6 +88,20 @@ def main():
                 assert [section["status"] for section in context["sections"]] == ["observed", "observed"], context
                 assert len(json.dumps(context, separators=(",", ":"), ensure_ascii=False)) <= 6000
                 checks.append("exposed_and_composed_repository_and_memory")
+                memory = rpc("tools/call", {"name": "memory.search", "arguments": {"query": "fixture", "limit": 8}})
+                assert not memory.get("isError"), memory
+                matches = {item["memory"]["id"]: item for item in memory["structuredContent"]["result"]["results"]}
+                assert set(matches) == {"fixture-seed", "fixture-related"}, matches
+                assert matches["fixture-seed"]["match"]["basis"] == "text", matches
+                assert matches["fixture-related"]["match"]["basis"] == "relations", matches
+                assert matches["fixture-related"]["match"]["establishes_truth"] is False, matches
+                empty = rpc("tools/call", {"name": "memory.search", "arguments": {"query": "absentneedle"}})
+                assert not empty.get("isError") and not empty["structuredContent"]["result"]["results"], empty
+                checks.append("cozo_relevance_and_relation_explanations_without_unrelated_rule")
+                result = rpc("tools/call", {"name": "context.resolve", "arguments": {"query": "fixture", "budget_chars": 6000, "graph_limit": 6}})
+                assert not result.get("isError"), result
+                assert len(json.dumps(result["structuredContent"]["result"], separators=(",", ":"), ensure_ascii=False)) <= 6000
+                checks.append("explicit_graph_limit_exposed_and_bounded")
                 for tool, arguments in [("plan.get", {}), ("memory.get", {"id": "not-exposed"})]:
                     result = resolve([{"tool": tool, "arguments": arguments}])
                     assert not result.get("isError"), result

@@ -195,7 +195,7 @@ int main() {
         CHECK(error.empty());
         CHECK(emb_hits.size() == 1);
         CHECK(emb_hits[0].memory.id == "episode-1");
-        CHECK(emb_hits[0].provenance == "CozoDB candidate scan with C++ scoring");
+        CHECK(emb_hits[0].provenance.find("CozoDB scoped candidate scoring") == 0 && emb_hits[0].match_basis == "embedding");
 
         CHECK(reopened.erase("fact-1", error));
         CHECK(!reopened.get("fact-1", error));

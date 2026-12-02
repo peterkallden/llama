@@ -510,6 +510,10 @@ int main() {
     assert(output == R"({"value":60.0})" || output == R"({"value":60})");
     result = registry.execute({"memory.search", R"({"query":"optimistic checks"})"});
     assert(result.ok && result.output.find("memory-1") != std::string::npos);
+    const auto matched_memory = nlohmann::json::parse(result.output)["results"][0];
+    assert(matched_memory["match"]["basis"] == "text" && matched_memory["match"]["establishes_truth"] == false);
+    result = registry.execute({"memory.search", R"({"query":"unmatched-memory-fixture-needle"})"});
+    assert(result.ok && nlohmann::json::parse(result.output)["results"].empty());
     result = registry.execute({"memory.get", R"({"id":"memory-1"})"});
     assert(result.ok && result.output.find("optimistic version checks") != std::string::npos);
     result = registry.execute({"memory.get", R"({"memory_id":"memory-1"})"});
@@ -914,8 +918,9 @@ int main() {
         const auto context_data = nlohmann::json::parse(context_read.output);
         assert(context_data["schema"] == "project-context.v1" && context_data["persisted"] == false);
         assert(context_data["nodes"].size() == 2 && context_data["edges"].empty());
-        assert(context_data["nodes"] == nlohmann::json::parse(common_context_graph_prompt_projection(
-            foundation_data, graph_bindings.tool_scope, "change planning selection", 5488, false))["nodes"]);
+        const auto startup_nodes = nlohmann::json::parse(common_context_graph_prompt_projection(
+            foundation_data, graph_bindings.tool_scope, "change planning selection", 5488, false))["nodes"];
+        assert(context_data["nodes"][0]["id"] == startup_nodes[0]["id"] && context_data["nodes"][0]["match"]["basis"] == "lexical");
         assert(context_data["revision"] == projected_graph["revision"]);
         assert(!graph_registry.execute({"context.resolve", R"({"query":"planning","sources":[{"tool":"memory.search","arguments":{"query":"planning"}}]})"}).ok);
         assert(!graph_registry.execute({"context.resolve", R"({"query":"planning","budget_chars":-1})"}).ok);
@@ -929,6 +934,26 @@ int main() {
         assert(withdrawn.ok && nlohmann::json::parse(withdrawn.output)["edge"]["status"] == "retraction_proposed" &&
             nlohmann::json::parse(withdrawn.output)["edge"]["rationale"] == "inspect runtime linkage" &&
             nlohmann::json::parse(withdrawn.output)["edge"]["retraction_rationale"] == "recheck");
+        {
+            auto budget_bindings = graph_bindings; budget_bindings.tool_scope.project_id = "budget-fixture";
+            common_tool_registry budget_registry; common_tool_adapter_result budget_adapters;
+            assert(common_register_native_tool_adapters(graph_catalog, "graph-project", budget_bindings, budget_registry, budget_adapters, error));
+            for (int i = 0; i < 6; ++i) {
+                auto extra = budget_registry.execute({"graph.link.propose", nlohmann::json{
+                    {"from", {{"kind", "component"}, {"name", "budgetprobe-component-" + std::to_string(i)}}},
+                    {"to", {{"kind", "component"}, {"name", "budget-target"}}}, {"relation", "related_to"}, {"rationale", "budget fixture"}}.dump()});
+                assert(extra.ok);
+            }
+            auto broad = budget_registry.execute({"context.resolve", R"({"query":"budgetprobe","budget_chars":6000,"graph_limit":6})"});
+            assert(broad.ok);
+            const auto broad_data = nlohmann::json::parse(broad.output);
+            assert(broad_data["nodes"].size() == 6 && broad.output.size() <= 6000 && broad.output.size() > 1800);
+            const auto small_orientation = common_context_graph_prompt_projection(foundation_data, budget_bindings.tool_scope, "budgetprobe", 6000, false);
+            assert(small_orientation.size() <= 1800 && nlohmann::json::parse(small_orientation)["nodes"].size() <= 3);
+            broad = budget_registry.execute({"context.resolve", R"({"query":"budgetprobe","budget_chars":6000,"graph_limit":1})"});
+            assert(broad.ok && nlohmann::json::parse(broad.output)["nodes"].size() == 1);
+            assert(!budget_registry.execute({"context.resolve", R"({"query":"budgetprobe","graph_limit":17})"}).ok);
+        }
         const auto contested_context = common_context_graph_prompt_projection(foundation_data, graph_bindings.tool_scope,
             "change planning selection", 1800, true);
         assert(nlohmann::json::parse(contested_context)["edges"][0]["status"] == "retraction_proposed");

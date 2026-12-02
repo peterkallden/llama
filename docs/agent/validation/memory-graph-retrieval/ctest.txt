@@ -1,0 +1,50 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+      Start 208: test-agent-clangd-protocol
+      Start 199: test-tool-adapters
+ 1/18 Test #199: test-tool-adapters ............................   Passed    3.35 sec
+      Start 269: test-agent-clangd-reference-smoke
+ 2/18 Test #269: test-agent-clangd-reference-smoke .............   Passed    0.13 sec
+      Start 201: test-tool-catalog
+ 3/18 Test #201: test-tool-catalog .............................   Passed    0.07 sec
+      Start 229: test-agent-mcp-app-bridge
+ 4/18 Test #229: test-agent-mcp-app-bridge .....................   Passed    0.16 sec
+      Start 189: test-memory-retrieval
+ 5/18 Test #189: test-memory-retrieval .........................   Passed    0.03 sec
+      Start 192: test-memory-cozo
+ 6/18 Test #192: test-memory-cozo ..............................   Passed    0.02 sec
+      Start 104: test-agent-memory-search-fallback
+ 7/18 Test #104: test-agent-memory-search-fallback .............   Passed    0.02 sec
+      Start 191: test-memory-tool-service
+ 8/18 Test #191: test-memory-tool-service ......................   Passed    0.01 sec
+      Start 188: test-memory-store
+ 9/18 Test #188: test-memory-store .............................   Passed    0.01 sec
+      Start 193: test-plan-context
+10/18 Test #193: test-plan-context .............................   Passed    0.01 sec
+      Start 105: test-memory-learning
+11/18 Test #105: test-memory-learning ..........................   Passed    0.01 sec
+      Start 187: test-memory-policy
+12/18 Test #187: test-memory-policy ............................   Passed    0.01 sec
+      Start 263: test-agent-mcp-modern
+13/18 Test #263: test-agent-mcp-modern .........................   Passed    0.02 sec
+      Start 190: test-memory-context
+14/18 Test #190: test-memory-context ...........................   Passed    0.01 sec
+      Start 211: test-agent-code-projection
+15/18 Test #211: test-agent-code-projection ....................   Passed    0.00 sec
+16/18 Test #208: test-agent-clangd-protocol ....................   Passed    5.09 sec
+      Start 271: llama-agent-code-evidence-transport-smoke
+17/18 Test #271: llama-agent-code-evidence-transport-smoke .....   Passed    1.05 sec
+      Start 270: llama-agent-context-resolve-transport-smoke
+18/18 Test #270: llama-agent-context-resolve-transport-smoke ...   Passed    0.35 sec
+
+100% tests passed, 0 tests failed out of 18
+
+Label Time Summary:
+agent            =  10.33 sec*proc (18 tests)
+code             =   0.00 sec*proc (1 test)
+code-analysis    =   1.17 sec*proc (2 tests)
+context          =   0.35 sec*proc (1 test)
+mcp              =   1.42 sec*proc (3 tests)
+model-free       =   1.55 sec*proc (5 tests)
+smoke            =   1.53 sec*proc (3 tests)
+
+Total Test time (real) =   6.50 sec

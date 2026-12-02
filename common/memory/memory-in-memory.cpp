@@ -167,70 +167,82 @@ std::vector<common_memory_record> common_memory_in_memory_store::list(const comm
     return result;
 }
 
-std::vector<common_memory_hit> common_memory_in_memory_store::search(const common_memory_query & query, std::string & error) {
-    if (!opened) {
-        error = "memory store is not open";
-        return {};
-    }
+// Shared candidate scoring. Scope and temporal eligibility apply before graph
+// propagation and limiting, so hidden or obsolete records cannot supply a match.
+std::vector<common_memory_hit> common_memory_search_records(
+        const std::vector<common_memory_record> & records, const std::vector<common_memory_relation> & relations,
+        const common_memory_query & query, std::string & error) {
     error.clear();
-
+    const auto as_of = query.as_of.value_or(static_cast<int64_t>(std::time(nullptr)));
+    std::map<std::string, const common_memory_record *> scoped, eligible;
+    for (const auto & record : records) if (common_memory_scope_matches(record, query)) scoped[record.id] = &record;
+    std::set<std::string> superseded;
+    for (const auto & edge : relations)
+        if (edge.relation == "supersedes" && edge.created_at <= as_of && scoped.count(edge.from) && scoped.count(edge.to)) superseded.insert(edge.to);
+    for (const auto & item : scoped) {
+        common_memory_temporal_fields temporal;
+        if (!common_memory_temporal_fields_read(*item.second, temporal, error)) return {};
+        if (temporal.valid_from && *temporal.valid_from > as_of) continue;
+        if (!query.include_history && ((temporal.valid_to && *temporal.valid_to <= as_of) || superseded.count(item.first))) continue;
+        eligible[item.first] = item.second;
+    }
+    const bool searching = query.text.find_first_not_of(" \t\r\n") != std::string::npos || !query.embedding.empty();
     std::map<std::string, float> graph_scores;
-    if (query.graph_depth > 0) {
-        for (const auto & edge : edges) {
-            if (records.find(edge.from) == records.end() || records.find(edge.to) == records.end()) {
-                continue;
-            }
-            const auto & from = records.at(edge.from);
-            const auto & to = records.at(edge.to);
-            const float from_score = std::max(text_score(query.text, from), common_memory_cosine_similarity(query.embedding, from.embedding));
-            const float to_score = std::max(text_score(query.text, to), common_memory_cosine_similarity(query.embedding, to.embedding));
-            if (from_score > 0.0f) {
-                graph_scores[edge.to] = std::max(graph_scores[edge.to], std::max(0.0f, edge.weight) * 0.5f);
-            }
-            if (to_score > 0.0f) {
-                graph_scores[edge.from] = std::max(graph_scores[edge.from], std::max(0.0f, edge.weight) * 0.5f);
-            }
+    std::map<std::string, std::vector<common_memory_relation>> supporting;
+    auto ordered_relations = relations;
+    std::sort(ordered_relations.begin(), ordered_relations.end(), [](const auto & a, const auto & b) {
+        return std::tie(a.from, a.relation, a.to, a.created_at) < std::tie(b.from, b.relation, b.to, b.created_at);
+    });
+    if (query.graph_depth > 0) for (const auto & edge : ordered_relations) {
+        if (edge.created_at > as_of || !std::isfinite(edge.weight) ||
+                !eligible.count(edge.from) || !eligible.count(edge.to)) continue;
+        for (const auto & ends : {std::make_pair(edge.from, edge.to), std::make_pair(edge.to, edge.from)}) {
+            const auto & seed = *eligible.at(ends.first);
+            const float direct = std::max(text_score(query.text, seed), common_memory_cosine_similarity(query.embedding, seed.embedding));
+            const float contribution = std::max(0.0f, edge.weight) * 0.5f;
+            if (!(direct > 0.0f) || !(contribution > 0.0f)) continue;
+            auto & best = graph_scores[ends.second];
+            auto & paths = supporting[ends.second];
+            if (contribution > best) { best = contribution; paths.clear(); }
+            if (contribution == best && paths.size() < 8 && std::none_of(paths.begin(), paths.end(), [&](const auto & prior) {
+                    return prior.from == edge.from && prior.relation == edge.relation && prior.to == edge.to;
+                })) paths.push_back(edge);
         }
     }
-
     std::vector<common_memory_hit> hits;
-    for (const auto & kv : records) {
-        const common_memory_record & record = kv.second;
-        if (query.kind && record.kind != *query.kind) {
-            continue;
-        }
-        if (!common_memory_scope_matches(record, query)) {
-            continue;
-        }
-
-        const float semantic = !query.embedding.empty()
-            ? common_memory_cosine_similarity(query.embedding, record.embedding)
-            : text_score(query.text, record);
-        const float graph = graph_scores[kv.first];
+    for (const auto & item : eligible) {
+        const auto & record = *item.second;
+        if (query.kind && record.kind != *query.kind) continue;
+        const float semantic = query.embedding.empty() ? text_score(query.text, record) : common_memory_cosine_similarity(query.embedding, record.embedding);
+        const float graph = graph_scores[item.first];
         const float score = std::max(semantic, graph);
-        if (score < query.minimum_score) {
-            continue;
-        }
-
+        if (!std::isfinite(score) || (searching && !(score > 0.0f)) || score < query.minimum_score) continue;
         common_memory_hit hit;
-        hit.memory = record;
-        hit.semantic_score = semantic;
-        hit.graph_score = graph;
-        hit.final_score = score;
-        hit.provenance = graph > semantic ? "in-memory graph expansion" : "in-memory direct search";
+        hit.memory = record; hit.semantic_score = semantic; hit.graph_score = graph; hit.final_score = score;
+        hit.match_basis = semantic > 0.0f ? (query.embedding.empty() ? "text" : "embedding") : searching ? "relations" : "browse";
+        if (semantic > 0.0f && graph > 0.0f) hit.match_basis += "+relations";
+        hit.matched_relations = supporting[item.first];
+        if (query.embedding.empty()) {
+            std::istringstream terms(lowercase(query.text)); std::string term;
+            const auto hay = lowercase(record.content + " " + record.summary);
+            while (terms >> term) if (hit.matched_terms.size() < 16 && term.size() <= 128 && hay.find(term) != std::string::npos &&
+                    std::find(hit.matched_terms.begin(), hit.matched_terms.end(), term) == hit.matched_terms.end()) hit.matched_terms.push_back(term);
+        }
+        hit.provenance = "scoped candidate scoring; basis: " + hit.match_basis;
         hits.push_back(std::move(hit));
     }
-
-    std::sort(hits.begin(), hits.end(), [](const common_memory_hit & a, const common_memory_hit & b) {
-        if (a.final_score != b.final_score) {
-            return a.final_score > b.final_score;
-        }
-        return a.memory.id < b.memory.id;
+    std::sort(hits.begin(), hits.end(), [](const auto & a, const auto & b) {
+        return a.final_score != b.final_score ? a.final_score > b.final_score : a.memory.id < b.memory.id;
     });
-    if (hits.size() > query.limit) {
-        hits.resize(query.limit);
-    }
+    if (hits.size() > query.limit) hits.resize(query.limit);
     return hits;
+}
+
+std::vector<common_memory_hit> common_memory_in_memory_store::search(const common_memory_query & query, std::string & error) {
+    if (!opened) { error = "memory store is not open"; return {}; }
+    std::vector<common_memory_record> candidates;
+    for (const auto & item : records) if (common_memory_scope_matches(item.second, query)) candidates.push_back(item.second);
+    return common_memory_search_records(candidates, edges, query, error);
 }
 
 bool common_memory_in_memory_store::relate(const std::string & from, const std::string & relation, const std::string & to, float weight, std::string & error) {

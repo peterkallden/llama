@@ -52,3 +52,12 @@ Checkpoint summaries are orientation only. They refer to immutable source
 turns and are validated against source handles and a content fingerprint.
 Verbatim user instructions remain host-retained evidence and are rendered
 exactly when needed; generated summaries cannot grant them new authority.
+
+
+## Search relevance and evidence
+
+A nonempty text/embedding query requires positive direct similarity or a visible one-hop memory-relation match. Importance, record confidence and recency only rank supported candidates; they cannot create a topic match. An empty query without an embedding retains browse behavior, and `memory.inspect` still uses the scoped list API. Generic constraints supplied by existing policy overlays are not reclassified as topic matches.
+
+The in-memory, Cozo and SQLite stores share candidate scoring. Scope and temporal eligibility apply before relation propagation and result limiting. Both relation endpoints must be visible. Expired, future and superseded records cannot seed current results; `history=true` retains historical records but does not admit future validity. Relation creation timestamps are preserved and checked against `as_of`. `supersedes` retains its lifecycle filtering; explicit history reads may use its links as historical context, without endorsing replaced claims. Search uses the existing one-hop expansion; this change does not add recursive graph traversal or merge memory relations with the project context graph.
+
+Search results retain `memory`, `score` and `provenance`. Computed matches additionally expose `match`: text/embedding/relations/browse basis, direct/graph/recency scores, bounded matched terms and up to eight supporting relation records. `establishes_truth` is false. These fields explain retrieval, not assertion correctness or calibrated confidence. Existing validity/source metadata and proposal/admission rules remain unchanged. No new learning, persistence or promotion path is created.

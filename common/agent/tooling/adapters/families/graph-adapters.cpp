@@ -206,6 +206,19 @@ bool resolve_endpoint(const json & original, const common_agent_scope & scope, c
 
 std::string common_context_graph_prompt_projection(common_agent_data_store & store, const common_agent_scope & scope,
         const std::string & query, size_t budget, bool include_edges) {
+    common_context_graph_projection_config config;
+    config.char_budget = std::min<size_t>(budget, 1800); config.include_edges = include_edges;
+    return common_context_graph_prompt_projection(store, scope, query, config);
+}
+
+std::string common_context_graph_prompt_projection(common_agent_data_store & store, const common_agent_scope & scope,
+        const std::string & query, const common_context_graph_projection_config & config) {
+    size_t budget = std::min<size_t>(config.char_budget, 12000);
+    const auto node_limit = std::min<size_t>(config.node_limit, 16);
+    const auto seed_limit = std::min(config.seed_limit, node_limit);
+    const auto edge_limit = std::min<size_t>(config.edge_limit, 16);
+    const bool include_edges = config.include_edges;
+
     if (scope.namespace_id.empty() || scope.project_id.empty() || query.empty() || budget == 0) return {};
     common_context_graph_state graph; std::string error;
     if (!store.get_context_graph(scope, graph, error)) return {};
@@ -225,10 +238,16 @@ std::string common_context_graph_prompt_projection(common_agent_data_store & sto
     }
     std::stable_sort(matches.begin(), matches.end(), [](const auto & a, const auto & b) { return a.first > b.first; });
     if (matches.empty()) return {};
-    json result = {{"revision", graph.revision}, {"nodes", json::array()}, {"edges", json::array()}, {"truncated", matches.size() > 3}};
+    json result = {{"revision", graph.revision}, {"nodes", json::array()}, {"edges", json::array()}, {"truncated", matches.size() > seed_limit}};
     std::set<std::string> ids;
-    for (size_t i = 0; i < std::min<size_t>(3, matches.size()); ++i) {
-        ids.insert(matches[i].second->id); result["nodes"].push_back(node_prompt_json(*matches[i].second));
+    for (size_t i = 0; i < std::min(seed_limit, matches.size()); ++i) {
+        ids.insert(matches[i].second->id); auto projected = node_prompt_json(*matches[i].second);
+        if (config.match_details) {
+            json matched = json::array(); const auto hay = node_search_text(*matches[i].second);
+            for (const auto & term : terms) if (hay.find(term) != std::string::npos && std::find(matched.begin(), matched.end(), term) == matched.end()) matched.push_back(term);
+            projected["match"] = {{"basis", "lexical"}, {"terms", matched}, {"exact_phrase", hay.find(text) != std::string::npos}, {"establishes_truth", false}};
+        }
+        result["nodes"].push_back(std::move(projected));
     }
     std::vector<const common_context_graph_edge *> context_edges;
     for (const auto & edge : graph.edges) context_edges.push_back(&edge);
@@ -242,9 +261,9 @@ std::string common_context_graph_prompt_projection(common_agent_data_store & sto
         const auto & edge = *candidate;
         if (!ids.count(edge.from) && !ids.count(edge.to)) continue;
         const auto * from = find_node(graph, edge.from); const auto * to = find_node(graph, edge.to);
-        if (!from || !to || result["edges"].size() >= 8) { result["truncated"] = true; continue; }
+        if (!from || !to || result["edges"].size() >= edge_limit) { result["truncated"] = true; continue; }
         for (const auto * node : {from, to}) if (!ids.count(node->id)) {
-            if (result["nodes"].size() >= 8) { result["truncated"] = true; break; }
+            if (result["nodes"].size() >= node_limit) { result["truncated"] = true; break; }
             ids.insert(node->id); result["nodes"].push_back(node_prompt_json(*node));
         }
         if (ids.count(edge.from) && ids.count(edge.to)) result["edges"].push_back(edge_prompt_json(edge));
@@ -252,7 +271,7 @@ std::string common_context_graph_prompt_projection(common_agent_data_store & sto
     if (!result["edges"].empty()) result["revision_validation"] = {
         {"status", "legacy_references_not_checked"}, {"requires_live_verification", true},
         {"next_step", "Verify saved references against current sources with graph.source."}};
-    budget = std::min<size_t>(budget, 1800);
+    if (config.match_details) result["selection"] = {{"method", "lexical"}, {"matched_nodes", matches.size()}, {"requested_limit", seed_limit}};
     while (result.dump().size() > budget && !result["edges"].empty()) { result["edges"].erase(result["edges"].end() - 1); result["truncated"] = true; }
     while (result.dump().size() > budget && !result["nodes"].empty()) { result["nodes"].erase(result["nodes"].end() - 1); result["truncated"] = true; }
     return result["nodes"].empty() ? std::string{} : result.dump();
@@ -281,9 +300,15 @@ bool common_try_register_graph_tool_adapter(const common_tool_definition & defin
                 return common_adapter_execution_failure("tool.context.source_unavailable", "source dispatch requires an authorized native tool view", "Context source dispatch unavailable.");
             if (bindings.tool_scope.namespace_id.empty() || bindings.tool_scope.project_id.empty())
                 return common_adapter_validation_failure("tool.context.scope_invalid", "context requires a host-bound namespace and project");
+            if (args.contains("graph_limit") && (!args["graph_limit"].is_number_integer() || args["graph_limit"] < 1 || args["graph_limit"] > 16))
+                return common_adapter_validation_failure("tool.context.invalid_arguments", "graph_limit must be between 1 and 16");
             const auto budget = args.value("budget_chars", size_t(6000));
+            common_context_graph_projection_config config;
+            config.char_budget = budget > 512 ? budget - 512 : 0;
+            config.seed_limit = config.node_limit = args.value("graph_limit", size_t(8));
+            config.match_details = true;
             const auto projection = common_context_graph_prompt_projection(*bindings.data_store, bindings.tool_scope,
-                args["query"].get<std::string>(), budget > 512 ? budget - 512 : 0, false);
+                args["query"].get<std::string>(), config);
             auto result = projection.empty() ? json{{"nodes", json::array()}, {"edges", json::array()}, {"truncated", true}} : json::parse(projection);
             result["schema"] = "project-context.v1";
             result["complete"] = false;

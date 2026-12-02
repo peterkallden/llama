@@ -253,23 +253,18 @@ std::vector<common_memory_hit> common_memory_cozo_store::search(const common_mem
         return {};
     }
 
-    common_memory_in_memory_store candidate_store;
-    std::string candidate_error;
-    candidate_store.open("", candidate_error);
+    std::vector<common_memory_record> candidates;
     for (const auto & row : parsed["rows"]) {
         auto record = record_from_json(row);
-        if (query.kind && record.kind != *query.kind) {
-            continue;
-        }
-        if (!common_memory_scope_matches(record, query)) {
-            continue;
-        }
-        candidate_store.put(record, candidate_error);
+        if (common_memory_scope_matches(record, query)) candidates.push_back(std::move(record));
     }
-    auto hits = candidate_store.search(query, error);
-    for (auto & hit : hits) {
-        hit.provenance = "CozoDB candidate scan with C++ scoring";
-    }
+    if (!run("?[from, relation, to, weight, created_at] := *memory_edge[from, relation, to, weight, created_at]", "{}", result, error)) return {};
+    const auto edges = json::parse(result, nullptr, false);
+    if (!edges.is_object() || !edges.contains("rows") || !edges["rows"].is_array()) { error = "Cozo returned malformed memory relation rows"; return {}; }
+    std::vector<common_memory_relation> relations;
+    for (const auto & row : edges["rows"]) relations.push_back({row[0].get<std::string>(), row[1].get<std::string>(), row[2].get<std::string>(), row[3].get<float>(), row[4].get<int64_t>()});
+    auto hits = common_memory_search_records(candidates, relations, query, error);
+    for (auto & hit : hits) hit.provenance = "CozoDB " + hit.provenance;
     return hits;
 }
 

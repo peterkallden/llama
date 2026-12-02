@@ -19,25 +19,6 @@ std::string text_column(common_sqlite_statement & statement, int index) {
     return value ? reinterpret_cast<const char *>(value) : std::string();
 }
 
-std::string lowercase(std::string value) {
-    std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return value;
-}
-
-float text_score(const std::string & query, const common_memory_record & record) {
-    if (query.empty()) return 0.0f;
-    const std::string hay = lowercase(record.content + " " + record.summary);
-    std::istringstream terms(lowercase(query));
-    std::string term;
-    size_t total = 0;
-    size_t matches = 0;
-    while (terms >> term) {
-        ++total;
-        if (hay.find(term) != std::string::npos) ++matches;
-    }
-    return total == 0 ? 0.0f : static_cast<float>(matches) / static_cast<float>(total);
-}
-
 std::vector<uint8_t> encode_embedding(const std::vector<float> & values) {
     std::vector<uint8_t> result(values.size() * sizeof(float));
     if (!result.empty()) std::memcpy(result.data(), values.data(), result.size());
@@ -223,22 +204,18 @@ std::vector<common_memory_record> common_memory_sqlite_store::list(const common_
 }
 
 std::vector<common_memory_hit> common_memory_sqlite_store::search(const common_memory_query & query, std::string & error) {
-    std::vector<common_memory_hit> hits;
-    for (const auto & record : list(query, error)) {
-        const float semantic = !query.embedding.empty() ? common_memory_cosine_similarity(query.embedding, record.embedding) : text_score(query.text, record);
-        if (semantic < query.minimum_score) continue;
-        common_memory_hit hit;
-        hit.memory = record;
-        hit.semantic_score = semantic;
-        hit.final_score = semantic;
-        hit.provenance = "sqlite direct search";
-        hits.push_back(std::move(hit));
-    }
-    std::sort(hits.begin(), hits.end(), [](const auto & a, const auto & b) {
-        if (a.final_score != b.final_score) return a.final_score > b.final_score;
-        return a.memory.id < b.memory.id;
-    });
-    if (hits.size() > query.limit) hits.resize(query.limit);
+    auto scan = query; scan.kind.reset();
+    auto records = list(scan, error);
+    if (!error.empty()) return {};
+    common_sqlite_statement statement;
+    if (!database_.prepare("SELECT from_id,relation,to_id,weight,created_at FROM agent_memory_edge ORDER BY from_id,relation,to_id;", statement, error)) return {};
+    std::vector<common_memory_relation> relations;
+    bool row = false;
+    while (statement.step(row, error) && row) relations.push_back({text_column(statement, 0), text_column(statement, 1), text_column(statement, 2),
+        static_cast<float>(statement.column_double(3)), statement.column_int64(4)});
+    if (!error.empty()) return {};
+    auto hits = common_memory_search_records(records, relations, query, error);
+    for (auto & hit : hits) hit.provenance = "SQLite " + hit.provenance;
     return hits;
 }
 
