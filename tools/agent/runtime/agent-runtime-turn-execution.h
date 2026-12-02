@@ -14,6 +14,7 @@ enum class common_agent_runtime_turn_phase {
     preparing,
     awaiting_inference,
     awaiting_tool,
+    suspended,
     completing,
     completed,
     failed,
@@ -27,6 +28,7 @@ inline const char * common_agent_runtime_turn_phase_name(
         case common_agent_runtime_turn_phase::preparing:          return "preparing";
         case common_agent_runtime_turn_phase::awaiting_inference: return "awaiting_inference";
         case common_agent_runtime_turn_phase::awaiting_tool:      return "awaiting_tool";
+        case common_agent_runtime_turn_phase::suspended:          return "input_required";
         case common_agent_runtime_turn_phase::completing:         return "completing";
         case common_agent_runtime_turn_phase::completed:          return "completed";
         case common_agent_runtime_turn_phase::failed:             return "failed";
@@ -39,6 +41,7 @@ enum class common_agent_runtime_turn_disposition {
     continue_immediately,
     wait_for_inference,
     wait_for_tool,
+    suspended,
     completed,
     failed,
     cancelled,
@@ -50,6 +53,7 @@ inline const char * common_agent_runtime_turn_disposition_name(
         case common_agent_runtime_turn_disposition::continue_immediately: return "continue_immediately";
         case common_agent_runtime_turn_disposition::wait_for_inference:   return "wait_for_inference";
         case common_agent_runtime_turn_disposition::wait_for_tool:        return "wait_for_tool";
+        case common_agent_runtime_turn_disposition::suspended:        return "input_required";
         case common_agent_runtime_turn_disposition::completed:            return "completed";
         case common_agent_runtime_turn_disposition::failed:               return "failed";
         case common_agent_runtime_turn_disposition::cancelled:            return "cancelled";

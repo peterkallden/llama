@@ -1,3 +1,4 @@
+#include "agent/interaction.h"
 #include "agent/investigation-context.h"
 #include "agent/thinking/reflection-json.h"
 #include "agent/method-phases.h"
@@ -1024,6 +1025,13 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
                 return result;
             }
             plan = *existing;
+            if (const auto owner_turn = common_agent_input_plan_wait_turn(plan)) {
+                const auto saved = request.interaction ? request.interaction->continuation() : std::nullopt;
+                if (!saved || !request.interaction->ready() || *owner_turn != request.turn_id ||
+                        saved->turn_id != request.turn_id || saved->plan_id != plan.id || saved->plan_version != plan.version) {
+                    result.error = "Plan is awaiting input for its original assignment"; return result;
+                }
+            }
             resumed_existing_plan = true;
             append_event(result, request, common_agent_event_type::plan_updated, "existing plan resumed", {}, plan.id);
             append_trace(result, common_runtime_trace_stage::plan, common_runtime_trace_kind::updated,
@@ -1875,6 +1883,14 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
     size_t plan_revision_count = 0;
     size_t grounding_revision_count = 0;
     size_t reflection_review_count = 0;
+    if (request.interaction) {
+        if (const auto saved = request.interaction->continuation()) {
+            if (saved->plan_id == plan.id && saved->turn_id == request.turn_id) {
+                reflection_review_count = saved->reviews_used;
+                grounding_revision_count = saved->grounding_revisions_used;
+            }
+        }
+    }
     std::string last_complete_draft;
     std::string last_complete_draft_evidence;
     common_agent_review_checklist checklist;
@@ -2578,7 +2594,35 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
             }
             // Every dispatched call spends budget, including failed calls.
             ++tool_batches;
+            if (request.interaction) request.interaction->bind_operation(plan.id + ":" + tool_step_id);
             const auto execution = tools->execute(*tool_call);
+            if (request.interaction && request.interaction->pending()) {
+                // The operation has yielded, not failed. Do not repair, reflect,
+                // learn from, or mark the pending step complete.
+                common_plan_operation waiting;
+                waiting.kind = common_plan_operation_kind::record_observation;
+                waiting.plan_id = plan.id; waiting.expected_version = plan.version; waiting.host_authorized = true;
+                waiting.reason_summary = "reserve input-bound pending step for the same assignment";
+                waiting.observation = common_plan_observation{"input-wait:" + std::to_string(plan.version), "host_input_wait",
+                    json{{"turn_id", request.turn_id}, {"step_id", tool_step_id}}.dump(), 1.0f};
+                if (!store.apply(waiting, plan, error)) { result.error = error; return result; }
+                if (!checkpoint_common_agent_research_workspace(turn)) return result;
+                result.input_required = true;
+                result.plan_id = plan.id; result.plan_version = plan.version;
+                result.remaining_continuation_budget = common_agent_continuation_budget{
+                    runtime_iteration_limit > iteration ? runtime_iteration_limit - iteration : 0,
+                    request.max_tool_batches > tool_batches ? request.max_tool_batches - tool_batches : 0,
+                    request.carried_continuation_budget
+                        ? (request.carried_continuation_budget->revisions_remaining > plan_revision_count + method_continuations
+                            ? request.carried_continuation_budget->revisions_remaining - plan_revision_count - method_continuations : 0)
+                        : (static_cast<size_t>(std::max(0, request.deliberation_policy.max_plan_revisions)) > plan_revision_count
+                            ? static_cast<size_t>(std::max(0, request.deliberation_policy.max_plan_revisions)) - plan_revision_count : 0),
+                    common_plan_remaining_capacity(plan, store.policy_limits()).steps};
+                request.interaction->checkpoint({plan.id, request.turn_id, plan.version,
+                    *result.remaining_continuation_budget, reflection_review_count, grounding_revision_count});
+                result.response_stop_reason = common_agent_generation_stop_reason::none;
+                return result;
+            }
             if (!execution.ok) {
                 if (tool_step_id == "request") { append_event(result, request, {common_agent_event_type::tool_rejected, execution.safe_summary, {}, plan.id}); result.error = "registered request tool failed: " + execution.safe_summary; return result; }
                 const std::string failure_observation_id = next_tool_observation_id(plan, tool_step_id, tool_call->name);

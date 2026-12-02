@@ -1,3 +1,4 @@
+#include "agent/interaction.h"
 #include "agent/investigation-context.h"
 #include "agent/template-library.h"
 #include "agent/tooling/contracts/tool-budget.h"
@@ -889,6 +890,8 @@ void append_unique_strings(std::vector<std::string> & target, const std::vector<
 }
 
 void append_runtime_result(common_agent_result & aggregate, const common_agent_result & slice) {
+    aggregate.input_required = slice.input_required;
+    aggregate.remaining_continuation_budget = slice.remaining_continuation_budget;
     aggregate.unverified_draft=slice.unverified_draft;
     aggregate.review_progress=slice.review_progress;
     if (!slice.response.empty()) {
@@ -1172,6 +1175,7 @@ common_agent_request make_agent_runtime_driver_request(
             request.available_datasets.push_back(dataset);
         }
     }
+    request.interaction = execution.execution_control.interaction;
     request.working_state = execution.compact_working_state;
     request.prior_evidence_is_current = execution.tooling.prior_evidence_is_current;
     request.prior_work_checkpoint = execution.orchestration_config.prior_work_checkpoint;
@@ -2388,6 +2392,10 @@ bool run_agent_runtime_driver(
     common_agent_result aggregate;
     size_t continuation_count = 0;
     std::optional<common_agent_continuation_budget> carried_budget;
+    if (execution.execution_control.interaction) {
+        const auto saved = execution.execution_control.interaction->continuation();
+        if (saved) carried_budget = saved->budget;
+    }
     // Resource slices are not plan/reflection continuations. Bound their
     // work separately while retaining the ordinary turn deadline and cancel.
     constexpr size_t max_resource_chunks_per_turn = 64;
@@ -2782,6 +2790,18 @@ bool run_agent_runtime_driver(
 
         request.carried_continuation_budget=carried_budget;
         const auto slice = assembly.runtime->run(request);
+        if (slice.input_required) {
+            append_runtime_result(aggregate, slice);
+            if (!slice.plan_id || !slice.remaining_continuation_budget || !execution.execution_control.interaction)
+                return fail_with_partial_result("Incomplete input continuation checkpoint");
+            const auto saved = execution.execution_control.interaction->continuation();
+            if (!saved || saved->plan_id != *slice.plan_id || saved->plan_version != slice.plan_version ||
+                    saved->turn_id != execution.scope.turn_id)
+                return fail_with_partial_result("Input continuation identity changed");
+            execution.current_plan_id = *slice.plan_id;
+            result = std::move(aggregate);
+            break;
+        }
         if (slice.plan_storage_exhausted) {
             append_runtime_result(aggregate, slice);
             if (slice.remaining_continuation_budget && slice.remaining_continuation_budget->executions_remaining &&
@@ -2966,6 +2986,8 @@ bool run_agent_runtime_driver(
     }
     result.events.insert(result.events.begin(), execution.pre_turn_events.begin(), execution.pre_turn_events.end());
     result.trace.insert(result.trace.begin(), execution.pre_turn_trace.begin(), execution.pre_turn_trace.end());
+
+    if (result.input_required) { error.clear(); return true; }
 
     if (execution.policy.memory_learn == "post-turn") {
         const auto * candidate = result.learned_memory_candidate ? &*result.learned_memory_candidate : nullptr;

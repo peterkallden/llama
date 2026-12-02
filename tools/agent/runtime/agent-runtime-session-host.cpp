@@ -1,3 +1,4 @@
+#include "agent/interaction.h"
 #include "agent-runtime-session-host.h"
 #include "agent-session-context-store.h"
 #include "../openapi/dynamic/agent-openapi-dynamic-admission.h"
@@ -1185,6 +1186,19 @@ bool common_agent_runtime_session_host::run_turn(
         }
     }
 
+    if (request.execution_control.interaction) {
+        if (const auto saved = request.execution_control.interaction->continuation()) {
+            const auto plan = config.plan_store.get(saved->plan_id, error);
+            if (!plan || plan->version != saved->plan_version || saved->turn_id != turn_id) {
+                error = "Input continuation no longer matches the saved plan and turn";
+                return false;
+            }
+            runtime->set_current_plan_id(saved->plan_id);
+        }
+    }
+    if (request.execution_control.interaction && !request.execution_control.interaction->keep_alive(resolved_tooling.owned_resources)) {
+        error = "Input continuation provider lifetime budget exhausted"; return false;
+    }
     runtime->set_tooling(std::move(resolved_tooling));
     runtime->set_execution_control(request.execution_control);
     runtime->set_graph_query(common_agent_conversation_graph_query(
@@ -1288,6 +1302,7 @@ bool common_agent_runtime_session_host::run_turn(
         }
     }
 
+    result.input_required = agent_result.input_required;
     result.ok = ok;
     result.runtime_reused = runtime_reused;
     result.limit_reached = agent_result.limit_reached;

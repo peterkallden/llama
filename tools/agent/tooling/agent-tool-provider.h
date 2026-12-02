@@ -283,6 +283,12 @@ public:
             const nlohmann::ordered_json &, nlohmann::ordered_json &, std::string & error) {
         error = "MCP provider does not support protocol requests"; return false;
     }
+    // Host subscription observer. Runs on its caller's I/O thread; it neither
+    // schedules model work nor blocks unrelated requests on this client.
+    virtual bool listen(const agent_tool_context &, const nlohmann::ordered_json &,
+        std::function<bool(const nlohmann::ordered_json &)>, std::function<bool()>, std::string & error) {
+        error = "MCP subscriptions are unavailable"; return false;
+    }
     virtual bool list_resources(std::vector<mcp_agent_resource_definition> &, std::string & error) {
         error = "MCP provider does not support resources/list"; return false;
     }
@@ -371,6 +377,9 @@ public:
         mcp_agent_tool_call_result & result,
         std::string & error) override;
 
+    bool listen(const agent_tool_context &, const nlohmann::ordered_json &,
+        std::function<bool(const nlohmann::ordered_json &)>, std::function<bool()>, std::string &) override;
+
     bool read_resource(
         const std::string & uri,
         mcp_agent_resource_read_result & result,
@@ -400,6 +409,7 @@ private:
         std::optional<std::chrono::steady_clock::time_point> deadline) const;
     bool terminate_process_until(std::chrono::steady_clock::time_point deadline);
     void shutdown_process();
+    bool process_alive() const;
 
     agent_mcp_stdio_client_config config;
     struct impl;
@@ -437,6 +447,9 @@ public:
         const std::string & arguments_json,
         mcp_agent_tool_call_result & result,
         std::string & error) override;
+
+    bool listen(const agent_tool_context &, const nlohmann::ordered_json &,
+        std::function<bool(const nlohmann::ordered_json &)>, std::function<bool()>, std::string &) override;
 
     bool read_resource(
         const std::string & uri,

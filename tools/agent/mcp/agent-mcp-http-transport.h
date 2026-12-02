@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <functional>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -32,6 +33,12 @@ public:
         const agent_mcp_http_request & request,
         agent_mcp_http_response & response,
         std::string & error) = 0;
+    // Streaming is a separate connection on the same transport, never a lock
+    // held across ordinary RPCs. The receiver supplies bounded backpressure.
+    virtual bool stream(const agent_mcp_http_request &, agent_mcp_http_response &,
+        std::function<bool(const char *, size_t)>, std::function<bool()>, std::string & error) {
+        error = "HTTP streaming is unavailable"; return false;
+    }
 };
 
 std::shared_ptr<agent_mcp_http_transport> make_agent_mcp_httplib_transport();

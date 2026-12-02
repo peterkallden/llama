@@ -565,6 +565,18 @@ common_agent_runtime_turn_disposition advance_common_agent_runtime_turn(
                 std::lock_guard<std::mutex> lock(lane_mutex);
                 if (active_turn.has_value()) active_turn->inference_capacity_acquired = false;
             }
+            if (ok && result.input_required) {
+                {
+                    std::lock_guard<std::mutex> lock(lane_mutex);
+                    if (active_turn) {
+                        active_turn->disposition = common_agent_runtime_turn_disposition::suspended;
+                        active_turn->phase = common_agent_runtime_turn_phase::suspended;
+                        active_turn->pending_operation.reset();
+                    }
+                }
+                turn_events.emit(common_agent_daemon_event_type::turn_input_required, "turn slice suspended for client input");
+                return common_agent_runtime_turn_disposition::suspended;
+            }
             const auto disposition = ok
                 ? common_agent_runtime_turn_disposition::completed
                 : (result.cancelled
@@ -604,6 +616,9 @@ common_agent_runtime_turn_disposition advance_common_agent_runtime_turn(
                 error,
                 common_agent_runtime_turn_phase::awaiting_inference,
                 turn_events);
+
+        case common_agent_runtime_turn_phase::suspended:
+            return common_agent_runtime_turn_disposition::suspended;
 
         case common_agent_runtime_turn_phase::completing:
         case common_agent_runtime_turn_phase::completed:

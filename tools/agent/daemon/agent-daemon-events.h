@@ -24,6 +24,7 @@ enum class common_agent_daemon_event_type {
     inference_started,
     inference_completed,
     tool_queued,
+    turn_input_required,
     turn_completed,
     turn_failed,
     turn_cancelled,
@@ -133,6 +134,7 @@ inline common_agent_daemon_event_category common_agent_daemon_event_category_for
         case common_agent_daemon_event_type::turn_cancel_rejected:
         case common_agent_daemon_event_type::turn_waiting_for_tool:
         case common_agent_daemon_event_type::turn_waiting_for_inference:
+        case common_agent_daemon_event_type::turn_input_required:
         case common_agent_daemon_event_type::turn_completed:
         case common_agent_daemon_event_type::turn_failed:
         case common_agent_daemon_event_type::turn_cancelled:
@@ -228,6 +230,7 @@ inline const char * common_agent_daemon_event_type_name(
         case common_agent_daemon_event_type::inference_started:       return "inference.started";
         case common_agent_daemon_event_type::inference_completed:     return "inference.completed";
         case common_agent_daemon_event_type::tool_queued:            return "tool.queued";
+        case common_agent_daemon_event_type::turn_input_required:     return "turn.input_required";
         case common_agent_daemon_event_type::turn_completed:          return "turn.completed";
         case common_agent_daemon_event_type::turn_failed:             return "turn.failed";
         case common_agent_daemon_event_type::turn_cancelled:          return "turn.cancelled";

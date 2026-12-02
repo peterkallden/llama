@@ -23,3 +23,9 @@ bool agent_mcp_probe_peer(const agent_mcp_exchange & exchange, bool & modern,
 bool agent_mcp_complete_remote_call(const agent_mcp_exchange & exchange, const agent_tool_context & context,
     const nlohmann::ordered_json & initial, nlohmann::ordered_json & result, std::string & error,
     agent_mcp_deadline deadline);
+
+// Execute or resume exactly one host-bound original call. A pending form is
+// retained by the assignment and returns false; it is never a terminal tool error.
+bool agent_mcp_remote_call(const agent_mcp_exchange &, const agent_tool_context &,
+    const std::string & peer, const nlohmann::ordered_json & params,
+    nlohmann::ordered_json & result, std::string & error, agent_mcp_deadline);

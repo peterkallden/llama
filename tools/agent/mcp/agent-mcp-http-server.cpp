@@ -1,3 +1,4 @@
+#include "agent-mcp-subscription.h"
 #include "agent-mcp-task-dispatch.h"
 #include "agent-mcp-http-server.h"
 #include "agent-mcp-protocol.h"
@@ -7,6 +8,7 @@
 #include <algorithm>
 #include <charconv>
 #include <exception>
+#include <thread>
 
 namespace {
 
@@ -225,7 +227,7 @@ bool agent_mcp_http_server::handle_message(
     context.transport = "http"; context.caller = policy;
     if (method == "server/discover") {
         response = agent_mcp_make_json_rpc_result(id, agent_mcp_discover(
-            options_.server_name, options_.server_version, bool(options_.list_resources), bool(options_.skills), tasks_ && tasks_->durable()));
+            options_.server_name, options_.server_version, bool(options_.list_resources), bool(options_.skills), tasks_ && tasks_->durable(), bool(options_.read_resource)));
         return true;
     }
     if (method == "initialize") {
@@ -281,7 +283,7 @@ bool agent_mcp_http_server::handle_message(
             }
         }
         response = agent_mcp_make_json_rpc_result(id,
-            agent_mcp_render_tools_list_result(visible, agent_mcp_ui_capability(context)));
+            agent_mcp_render_tools_list_result(visible, (agent_mcp_ui_capability(context) && (!context.modern || bool(options_.read_resource)))));
         return true;
     }
     if (method == "resources/list") {
@@ -407,6 +409,47 @@ bool agent_mcp_http_server::handle_message(
                 result.failure_class = "policy";
                 result.safe_summary = error;
                 result.content = agent_mcp_json::array({{{"type", "text"}, {"text", error}}});
+            } else if (context.modern && tasks_ && tasks_->durable() && options_.submit_agent_tool &&
+                    (params.contains("requestState") ||
+                        (!agent_mcp_task_capability(context) && context.client_capabilities.contains("elicitation")))) {
+                const auto elicitation = context.client_capabilities.value("elicitation", agent_mcp_json::object());
+                if (!elicitation.is_object() || !elicitation.contains("form") || !elicitation["form"].is_object()) {
+                    response = json_rpc_error(id, -32021, "Form elicitation capability is required"); return true;
+                }
+                agent_mcp_task_snapshot task;
+                const auto fingerprint = agent_mcp_task_request_fingerprint(name, arguments);
+                if (params.contains("requestState")) {
+                    if (!params["requestState"].is_string() || !params.contains("inputResponses") || !params["inputResponses"].is_object()) {
+                        response = json_rpc_error(id, -32602, "Invalid input continuation"); return true;
+                    }
+                    const auto state = params["requestState"].get<std::string>();
+                    const auto split = state.rfind(':');
+                    if (split == std::string::npos || !tasks_->get(state.substr(0, split), task, &policy) ||
+                            task.request_fingerprint != fingerprint || state != task.task_id + ":" + std::to_string(task.interaction_revision)) {
+                        response = json_rpc_error(id, -32602, "Input continuation is unavailable or does not match this request"); return true;
+                    }
+                    if (!tasks_->update(task.task_id, params["inputResponses"], policy, error)) {
+                        response = json_rpc_error(id, -32602, error); return true;
+                    }
+                } else if (!options_.submit_agent_tool(policy, name, arguments, *tasks_, task, error, 0, true)) {
+                    response = json_rpc_error(id, -32603, "Agent operation admission failed"); return true;
+                }
+                // Wait only for a compute slice. Human input always returns to
+                // the client; the same durable Task owns subsequent slices.
+                for (;;) {
+                    tasks_->refresh();
+                    if (!tasks_->get(task.task_id, task, &policy)) {
+                        response = json_rpc_error(id, -32602, "Agent operation expired or is unavailable"); return true;
+                    }
+                    if (task.status != agent_mcp_task_status::working) break;
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                }
+                if (task.status == agent_mcp_task_status::input_required) {
+                    response = agent_mcp_make_json_rpc_result(id, {{"resultType", "input_required"},
+                        {"inputRequests", task.input_requests}, {"requestState", task.task_id + ":" + std::to_string(task.interaction_revision)}});
+                } else if (task.status == agent_mcp_task_status::completed) response = agent_mcp_make_json_rpc_result(id, task.result);
+                else response = json_rpc_error(id, task.status == agent_mcp_task_status::cancelled ? -32800 : -32603, "Agent operation terminated");
+                return true;
             } else if (tasks_ && tasks_->durable() && options_.submit_agent_tool &&
                     ((context.modern && agent_mcp_task_capability(context)) || (!context.modern && params.contains("task")))) {
                 uint64_t ttl = context.modern ? 0 : options_.task_ttl_ms;
@@ -417,7 +460,9 @@ bool agent_mcp_http_server::handle_message(
                     ttl = params["task"].value("ttl", ttl);
                 }
                 agent_mcp_task_snapshot task;
-                if (!options_.submit_agent_tool(policy, name, arguments, *tasks_, task, error, ttl)) {
+                const auto elicitation = context.client_capabilities.value("elicitation", agent_mcp_json::object());
+                const bool supports_input = context.modern && elicitation.is_object() && elicitation.contains("form") && elicitation["form"].is_object();
+                if (!options_.submit_agent_tool(policy, name, arguments, *tasks_, task, error, ttl, supports_input)) {
                     response = json_rpc_error(id, -32603, error.empty() ? "Agent task admission failed" : error); return true;
                 }
                 response = agent_mcp_make_json_rpc_result(id, context.modern ? agent_mcp_render_modern_task(task, true)
@@ -519,6 +564,57 @@ void agent_mcp_http_server::install_routes() {
         }
         const bool is_initialize = message.value("method", "") == "initialize";
         if (!context.modern && !is_initialize && !validate_session(request, response, policy, &context)) return;
+        if (context.modern && message.value("method", "") == "subscriptions/listen") {
+            if (request.get_header_value("Accept").find("text/event-stream") == std::string::npos) {
+                response.status = 406; response.set_content("SSE Accept header is required", "text/plain"); return;
+            }
+            const auto filters = message.value("params", agent_mcp_json::object()).value("notifications", agent_mcp_json::object());
+            if (filters.is_object() && filters.contains("taskIds") && !agent_mcp_task_capability(context)) {
+                response.status = 400; response.set_content(agent_mcp_missing_task_capability(message.value("id", agent_mcp_json())).dump(), "application/json"); return;
+            }
+            if (active_subscriptions_.fetch_add(1) >= 4) {
+                --active_subscriptions_; response.status = 429; response.set_content("Subscription capacity exceeded", "text/plain"); return;
+            }
+            auto subscription = std::make_shared<agent_mcp_subscription>();
+            const auto read = [this, context, policy, request](const std::string & method, const agent_mcp_json & params,
+                    agent_mcp_json & out, std::string & error) {
+                agent_mcp_caller_policy current; httplib::Response denied;
+                if (!authorize(request, denied, current) || current.caller_id != policy.caller_id || current.audience != policy.audience ||
+                        current.namespace_id != policy.namespace_id || current.project_id != policy.project_id) {
+                    error = "Subscription authority is no longer available"; return false;
+                }
+                auto normalized = context; normalized.caller = current;
+                agent_mcp_json reply;
+                if (!handle_message({{"jsonrpc", "2.0"}, {"id", 0}, {"method", method}, {"params", params}}, current, reply, error, &normalized) ||
+                        !reply.contains("result") || !reply["result"].is_object()) {
+                    error = "Subscription source is unavailable"; return false;
+                }
+                out = reply["result"]; return true;
+            };
+            std::string error;
+            if (!subscription->open(context, message, read, error)) {
+                --active_subscriptions_; response.status = 400;
+                response.set_content(agent_mcp_make_json_rpc_error(message.value("id", agent_mcp_json()), -32602, error).dump(), "application/json"); return;
+            }
+            response.set_header("Cache-Control", "no-store");
+            response.set_chunked_content_provider("text/event-stream",
+                [this, subscription, read, acknowledged = false](size_t, httplib::DataSink & sink) mutable {
+                    const auto send = [&](const agent_mcp_json & value) {
+                        const auto bytes = "data: " + value.dump() + "\n\n";
+                        return bytes.size() <= options_.max_result_bytes && sink.write(bytes.data(), bytes.size());
+                    };
+                    if (!acknowledged) {
+                        acknowledged = true;
+                        if (!send(subscription->acknowledgement())) return false;
+                    }
+                    if (stopping_) { send(subscription->completion()); sink.done(); return false; }
+                    std::string error;
+                    if (!subscription->poll(read, send, error)) { sink.done(); return false; }
+                    std::this_thread::sleep_for(std::chrono::milliseconds(250));
+                    return sink.write(": keepalive\n\n", 13);
+                }, [this](bool) { --active_subscriptions_; });
+            return;
+        }
         agent_mcp_json result;
         std::string error;
         if (!handle_message(message, policy, result, error, &context)) {
@@ -682,5 +778,6 @@ bool agent_mcp_http_server::listen(std::string & error) {
 }
 
 void agent_mcp_http_server::stop() {
+    stopping_ = true;
     server_.stop();
 }

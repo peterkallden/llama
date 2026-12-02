@@ -1,3 +1,4 @@
+#include "agent-mcp-stream.h"
 #include "../tooling/agent-tool-provider.h"
 #include "agent-mcp-protocol.h"
 #include "agent-mcp-peer.h"
@@ -32,6 +33,7 @@ uint32_t bounded_timeout_ms(
 
 struct agent_mcp_http_client::impl {
     std::mutex request_mutex;
+    std::mutex initialize_mutex;
     int next_request_id = 1;
     bool initialized = false;
     bool modern = false;
@@ -54,6 +56,7 @@ agent_mcp_http_client::~agent_mcp_http_client() = default;
 bool agent_mcp_http_client::initialize(
         std::string & error,
         std::optional<std::chrono::steady_clock::time_point> deadline) {
+    std::lock_guard<std::mutex> initialization(state->initialize_mutex);
     if (state->initialized) {
         return true;
     }
@@ -221,16 +224,12 @@ bool agent_mcp_http_client::call_tool(
         error = "MCP HTTP tool arguments must be a JSON object";
         return false;
     }
-    json response;
-    if (!send_request("tools/call", make_mcp_tools_call_params(tool.name, arguments), response, error,
-            context.execution_control.deadline) ||
-            !response.contains("result")) return false;
     json terminal;
-    auto deadline = context.execution_control.deadline;
-    if (!deadline) deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(config.request_timeout_ms ? config.request_timeout_ms : 30000);
-    if (!agent_mcp_complete_remote_call([this](const auto & method, const auto & params, auto & out, auto & failure, auto limit) {
+    auto deadline_limit = context.execution_control.deadline;
+    if (!deadline_limit) deadline_limit = std::chrono::steady_clock::now() + std::chrono::milliseconds(config.request_timeout_ms ? config.request_timeout_ms : 30000);
+    if (!agent_mcp_remote_call([this](const auto & method, const auto & params, auto & out, auto & failure, auto limit) {
             return send_request(method, params, out, failure, limit);
-        }, context, response["result"], terminal, error, deadline)) return false;
+        }, context, config.server_name + ":" + config.url, make_mcp_tools_call_params(tool.name, arguments), terminal, error, deadline_limit)) return false;
     return parse_mcp_tool_call_result(terminal, result, error);
 }
 
@@ -262,4 +261,41 @@ bool agent_mcp_http_client::protocol_request(const agent_tool_context & context,
     agent_mcp_response decoded;
     if (!agent_mcp_parse_response(reply["result"], decoded, error)) return false;
     result = decoded.value; return true;
+}
+
+bool agent_mcp_http_client::listen(const agent_tool_context & context, const json & filters,
+        std::function<bool(const json &)> receive, std::function<bool()> stop, std::string & error) {
+    if (!initialize(error, context.execution_control.deadline)) return false;
+    if (!state->modern || !filters.is_object()) { error = "Modern subscriptions require a modern peer and object filter"; return false; }
+    int id;
+    { std::lock_guard<std::mutex> lock(state->request_mutex); id = state->next_request_id++; }
+    agent_mcp_http_request request; request.url = config.url;
+    request.headers = {{"Accept", "text/event-stream"}, {"MCP-Protocol-Version", "2026-07-28"}, {"Mcp-Method", "subscriptions/listen"}};
+    if (!config.bearer_token.empty()) request.headers["Authorization"] = "Bearer " + config.bearer_token;
+    if (config.credential_provider && !config.credential_ref.empty()) {
+        std::string secret; if (!config.credential_provider->resolve(config.credential_ref, secret, error)) return false;
+        request.headers["Authorization"] = "Bearer " + secret;
+    }
+    request.body = json{{"jsonrpc", "2.0"}, {"id", id}, {"method", "subscriptions/listen"},
+        {"params", agent_mcp_modern_params({{"notifications", filters}})}}.dump();
+    request.connect_timeout_ms = config.connect_timeout_ms; request.request_timeout_ms = config.request_timeout_ms;
+    request.max_result_bytes = config.max_result_bytes; request.deadline = context.execution_control.deadline;
+    agent_mcp_sse_decoder decoder; agent_mcp_subscription_observer observer(id, filters);
+    agent_mcp_http_response response; std::string decode_error; bool consumer_stopped = false;
+    const bool ok = state->transport->stream(request, response, [&](const char * bytes, size_t size) {
+        return decoder.feed(bytes, size, request.max_result_bytes, [&](const json & message) {
+            return observer.consume(message, [&](const json & value) {
+                if (!receive(value)) { consumer_stopped = true; return false; } return true;
+            }, decode_error) && !observer.completed();
+        }, decode_error);
+    }, [&] { return context.execution_control.should_stop() || (stop && stop()); }, error);
+    if (!decode_error.empty()) { error = decode_error; return false; }
+    if (!ok) return false;
+    if (!observer.acknowledged() && !context.execution_control.should_stop() && !(stop && stop())) {
+        error = "Subscription closed before acknowledgement"; return false;
+    }
+    if (!observer.completed() && !consumer_stopped && !context.execution_control.should_stop() && !(stop && stop())) {
+        error = "Subscription disconnected without completion"; return false;
+    }
+    error.clear(); return true;
 }

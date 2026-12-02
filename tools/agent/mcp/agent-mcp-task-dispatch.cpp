@@ -39,7 +39,10 @@ void agent_mcp_dispatch_task_request(agent_mcp_task_store * store,
         if (!context.modern || !params.contains("inputResponses") || !params["inputResponses"].is_object()) {
             response = agent_mcp_make_json_rpc_error(id, -32602, "inputResponses must be an object"); return;
         }
-        // No input requests are issued in this release. Unknown/satisfied keys are ignored.
+        std::string error;
+        if (!store->update(task_id, params["inputResponses"], context.caller, error)) {
+            response = agent_mcp_make_json_rpc_error(id, -32602, error); return;
+        }
         response = agent_mcp_make_json_rpc_result(id, {{"resultType", "complete"}}); return;
     }
     if (method == "tasks/cancel") {

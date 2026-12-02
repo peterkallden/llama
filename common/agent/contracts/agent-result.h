@@ -18,6 +18,7 @@
 #include <vector>
 
 struct common_agent_result {
+    bool input_required = false;
     std::string response;
     std::string error;
     int total_decoded_tokens = 0;

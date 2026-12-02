@@ -244,6 +244,7 @@ set(AGENT_DAEMON_SOURCES
 list(REMOVE_ITEM AGENT_RUNTIME_SOURCES ${AGENT_DAEMON_SOURCES})
 
 set(AGENT_MCP_CLIENT_SOURCES
+    ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-stream.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-peer.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-http-client.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-resource-materializer.cpp
@@ -809,7 +810,7 @@ target_include_directories(llama-agent-mcp-core
         ${PROJECT_SOURCE_DIR}/tools/agent/tooling
 )
 target_compile_features(llama-agent-mcp-core PUBLIC cxx_std_17)
-target_link_libraries(llama-agent-mcp-core PUBLIC llama-common Threads::Threads)
+target_link_libraries(llama-agent-mcp-core PUBLIC llama-common llama-agent-interaction Threads::Threads PRIVATE vendor::hash)
 target_link_libraries(llama-agent-runtime-support PUBLIC llama-agent-mcp-core)
 if (BUILD_SHARED_LIBS)
     set_target_properties(llama-agent-mcp-core PROPERTIES
@@ -869,6 +870,7 @@ endif()
 target_link_libraries(llama-agent-runtime-support PUBLIC llama-agent-daemon-protocol)
 
 set(AGENT_MCP_SERVER_SOURCES
+    ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-subscription.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-task-dispatch.cpp
     ${PROJECT_SOURCE_DIR}/common/agent/tooling/contracts/schema-contract.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-skills.cpp
@@ -1003,6 +1005,7 @@ endif()
 # binaries into the runtime package.
 if(LLAMA_TOOLS_INSTALL OR LLAMA_AGENT_PACKAGE_INSTALL)
     set(AGENT_PACKAGE_LIBRARY_TARGETS
+        llama-agent-interaction
         llama-agent-dataset-contracts
         llama-agent-artifact
         llama-agent-visualization-contracts

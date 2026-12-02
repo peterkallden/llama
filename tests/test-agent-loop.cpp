@@ -1,3 +1,4 @@
+#include "agent/interaction.h"
 #include "agent/agent-runtime.h"
 #include "agent/tooling/registry/tool-registry.h"
 #include "agent/learning/memory-learning.h"
@@ -466,6 +467,45 @@ int main() {
     assert(created.plan_id && *created.plan_id == "turn-1" && created.reflected);
     const auto plan = store.get("turn-1", error);
     assert(plan && plan->scope == common_plan_scope::project && plan->namespace_id == "tenant-a" && plan->project_id == "project-a" && plan->observations.size() == 1 && plan->observations[0].summary == "current status");
+
+    {
+        common_plan_in_memory_store paused_store; assert(paused_store.open("", error));
+        planner paused_planner; counting_reflector paused_reflector;
+        auto interaction = std::make_shared<common_agent_interaction_state>();
+        common_tool_registry paused_tools; common_registered_tool pending_tool;
+        pending_tool.name = "lookup"; pending_tool.arguments_schema = R"({"type":"object"})";
+        int effects = 0;
+        pending_tool.handler = [&](const std::string &) {
+            if (!interaction->responses("ask")) {
+                const nlohmann::ordered_json questions = {{"answer", {{"method", "elicitation/create"}, {"params", {{"message", "Continue?"},
+                    {"requestedSchema", {{"type", "object"}, {"properties", {{"continue", {{"type", "boolean"}}}}},
+                        {"required", nlohmann::ordered_json::array({"continue"})}}}}}}}};
+                assert(interaction->require("ask", questions, "opaque", "", error));
+                return common_tool_execution_result::failure("pending", common_tool_failure_class::execution, false, "awaiting input");
+            }
+            ++effects; return common_tool_execution_result::success("current status");
+        };
+        assert(paused_tools.register_tool(std::move(pending_tool), error));
+        test_tool_runtime_registry_adapter paused_adapter(paused_tools);
+        common_agent_runtime paused_runtime(paused_store, paused_planner, e, paused_reflector, &paused_adapter);
+        auto paused_request = request; paused_request.interaction = interaction;
+        paused_request.max_tool_batches = 4; paused_request.max_iterations = 4;
+        const auto suspended = paused_runtime.run(paused_request);
+        assert(suspended.error.empty() && suspended.input_required && suspended.response.empty() && effects == 0);
+        assert(suspended.failures.empty() && !paused_reflector.calls && suspended.remaining_continuation_budget);
+        const auto paused_plan = paused_store.get(*suspended.plan_id, error);
+        assert(paused_plan && paused_plan->steps[0].status != common_plan_step_status::completed);
+        assert(common_agent_input_plan_wait_turn(*paused_plan).has_value());
+        auto unrelated = paused_request; unrelated.interaction.reset(); unrelated.plan_id = suspended.plan_id; unrelated.turn_id = "other-assignment";
+        const auto rejected_resume = paused_runtime.run(unrelated);
+        assert(rejected_resume.error.find("awaiting input") != std::string::npos && !effects && paused_planner.calls == 1);
+        const auto pending = interaction->pending();
+        assert(interaction->apply(pending->revision, {{"answer", {{"action", "accept"}, {"content", {{"continue", true}}}}}}, error));
+        paused_request.plan_id = suspended.plan_id;
+        paused_request.carried_continuation_budget = suspended.remaining_continuation_budget;
+        const auto resumed = paused_runtime.run(paused_request);
+        assert(resumed.error.empty() && !resumed.input_required && effects == 1 && paused_planner.calls == 1 && resumed.response == "draft");
+    }
 
     {
         common_plan_in_memory_store limited_store;

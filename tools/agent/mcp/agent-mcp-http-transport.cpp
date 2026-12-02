@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <atomic>
+#include <thread>
 
 namespace {
 struct parsed_url { std::string scheme, host, path = "/"; int port = 0; };
@@ -37,6 +39,58 @@ void configure_client(Client & client, uint32_t connect_ms, uint32_t request_ms)
 
 class httplib_transport final : public agent_mcp_http_transport {
 public:
+    bool stream(const agent_mcp_http_request & request, agent_mcp_http_response & response,
+            std::function<bool(const char *, size_t)> receive, std::function<bool()> stop, std::string & error) override {
+        parsed_url url;
+        if (!parse_url(request.url, url, error)) return false;
+        std::atomic<bool> consumer_closed{false};
+        const auto run = [&](auto & client) {
+            configure_client(client, request.connect_timeout_ms, request.request_timeout_ms);
+            client.set_follow_location(false);
+            httplib::Request wire; wire.method = "POST"; wire.path = url.path; wire.body = request.body;
+            for (const auto & header : request.headers) wire.headers.emplace(header.first, header.second);
+            wire.set_header("Content-Type", "application/json");
+            wire.response_handler = [&](const httplib::Response & headers) {
+                response.status = headers.status;
+                if (headers.status != 200 || headers.get_header_value("Content-Type").find("text/event-stream") == std::string::npos) {
+                    error = "MCP subscription did not return an SSE stream"; return false;
+                }
+                return true;
+            };
+            wire.content_receiver = [&](const char * data, size_t size, uint64_t, uint64_t) {
+                if ((stop && stop()) || (request.deadline && std::chrono::steady_clock::now() >= *request.deadline)) {
+                    consumer_closed = true; return false;
+                }
+                if (size > request.max_result_bytes) { error = "MCP stream chunk exceeds the byte limit"; return false; }
+                if (!receive(data, size)) { consumer_closed = true; return false; }
+                return true;
+            };
+            std::atomic<bool> finished{false}, cancellation_failed{false};
+            std::thread cancellation([&] {
+                try {
+                while (!finished) {
+                    if ((stop && stop()) || (request.deadline && std::chrono::steady_clock::now() >= *request.deadline)) {
+                        consumer_closed = true; client.stop(); return;
+                    }
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                }
+                } catch (...) { cancellation_failed = true; client.stop(); }
+            });
+            struct join_guard { std::atomic<bool> & finished; std::thread & thread;
+                ~join_guard() { finished = true; if (thread.joinable()) thread.join(); } } join{finished, cancellation};
+            const auto result = client.send(wire);
+            finished = true; cancellation.join();
+            if (cancellation_failed) { error = "MCP subscription cancellation callback failed"; return false; }
+            if (consumer_closed) { error.clear(); return true; }
+            if (!result) { if (error.empty()) error = "MCP subscription transport failed"; return false; }
+            return error.empty();
+        };
+        if (url.scheme == "http") { httplib::Client client(url.host, url.port); return run(client); }
+#ifdef CPPHTTPLIB_OPENSSL_SUPPORT
+        if (url.scheme == "https") { httplib::SSLClient client(url.host, url.port); return run(client); }
+#endif
+        error = "Unsupported MCP subscription transport scheme"; return false;
+    }
     bool post(const agent_mcp_http_request & request,
             agent_mcp_http_response & response, std::string & error) override {
         parsed_url url;

@@ -1,5 +1,6 @@
 #include "agent-mcp-task.h"
 #include <algorithm>
+#include "hash/hash.h"
 #include <ctime>
 #include <iomanip>
 #include <random>
@@ -7,6 +8,7 @@
 #include <stdexcept>
 
 namespace {
+bool task_active(agent_mcp_task_status s) { return s == agent_mcp_task_status::working || s == agent_mcp_task_status::input_required; }
 constexpr uint64_t max_ttl_ms = 24 * 60 * 60 * 1000;
 std::string timestamp(int64_t ms) {
     const std::time_t time = ms / 1000; std::tm utc{};
@@ -21,9 +23,10 @@ agent_mcp_json encode(const agent_mcp_task_snapshot & s) {
     return {{"schema", 1}, {"taskId", s.task_id}, {"status", agent_mcp_task_status_name(s.status)},
         {"message", s.status_message}, {"created", s.created_ms}, {"updated", s.updated_ms},
         {"ttl", s.ttl_ms}, {"poll", s.poll_interval_ms}, {"result", s.result}, {"error", s.protocol_error},
+        {"inputs", s.input_requests}, {"acceptedInputs", s.accepted_inputs}, {"interactionRevision", s.interaction_revision},
         {"owner", {{"caller", s.owner.caller_id}, {"audience", s.owner.audience},
             {"namespace", s.owner.namespace_id}, {"project", s.owner.project_id}}},
-        {"tool", s.tool_name}, {"request", s.request_id}, {"turn", s.turn_id}, {"cancel", s.cancellation_requested}};
+        {"tool", s.tool_name}, {"requestFingerprint", s.request_fingerprint}, {"request", s.request_id}, {"turn", s.turn_id}, {"cancel", s.cancellation_requested}};
 }
 agent_mcp_task_snapshot decode(const common_agent_task_row & row) {
     const auto j = agent_mcp_json::parse(row.payload);
@@ -31,14 +34,19 @@ agent_mcp_task_snapshot decode(const common_agent_task_row & row) {
     agent_mcp_task_snapshot s; s.task_id = row.id;
     const auto status = j.at("status").get<std::string>();
     if (status == "working") s.status = agent_mcp_task_status::working;
+    else if (status == "input_required") s.status = agent_mcp_task_status::input_required;
     else if (status == "completed") s.status = agent_mcp_task_status::completed;
     else if (status == "failed") s.status = agent_mcp_task_status::failed;
     else if (status == "cancelled") s.status = agent_mcp_task_status::cancelled;
     else throw std::runtime_error("invalid task status");
     s.status_message = j.at("message"); s.created_ms = j.at("created"); s.updated_ms = j.at("updated");
     s.ttl_ms = j.at("ttl"); s.poll_interval_ms = j.at("poll"); s.result = j.at("result"); s.protocol_error = j.at("error");
+    s.input_requests = j.value("inputs", agent_mcp_json::object());
+    s.accepted_inputs = j.value("acceptedInputs", agent_mcp_json::object());
+    s.interaction_revision = j.value("interactionRevision", uint64_t(0));
     s.owner.caller_id = j.at("owner").at("caller"); s.owner.audience = j.at("owner").at("audience");
     s.owner.namespace_id = j.at("owner").at("namespace"); s.owner.project_id = j.at("owner").at("project");
+    s.request_fingerprint = j.value("requestFingerprint", "");
     s.tool_name = j.at("tool"); s.request_id = j.at("request"); s.turn_id = j.at("turn"); s.cancellation_requested = j.at("cancel");
     if (s.created_ms < 0 || s.updated_ms < s.created_ms || s.created_ms > INT64_MAX - int64_t(max_ttl_ms) ||
             s.ttl_ms == 0 || s.ttl_ms > max_ttl_ms || s.task_id.size() > 128) throw std::runtime_error("invalid task record limits");
@@ -48,6 +56,7 @@ agent_mcp_task_snapshot decode(const common_agent_task_row & row) {
 const char * agent_mcp_task_status_name(agent_mcp_task_status status) {
     switch (status) {
         case agent_mcp_task_status::working: return "working";
+        case agent_mcp_task_status::input_required: return "input_required";
         case agent_mcp_task_status::completed: return "completed";
         case agent_mcp_task_status::failed: return "failed";
         case agent_mcp_task_status::cancelled: return "cancelled";
@@ -72,7 +81,7 @@ agent_mcp_task_store::agent_mcp_task_store(uint64_t ttl, uint64_t interval, comm
             if (row.payload.size() > 64 * 1024 * 1024 - payload_bytes_) throw std::runtime_error("task record byte budget exceeded");
             task->payload_bytes = row.payload.size(); payload_bytes_ += task->payload_bytes;
             if (!tasks_.emplace(row.id, task).second) throw std::runtime_error("duplicate task record");
-            if (task->snapshot.status == agent_mcp_task_status::working) {
+            if (task_active(task->snapshot.status)) {
                 auto interrupted = task->snapshot; interrupted.status = agent_mcp_task_status::failed;
                 interrupted.protocol_error = {{"code", -32603}, {"message", "Execution interrupted by daemon restart; not replayed"}};
                 interrupted.status_message = "Execution interrupted by daemon restart";
@@ -86,7 +95,10 @@ agent_mcp_task_store::agent_mcp_task_store(uint64_t ttl, uint64_t interval, comm
 agent_mcp_task_store::~agent_mcp_task_store() {
     { std::lock_guard<std::mutex> lock(mutex_); stopping_ = true; }
     condition_.notify_all(); if (monitor_.joinable()) monitor_.join();
-    for (auto & pair : tasks_) if (pair.second->worker.joinable()) pair.second->worker.join();
+    for (auto & pair : tasks_) {
+        if (pair.second->operation.interaction) pair.second->operation.interaction->cancel();
+        if (pair.second->worker.joinable()) pair.second->worker.join();
+    }
 }
 std::shared_ptr<agent_mcp_task_store::entry> agent_mcp_task_store::prepare(
         const agent_mcp_caller_policy & owner, const std::string & tool, uint64_t ttl) {
@@ -116,15 +128,16 @@ bool agent_mcp_task_store::persist(entry & task, const agent_mcp_task_snapshot &
 }
 bool agent_mcp_task_store::admit(const std::shared_ptr<entry> & task, std::string & error) {
     std::lock_guard<std::mutex> lock(mutex_);
-    const auto active = std::count_if(tasks_.begin(), tasks_.end(), [](const auto & p) { return p.second->snapshot.status == agent_mcp_task_status::working; });
+    const auto active = std::count_if(tasks_.begin(), tasks_.end(), [](const auto & p) { return task_active(p.second->snapshot.status); });
     if (stopping_ || tasks_.size() >= 4096 || active >= 32) { error = "task admission capacity exceeded"; return false; }
     if (!persist(*task, task->snapshot, error)) return false;
     tasks_.emplace(task->snapshot.task_id, task); return true;
 }
 bool agent_mcp_task_store::create_external(const agent_mcp_caller_policy & owner, const std::string & tool,
         const std::string & request_id, const std::string & turn_id, submit submit_operation,
-        agent_mcp_task_snapshot & snapshot, std::string & error, uint64_t ttl) {
+        agent_mcp_task_snapshot & snapshot, std::string & error, uint64_t ttl, std::string request_fingerprint) {
     auto task = prepare(owner, tool, ttl); task->snapshot.request_id = request_id; task->snapshot.turn_id = turn_id;
+    task->snapshot.request_fingerprint = std::move(request_fingerprint);
     agent_mcp_task_operation operation;
     if (!submit_operation([this, task](std::string & e) { return admit(task, e); }, operation, error)) return false;
     if (!operation.poll) { error = "submitted task has no observation callback"; finish(task, {{}, {{"code", -32603}, {"message", error}}, false}); return false; }
@@ -172,22 +185,30 @@ bool agent_mcp_task_store::wait_result(const std::string & id, agent_mcp_task_sn
     for (;;) {
         const auto found = tasks_.find(id);
         if (stopping_ || found == tasks_.end() || !visible(*found->second, caller)) return false;
-        if (found->second->snapshot.status != agent_mcp_task_status::working) { snapshot = found->second->snapshot; return true; }
+        if (!task_active(found->second->snapshot.status)) { snapshot = found->second->snapshot; return true; }
         condition_.wait_for(lock, std::chrono::milliseconds(default_poll_interval_ms_));
     }
 }
 bool agent_mcp_task_store::cancel(const std::string & id, const agent_mcp_caller_policy * caller) {
     refresh(); std::function<bool(std::string &)> cancel_operation;
+    std::shared_ptr<common_agent_interaction_state> interaction;
     {
         std::lock_guard<std::mutex> lock(mutex_); const auto found = tasks_.find(id);
         if (found == tasks_.end() || !visible(*found->second, caller, false)) return false;
         auto & task = *found->second;
-        if (task.snapshot.status != agent_mcp_task_status::working) return true;
+        if (!task_active(task.snapshot.status)) return true;
         auto requested = task.snapshot; requested.cancellation_requested = true; requested.status_message = "Cancellation requested";
         requested.updated_ms = std::max(now_(), requested.updated_ms); requested.last_updated_at = timestamp(requested.updated_ms);
         std::string error; if (!persist(task, requested, error)) return false;
         cancel_operation = task.operation.cancel;
+        if (task.snapshot.status == agent_mcp_task_status::input_required) {
+            auto terminal = task.snapshot; terminal.status = agent_mcp_task_status::cancelled;
+            terminal.input_requests = agent_mcp_json::object();
+            if (!persist(task, terminal, error)) return false;
+            interaction = task.operation.interaction;
+        }
     }
+    if (interaction) interaction->cancel();
     if (cancel_operation) { std::string ignored; cancel_operation(ignored); }
     condition_.notify_all(); return true;
 }
@@ -197,13 +218,17 @@ std::vector<agent_mcp_task_snapshot> agent_mcp_task_store::list(const agent_mcp_
     return result;
 }
 void agent_mcp_task_store::finish(const std::shared_ptr<entry> & task, const agent_mcp_task_completion & completion) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (task->snapshot.status != agent_mcp_task_status::working) return;
-    auto next = task->snapshot; next.result = completion.result; next.protocol_error = completion.protocol_error;
+    std::unique_lock<std::mutex> lock(mutex_);
+    const auto interaction = task->operation.interaction;
+    if (!task_active(task->snapshot.status)) return;
+    auto next = task->snapshot;
+    if (completion.cancelled) next.cancellation_requested = true;
+    next.result = completion.result; next.protocol_error = completion.protocol_error;
     next.status = completion.cancelled ? agent_mcp_task_status::cancelled : completion.protocol_error.is_object()
         ? agent_mcp_task_status::failed : agent_mcp_task_status::completed;
     next.updated_ms = std::max(now_(), next.updated_ms); next.last_updated_at = timestamp(next.updated_ms);
     next.status_message = agent_mcp_task_status_name(next.status);
+    next.input_requests = agent_mcp_json::object();
     bool oversized = false;
     try { oversized = encode(next).dump().size() > 4 * 1024 * 1024; }
     catch (...) { oversized = true; }
@@ -220,6 +245,9 @@ void agent_mcp_task_store::finish(const std::shared_ptr<entry> & task, const age
         }
         if (!error.empty()) std::fprintf(stderr, "MCP task completion persistence deferred: %s\n", error.c_str());
     } else task->operation = {};
+    const bool terminal = !task_active(task->snapshot.status);
+    lock.unlock();
+    if (terminal && interaction) interaction->release_resources();
     condition_.notify_all();
 }
 void agent_mcp_task_store::refresh() {
@@ -229,20 +257,40 @@ void agent_mcp_task_store::refresh() {
     for (const auto & task : observed) {
         agent_mcp_task_operation operation;
         { std::lock_guard<std::mutex> lock(mutex_);
-          if (task->snapshot.status == agent_mcp_task_status::working) operation = task->operation; }
+          if (task_active(task->snapshot.status)) operation = task->operation; }
+        bool expired = false;
+        { std::lock_guard<std::mutex> lock(mutex_); expired = task_active(task->snapshot.status) && !visible(*task, nullptr); }
+        if (expired) {
+            finish(task, {{}, {}, true});
+            if (operation.cancel) { std::string ignored; operation.cancel(ignored); }
+            continue;
+        }
         if (operation.poll) {
             bool ready = false; agent_mcp_task_completion completion; std::string error;
             try {
                 if (!operation.poll(ready, completion, error)) { ready = true; completion.protocol_error = {{"code", -32603}, {"message", "Task observation failed"}}; }
             } catch (...) { ready = true; completion.protocol_error = {{"code", -32603}, {"message", "Task observation failed"}}; }
-            if (ready) finish(task, completion);
+            const auto pending = operation.interaction ? operation.interaction->pending() : std::nullopt;
+            if (ready && !completion.protocol_error.is_object() && pending) {
+                std::lock_guard<std::mutex> lock(mutex_);
+                if (task_active(task->snapshot.status) && !task->snapshot.cancellation_requested &&
+                        (task->snapshot.status != agent_mcp_task_status::input_required ||
+                         task->snapshot.interaction_revision != pending->revision)) {
+                    auto waiting = task->snapshot; waiting.status = agent_mcp_task_status::input_required;
+                    waiting.input_requests = pending->requests; waiting.interaction_revision = pending->revision;
+                    waiting.accepted_inputs = agent_mcp_json::object();
+                    waiting.updated_ms = std::max(now_(), waiting.updated_ms); waiting.last_updated_at = timestamp(waiting.updated_ms);
+                    waiting.status_message = "Waiting for client input";
+                    persist(*task, waiting, error);
+                }
+            } else if (ready) finish(task, completion);
         }
     }
     std::vector<std::shared_ptr<entry>> retired;
     { std::lock_guard<std::mutex> lock(mutex_);
       for (auto it = tasks_.begin(); it != tasks_.end();) {
           auto & task = *it->second;
-          if (task.snapshot.status != agent_mcp_task_status::working && !visible(task, nullptr) &&
+          if (!task_active(task.snapshot.status) && !visible(task, nullptr) &&
                   !(task.worker.joinable() && task.worker.get_id() == std::this_thread::get_id())) {
               std::string error;
               if (!storage_ || storage_->erase_task_record(it->first, task.revision, error)) { payload_bytes_ -= task.payload_bytes; retired.push_back(it->second); it = tasks_.erase(it); continue; }
@@ -250,6 +298,52 @@ void agent_mcp_task_store::refresh() {
           ++it;
       } }
     for (auto & task : retired) if (task->worker.joinable() && task->worker.get_id() != std::this_thread::get_id()) task->worker.join();
+}
+bool agent_mcp_task_store::update(const std::string & id, const agent_mcp_json & replies,
+        const agent_mcp_caller_policy & policy, std::string & error) {
+    // Serialize acceptance with observation, but never execute callbacks under the record lock.
+    std::unique_lock<std::mutex> refreshing(refresh_mutex_);
+    std::shared_ptr<entry> task; agent_mcp_task_operation operation; uint64_t revision = 0;
+    {
+        std::lock_guard<std::mutex> lock(mutex_); const auto found = tasks_.find(id);
+        if (found == tasks_.end() || !visible(*found->second, &policy)) { error = "Task is unavailable"; return false; }
+        task = found->second;
+        if (task->snapshot.status != agent_mcp_task_status::input_required) { error.clear(); return true; }
+        operation = task->operation; revision = task->snapshot.interaction_revision;
+    }
+    if (!operation.interaction || !operation.resume) { error = "Task input continuation is unavailable"; return false; }
+    agent_mcp_json accepted;
+    if (!operation.interaction->validate(replies, accepted, error)) return false;
+    if (!accepted.empty()) {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (task->snapshot.status != agent_mcp_task_status::input_required || task->snapshot.interaction_revision != revision ||
+                    task->snapshot.cancellation_requested) { error = "Task input state changed"; return false; }
+            auto next = task->snapshot;
+            for (const auto & item : accepted.items()) next.accepted_inputs[item.key()] = item.value();
+            next.updated_ms = std::max(now_(), next.updated_ms); next.last_updated_at = timestamp(next.updated_ms);
+            if (!persist(*task, next, error)) return false;
+        }
+        if (!operation.interaction->apply(revision, accepted, error)) return false;
+    } else if (!operation.interaction->ready()) { error.clear(); return true; }
+    if (!operation.interaction->ready()) {
+        const auto pending = operation.interaction->pending();
+        if (!pending) { error = "Task input was cancelled"; return false; }
+        std::lock_guard<std::mutex> lock(mutex_); auto next = task->snapshot;
+        next.interaction_revision = pending->revision; next.input_requests = pending->requests;
+        return persist(*task, next, error);
+    }
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (task->snapshot.cancellation_requested || !task_active(task->snapshot.status)) { error.clear(); return true; }
+        auto next = task->snapshot; next.status = agent_mcp_task_status::working;
+        next.input_requests = agent_mcp_json::object(); next.status_message = "Resuming after client input";
+        if (!persist(*task, next, error)) return false;
+    }
+    bool resumed = false;
+    try { resumed = operation.resume(policy, error); } catch (...) { error = "Task resume failed"; }
+    if (!resumed) finish(task, {{}, {{"code", -32603}, {"message", "Task resume failed; not replayed"}}, false});
+    condition_.notify_all(); return resumed;
 }
 void agent_mcp_task_store::monitor_loop() {
     std::unique_lock<std::mutex> lock(mutex_);
@@ -271,7 +365,14 @@ agent_mcp_json agent_mcp_render_modern_task(const agent_mcp_task_snapshot & s, b
         {"status", agent_mcp_task_status_name(s.status)}, {"createdAt", s.created_at}, {"lastUpdatedAt", s.last_updated_at},
         {"ttlMs", s.ttl_ms}, {"pollIntervalMs", s.poll_interval_ms}};
     if (!s.status_message.empty()) result["statusMessage"] = s.status_message;
+    if (s.status == agent_mcp_task_status::input_required) result["inputRequests"] = s.input_requests;
     if (!creation && s.status == agent_mcp_task_status::completed) result["result"] = s.result;
     if (!creation && s.status == agent_mcp_task_status::failed) result["error"] = s.protocol_error;
     return result;
+}
+
+std::string agent_mcp_task_request_fingerprint(const std::string & tool, const agent_mcp_json & args) {
+    const nlohmann::json canonical = agent_mcp_json::array({"tools/call", tool, args});
+    const auto bytes = canonical.dump();
+    return hash_sha256_hex(bytes.data(), bytes.size());
 }

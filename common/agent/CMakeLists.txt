@@ -455,3 +455,12 @@ if (LLAMA_MEMORY_COZO)
         )
     endif()
 endif()
+
+# Assignment interactions are shared by protocol adapters and the runtime.
+# Keep state below both owners; it owns no execution worker or datastore.
+add_library(llama-agent-interaction interaction.cpp interaction.h)
+target_include_directories(llama-agent-interaction PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
+target_compile_features(llama-agent-interaction PUBLIC cxx_std_17)
+target_link_libraries(llama-agent-interaction PUBLIC llama-common llama-agent-tooling)
+set_target_properties(llama-agent-interaction PROPERTIES POSITION_INDEPENDENT_CODE ON WINDOWS_EXPORT_ALL_SYMBOLS ON)
+target_link_libraries(${TARGET} PUBLIC llama-agent-interaction)

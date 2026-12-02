@@ -9,6 +9,7 @@
 #include <cpp-httplib/httplib.h>
 
 #include <functional>
+#include <atomic>
 #include <chrono>
 #include <mutex>
 #include <string>
@@ -56,7 +57,7 @@ struct agent_mcp_http_server_options {
     uint64_t task_poll_interval_ms = 250;
     agent_mcp_method_reader skills;
     std::function<bool(const agent_mcp_caller_policy &, const std::string &, const agent_mcp_json &,
-        agent_mcp_task_store &, agent_mcp_task_snapshot &, std::string &, uint64_t)> submit_agent_tool;
+        agent_mcp_task_store &, agent_mcp_task_snapshot &, std::string &, uint64_t, bool)> submit_agent_tool;
     std::shared_ptr<agent_mcp_task_store> task_store;
 
 };
@@ -81,6 +82,8 @@ private:
     bool handle_message(const agent_mcp_json & message, const agent_mcp_caller_policy & policy, agent_mcp_json & response, std::string & error, const agent_mcp_request_context * request_context = nullptr);
     std::string make_session_id();
     void install_routes();
+    std::atomic<size_t> active_subscriptions_{0};
+    std::atomic<bool> stopping_{false};
 
     agent_mcp_server_tool_registry registry_;
     mutable std::mutex registry_mutex_;

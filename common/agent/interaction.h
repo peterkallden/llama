@@ -1,0 +1,69 @@
+#pragma once
+
+#include <nlohmann/json.hpp>
+#include "agent/continuation-control.h"
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <vector>
+#include <mutex>
+#include <optional>
+#include <string>
+
+// One accepted assignment owns this state. Protocol adapters project it; model
+// output and client requestState never grant execution or filesystem authority.
+struct common_agent_pending_interaction {
+    std::string operation_key;
+    nlohmann::ordered_json requests;
+    std::string request_state;
+    std::string remote_task_id;
+    uint64_t revision = 0;
+};
+
+struct common_agent_interaction_continuation {
+    std::string plan_id;
+    std::string turn_id;
+    uint64_t plan_version = 0;
+    common_agent_continuation_budget budget;
+    size_t reviews_used = 0;
+    size_t grounding_revisions_used = 0;
+};
+class common_agent_interaction_state {
+public:
+    using json = nlohmann::ordered_json;
+    bool require(const std::string & operation_key, const json & requests,
+        const std::string & request_state, const std::string & remote_task_id, std::string & error);
+    std::optional<common_agent_pending_interaction> pending() const;
+    // Validation is side-effect free. The durable owner records acceptance
+    // before apply is called and before execution can be rescheduled.
+    bool validate(const json & responses, json & accepted, std::string & error) const;
+    bool apply(uint64_t expected_revision, const json & accepted, std::string & error);
+    std::optional<json> responses(const std::string & operation_key) const;
+    std::optional<common_agent_pending_interaction> request(const std::string & operation_key) const;
+    bool ready() const;
+    void cancel();
+    void release_resources();
+    void bind_operation(std::string);
+    std::string operation() const;
+    void retain(const std::string &, std::shared_ptr<void>);
+    std::shared_ptr<void> retained(const std::string &) const;
+    bool keep_alive(const std::vector<std::shared_ptr<void>> &);
+    void checkpoint(common_agent_interaction_continuation continuation);
+    std::optional<common_agent_interaction_continuation> continuation() const;
+private:
+    struct entry { common_agent_pending_interaction request; json responses = json::object(); };
+    bool validate_locked(const json &, json &, std::string &) const;
+    mutable std::mutex mutex_;
+    std::map<std::string, entry> entries_;
+    std::string active_key_;
+    std::string operation_;
+    uint64_t revision_ = 0;
+    bool cancelled_ = false;
+    std::optional<common_agent_interaction_continuation> continuation_;
+    std::map<std::string, std::shared_ptr<void>> retained_;
+    std::vector<std::shared_ptr<void>> keep_alive_;
+};
+
+// Unfinished input-bound steps are not candidates for unrelated assignments.
+// The reservation is an ordinary host-authored plan observation, not a store.
+std::optional<std::string> common_agent_input_plan_wait_turn(const common_plan_state &);

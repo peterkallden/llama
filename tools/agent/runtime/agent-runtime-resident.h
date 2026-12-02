@@ -59,6 +59,11 @@ void set_agent_runtime_turn_research_context(common_agent_runtime_turn_request &
         std::optional<common_agent_research_workspace> seed,
         std::function<bool(const common_agent_research_workspace &, std::string &)> progress_sink);
 
+// A fresh user turn has no implicit plan cursor. Only a host-owned, answered
+// interaction may restore the exact unchanged plan at the resident boundary.
+bool resolve_agent_runtime_input_plan(common_plan_store &, const common_agent_runtime_execution_control &,
+    const std::string & turn_id, std::string & plan_id, std::string & error);
+
 class common_agent_runtime_resident_runtime {
 public:
     explicit common_agent_runtime_resident_runtime(common_agent_runtime_resident_runtime_config config);

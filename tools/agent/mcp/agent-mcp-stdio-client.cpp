@@ -1,3 +1,7 @@
+#include "agent-mcp-stream.h"
+#include <atomic>
+#include <condition_variable>
+#include <deque>
 #include "agent-mcp-protocol.h"
 #include "agent-mcp-peer.h"
 #include "../tooling/agent-tool-provider.h"
@@ -37,7 +41,8 @@ bool read_json_rpc_message_from_subprocess(
         std::string & buffer,
         json & message,
         std::string & error,
-        std::optional<std::chrono::steady_clock::time_point> deadline) {
+        std::optional<std::chrono::steady_clock::time_point> deadline,
+        const std::function<bool()> & alive) {
     for (;;) {
         if (parse_mcp_stdio_message(buffer, message, error)) {
             return error.empty();
@@ -53,7 +58,7 @@ bool read_json_rpc_message_from_subprocess(
             buffer.append(chunk, count);
             continue;
         }
-        if (!subprocess_alive(&process)) {
+        if (!alive()) {
             if (buffer.empty()) {
                 error = "MCP server closed stdout before a JSON-RPC response";
             } else {
@@ -99,16 +104,28 @@ struct agent_mcp_stdio_client::impl {
     FILE * out = nullptr;
     FILE * err = nullptr;
     int next_request_id = 1;
-    int exit_code = 1;
-    bool running = false;
-    bool initialized = false;
+    std::atomic<int> exit_code{1};
+    std::atomic<bool> running{false};
+    std::atomic<bool> initialized{false};
     bool modern = false;
     bool probed = false;
     json capabilities = json::object();
-    bool joined = false;
+    std::atomic<bool> joined{false};
     std::string stdout_buffer;
     std::string stderr_tail;
     std::mutex request_mutex;
+    mutable std::recursive_mutex process_mutex;
+    std::recursive_mutex lifecycle_mutex;
+    std::mutex replies_mutex;
+    mutable std::mutex stderr_mutex;
+    std::condition_variable replies_changed;
+    std::atomic<bool> reader_stop{false};
+    std::thread reader;
+    std::string reader_error;
+    struct response_slot { json response; bool ready = false; };
+    struct subscription_slot { std::deque<json> messages; size_t bytes = 0; bool overflow = false; };
+    std::map<int, std::shared_ptr<response_slot>> pending;
+    std::map<int, std::shared_ptr<subscription_slot>> subscriptions;
     static constexpr size_t max_stderr_tail_bytes = 4096;
 };
 
@@ -123,6 +140,7 @@ agent_mcp_stdio_client::~agent_mcp_stdio_client() {
 bool agent_mcp_stdio_client::ensure_started(
         std::string & error,
         std::optional<std::chrono::steady_clock::time_point> deadline) {
+    std::lock_guard<std::recursive_mutex> lifecycle(state->lifecycle_mutex);
     error.clear();
     deadline = effective_deadline(deadline);
     if (state->initialized) {
@@ -130,6 +148,10 @@ bool agent_mcp_stdio_client::ensure_started(
     }
 
     if (!state->running) {
+        // A timed-out request may still be finishing teardown. Never replace
+        // its process handles until its writer/teardown boundary is released.
+        std::lock_guard<std::mutex> write_lock(state->request_mutex);
+        std::lock_guard<std::recursive_mutex> process_lock(state->process_mutex);
         if (config.command_line.empty()) {
             error = "MCP stdio client requires a server command line";
             return false;
@@ -163,6 +185,40 @@ bool agent_mcp_stdio_client::ensure_started(
         state->joined = false;
         state->stdout_buffer.clear();
         state->stderr_tail.clear();
+        state->reader_stop = false;
+        { std::lock_guard<std::mutex> lock(state->replies_mutex); state->reader_error.clear(); }
+        state->reader = std::thread([this] {
+            while (!state->reader_stop) {
+                json message; std::string failure;
+                if (!read_json_rpc_message_from_subprocess(state->proc, state->stdout_buffer, message, failure,
+                        std::chrono::steady_clock::now() + std::chrono::milliseconds(50), [this] { return process_alive(); })) {
+                    if (failure == "MCP request timeout") { collect_stderr_tail(); continue; }
+                    std::lock_guard<std::mutex> lock(state->replies_mutex);
+                    state->reader_error = failure; state->replies_changed.notify_all(); return;
+                }
+                std::lock_guard<std::mutex> lock(state->replies_mutex);
+                try {
+                    if (message.contains("id") && message["id"].is_number_integer() && (message.contains("result") || message.contains("error"))) {
+                        const auto found = state->pending.find(message["id"].get<int>());
+                        if (found != state->pending.end()) { found->second->response = message; found->second->ready = true; }
+                    }
+                    const auto body = message.contains("result") ? message["result"] : message.value("params", json::object());
+                    const auto subscription_id = body.value("_meta", json::object()).value("io.modelcontextprotocol/subscriptionId", json());
+                    if (subscription_id.is_number_integer()) {
+                        const auto found = state->subscriptions.find(subscription_id.get<int>());
+                        if (found != state->subscriptions.end() && !found->second->overflow) {
+                            const auto size = message.dump().size();
+                            if (found->second->messages.size() >= 64 || size > 1024 * 1024 - found->second->bytes) found->second->overflow = true;
+                            else { found->second->messages.push_back(std::move(message)); found->second->bytes += size; }
+                        }
+                    } else if (message.contains("error") && message.value("id", json()).is_number_integer()) {
+                        const auto found = state->subscriptions.find(message["id"].get<int>());
+                        if (found != state->subscriptions.end()) found->second->overflow = true;
+                    }
+                } catch (...) { state->reader_error = "Invalid MCP multiplexed message"; }
+                state->replies_changed.notify_all();
+            }
+        });
     }
 
     if (config.probe_modern && !state->probed) {
@@ -204,13 +260,15 @@ bool agent_mcp_stdio_client::send_notification(
         const std::string & method,
         const json & params,
         std::string & error) {
+    std::lock_guard<std::mutex> write_lock(state->request_mutex);
+    std::lock_guard<std::recursive_mutex> process_lock(state->process_mutex);
     if (!state->running || !state->in) {
         error = "MCP stdio client is not writable";
         return false;
     }
     return write_mcp_stdio_message(
         state->in,
-        make_mcp_jsonrpc_notification(method, params),
+        make_mcp_jsonrpc_notification(method, state->modern ? agent_mcp_modern_params(params) : params),
         error);
 }
 
@@ -220,69 +278,54 @@ bool agent_mcp_stdio_client::send_request(
         json & response,
         std::string & error,
         std::optional<std::chrono::steady_clock::time_point> deadline, bool allow_rpc_error) {
-    std::lock_guard<std::mutex> request_lock(state->request_mutex);
-    response = json();
-    deadline = effective_deadline(deadline);
-    if (!state->running || !state->in || !state->out) {
-        error = "MCP stdio client is not running";
-        return false;
+    response = json(); deadline = effective_deadline(deadline);
+    int id; auto slot = std::make_shared<impl::response_slot>();
+    {
+        std::lock_guard<std::mutex> write_lock(state->request_mutex);
+        std::lock_guard<std::recursive_mutex> process_lock(state->process_mutex);
+        if (!state->running || !state->in) { error = "MCP stdio client is not running"; return false; }
+        id = state->next_request_id++;
+        { std::lock_guard<std::mutex> lock(state->replies_mutex);
+          if (state->pending.size() >= 64) { error = "MCP pending request capacity exceeded"; return false; }
+          state->pending.emplace(id, slot); }
+        if (!write_mcp_stdio_message(state->in,
+                make_mcp_jsonrpc_request(id, method, state->modern ? agent_mcp_modern_params(params) : params), error)) {
+            std::lock_guard<std::mutex> lock(state->replies_mutex); state->pending.erase(id); return false;
+        }
     }
-
-    const int request_id = state->next_request_id++;
-    if (!write_mcp_stdio_message(
-            state->in,
-            make_mcp_jsonrpc_request(request_id, method, state->modern ? agent_mcp_modern_params(params) : params),
-            error)) {
-        return false;
+    bool timed_out = false;
+    {
+        std::unique_lock<std::mutex> lock(state->replies_mutex);
+        const auto ready = [&] { return slot->ready || state->reader_stop || !state->reader_error.empty(); };
+        if (deadline) timed_out = !state->replies_changed.wait_until(lock, *deadline, ready);
+        else state->replies_changed.wait(lock, ready);
+        state->pending.erase(id);
+        if (slot->ready) response = slot->response;
+        else error = timed_out ? "MCP request timeout" : state->reader_error.empty() ? "MCP connection closed" : state->reader_error;
     }
-
-    for (;;) {
-        json message;
-        bool read_ok = false;
-        std::string read_error;
-        read_ok = read_json_rpc_message_from_subprocess(
-            state->proc,
-            state->stdout_buffer,
-            message,
-            read_error,
-            deadline);
-        if (!read_ok && read_error == "MCP request timeout") {
-            subprocess_terminate(&state->proc);
-            state->initialized = false;
+    if (timed_out) {
+        std::lock_guard<std::mutex> write_lock(state->request_mutex);
+        state->reader_stop = true; state->replies_changed.notify_all();
+        if (state->reader.joinable()) state->reader.join();
+        std::lock_guard<std::recursive_mutex> process_lock(state->process_mutex);
+        if (state->running) {
+            subprocess_terminate(&state->proc); state->initialized = false;
             collect_stderr_tail();
-            const auto terminate_deadline = std::chrono::steady_clock::now() +
-                std::chrono::milliseconds(config.shutdown_timeout_ms > 0 ? config.shutdown_timeout_ms : 100);
-            if (terminate_process_until(terminate_deadline)) {
-                state->joined = true;
-            }
-            subprocess_destroy(&state->proc);
-            state->running = false;
-            state->in = nullptr;
-            state->out = nullptr;
-            state->err = nullptr;
-            error = "MCP request timeout; server process terminated";
-            return false;
+            state->joined = terminate_process_until(std::chrono::steady_clock::now() +
+                std::chrono::milliseconds(config.shutdown_timeout_ms ? config.shutdown_timeout_ms : 100));
+            subprocess_destroy(&state->proc); state->running = false;
+            state->in = state->out = state->err = nullptr;
         }
-        if (!read_ok) {
-            error = read_error;
-            collect_stderr_tail();
-            capture_exit_if_needed();
-            error = with_transport_context(error);
-            return false;
-        }
-
-        if (message.contains("id") && message["id"] == request_id) {
-            if (message.contains("error") && !allow_rpc_error) {
-                collect_stderr_tail();
-                capture_exit_if_needed();
-                error = with_transport_context(
-                    "MCP server returned JSON-RPC error: " + message["error"].dump());
-                return false;
-            }
-            response = std::move(message);
-            return true;
-        }
+        error = "MCP request timeout; server process terminated"; return false;
     }
+    if (response.is_null()) {
+        std::lock_guard<std::mutex> write_lock(state->request_mutex);
+        collect_stderr_tail(); capture_exit_if_needed(); error = with_transport_context(error); return false;
+    }
+    if (response.contains("error") && !allow_rpc_error) {
+        error = "MCP server returned JSON-RPC error: " + response["error"].dump(); return false;
+    }
+    error.clear(); return true;
 }
 
 std::optional<std::chrono::steady_clock::time_point> agent_mcp_stdio_client::effective_deadline(
@@ -299,8 +342,8 @@ bool agent_mcp_stdio_client::terminate_process_until(std::chrono::steady_clock::
     }
 
     while (std::chrono::steady_clock::now() < deadline) {
-        if (!subprocess_alive(&state->proc)) {
-            subprocess_join(&state->proc, &state->exit_code);
+        if (!process_alive()) {
+            int code = 1; subprocess_join(&state->proc, &code); state->exit_code = code;
             state->joined = true;
             // subprocess_join() closes the child's stdin stream.
             state->in = nullptr;
@@ -330,6 +373,10 @@ void agent_mcp_stdio_client::shutdown_process() {
             send_request("shutdown", json::object(), ignored_response, ignored_error, shutdown_deadline);
             send_notification("exit", json::object(), ignored_error);
         }
+        state->reader_stop = true; state->replies_changed.notify_all();
+        if (state->reader.joinable()) state->reader.join();
+        std::lock_guard<std::recursive_mutex> process_lock(state->process_mutex);
+        state->in = state->proc.stdin_file;
         if (state->in != nullptr) {
             std::fclose(state->in);
             state->in = nullptr;
@@ -339,7 +386,7 @@ void agent_mcp_stdio_client::shutdown_process() {
         }
         collect_stderr_tail();
         if (!state->joined) {
-            if (subprocess_alive(&state->proc)) {
+            if (process_alive()) {
                 subprocess_terminate(&state->proc);
             }
             const auto terminate_deadline = std::chrono::steady_clock::now() +
@@ -361,6 +408,7 @@ void agent_mcp_stdio_client::collect_stderr_tail() {
         return;
     }
 
+    std::lock_guard<std::mutex> stderr_lock(state->stderr_mutex);
     char buffer[512];
     for (;;) {
         const unsigned count = subprocess_read_stderr(&state->proc, buffer, sizeof(buffer));
@@ -375,25 +423,26 @@ void agent_mcp_stdio_client::collect_stderr_tail() {
 }
 
 void agent_mcp_stdio_client::capture_exit_if_needed() {
+    std::lock_guard<std::recursive_mutex> process_lock(state->process_mutex);
     if (!state || !state->running || state->joined) {
         return;
     }
 
-    if (subprocess_alive(&state->proc)) {
+    if (process_alive()) {
         for (int attempt = 0; attempt < 5; ++attempt) {
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
             collect_stderr_tail();
-            if (!subprocess_alive(&state->proc)) {
+            if (!process_alive()) {
                 break;
             }
         }
-        if (subprocess_alive(&state->proc)) {
+        if (process_alive()) {
             return;
         }
     }
 
     collect_stderr_tail();
-    subprocess_join(&state->proc, &state->exit_code);
+    int code = 1; subprocess_join(&state->proc, &code); state->exit_code = code;
     state->joined = true;
     // subprocess_join() closes the child's stdin stream.
     state->in = nullptr;
@@ -406,10 +455,11 @@ std::string agent_mcp_stdio_client::with_transport_context(const std::string & b
     if (state) {
         if (state->joined) {
             oss << " (exit_code=" << state->exit_code << ")";
-        } else if (state->running && !subprocess_alive(&state->proc)) {
+        } else if (state->running && !process_alive()) {
             oss << " (server exited)";
         }
 
+        std::lock_guard<std::mutex> stderr_lock(state->stderr_mutex);
         if (!state->stderr_tail.empty()) {
             oss << " stderr_tail=" << json(state->stderr_tail).dump();
         }
@@ -496,21 +546,12 @@ bool agent_mcp_stdio_client::call_tool(
         }
     }
 
-    json response;
-    if (!send_request(
-            "tools/call",
-            make_mcp_tools_call_params(tool.name, arguments),
-            response,
-            error,
-            deadline)) {
-        return false;
-    }
-
     json terminal;
-    if (!response.contains("result") || !agent_mcp_complete_remote_call(
-            [this](const auto & method, const auto & params, auto & out, auto & failure, auto limit) {
-                return send_request(method, params, out, failure, limit);
-            }, context, response["result"], terminal, error, deadline)) return false;
+    auto deadline_limit = context.execution_control.deadline;
+    if (!deadline_limit) deadline_limit = std::chrono::steady_clock::now() + std::chrono::milliseconds(config.request_timeout_ms ? config.request_timeout_ms : 30000);
+    if (!agent_mcp_remote_call([this](const auto & method, const auto & params, auto & out, auto & failure, auto limit) {
+            return send_request(method, params, out, failure, limit);
+        }, context, config.server_name, make_mcp_tools_call_params(tool.name, arguments), terminal, error, deadline_limit)) return false;
     if (!parse_mcp_tool_call_result(terminal, result, error)) {
         collect_stderr_tail();
         capture_exit_if_needed();
@@ -588,4 +629,55 @@ bool agent_mcp_stdio_client::protocol_request(const agent_tool_context & context
     agent_mcp_response decoded;
     if (!agent_mcp_parse_response(reply["result"], decoded, error)) return false;
     result = decoded.value; return true;
+}
+
+bool agent_mcp_stdio_client::listen(const agent_tool_context & context, const json & filters,
+        std::function<bool(const json &)> receive, std::function<bool()> stop, std::string & error) {
+    if (!ensure_started(error, context.execution_control.deadline)) return false;
+    if (!state->modern || !filters.is_object()) { error = "Modern subscriptions require a modern peer and object filter"; return false; }
+    int id; auto slot = std::make_shared<impl::subscription_slot>();
+    {
+        std::lock_guard<std::mutex> writing(state->request_mutex);
+        std::lock_guard<std::recursive_mutex> process_lock(state->process_mutex);
+        id = state->next_request_id++;
+        { std::lock_guard<std::mutex> lock(state->replies_mutex);
+          if (state->subscriptions.size() >= 8) { error = "MCP subscription capacity exceeded"; return false; }
+          state->subscriptions.emplace(id, slot); }
+        if (!write_mcp_stdio_message(state->in, make_mcp_jsonrpc_request(id, "subscriptions/listen",
+                agent_mcp_modern_params({{"notifications", filters}})), error)) {
+            std::lock_guard<std::mutex> lock(state->replies_mutex); state->subscriptions.erase(id); return false;
+        }
+    }
+    agent_mcp_subscription_observer observer(id, filters); bool ok = true;
+    while (!context.execution_control.should_stop() && !(stop && stop())) {
+        json next;
+        {
+            std::unique_lock<std::mutex> lock(state->replies_mutex);
+            state->replies_changed.wait_for(lock, std::chrono::milliseconds(50), [&] {
+                return !slot->messages.empty() || slot->overflow || state->reader_stop || !state->reader_error.empty(); });
+            if (slot->overflow || state->reader_stop || !state->reader_error.empty()) {
+                error = slot->overflow ? "MCP subscription rejected or consumer overflowed" : "MCP subscription connection closed"; ok = false; break;
+            }
+            if (slot->messages.empty()) continue;
+            next = std::move(slot->messages.front()); slot->messages.pop_front(); slot->bytes -= next.dump().size();
+        }
+        if (!observer.consume(next, receive, error)) { ok = error.empty(); break; }
+        if (observer.completed()) break;
+    }
+    { std::lock_guard<std::mutex> lock(state->replies_mutex); state->subscriptions.erase(id); }
+    std::string ignored; send_notification("notifications/cancelled", {{"requestId", id}}, ignored);
+    return ok;
+}
+
+bool agent_mcp_stdio_client::process_alive() const {
+    // subprocess_alive may reap the child and close stdin. Serialize it with
+    // writers and synchronize our borrowed FILE pointer immediately.
+    std::lock_guard<std::recursive_mutex> lock(state->process_mutex);
+    const bool alive = subprocess_alive(&state->proc) != 0;
+    state->in = state->proc.stdin_file;
+    if (!alive && !state->joined) {
+        int code = 1; subprocess_join(&state->proc, &code); state->exit_code = code;
+        state->joined = true; state->in = state->proc.stdin_file;
+    }
+    return alive;
 }

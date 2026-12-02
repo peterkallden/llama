@@ -1,3 +1,4 @@
+#include "agent/interaction.h"
 #include "agent-runtime-resident.h"
 
 #include "../runtime/agent-runtime-host.h"
@@ -236,7 +237,8 @@ bool common_agent_runtime_resident_runtime::run_agent_prompt(
     // implicit session cursor. Start route resolution afresh; the host may
     // explicitly select a still-active plan for a continuation. In-run
     // workflow/chunk continuations keep their local plan binding unchanged.
-    resident_current_plan_id.clear();
+    if (!resolve_agent_runtime_input_plan(*plan_store, base_turn_request.execution_control,
+            turn_id, resident_current_plan_id, error)) return false;
 
     const std::vector<common_memory_hit> memories;
     common_agent_runtime_host_build_context build_context{
@@ -279,4 +281,20 @@ common_agent_inference * common_agent_runtime_resident_runtime::inference() {
 
 common_agent_tool_output_format common_agent_runtime_resident_runtime::configured_tool_output_format() const {
     return base_turn_request.request.tool_output_format;
+}
+
+bool resolve_agent_runtime_input_plan(common_plan_store & plans, const common_agent_runtime_execution_control & control,
+        const std::string & turn_id, std::string & plan_id, std::string & error) {
+    plan_id.clear();
+    const auto saved = control.interaction ? control.interaction->continuation() : std::nullopt;
+    if (!saved) { error.clear(); return true; }
+    if (!control.interaction->ready() || control.interaction->pending() || saved->turn_id != turn_id) {
+        error = "Input continuation is unanswered or belongs to another turn"; return false;
+    }
+    const auto plan = plans.get(saved->plan_id, error);
+    if (!plan || plan->version != saved->plan_version ||
+            (plan->status != common_plan_status::active && plan->status != common_plan_status::blocked)) {
+        error = "Input continuation plan is unavailable, changed or terminal"; return false;
+    }
+    plan_id = plan->id; error.clear(); return true;
 }

@@ -1,3 +1,8 @@
+#include "agent-mcp-subscription.h"
+#include "agent-mcp-task-dispatch.h"
+#include <atomic>
+#include <map>
+#include <mutex>
 #include "agent-mcp-stdio-server.h"
 
 #include "agent-mcp-server-protocol.h"
@@ -16,6 +21,18 @@ agent_mcp_stdio_server::agent_mcp_stdio_server(
 
 int agent_mcp_stdio_server::run(FILE * input, FILE * output, FILE * diagnostics) {
     bool shutdown_requested = false;
+    struct listener { std::atomic<bool> stop{false}; std::thread worker; };
+    std::map<std::string, std::shared_ptr<listener>> listeners;
+    std::mutex output_mutex;
+    const auto write = [&](const agent_mcp_json & value, std::string & error) {
+        std::lock_guard<std::mutex> lock(output_mutex);
+        return agent_mcp_write_json_rpc_message(output, value, error);
+    };
+    struct listener_guard {
+        decltype(listeners) & values;
+        ~listener_guard() { for (auto & item : values) item.second->stop = true;
+            for (auto & item : values) if (item.second->worker.joinable()) item.second->worker.join(); }
+    } cleanup{listeners};
     agent_mcp_json legacy_capabilities = agent_mcp_json::object();
     std::string legacy_version = common_mcp_negotiate_protocol_version(options_.protocol_version);
     if (legacy_version.empty()) legacy_version = common_mcp_default_protocol_version();
@@ -33,7 +50,7 @@ int agent_mcp_stdio_server::run(FILE * input, FILE * output, FILE * diagnostics)
         agent_mcp_request_context context;
         agent_mcp_json rejection;
         if (!agent_mcp_normalize_request(message, context, rejection)) {
-            if (message.contains("id") && !agent_mcp_write_json_rpc_message(output, rejection, error)) return 1;
+            if (message.contains("id") && !write(rejection, error)) return 1;
             continue;
         }
         if (!context.modern) { context.version = legacy_version; context.client_capabilities = legacy_capabilities; }
@@ -44,6 +61,58 @@ int agent_mcp_stdio_server::run(FILE * input, FILE * output, FILE * diagnostics)
             return shutdown_requested ? 0 : 1;
         }
         if (!message.contains("id")) {
+            if (method == "notifications/cancelled") {
+                const auto params = message.value("params", agent_mcp_json::object());
+                if (params.contains("requestId")) {
+                    const auto found = listeners.find(params["requestId"].dump());
+                    if (found != listeners.end()) {
+                        found->second->stop = true;
+                        if (found->second->worker.joinable()) found->second->worker.join();
+                        listeners.erase(found);
+                    }
+                }
+            }
+            continue;
+        }
+        if (context.modern && method == "subscriptions/listen") {
+            for (auto it = listeners.begin(); it != listeners.end();) {
+                if (it->second->stop) { if (it->second->worker.joinable()) it->second->worker.join(); it = listeners.erase(it); }
+                else ++it;
+            }
+            auto subscription = std::make_shared<agent_mcp_subscription>();
+            const auto filters = message.value("params", agent_mcp_json::object()).value("notifications", agent_mcp_json::object());
+            const auto read = [this, context](const std::string & name, const agent_mcp_json & params, agent_mcp_json & result, std::string & failure) {
+                if (name == "tools/list") { result = agent_mcp_render_tools_list_result(registry_, (agent_mcp_ui_capability(context) && (!context.modern || bool(options_.read_resource)))); return true; }
+                if (name == "resources/list" && options_.list_resources) return options_.list_resources(context, params, result, failure);
+                if (name == "resources/read" && options_.read_resource) return options_.read_resource(context, params, result, failure);
+                if (name == "tasks/get" && options_.task_forward) {
+                    agent_mcp_json response;
+                    if (!options_.task_forward(context, {{"jsonrpc", "2.0"}, {"id", 0}, {"method", name}, {"params", params}}, response, failure) ||
+                            !response.contains("result") || !response["result"].is_object()) return false;
+                    result = response["result"]; return true;
+                }
+                failure = "Subscription source is unavailable"; return false;
+            };
+            agent_mcp_json rejection;
+            if (filters.is_object() && filters.contains("taskIds") && !agent_mcp_task_capability(context))
+                rejection = agent_mcp_missing_task_capability(message["id"]);
+            else if (listeners.size() >= 8 || listeners.count(message["id"].dump()))
+                rejection = agent_mcp_make_json_rpc_error(message["id"], -32602, "Subscription capacity or identity conflict");
+            else if (!subscription->open(context, message, read, error))
+                rejection = agent_mcp_make_json_rpc_error(message["id"], -32602, error);
+            if (!rejection.is_null()) { if (!write(rejection, error)) return 1; continue; }
+            // Commit acknowledgement to the shared channel before starting observation.
+            if (!write(subscription->acknowledgement(), error)) return 1;
+            auto active = std::make_shared<listener>(); listeners.emplace(message["id"].dump(), active);
+            active->worker = std::thread([active, subscription, read, &write] {
+                while (!active->stop) {
+                    std::string error;
+                    if (!subscription->poll(read, [&](const auto & value) { return write(value, error); }, error)) break;
+                    for (int i = 0; i < 25 && !active->stop; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                }
+                active->stop = true;
+                std::string ignored; write(subscription->completion(), ignored);
+            });
             continue;
         }
 
@@ -76,7 +145,7 @@ int agent_mcp_stdio_server::run(FILE * input, FILE * output, FILE * diagnostics)
                     {"version", options_.server_version},
                 }},
             });
-            if (!agent_mcp_write_json_rpc_message(output, response, error)) {
+            if (!write(response, error)) {
                 return 1;
             }
             if (options_.exit_after_initialize) {
@@ -91,7 +160,7 @@ int agent_mcp_stdio_server::run(FILE * input, FILE * output, FILE * diagnostics)
 
         if (method == "server/discover") {
             response = agent_mcp_make_json_rpc_result(id, agent_mcp_discover(
-                options_.server_name, options_.server_version, bool(options_.list_resources), bool(options_.skills), bool(options_.task_forward)));
+                options_.server_name, options_.server_version, bool(options_.list_resources), bool(options_.skills), bool(options_.task_forward), bool(options_.read_resource)));
         } else if (method == "ping") {
             response = agent_mcp_make_json_rpc_result(id, agent_mcp_json::object());
         } else if (method == "shutdown") {
@@ -113,7 +182,7 @@ int agent_mcp_stdio_server::run(FILE * input, FILE * output, FILE * diagnostics)
                 }
                 return 11;
             }
-            response = agent_mcp_make_json_rpc_result(id, agent_mcp_render_tools_list_result(registry_, agent_mcp_ui_capability(context)));
+            response = agent_mcp_make_json_rpc_result(id, agent_mcp_render_tools_list_result(registry_, (agent_mcp_ui_capability(context) && (!context.modern || bool(options_.read_resource)))));
         } else if (method == "resources/list") {
             if (!options_.list_resources) {
                 response = agent_mcp_make_json_rpc_error(id, -32601, "method not found");
@@ -189,7 +258,7 @@ int agent_mcp_stdio_server::run(FILE * input, FILE * output, FILE * diagnostics)
         }
 
         agent_mcp_adapt_response(context, method, response);
-        if (!agent_mcp_write_json_rpc_message(output, response, error)) {
+        if (!write(response, error)) {
             return 1;
         }
     }

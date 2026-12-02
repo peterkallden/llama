@@ -97,8 +97,52 @@ static void contracts(common_agent_data_store & backend, fixture_store * faults 
     std::vector<common_agent_task_row> rows; std::string error;
     check(backend.load_task_records(rows, error) && rows.empty(), "TTL did not clean terminal storage");
 }
+static void interactions() {
+    fixture_store backend; agent_mcp_task_store store(60000, 10, &backend, {}, false);
+    agent_mcp_caller_policy owner; owner.caller_id = "owner"; owner.project_id = "project";
+    auto interaction = std::make_shared<common_agent_interaction_state>();
+    agent_mcp_json questions = {{"target", {{"method", "elicitation/create"}, {"params", {{"mode", "form"}, {"message", "Select target"},
+        {"requestedSchema", {{"type", "object"}, {"properties", {{"name", {{"type", "string"}, {"enum", agent_mcp_json::array({"a", "b"})}}}}},
+            {"required", agent_mcp_json::array({"name"})}}}}}}}};
+    const auto confirmation = questions["target"]; questions["confirm"] = confirmation;
+    std::string error; check(interaction->require("op", questions, "opaque", "", error), error);
+    int resumes = 0, effects = 0; bool finished = false;
+    agent_mcp_task_snapshot task;
+    check(store.create_external(owner, "delegate_task", "request", "turn", [&](auto admit, auto & operation, std::string & e) {
+        if (!admit(e)) return false;
+        operation.interaction = interaction;
+        operation.poll = [&](bool & ready, auto & completion, std::string &) {
+            ready = true; if (finished) completion.result = {{"isError", false}, {"content", agent_mcp_json::array()}}; return true;
+        };
+        operation.resume = [&](const auto & policy, std::string &) {
+            check(policy.project_id == owner.project_id && interaction->responses("op").has_value(), "resume lost authority or answer");
+            ++resumes; ++effects; finished = true; return true;
+        };
+        operation.cancel = [&](std::string &) { interaction->cancel(); return true; };
+        return true;
+    }, task, error), error);
+    store.refresh(); check(store.get(task.task_id, task, &owner) && task.status == agent_mcp_task_status::input_required, "input wait became terminal");
+    check(agent_mcp_render_modern_task(task)["inputRequests"] == questions, "input projection lost questions");
+    const agent_mcp_json reply = {{"target", {{"action", "accept"}, {"content", {{"name", "a"}}}}}};
+    auto wrong = owner; wrong.project_id = "other";
+    check(!store.update(task.task_id, reply, wrong, error) && !resumes, "cross-project reply resumed work");
+    check(!store.update(task.task_id, {{"target", {{"action", "accept"}, {"content", {{"name", "x"}}}}}}, owner, error), "invalid response accepted");
+    backend.fail = true; check(!store.update(task.task_id, reply, owner, error) && !effects && !interaction->ready(), "storage failure resumed side effect");
+    backend.fail = false;
+    check(store.update(task.task_id, reply, owner, error), error);
+    check(!resumes && !effects && interaction->pending()->requests.contains("confirm"), "partial reply resumed early");
+    check(store.get(task.task_id, task, &owner) && task.status == agent_mcp_task_status::input_required && task.input_requests.size() == 1, "partial Task state was not retained");
+    check(store.update(task.task_id, reply, owner, error), "partial duplicate was not acknowledged");
+    const agent_mcp_json remaining = {{"confirm", {{"action", "accept"}, {"content", {{"name", "b"}}}}}};
+    check(store.update(task.task_id, remaining, owner, error), error);
+    check(store.update(task.task_id, remaining, owner, error), "duplicate reply was not acknowledged");
+    store.refresh(); check(store.get(task.task_id, task, &owner) && task.status == agent_mcp_task_status::completed && effects == 1 && resumes == 1, "side effect repeated or completion lost");
+}
 int main() {
+    check(agent_mcp_task_request_fingerprint("tool", agent_mcp_json{{"a", 1}, {"b", 2}}) ==
+        agent_mcp_task_request_fingerprint("tool", agent_mcp_json{{"b", 2}, {"a", 1}}), "object order changed request identity");
     fixture_store memory; contracts(memory, &memory);
+    interactions();
     {
         fixture_store backend;
         agent_mcp_task_store store(1000, 10, &backend, {}, false);

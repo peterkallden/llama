@@ -137,7 +137,9 @@ using common_agent_workflow_continuation_provider = std::function<bool(
 // outputs and model arguments never select this execution phase.
 inline constexpr char common_agent_workflow_review_source[] = "workflow_review";
 
+class common_agent_interaction_state;
 struct common_agent_request {
+    std::shared_ptr<common_agent_interaction_state> interaction;
     std::vector<common_chat_msg> messages;
     common_memory_scope memory_scope = common_memory_scope::session;
     common_plan_scope plan_scope = common_plan_scope::turn;

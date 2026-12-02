@@ -151,7 +151,8 @@ bool is_waiting_disposition(common_agent_runtime_turn_disposition disposition) {
 }
 
 bool is_terminal_disposition(common_agent_runtime_turn_disposition disposition) {
-    return disposition == common_agent_runtime_turn_disposition::completed ||
+    return disposition == common_agent_runtime_turn_disposition::suspended ||
+        disposition == common_agent_runtime_turn_disposition::completed ||
         disposition == common_agent_runtime_turn_disposition::failed ||
         disposition == common_agent_runtime_turn_disposition::cancelled;
 }
@@ -186,7 +187,7 @@ bool common_agent_runtime_session_manager::run_lane_turn(
     {
         std::lock_guard<std::mutex> lock(lane.mutex);
         if (!lane.active_turn.has_value()) {
-            return disposition == common_agent_runtime_turn_disposition::completed;
+            return disposition == common_agent_runtime_turn_disposition::completed || disposition == common_agent_runtime_turn_disposition::suspended;
         }
 
         lane.last_turn_id = lane.active_turn->turn_id;
@@ -205,7 +206,7 @@ bool common_agent_runtime_session_manager::run_lane_turn(
         operation_manager.cleanup_terminal();
     }
 
-    return disposition == common_agent_runtime_turn_disposition::completed;
+    return disposition == common_agent_runtime_turn_disposition::completed || disposition == common_agent_runtime_turn_disposition::suspended;
 }
 
 common_agent_runtime_turn_disposition common_agent_runtime_session_manager::advance_lane_turn(

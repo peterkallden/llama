@@ -1,3 +1,5 @@
+#include "tools/agent/runtime/agent-runtime-resident.h"
+#include "agent/interaction.h"
 #include "tools/agent/runtime/agent-runtime-session-manager.h"
 #include "tools/agent/runtime/agent-inference-capacity-gate.h"
 #include "tools/agent/runtime/agent-runtime-turn-driver.h"
@@ -6,6 +8,7 @@
 #include "plan/plan-in-memory.h"
 
 #include <cstdio>
+#include <algorithm>
 #include <chrono>
 #include <future>
 #include <memory>
@@ -81,6 +84,79 @@ public:
         throw std::runtime_error("private executor exception");
     }
 };
+
+class immediate_slice_task final : public common_agent_runtime_inference_task {
+public:
+    immediate_slice_task(std::shared_ptr<common_agent_inference_capacity_gate> gate, std::string lease, bool suspend)
+        : gate(std::move(gate)), lease(std::move(lease)), suspend(suspend) {}
+    bool poll(bool & ready, common_agent_runtime_session_host_turn_result & result, std::string & error) override {
+        gate->release(lease); ready = true; result.ok = true; result.input_required = suspend; error.clear(); return true;
+    }
+    bool cancel(std::string & error) override { gate->release(lease); error.clear(); return true; }
+private:
+    std::shared_ptr<common_agent_inference_capacity_gate> gate; std::string lease; bool suspend;
+};
+class immediate_slice_executor final : public common_agent_runtime_inference_executor {
+public:
+    size_t calls = 0;
+    std::shared_ptr<common_agent_runtime_inference_task> submit(common_agent_runtime_session_host *,
+            common_agent_runtime_session_host_turn_request, const std::shared_ptr<common_agent_inference_capacity_gate> & gate,
+            std::string lease, std::string & error) override {
+        error.clear(); return std::make_shared<immediate_slice_task>(gate, std::move(lease), ++calls == 1);
+    }
+};
+bool check_resident_input_plan() {
+    common_plan_in_memory_store plans; std::string error; if (!plans.open("", error)) return false;
+    common_plan_state plan; plan.id = "input-plan"; plan.session_id = "input-session"; plan.turn_id = "input-turn";
+    plan.goal = "resume same plan"; plan.success_criteria = "same pending step"; plan.status = common_plan_status::active;
+    plan.steps.push_back(common_plan_step{"pending", "Pending", "Wait for input"}); plan.steps.back().status = common_plan_step_status::active;
+    plan.active_step_id = "pending";
+    if (!plans.create(plan, error)) return false;
+    const auto stored = plans.get(plan.id, error); if (!stored) return false;
+    auto control = make_common_agent_runtime_execution_control({}); std::string selected = "unrelated-old-plan";
+    if (!resolve_agent_runtime_input_plan(plans, control, plan.turn_id, selected, error) || !selected.empty()) return false;
+    control.interaction = std::make_shared<common_agent_interaction_state>();
+    using json = nlohmann::ordered_json;
+    if (!control.interaction->require("request", {{"answer", {{"method", "elicitation/create"}, {"params", {{"message", "Continue?"},
+            {"requestedSchema", {{"type", "object"}, {"properties", {{"yes", {{"type", "boolean"}}}}}}}}}}}}, "opaque", "", error)) return false;
+    control.interaction->checkpoint({plan.id, plan.turn_id, stored->version, {}});
+    if (resolve_agent_runtime_input_plan(plans, control, plan.turn_id, selected, error)) return false;
+    const auto pending = control.interaction->pending();
+    if (!control.interaction->apply(pending->revision, {{"answer", {{"action", "accept"}, {"content", {{"yes", true}}}}}}, error)) return false;
+    if (!resolve_agent_runtime_input_plan(plans, control, plan.turn_id, selected, error) || selected != plan.id) return false;
+    if (resolve_agent_runtime_input_plan(plans, control, "other-turn", selected, error)) return false;
+    control.interaction->checkpoint({plan.id, plan.turn_id, stored->version + 1, {}});
+    if (resolve_agent_runtime_input_plan(plans, control, plan.turn_id, selected, error)) return false;
+    std::printf("resident_input_plan=explicit_same_plan_wrong_turn_stale_version\n"); return true;
+}
+bool check_input_suspension() {
+    auto gate = std::make_shared<common_agent_inference_capacity_gate>(1);
+    auto executor = std::make_shared<immediate_slice_executor>();
+    common_runtime_operation_manager operations; std::string error; std::mutex mutex;
+    std::vector<std::string> events;
+    for (int slice = 0; slice < 2; ++slice) {
+        const auto id = "input-slice-" + std::to_string(slice);
+        common_agent_runtime_session_host_turn_request request;
+        request.turn_id = id; request.execution_control = make_common_agent_runtime_execution_control({});
+        std::optional<common_agent_runtime_session_manager_pending_operation> pending;
+        auto active = std::make_optional(make_common_agent_runtime_turn_execution(id, id,
+            common_agent_runtime_host_mode::agent, false, request.execution_control.cancellation));
+        active->phase = common_agent_runtime_turn_phase::awaiting_inference;
+        common_agent_runtime_session_host_turn_result result;
+        common_agent_event_emitter emitter([&](const auto & event) { events.push_back(event.type); });
+        auto disposition = common_agent_runtime_turn_disposition::continue_immediately;
+        for (int advance = 0; advance < 4; ++advance) {
+            disposition = advance_common_agent_runtime_turn(nullptr, pending, active, mutex, operations,
+                {}, gate, executor, id, request, result, error, emitter);
+            if (disposition == common_agent_runtime_turn_disposition::suspended || disposition == common_agent_runtime_turn_disposition::completed) break;
+        }
+        if (disposition != (slice == 0 ? common_agent_runtime_turn_disposition::suspended : common_agent_runtime_turn_disposition::completed) ||
+                gate->active() || gate->waiting() || !result.ok) return false;
+        if (slice == 0 && std::find(events.begin(), events.end(), "turn.completed") != events.end()) return false;
+        operations.cleanup_terminal();
+    }
+    std::printf("input_suspension=released_capacity_next_assignment_completed\n"); return true;
+}
 
 bool check_admission_boundaries() {
     for (int scenario = 0; scenario < 3; ++scenario) {
@@ -203,7 +279,7 @@ bool check_cancelled_executor_lifetime(common_memory_store & memory, common_plan
 } // namespace
 
 int main() {
-    if (!check_admission_boundaries()) return 1;
+    if (!check_admission_boundaries() || !check_input_suspension() || !check_resident_input_plan()) return 1;
     common_agent_inference_capacity_gate capacity_gate(1);
     if (!capacity_gate.try_acquire() || capacity_gate.try_acquire() ||
             capacity_gate.active() != 1 || capacity_gate.capacity() != 1) {

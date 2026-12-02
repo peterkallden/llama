@@ -96,9 +96,9 @@ common_agent_turn_summary make_turn_summary(
         const common_agent_runtime_session_host_turn_result & result) {
     common_agent_turn_summary summary;
     summary.mode = request.mode == common_agent_runtime_host_mode::agent ? "agent" : "chat";
-    summary.status = result.cancelled ? "cancelled" : (result.ok ? "completed" : "failed");
+    summary.status = result.cancelled ? "cancelled" : result.input_required ? "input_required" : (result.ok ? "completed" : "failed");
     summary.objective = bounded_summary_text(request.prompt);
-    summary.verified = result.ok && !result.cancelled;
+    summary.verified = result.ok && !result.cancelled && !result.input_required;
     summary.stop_reason = common_agent_generation_stop_reason_name(result.response_stop_reason);
 
     std::set<std::string> seen_phases;
@@ -2168,7 +2168,7 @@ bool common_agent_daemon_service::execute_outcome(
             outcome.event =
                 outcome.turn_result.cancelled
                     ? "turn_cancelled"
-                    : (outcome.turn_result.ok ? "turn_completed" : "turn_failed");
+                    : (outcome.turn_result.input_required ? "turn_input_required" : outcome.turn_result.ok ? "turn_completed" : "turn_failed");
             const auto command_context = make_command_event_context(command);
             std::set<std::string> queued_tools;
             std::set<std::string> started_tools;
@@ -2261,7 +2261,7 @@ bool common_agent_daemon_service::execute_outcome(
             command_events.emit(
                 outcome.turn_result.cancelled
                     ? common_agent_daemon_event_type::turn_cancelled
-                    : (outcome.turn_result.ok
+                    : (outcome.turn_result.input_required ? common_agent_daemon_event_type::turn_input_required : outcome.turn_result.ok
                         ? common_agent_daemon_event_type::turn_completed
                         : common_agent_daemon_event_type::turn_failed),
                 outcome.error);

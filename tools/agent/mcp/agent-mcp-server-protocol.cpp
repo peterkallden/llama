@@ -133,10 +133,10 @@ bool agent_mcp_normalize_request(const agent_mcp_json & message,
 }
 
 agent_mcp_json agent_mcp_discover(const std::string & name, const std::string & version,
-        bool resources, bool skills, bool tasks) {
+        bool resources, bool skills, bool tasks, bool apps_ready) {
     agent_mcp_json capabilities = {{"tools", agent_mcp_json::object()}};
     if (resources) capabilities["resources"] = agent_mcp_json::object();
-    if (resources) capabilities["extensions"]["io.modelcontextprotocol/ui"] = {
+    if (resources && apps_ready) capabilities["extensions"]["io.modelcontextprotocol/ui"] = {
         {"mimeTypes", agent_mcp_json::array({"text/html;profile=mcp-app"})}};
     if (tasks) capabilities["extensions"]["io.modelcontextprotocol/tasks"] = agent_mcp_json::object();
     if (skills) capabilities["extensions"]["io.modelcontextprotocol/skills"] = {{"directoryRead", false}};

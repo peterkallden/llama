@@ -36,6 +36,9 @@ int main() {
     check(!agent_mcp_render_tools_list_result(registry, false)["tools"][0].contains("_meta"), "UI included without capability");
     agent_mcp_http_server_options options; options.bearer_token = "fixture-token";
     options.list_resources = [](const auto &, const auto &, json & out, std::string &) { out = {{"resources", json::array()}}; return true; };
+    options.read_resource = [](const auto &, const auto & params, json & out, std::string &) {
+        out = {{"contents", json::array({{{"uri", params.value("uri", "")}, {"mimeType", "text/html;profile=mcp-app"}, {"text", "<p>fixture</p>"}}})}}; return true;
+    };
     agent_mcp_http_server server(registry, options); check(server.bind(error), "bind failed");
     std::thread listener([&] { std::string failure; server.listen(failure); });
     struct stop_guard { agent_mcp_http_server & server; std::thread & listener; ~stop_guard() { server.stop(); listener.join(); } } guard{server, listener};
@@ -57,5 +60,6 @@ int main() {
     auto discovery = agent_mcp_discover("fixture", "1", true);
     check(discovery["capabilities"]["extensions"].contains("io.modelcontextprotocol/ui"), "modern Apps not advertised");
     check(!agent_mcp_discover("fixture", "1", false)["capabilities"].contains("extensions"), "Apps advertised without resources");
+    check(!agent_mcp_discover("fixture", "1", true, false, false, false)["capabilities"].contains("extensions"), "Apps advertised without a reader");
     std::cout << "Modern result classification and HTTP Apps projection passed\n";
 }

@@ -1191,41 +1191,14 @@ int main(int argc, char ** argv) {
         };
         http_options.submit_agent_tool = [&dispatcher, &options](const agent_mcp_caller_policy & policy,
                 const std::string & operation, const agent_mcp_json & arguments, agent_mcp_task_store & tasks,
-                agent_mcp_task_snapshot & snapshot, std::string & callback_error, uint64_t ttl) {
+                agent_mcp_task_snapshot & snapshot, std::string & callback_error, uint64_t ttl, bool supports_input) {
             agent_daemon_mcp_command prepared;
             if (!prepare_agent_daemon_mcp_command(options, policy, operation, arguments, prepared, callback_error)) return false;
             return tasks.create_external(policy, operation, prepared.command.request_id,
                 prepared.command.turn->request.turn.turn_id,
-                [&dispatcher, prepared](agent_mcp_task_store::admission admit, agent_mcp_task_operation & observed, std::string & error) {
-                    common_agent_daemon_operation handle;
-                    if (!dispatcher.submit(prepared.command, handle, error, std::move(admit))) return false;
-                    observed.poll = [handle, prepared](bool & ready, agent_mcp_task_completion & completion, std::string & error) {
-                        ready = handle.ready(); if (!ready) return true;
-                        const auto outcome = handle.completion.get();
-                        if (!outcome.infrastructure_error.empty()) {
-                            completion.protocol_error = {{"code", -32603}, {"message", "Agent executor failed"}};
-                            return true;
-                        }
-                        agent_mcp_server_tool_result result;
-                        render_agent_daemon_mcp_result(prepared, outcome.result, result, error);
-                        completion.result = agent_mcp_render_tool_call_result(result);
-                        completion.cancelled = outcome.result.turn_result.cancelled || outcome.result.event == "turn_cancelled";
-                        return true;
-                    };
-                    observed.cancel = [&dispatcher, control = prepared.command.turn->request.turn.execution_control,
-                            request_id = prepared.command.request_id,
-                            turn_id = prepared.command.turn->request.turn.turn_id](std::string & error) {
-                        if (control.cancellation) control.cancellation->request_cancel("MCP task cancellation requested");
-                        common_agent_daemon_command command;
-                        command.type = common_agent_daemon_command_type::cancel_turn;
-                        command.request_id = "cancel-" + request_id;
-                        command.cancel = common_agent_daemon_cancel_payload{};
-                        command.cancel->target_request_id = request_id; command.cancel->target_turn_id = turn_id;
-                        common_agent_daemon_command_result result;
-                        return dispatcher.execute(command, result, error);
-                    };
-                    return true;
-                }, snapshot, callback_error, ttl);
+                [&dispatcher, prepared, policy, supports_input](agent_mcp_task_store::admission admit, agent_mcp_task_operation & observed, std::string & error) {
+                    return submit_agent_daemon_mcp_task(dispatcher, prepared, policy, supports_input, std::move(admit), observed, error);
+                }, snapshot, callback_error, ttl, agent_mcp_task_request_fingerprint(operation, arguments));
         };
         http_options.subscribe_events = [&dispatcher](common_agent_event_stream_subscription subscription) {
             return dispatcher.subscribe_events(std::move(subscription));

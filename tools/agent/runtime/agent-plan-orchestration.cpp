@@ -1,3 +1,4 @@
+#include "agent/interaction.h"
 #include "agent/continuation-control.h"
 #include "agent/method-phases.h"
 #include "agent/synthesis-state.h"
@@ -259,6 +260,8 @@ bool maybe_auto_select_plan(
         }
     }
     for (const auto & plan : plans) {
+        const auto input_owner = common_agent_input_plan_wait_turn(plan);
+        if (input_owner && *input_owner != context.scope.turn_id) continue;
         if (linked_parents.count(plan.id) || plan.kind != common_plan_kind::task ||
                 (plan.status != common_plan_status::active && plan.status != common_plan_status::blocked &&
                  plan.status != common_plan_status::completed)) {

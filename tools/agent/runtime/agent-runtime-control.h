@@ -8,6 +8,8 @@
 #include <optional>
 #include <string>
 
+class common_agent_interaction_state;
+
 struct common_agent_runtime_timeout_policy {
     size_t turn_timeout_ms = 0;
     uint32_t inference_step_timeout_ms = 0;
@@ -65,6 +67,7 @@ private:
 
 struct common_agent_runtime_execution_control {
     common_agent_runtime_timeout_policy timeout_policy;
+    std::shared_ptr<common_agent_interaction_state> interaction;
     std::shared_ptr<common_agent_runtime_cancellation_state> cancellation;
     std::optional<std::chrono::steady_clock::time_point> deadline;
 
