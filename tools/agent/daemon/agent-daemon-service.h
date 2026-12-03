@@ -1,5 +1,6 @@
 #pragma once
 #include "agent/template-library.h"
+#include "../host/agent-caller-policy.h"
 
 #include "agent-daemon-event-collector.h"
 #include "agent-daemon-lifecycle.h"
@@ -259,6 +260,8 @@ struct common_agent_daemon_tool_payload {
     bool mcp_app_call = false;
     std::string mcp_app_tool_name;
     std::string mcp_app_resource_uri;
+    // Set only by a trusted transport after parsing, never by client JSON.
+    std::optional<agent_caller_policy> authenticated_caller;
 };
 
 struct common_agent_daemon_session_payload {

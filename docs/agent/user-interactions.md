@@ -185,3 +185,18 @@ Different question steps/follow-ups get different IDs, while replay of the same
 pending step preserves its ID. A late answer from an earlier question is ignored
 rather than applied to a later form, even when both forms have the same schema.
 This follows the existing operation-bound projection used for remote MCP input.
+
+## Transport-owned caller metadata
+
+Daemon tool commands carry an optional C++ `authenticated_caller` value. The
+transport attaches it after parsing; JSON cannot provide it. TCP/Unix use their
+existing authenticated policy, HTTP uses its MCP policy, and trusted local
+stdio uses its local scope and configured write ceiling. A custom stream
+preparer without a caller binder does not receive a trusted-local identity.
+
+The binder checks namespace/project, narrows writes by value, fixes the caller
+profile and enforces the tool allowlist. App calls are checked against the owner
+tool and still pass the existing resource/visibility checks for child calls.
+Native private controls retain their own authorization; their reserved names
+are not entries in the model's tool catalogue. Project source writes require a
+true write value, not merely a populated optional flag.

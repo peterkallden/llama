@@ -1,3 +1,4 @@
+#include "agent-daemon-scope.h"
 #include "agent-daemon-adapter.h"
 
 #include "agent/thinking/deliberation-policy.h"
@@ -439,7 +440,8 @@ bool run_agent_daemon_jsonl_stream(
         const std::shared_ptr<common_agent_daemon_config_store> & config_store,
         common_agent_daemon_dispatcher & dispatcher,
         const std::function<bool(json &, std::string &)> & prepare_request,
-        std::string & error) {
+        std::string & error,
+        const std::function<bool(common_agent_daemon_command &, std::string &)> & bind_command) {
     error.clear();
     if (!stream.write(make_agent_daemon_ready_response(options), error)) {
         return false;
@@ -514,6 +516,19 @@ bool run_agent_daemon_jsonl_stream(
                 stop_events();
                 return false;
             }
+            continue;
+        }
+        bool caller_bound = true;
+        if (bind_command) caller_bound = bind_command(request.command, error);
+        else if (!prepare_request && request.command.tool) {
+            const auto & tool = *request.command.tool;
+            agent_caller_policy local{"daemon-stdio", "llama-agent", tool.session.namespace_id, tool.project_id,
+                tool.tool_profile.empty() ? current_options->tool_profile : tool.tool_profile, {},
+                tool.allow_policy_gated_writes.value_or(false), true, true};
+            caller_bound = common_agent_daemon_bind_caller_command(request.command, local, error);
+        }
+        if (!caller_bound) {
+            if (!write_message(make_agent_daemon_error_response(error), error)) { stop_events(); return false; }
             continue;
         }
         agent_daemon_foreground_response response;

@@ -211,6 +211,7 @@ list(REMOVE_ITEM AGENT_RUNTIME_SOURCES ${AGENT_CLI_SOURCES})
 list(REMOVE_ITEM AGENT_CLI_SOURCES ${AGENT_RUNTIME_ADAPTER_SOURCES})
 
 set(AGENT_DAEMON_SOURCES
+    ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-scope.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-assignment-operation.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-mcp-agent-tools.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-client-admin.cpp

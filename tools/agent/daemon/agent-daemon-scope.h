@@ -28,3 +28,8 @@ inline void common_agent_daemon_bind_caller_scope(
         request["tool_profile"] = policy.tool_profile;
     }
 }
+
+struct common_agent_daemon_command;
+// Transport-owned metadata is attached after JSON parsing, never from tool arguments.
+bool common_agent_daemon_bind_caller_command(common_agent_daemon_command &,
+    const agent_caller_policy &, std::string & error);

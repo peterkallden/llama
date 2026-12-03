@@ -2180,7 +2180,7 @@ bool initialize_agent_daemon_environment(
             try {
                 if (!input.is_object() || payload.mcp_app_call ||
                         (input.value("operation", std::string("list")) != "list" &&
-                            (payload.read_only_only || !payload.allow_policy_gated_writes)))
+                            (payload.read_only_only || !payload.allow_policy_gated_writes.value_or(false))))
                     throw std::runtime_error("Project source administration requires an authenticated first-party write request.");
                 const auto operation = input.value("operation", std::string("list"));
                 if (operation == "propose") agent_validate_project_source_profiles(input.at("source"), call_options.sandbox);
@@ -2212,6 +2212,8 @@ bool initialize_agent_daemon_environment(
         request.namespace_id = payload.session.namespace_id;
         request.project_id = payload.project_id;
         request.turn_id = "mcp-tool";
+        if (payload.authenticated_caller && !payload.mcp_app_call)
+            request.allowed_exposed_tool_names = payload.authenticated_caller->allowed_tools;
         request.memory_scope = common_memory_scope::session;
         request.plan_scope = common_plan_scope::turn;
 

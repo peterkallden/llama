@@ -106,3 +106,14 @@ its own response ID. Same-step replay still returns the recorded answer.
 The native ID now derives from the existing host operation key rather than a
 fixed request-map key. External MCP request projection retains its existing
 operation-bound namespacing. No deployment, restart or push was performed.
+
+## Transport caller binding - 2026-12-03
+
+The daemon executable and affected contract targets built with CPU/Cozo/ccache.
+Four selected contracts passed (caller scope, assignment owner, MCP Tasks and
+MCP interaction transports); see `caller-ctest.txt`. The daemon tool-event
+contract also passed separately. Scope tests reject JSON principal spoofing,
+wrong namespace/project, unauthorized tools and private host calls from Apps.
+They preserve explicit false write flags and bind permitted selected projects.
+The project-source administration gate now checks the optional write flag by
+value. These checks do not constitute web/approval or model-backed acceptance.

@@ -261,4 +261,5 @@ bool run_agent_daemon_jsonl_stream(
     const std::function<bool(
         nlohmann::ordered_json &,
         std::string &)> & prepare_request,
-    std::string & error);
+    std::string & error,
+    const std::function<bool(common_agent_daemon_command &, std::string &)> & bind_command = {});

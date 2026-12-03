@@ -93,6 +93,44 @@ int main() {
     assert(parsed_authorized_direct_call.tool.has_value());
     assert(parsed_authorized_direct_call.tool->allow_policy_gated_writes.value_or(false));
 
+    // JSON cannot supply the transport principal or widen its permissions.
+    authorized_direct_call["authenticated_caller"] = {{"caller_id", "spoof"}, {"allow_admin", true}};
+    assert(parse_agent_daemon_command(authorized_direct_call, options,
+        common_agent_runtime_host_mode::chat, parsed_authorized_direct_call, error));
+    assert(!parsed_authorized_direct_call.tool->authenticated_caller);
+    auto scoped_policy = policy;
+    scoped_policy.allowed_tools = {"document.save"};
+    scoped_policy.allow_writes = false;
+    auto & bound_tool = *parsed_authorized_direct_call.tool;
+    bound_tool.session.namespace_id = scoped_policy.namespace_id;
+    bound_tool.project_id = "selected-project";
+    assert(common_agent_daemon_bind_caller_command(parsed_authorized_direct_call, scoped_policy, error));
+    assert(bound_tool.authenticated_caller->caller_id == scoped_policy.caller_id);
+    assert(bound_tool.authenticated_caller->project_id == "selected-project");
+    assert(bound_tool.tool_profile == scoped_policy.tool_profile);
+    assert(!bound_tool.allow_policy_gated_writes.value_or(true));
+    scoped_policy.allow_writes = true;
+    assert(common_agent_daemon_bind_caller_command(parsed_authorized_direct_call, scoped_policy, error));
+    assert(!bound_tool.allow_policy_gated_writes.value_or(true));
+    bound_tool.tool_name = "document.delete";
+    assert(!common_agent_daemon_bind_caller_command(parsed_authorized_direct_call, scoped_policy, error));
+    bound_tool.tool_name = "document.save";
+    bound_tool.session.namespace_id = "other";
+    assert(!common_agent_daemon_bind_caller_command(parsed_authorized_direct_call, scoped_policy, error));
+    bound_tool.session.namespace_id = scoped_policy.namespace_id;
+    scoped_policy.allow_project_selection = false;
+    assert(!common_agent_daemon_bind_caller_command(parsed_authorized_direct_call, scoped_policy, error));
+    scoped_policy.allow_project_selection = true;
+    bound_tool.mcp_app_call = true;
+    bound_tool.mcp_app_tool_name = "document.save";
+    bound_tool.tool_name = "app.private-child";
+    assert(common_agent_daemon_bind_caller_command(parsed_authorized_direct_call, scoped_policy, error));
+    bound_tool.tool_name = "_host.project.sources";
+    assert(!common_agent_daemon_bind_caller_command(parsed_authorized_direct_call, scoped_policy, error));
+    bound_tool.tool_name = "app.private-child";
+    bound_tool.mcp_app_tool_name = "not-authorized";
+    assert(!common_agent_daemon_bind_caller_command(parsed_authorized_direct_call, scoped_policy, error));
+
     common_agent_daemon_command orientation;
     const nlohmann::ordered_json orientation_request = {
         {"command", "run_turn"}, {"mode", "agent"}, {"prompt", "client supplied text is ignored"},

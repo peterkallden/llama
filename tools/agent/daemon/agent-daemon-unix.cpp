@@ -129,7 +129,9 @@ void serve_unix_client(
         stream, options, config_store, dispatcher,
         [&](nlohmann::ordered_json & request, std::string & callback_error) {
             return prepare_unix_request(request, authenticator, authenticated, policy, callback_error);
-        }, error);
+        }, error, [&](common_agent_daemon_command & command, std::string & callback_error) {
+            return common_agent_daemon_bind_caller_command(command, policy, callback_error);
+        });
 }
 
 } // namespace

@@ -1,3 +1,4 @@
+#include "agent-daemon-scope.h"
 #include "agent-daemon-mcp-agent-tools.h"
 #include "../mcp/agent-mcp-library-skills.h"
 #include "tools/agent/host/agent-project-source-bindings.h"
@@ -1136,6 +1137,7 @@ int main(int argc, char ** argv) {
                 arguments.dump(),
                 policy.allow_writes,
             };
+            if (!common_agent_daemon_bind_caller_command(command, policy, callback_error)) return false;
             common_agent_daemon_command_result daemon_result;
             if (!dispatcher.execute(command, daemon_result, callback_error)) {
                 const auto & tool_result = daemon_result.tool_result;
