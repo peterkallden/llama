@@ -473,6 +473,17 @@ int main(int argc, char ** argv) {
         } else assert(first["reason"] == "syntax_support_not_built");
     }
 
+    {
+        const std::string source = "int Store::lookup(int v) { if (v < 0) return 0; return v; }\n"
+            "auto anonymous = [](int v) { return v; };\n";
+        const auto result = agent_code_syntax("qualified.cpp", source, "lookup", 1, 12);
+        if (result["status"] == "available") {
+            assert(result["validation_candidates"].size() == 1);
+            const auto absent = agent_code_syntax("qualified.cpp", source, "missing", 0);
+            assert(absent["status"] == "unavailable" && absent["reason"] == "function_not_found");
+        } else assert(result["reason"] == "syntax_support_not_built");
+    }
+
     if (std::getenv("LLAMA_AGENT_CLANGD_LIVE_TEST") != nullptr) {
         agent_clangd_session live({"clangd", "", "", 5000, 5000, "", "", {}});
         error.clear();

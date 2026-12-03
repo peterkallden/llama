@@ -15,6 +15,8 @@ bool function_node(TSNode node) {
     return type == "function_definition" || type == "function_item" || type == "method_declaration" || type == "constructor_declaration" || type == "local_function_statement" || type == "lambda_expression" || type == "closure_expression" || type == "anonymous_method_expression";
 }
 std::string text_of(TSNode node, const std::string & text) {
+    // Optional name fields are absent for anonymous and some C++ declarators.
+    if (ts_node_is_null(node)) return {};
     const auto first = ts_node_start_byte(node), last = ts_node_end_byte(node);
     return last <= text.size() && last >= first ? text.substr(first, last - first) : std::string{};
 }
@@ -62,7 +64,12 @@ agent_lsp_json agent_code_syntax(const std::string & path, const std::string & t
             auto name = ts_node_child_by_field_name(node, "name", 4);
             auto declaration = ts_node_child_by_field_name(node, "declarator", 10);
             for (int i = 0; ts_node_is_null(name) && !ts_node_is_null(declaration) && i < 8; ++i) {
-                if (std::strcmp(ts_node_type(declaration), "identifier") == 0) { name = declaration; break; }
+                const std::string type = ts_node_type(declaration);
+                if (type == "identifier" || type == "field_identifier" || type == "destructor_name" || type == "operator_name") { name = declaration; break; }
+                if (type == "qualified_identifier") {
+                    declaration = ts_node_child_by_field_name(declaration, "name", 4);
+                    continue;
+                }
                 declaration = ts_node_child_by_field_name(declaration, "declarator", 10);
             }
             if ((symbol.empty() && line) || (!symbol.empty() && text_of(name, text) == symbol)) {

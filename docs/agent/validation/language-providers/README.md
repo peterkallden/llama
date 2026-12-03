@@ -76,3 +76,11 @@ python3 -B scripts/agent-project-sources-smoke.py build-agent-cpu-luna \
 ```
 
 This starts isolated fixture services and uses their own Cozo stores. For normal use, install the language servers on PATH or set the corresponding host executable settings to their absolute paths. Project source profiles reference approved manifests/solutions, not executable paths.
+
+## Installed connector follow-up - 2026-12-03
+
+The restarted connector exposed the updated tools and returned semantic C++ references. Its registry contained only the existing clangd source profile; Rust/C# support does not automatically register project manifests. Background C++ index coverage remained unknown.
+
+A real `code.contracts` request for `agent_lsp_message_decoder::feed` terminated the installed server with SIGSEGV. An isolated copy reproduced the crash, and GDB located it in `text_of` calling `ts_node_end_byte` on a null Tree-sitter name node. Qualified C++ method declarators and anonymous functions can lack the previously assumed name field. Syntax collection now guards absent nodes and resolves qualified method names through their name field. A regression covers a qualified method, an anonymous lambda and an absent symbol.
+
+After correction, all four focused CTests passed: protocol, real Rust, real C# and real clangd references. Separate Rust/C# runs using the installed SDK/server paths found known cross-file references and callers and returned available syntax. The formerly crashing contract request passed through an isolated MCP process with matching source hashes. These are bounded fixture checks, not project-wide coverage claims. The current Codex transport closed during the original crash and requires a restart to load the corrected package.
