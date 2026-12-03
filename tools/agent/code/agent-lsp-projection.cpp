@@ -134,7 +134,7 @@ bool agent_lsp_project_call(const json & input, const json & selected, bool inco
 }
 
 agent_lsp_json agent_lsp_enclosing_function(const agent_lsp_json & symbols,
-        int64_t line, int64_t column, const std::string & uri, const std::string & repository_root) {
+        int64_t line, int64_t column, const std::string & uri, const std::string & repository_root, const std::string & backend) {
     json selected = nullptr;
     auto visit = [&](auto && self, const json & entries, const std::string & container) -> void {
         if (!entries.is_array()) return;
@@ -164,7 +164,7 @@ agent_lsp_json agent_lsp_enclosing_function(const agent_lsp_json & symbols,
                     if (!flat) projected["function_extent"] = {
                         {"start_line", first_line + 1}, {"start_column", first_column + 1},
                         {"end_line", last_line + 1}, {"end_column", last_column + 1},
-                        {"column_encoding", "utf-16"}, {"end_exclusive", true}, {"provider", "clangd.documentSymbol"}};
+                        {"column_encoding", "utf-16"}, {"end_exclusive", true}, {"provider", backend + ".documentSymbol"}};
                     selected = std::move(projected);
                 }
             }

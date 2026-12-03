@@ -12,9 +12,7 @@
 
 #include "../cli/agent-cli-host-adapter.h"
 #include "../runtime/agent-planning-selection.h"
-#ifdef LLAMA_AGENT_TOOLS_USE_CLANG
-#include "../code/agent-clangd-provider.h"
-#endif
+#include "../host/agent-code-provider-bindings.h"
 #include "../host/agent-host-config.h"
 #include "../resource/agent-resource-store.h"
 #include "../tooling/agent-tool-provider.h"
@@ -804,19 +802,9 @@ int main(int argc, char ** argv) {
         options,
         repository_root,
         configured_mcp_providers);
-#ifdef LLAMA_AGENT_TOOLS_USE_CLANG
-    tool_request.file_watch_service = std::make_shared<agent_project_file_watch_service>();
-    if (tool_request.diagnostics.semantic_backend == "clangd" && !repository_root.empty()) {
-        auto config = agent_clangd_session_config{
-            tool_request.diagnostics.clangd_executable, repository_root,
-            tool_request.diagnostics.compile_commands,
-            tool_request.diagnostics.semantic_request_timeout_ms, 1000};
-        config.compile_commands_source = tool_request.diagnostics.compile_commands_source;
-        config.compile_commands_destination = tool_request.diagnostics.compile_commands_destination;
-        config.file_watch_service = tool_request.file_watch_service;
-        tool_request.clangd_provider = agent_make_code_provider(std::move(config));
-    }
-#endif
+    if (!tool_request.file_watch_service) tool_request.file_watch_service = std::make_shared<agent_project_file_watch_service>();
+    tool_request.clangd_provider = agent_make_legacy_code_provider(
+        tool_request.diagnostics, repository_root, tool_request.file_watch_service);
     const auto memory_query = make_memory_query(options);
     const auto resolve_selection = [&](
             common_agent_cli_tool_selection & selection,

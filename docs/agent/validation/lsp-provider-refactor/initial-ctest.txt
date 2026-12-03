@@ -1,0 +1,35 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start 199: test-tool-adapters
+1/9 Test #199: test-tool-adapters ........................   Passed    7.24 sec
+    Start 208: test-agent-clangd-protocol
+2/9 Test #208: test-agent-clangd-protocol ................   Passed    6.87 sec
+    Start 209: test-agent-project-file-watch
+3/9 Test #209: test-agent-project-file-watch .............   Passed    2.21 sec
+    Start 210: test-agent-project-sources
+4/9 Test #210: test-agent-project-sources ................   Passed    0.52 sec
+    Start 269: test-agent-code-provider-seams-no-clang
+5/9 Test #269: test-agent-code-provider-seams-no-clang ...   Passed    0.21 sec
+    Start 270: test-agent-code-provider-seams
+6/9 Test #270: test-agent-code-provider-seams ............   Passed    0.25 sec
+    Start 271: test-agent-rust-analyzer-smoke
+7/9 Test #271: test-agent-rust-analyzer-smoke ............   Passed    6.68 sec
+    Start 272: test-agent-csharp-ls-smoke
+8/9 Test #272: test-agent-csharp-ls-smoke ................***Failed   36.74 sec
+Language-server semantic code analysis timed out.
+
+    Start 273: test-agent-clangd-reference-smoke
+9/9 Test #273: test-agent-clangd-reference-smoke .........   Passed    2.84 sec
+
+89% tests passed, 1 tests failed out of 9
+
+Label Time Summary:
+agent            =  63.56 sec*proc (9 tests)
+code-analysis    =  46.71 sec*proc (5 tests)
+model-free       =  46.71 sec*proc (5 tests)
+smoke            =  46.26 sec*proc (3 tests)
+
+Total Test time (real) =  63.59 sec
+
+The following tests FAILED:
+	272 - test-agent-csharp-ls-smoke (Failed)               agent code-analysis model-free smoke
+Errors while running CTest

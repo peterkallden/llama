@@ -168,11 +168,11 @@ bool agent_lsp_session::ensure_started(std::string & error) {
 bool agent_lsp_session::write_message(const agent_lsp_json & message, std::string & error) {
     std::string framed;
     try { framed = agent_lsp_encode_message(message); }
-    catch (const std::exception &) { error = "clangd message contains invalid UTF-8 or JSON data"; return false; }
+    catch (const std::exception &) { error = "LSP message contains invalid UTF-8 or JSON data"; return false; }
     std::lock_guard<std::mutex> lock(state_->write_mutex);
     if (state_->stopping || !state_->input ||
             std::fwrite(framed.data(), 1, framed.size(), state_->input) != framed.size() || std::fflush(state_->input) != 0) {
-        error = "failed to write clangd message";
+        error = "failed to write LSP message";
         return false;
     }
     return true;
@@ -186,7 +186,7 @@ bool agent_lsp_session::read_message(agent_lsp_json & message, std::string & err
     for (;;) {
         if (state_->decoder.pop(message)) return true;
         const int value = std::fgetc(state_->output);
-        if (value == EOF) { error = "clangd closed its output"; return false; }
+        if (value == EOF) { error = "Language server closed its output"; return false; }
         const char byte = static_cast<char>(value);
         if (!state_->decoder.feed(&byte, 1, error)) return false;
     }
@@ -395,7 +395,7 @@ bool agent_lsp_session::apply_file_changes(const std::vector<agent_project_file_
                 state_->open_documents.erase(old);
             }
             // Atomic replacement can target an already-open document. Close
-            // its old overlay so clangd reads the replacement from disk.
+            // its old overlay so the server reads the replacement from disk.
             auto replaced = state_->open_documents.find(uri);
             if (replaced != state_->open_documents.end()) {
                 if (!send_notification("textDocument/didClose", {{"textDocument", {{"uri", uri}}}}, error)) return false;

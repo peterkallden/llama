@@ -1,0 +1,13 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start 272: test-agent-csharp-ls-smoke
+1/1 Test #272: test-agent-csharp-ls-smoke .......   Passed   15.34 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+agent            =  15.34 sec*proc (1 test)
+code-analysis    =  15.34 sec*proc (1 test)
+model-free       =  15.34 sec*proc (1 test)
+smoke            =  15.34 sec*proc (1 test)
+
+Total Test time (real) =  15.37 sec

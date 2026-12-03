@@ -1,0 +1,10 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start 332: llama-agent-daemon-mcp-config-ctest
+1/1 Test #332: llama-agent-daemon-mcp-config-ctest ...   Passed    5.06 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+agent    =   5.06 sec*proc (1 test)
+
+Total Test time (real) =   5.07 sec

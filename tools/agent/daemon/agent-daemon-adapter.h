@@ -80,7 +80,7 @@ struct daemon_options {
     std::string repository_namespace = "local";
     std::string repository_project = "llama-agent";
     agent_host_diagnostics_config diagnostics;
-    // Long-lived host-owned clangd session shared across daemon tool turns.
+    // Compatibility field name; owns the shared language-provider implementation.
     std::shared_ptr<agent_lsp_code_provider> clangd_provider;
     std::shared_ptr<class agent_project_file_watch_service> file_watch_service;
     std::string mcp_tool_command;

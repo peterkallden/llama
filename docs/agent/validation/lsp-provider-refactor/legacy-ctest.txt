@@ -1,0 +1,19 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start 322: llama-agent-mcp-stdio-server-ctest
+1/2 Test #322: llama-agent-mcp-stdio-server-ctest ....   Passed    2.35 sec
+    Start 332: llama-agent-daemon-mcp-config-ctest
+2/2 Test #332: llama-agent-daemon-mcp-config-ctest ...***Failed    0.47 sec
+agent template libraries: revisions=0 candidates=0
+daemon code tool selection failed: daemon tool provider resolution failed: tool provider resolution failed: Cannot protect the source index cache.
+
+
+50% tests passed, 1 tests failed out of 2
+
+Label Time Summary:
+agent    =   2.82 sec*proc (2 tests)
+
+Total Test time (real) =   2.84 sec
+
+The following tests FAILED:
+	332 - llama-agent-daemon-mcp-config-ctest (Failed)      agent
+Errors while running CTest

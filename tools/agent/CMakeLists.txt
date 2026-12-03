@@ -54,6 +54,7 @@ set(AGENT_RUNTIME_SOURCES
     ${PROJECT_SOURCE_DIR}/tools/agent/host/agent-project-file-watch.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-protocol.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-session.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-project.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-provider.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-projection.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/diagnostics/agent-native-crash.cpp
@@ -84,6 +85,7 @@ set(AGENT_RUNTIME_SOURCES
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-dispatcher.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-service.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/host/agent-project-sources.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/host/agent-code-provider-bindings.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/host/agent-project-source-bindings.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/cli/agent-cli-host-adapter.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/cli/agent-cli-inference.cpp
@@ -279,6 +281,7 @@ list(REMOVE_ITEM AGENT_RUNTIME_SOURCES
     ${PROJECT_SOURCE_DIR}/tools/agent/data/agent-dataset-importer.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-protocol.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-session.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-project.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-provider.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-projection.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/host/agent-project-file-watch.cpp
@@ -467,6 +470,7 @@ add_library(llama-agent-code
     ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-clangd-database.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-protocol.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-session.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-project.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-provider.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-projection.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/host/agent-project-file-watch.cpp

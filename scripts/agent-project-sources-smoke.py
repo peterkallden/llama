@@ -211,6 +211,7 @@ def main():
                         assert not contracts.get("isError", False), contracts
                         view = contracts["structuredContent"]["result"]
                         assert view["syntax_analysis"]["status"] == "available", view
+                        assert view["function_scope"]["provider"] == language["server"] + ".documentSymbol", view
                         assert len(view["validation_candidates"]) == 1 and len(view["assertion_candidates"]) == 1, view
                         (args.output / (language["server"] + "-http.json")).write_text(json.dumps({"references": reply, "contracts": contracts}, indent=2))
                     model_proposal = call_mcp("project.sources.propose", {"source": {"name": "MCP B", "root": str(root / "b"), "kind": "directory"}})
@@ -312,6 +313,7 @@ def main():
                     reply = next(item for item in replies if item.get("id") == index)
                     assert not reply.get("error") and not reply["result"].get("isError", False), reply
                     assert reply["result"]["structuredContent"]["result"]["syntax_analysis"]["status"] == "available", reply
+                    assert reply["result"]["structuredContent"]["result"]["function_scope"]["provider"] == language_sources[index - 2]["server"] + ".documentSymbol", reply
                 (args.output / "languages-stdio.json").write_text(json.dumps(replies, indent=2))
             processes[0] = subprocess.Popen(commands[0], stdin=subprocess.PIPE, stdout=logs[0], stderr=logs[0], env=environment)
             for _ in range(100):
@@ -344,6 +346,7 @@ def main():
                         "code-fixture-token", {"Mcp-Session-Id": restart_headers["Mcp-Session-Id"], "MCP-Protocol-Version": "2025-06-18"})
                     assert not reply["result"].get("isError", False), reply
                     assert reply["result"]["structuredContent"]["result"]["syntax_analysis"]["matches_collected_source"] is True, reply
+                    assert reply["result"]["structuredContent"]["result"]["function_scope"]["provider"] == language["server"] + ".documentSymbol", reply
                     restarted.append(reply)
                 (args.output / "languages-after-restart.json").write_text(json.dumps(restarted, indent=2))
 

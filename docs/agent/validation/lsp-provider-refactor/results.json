@@ -1,0 +1,37 @@
+{
+  "status": "passed_after_documented_retries",
+  "distinct_ctests_passed": 11,
+  "initial_code_suite": {
+    "passed": 8,
+    "failed": 1,
+    "failure": "C# semantic request timeout during concurrent build"
+  },
+  "csharp_retry": "passed without code change",
+  "initial_legacy_suite": {
+    "passed": 1,
+    "failed": 1,
+    "failure": "default source-index cache not writable in restricted test environment"
+  },
+  "daemon_retry": "passed with isolated LLAMA_CACHE",
+  "transport": "passed",
+  "model_inference": false,
+  "feature_off_check": "actual host seam compiled without Clang macro; not a full separate Clang-disabled build",
+  "languages": [
+    {
+      "server": "rust-analyzer",
+      "references": 2,
+      "caller_edges": 1,
+      "scope_provider": "rust-analyzer.documentSymbol",
+      "source_hash_match": true
+    },
+    {
+      "server": "csharp-ls",
+      "references": 2,
+      "caller_edges": 1,
+      "scope_provider": "csharp-ls.documentSymbol",
+      "source_hash_match": true
+    }
+  ],
+  "production_restart": false,
+  "installed_release_changed": false
+}

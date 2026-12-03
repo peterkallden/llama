@@ -28,7 +28,7 @@
 #include "agent/sandbox/sandbox-local-runtime.h"
 #endif
 #include "agent/sandbox/sandbox-runtime.h"
-#include "../code/agent-clangd-provider.h"
+#include "../host/agent-code-provider-bindings.h"
 #include "../diagnostics/agent-native-crash.h"
 #include "../data/agent-data-store-factory.h"
 #include "../data/agent-dataset-importer.h"
@@ -816,31 +816,13 @@ bool resolve_agent_host_tool_selection(
         }
         bindings.memory_store = &store;
         bindings.memory_query = query;
-#ifdef LLAMA_AGENT_TOOLS_USE_CLANG
-        std::shared_ptr<agent_clangd_code_provider> clangd_provider;
-        if (request.diagnostics.semantic_backend == "clangd" && !repository_root.empty() && resolved_tool_context.scope.project_id.empty()) {
-            auto config = agent_clangd_session_config{
-                request.diagnostics.clangd_executable, repository_root,
-                request.diagnostics.compile_commands,
-                request.diagnostics.semantic_request_timeout_ms, 1000};
-            config.compile_commands_source = request.diagnostics.compile_commands_source;
-            config.compile_commands_destination = request.diagnostics.compile_commands_destination;
-            config.file_watch_service = request.file_watch_service;
-            clangd_provider = request.clangd_provider ? request.clangd_provider
-                : agent_make_code_provider(std::move(config));
-            bindings.code_compile_commands = request.diagnostics.compile_commands_destination.empty()
-                ? request.diagnostics.compile_commands : request.diagnostics.compile_commands_destination;
-            bindings.code_status = [clangd_provider]() { return common_tool_execution_result::success(clangd_provider->status_snapshot().dump()); };
-            bindings.code_refresh = [clangd_provider]() { return clangd_provider->refresh(); };
-            bindings.code_symbols = [clangd_provider](const std::string & input) { return clangd_provider->symbol(input); };
-            bindings.code_references = [clangd_provider](const std::string & input) { return clangd_provider->references(input); };
-            bindings.code_syntax = [clangd_provider](const std::string & input) { return clangd_provider->syntax(input); };
-            bindings.code_calls = [clangd_provider](const std::string & input) { return clangd_provider->call_hierarchy(input); };
-            bindings.diagnostics_symbol = [clangd_provider](const std::string & input) { return clangd_provider->symbol(input); };
-            bindings.diagnostics_references = [clangd_provider](const std::string & input) { return clangd_provider->references(input); };
-            bindings.diagnostics_call_hierarchy = [clangd_provider](const std::string & input) { return clangd_provider->call_hierarchy(input); };
+        if (request.diagnostics.semantic_backend == "clangd" && agent_code_backend_enabled("clangd") &&
+                !repository_root.empty() && resolved_tool_context.scope.project_id.empty()) {
+            auto provider = request.clangd_provider ? request.clangd_provider
+                : agent_make_legacy_code_provider(request.diagnostics, repository_root, request.file_watch_service);
+            agent_bind_code_provider(bindings, provider, request.diagnostics.compile_commands_destination.empty()
+                ? request.diagnostics.compile_commands : request.diagnostics.compile_commands_destination);
         }
-#endif
         if (request.diagnostics.native_crash_backend != "none") {
             const auto native_crash_limits = agent_native_crash_limits{
                 request.diagnostics.native_crash_timeout_ms,

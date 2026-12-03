@@ -3,8 +3,7 @@
 #include "agent/tooling/adapters/families/repository-adapters.h"
 #include "agent-project-source-bindings.h"
 #include "agent-project-sources.h"
-#include "../code/agent-clangd-provider.h"
-#include "../code/agent-csharp-project.h"
+#include "agent-code-provider-bindings.h"
 #include "hash/hash.h"
 #include <algorithm>
 #include <filesystem>
@@ -70,18 +69,16 @@ public:
         if (worker_.joinable()) worker_.join();
         providers_.clear();
     }
-    std::shared_ptr<agent_clangd_code_provider> get(const common_agent_scope & scope, const json & source,
+    std::shared_ptr<agent_lsp_code_provider> get(const common_agent_scope & scope, const json & source,
             const json & profile, const agent_host_diagnostics_config & diagnostics) {
         if ((diagnostics.semantic_backend != "clangd" && diagnostics.semantic_backend != "auto" && diagnostics.semantic_backend != "lsp") || profile.is_null()) return {};
         const auto backend = profile.value("server", std::string("clangd"));
-#ifndef LLAMA_AGENT_TOOLS_USE_CLANG
-        if (backend == "clangd") return {};
-#endif
+        if (!agent_code_backend_enabled(backend)) return {};
         const auto approved = profile.at(backend == "clangd" ? "compile_commands" : "project_file").get<std::string>();
         std::error_code path_error;
         const auto current = std::filesystem::canonical(std::filesystem::u8path(approved), path_error);
         if (path_error || current.string() != approved || !std::filesystem::is_regular_file(current, path_error) || path_error)
-            throw std::runtime_error("The approved compilation database is unavailable or moved.");
+            throw std::runtime_error("The approved analysis project input is unavailable or moved.");
         const auto key = provider_key(scope, source, profile, diagnostics);
         std::lock_guard<std::mutex> lock(mutex_);
         if (stop_) throw std::runtime_error("Source indexing is shutting down.");
@@ -89,26 +86,8 @@ public:
         if (!entry) {
             if (providers_.size() > 128) { providers_.erase(key); throw std::runtime_error("Source provider capacity reached."); }
             const auto cache = backend == "clangd" ? database_cache(scope, source, profile, diagnostics) : std::string{};
-            agent_clangd_session_config config{diagnostics.clangd_executable, source.at("root").get<std::string>(),
-                cache, diagnostics.semantic_request_timeout_ms, 1000};
-            // Reuse managed database synchronization; clangd requires the standard
-            // filename even when the approved source database has another name.
-            config.backend = backend;
-            config.strict_capabilities = true;
-            if (backend == "clangd") config.compile_commands_source = profile.at("compile_commands").get<std::string>();
-            else if (backend == "rust-analyzer") {
-                config.executable = diagnostics.rust_analyzer_executable;
-                const json settings = {{"linkedProjects", json::array({approved})}, {"cargo", {{"buildScripts", {{"enable", false}}}}},
-                    {"procMacro", {{"enable", false}}}, {"checkOnSave", false}};
-                config.initialization_options = settings;
-                config.workspace_configuration = {{"rust-analyzer", settings}};
-            } else if (backend == "csharp-ls") {
-                config.executable = diagnostics.csharp_ls_executable;
-                const auto selection_cache = std::filesystem::path(database_cache(scope, source, profile, diagnostics)).parent_path();
-                config.arguments = {"--solution", agent_csharp_solution(approved, selection_cache)};
-                config.workspace_configuration = {{"csharp", {{"analyzersEnabled", false}, {"useMetadataUris", false}}}};
-            } else throw std::runtime_error("Unsupported analysis server.");
-            config.compile_commands_destination = cache;
+            const auto preparation_cache = backend == "csharp-ls" ? database_cache(scope, source, profile, diagnostics) : cache;
+            auto config = agent_code_provider_config(diagnostics, source.at("root").get<std::string>(), profile, preparation_cache);
             entry = agent_make_code_provider(std::move(config));
             queue_.push_back(entry);
             ready_.notify_one();
@@ -128,7 +107,7 @@ public:
     void enqueue(const common_agent_scope & scope, const json & source, const agent_host_diagnostics_config & diagnostics) {
         for (const auto & profile : source.at("profiles")) get(scope, source, profile, diagnostics);
     }
-    json status(const std::shared_ptr<agent_clangd_code_provider> & provider) {
+    json status(const std::shared_ptr<agent_lsp_code_provider> & provider) {
         {
             std::lock_guard<std::mutex> lock(mutex_);
             if (std::find(queue_.begin(), queue_.end(), provider) != queue_.end()) return {{"state", "queued"}, {"index_coverage", "unknown"}};
@@ -142,10 +121,10 @@ public:
 private:
     void work() {
         for (;;) {
-            std::shared_ptr<agent_clangd_code_provider> provider;
+            std::shared_ptr<agent_lsp_code_provider> provider;
             { std::unique_lock<std::mutex> lock(mutex_); ready_.wait(lock, [&] { return stop_ || !queue_.empty(); });
                 if (stop_) return; provider = std::move(queue_.front()); queue_.pop_front(); active_ = provider; }
-            // A bounded semantic request starts clangd's background index. Its
+            // A bounded semantic request initializes the selected server. Its
             // status remains observational; a completed request is not coverage.
             provider->symbol(R"({"symbol":"__project_source_warmup__","max_results":1})");
             { std::lock_guard<std::mutex> lock(mutex_); active_.reset(); }
@@ -154,9 +133,9 @@ private:
     std::mutex mutex_;
     std::condition_variable ready_;
     bool stop_ = false;
-    std::map<std::string, std::shared_ptr<agent_clangd_code_provider>> providers_;
-    std::deque<std::shared_ptr<agent_clangd_code_provider>> queue_;
-    std::shared_ptr<agent_clangd_code_provider> active_;
+    std::map<std::string, std::shared_ptr<agent_lsp_code_provider>> providers_;
+    std::deque<std::shared_ptr<agent_lsp_code_provider>> queue_;
+    std::shared_ptr<agent_lsp_code_provider> active_;
     std::thread worker_;
 };
 source_providers & pool() { static source_providers providers; return providers; }
@@ -269,7 +248,7 @@ void agent_bind_project_sources(common_native_tool_bindings & bindings, agent_re
             resolved.code_symbols = {}; resolved.code_references = {}; resolved.code_calls = {}; resolved.code_syntax = {};
             resolved.diagnostics_symbol = {}; resolved.diagnostics_references = {}; resolved.diagnostics_call_hierarchy = {};
             resolved.code_status = {}; resolved.code_refresh = {}; resolved.code_compile_commands.clear();
-            std::shared_ptr<agent_clangd_code_provider> provider;
+            std::shared_ptr<agent_lsp_code_provider> provider;
             try { provider = pool().get(scope, source, source["analysis_profile"], diagnostics); }
             catch (const std::exception & e) {
                 const std::string message = e.what();
@@ -283,12 +262,7 @@ void agent_bind_project_sources(common_native_tool_bindings & bindings, agent_re
             if (provider) {
                 if (source["analysis_profile"].value("server", std::string("clangd")) == "clangd")
                     resolved.code_compile_commands = database_cache(scope, source, source["analysis_profile"], diagnostics);
-                resolved.code_symbols = [provider](const std::string & input) { return provider->symbol(input); };
-                resolved.code_references = [provider](const std::string & input) { return provider->references(input); };
-                resolved.code_syntax = [provider](const std::string & input) { return provider->syntax(input); };
-                resolved.code_calls = [provider](const std::string & input) { return provider->call_hierarchy(input); };
-                resolved.code_status = [provider]() { return common_tool_execution_result::success(provider->status_snapshot().dump()); };
-                resolved.code_refresh = [provider]() { return provider->refresh(); };
+                agent_bind_code_provider(resolved, provider, resolved.code_compile_commands);
             }
             resolved.diagnostics_symbol = resolved.code_symbols;
             resolved.diagnostics_references = resolved.code_references;

@@ -63,7 +63,8 @@ struct agent_host_stdio_mcp_provider_request {
 struct agent_host_tool_selection_request {
     agent_tool_context tool_context;
     // Optional host-owned session shared across refreshed tool selections.
-    std::shared_ptr<agent_clangd_code_provider> clangd_provider;
+    // Compatibility field name for existing host callers.
+    std::shared_ptr<agent_lsp_code_provider> clangd_provider;
     std::shared_ptr<agent_project_file_watch_service> file_watch_service;
     std::string repository_root;
     std::string repository_namespace = "local";

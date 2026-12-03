@@ -848,6 +848,7 @@ test-agent-flydelta-alpha-response-search.cpp
             target_include_directories(${TEST_NAME} PRIVATE ${PROJECT_SOURCE_DIR}/tools/agent/code)
             target_sources(${TEST_NAME} PRIVATE ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-protocol.cpp)
             target_sources(${TEST_NAME} PRIVATE ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-session.cpp)
+            target_sources(${TEST_NAME} PRIVATE ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-project.cpp)
             target_sources(${TEST_NAME} PRIVATE ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-provider.cpp)
             target_sources(${TEST_NAME} PRIVATE ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-projection.cpp)
             target_sources(${TEST_NAME} PRIVATE ${PROJECT_SOURCE_DIR}/tools/agent/host/agent-project-file-watch.cpp)
@@ -1191,6 +1192,25 @@ if (LLAMA_AGENT_RUNTIME)
     target_link_libraries(test-agent-mcp-subscription PRIVATE llama-agent-mcp-client-library llama-agent-mcp-server)
     add_test(NAME test-agent-mcp-subscription COMMAND test-agent-mcp-subscription)
     set_tests_properties(test-agent-mcp-subscription PROPERTIES LABELS "agent;model-free;mcp" TIMEOUT 120)
+endif()
+
+if (LLAMA_AGENT_RUNTIME)
+    add_executable(test-agent-code-provider-seams test-agent-code-provider-seams.cpp)
+    target_include_directories(test-agent-code-provider-seams PRIVATE ${PROJECT_SOURCE_DIR})
+    target_link_libraries(test-agent-code-provider-seams PRIVATE llama-agent-code llama-agent-runtime-support)
+    if (LLAMA_AGENT_TOOLS_CLANG)
+        target_compile_definitions(test-agent-code-provider-seams PRIVATE EXPECT_CLANG_BACKEND=1)
+    endif()
+    # Compile the actual host seam without Clang's feature macro. The shared
+    # LSP library has no Clang enablement requirement; no runtime host is linked.
+    add_executable(test-agent-code-provider-seams-no-clang test-agent-code-provider-seams.cpp
+        ${PROJECT_SOURCE_DIR}/tools/agent/host/agent-code-provider-bindings.cpp)
+    target_include_directories(test-agent-code-provider-seams-no-clang PRIVATE ${PROJECT_SOURCE_DIR})
+    target_link_libraries(test-agent-code-provider-seams-no-clang PRIVATE llama-agent-code)
+    add_test(NAME test-agent-code-provider-seams-no-clang COMMAND test-agent-code-provider-seams-no-clang)
+    set_tests_properties(test-agent-code-provider-seams-no-clang PROPERTIES LABELS "agent;code-analysis;model-free" TIMEOUT 30)
+    add_test(NAME test-agent-code-provider-seams COMMAND test-agent-code-provider-seams)
+    set_tests_properties(test-agent-code-provider-seams PROPERTIES LABELS "agent;code-analysis;model-free" TIMEOUT 30)
 endif()
 
 if (LLAMA_AGENT_RUNTIME)

@@ -17,4 +17,5 @@ bool agent_lsp_project_call(const agent_lsp_json & input,
 
 // DocumentSymbol ranges are provider-reported semantic scopes, not text guesses.
 agent_lsp_json agent_lsp_enclosing_function(const agent_lsp_json & symbols,
-    int64_t line, int64_t column, const std::string & uri, const std::string & repository_root);
+    int64_t line, int64_t column, const std::string & uri, const std::string & repository_root,
+    const std::string & backend = "lsp");

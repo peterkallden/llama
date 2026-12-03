@@ -42,17 +42,22 @@ int run(int argc, char ** argv) {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
     bool found = false;
     do {
-        const auto response = provider->references(json{{"symbol", symbol}, {"definition_path", path}, {"definition_line", 2}, {"definition_column", column}}.dump());
+        const auto response = provider->references(json{{"symbol", symbol}, {"definition_path", path}, {"definition_line", 2}, {"definition_column", column}, {"include_context", true}}.dump());
         if (!response.ok && response.failure_code == "tool.code.changes_pending") { require(provider->refresh().ok, "reconciliation failed"); continue; }
         if (!response.ok) throw std::runtime_error(response.safe_summary + " " + response.output);
         const auto result = json::parse(response.output);
-        for (const auto & item : result["results"]) if (item["path"] == (rust ? "caller.rs" : "Caller.cs")) found = true;
+        for (const auto & item : result["results"]) if (item["path"] == (rust ? "caller.rs" : "Caller.cs")) {
+            found = true;
+            require(item["enclosing_function"]["function_extent"]["provider"] == backend + ".documentSymbol", "wrong caller scope provenance");
+        }
         if (found) break;
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
     } while (std::chrono::steady_clock::now() < deadline);
     require(found, "cross-file reference not found: " + backend + " " + provider->status_snapshot().dump());
     const auto symbols = provider->symbol(json{{"symbol", symbol}, {"path_hint", path}}.dump());
     require(symbols.ok && !json::parse(symbols.output)["definitions"].empty(), "semantic symbol not found");
+    const auto symbol_result = json::parse(symbols.output);
+    require(symbol_result["definitions"][0]["function_extent"]["provider"] == backend + ".documentSymbol", "wrong symbol scope provenance");
     const auto calls = provider->call_hierarchy(json{{"symbol", symbol}, {"path_hint", path}, {"line", 2}, {"column", column}}.dump());
     require(calls.ok || calls.failure_code == "tool.code.unsupported_feature", "unexpected call hierarchy failure");
     if (calls.ok) {
