@@ -25,6 +25,9 @@ or project/knowledge database is proposed.
 
 ## Candidate shared user-interaction surface
 
+Implementation design: [shared interaction plan](interaction-surface-implementation-plan.md).
+The items below remain unimplemented.
+
 Status: design discussion only. Existing implementation is described in
 [mcp-interactions.md](mcp-interactions.md). The shared interaction state already
 validates flat forms, scopes exchanges, retains continuation state and supports
