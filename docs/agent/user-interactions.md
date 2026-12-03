@@ -13,7 +13,8 @@ and [verification record](validation/user-interactions/README.md).
 | Existing external MCP forms, Tasks and MRTR | Existing behavior preserved in selected regression tests |
 | Native model questions and methodology | Implemented and contract-tested for saved-plan steps |
 | Pre-plan route clarification checkpoint | Implemented and tested through the runtime driver |
-| Research-phase clarification checkpoint | Pending implementation |
+| Initial/post-workflow research acquisition checkpoint | Implemented and contract-tested |
+| Post-reflection interaction checkpoint | Not implemented; input fails explicitly |
 | Per-operation policy approval | Pending implementation |
 | Web composer panel and reply endpoints | Pending implementation |
 | Shared first-party MCP App | Pending implementation |
@@ -65,8 +66,9 @@ receipt validation remains in the runtime and session host.
 
 Saved-plan checkpoints retain exact plan/turn/version identity. A separate
 route-selection checkpoint retains the composed prompt, question identity and
-remaining budget without creating a plan. Arbitrary research-phase yields are
-not yet resumable native questions. A pending question
+remaining budget without creating a plan. Research acquisition retains a specific active task in the saved workspace.
+Post-reflection input and source-provided research forms remain unsupported and
+fail explicitly instead of presenting an unresumable form. A pending question
 without a continuation checkpoint is rejected instead of exposing an unusable
 form. Daemon restart interrupts resident work without replay; a durable record
 is not an executable restart checkpoint.
@@ -120,8 +122,57 @@ questions use `interaction.request` and its normal per-assignment bounds.
 The host records a `route_selection` continuation with the original composed
 prompt, turn identity, question key and existing execution/tool/revision/step
 ceilings. Input wait returns before family selection, synthesis, reflection or
-learning. On resume the accepted response is appended to the retained prompt
-and the unfinished route selection continues. Decline/cancel is explicit data,
+learning. On resume the retained prompt is restored and accepted native input is projected
+at the shared generation boundaries before the unfinished route selection continues. Decline/cancel is explicit data,
 not approval or permission. Current caller authority is still rechecked by the
 shared assignment owner. Clients without input support retain the earlier route
 selection behavior.
+
+## Research acquisition checkpoint
+
+`interaction-research.*` reserves the outer plan using host-authored
+`host_input_wait` observations and releases that reservation with
+`host_input_resolved`. Model-authored plan operations cannot write either source.
+The reservation also works when the workflow's tool steps are already complete.
+
+A native clarification yields before the current source task advances. The
+checkpoint retains its exact task ID, workspace, plan version and remaining
+budgets. The runner resumes that active task instead of calling its normal
+new-task scheduler. No source-call or completed-iteration charge is spent merely
+waiting for a native answer; selection-generation tokens remain accounted for.
+
+The workspace factory distinguishes the same input-bound execution from a new
+execution using the host checkpoint. Input resume retains the old inventory,
+task states, budget ceilings and no-progress counter; it must not import input
+sources again. A new execution retains the prior behavior of adding only its
+newly authorized budget. `execution_elapsed_ms` persists compute time across
+input waits, excludes the human wait and defaults to zero in older snapshots.
+The existing method allowance is shared between execution and checkpoints;
+already-used review counters cannot decrease across an input pause.
+
+Identical answered questions are not requested again. A distinct follow-up gets
+a host-owned question identity and remains within the same assignment's bounded
+interaction count and accumulated research/compute budgets.
+
+Post-reflection input needs an additional review/draft continuation contract.
+That path currently returns an explicit limitation and cancels its pending form.
+Source-provided research forms likewise have no replayable provider-call
+checkpoint; they fail explicitly. Existing external MCP forms in saved tool
+steps retain their previous support. Neither limitation is advertised as a
+working interactive path.
+
+## Accepted input in model context
+
+`common_agent_interaction_state::native_answers()` is a read projection of the
+existing assignment state, not another context or memory store. The shared
+runtime generation helpers and the chat/family generation boundaries use that
+projection. Planning, research assessment/comparison and response generation can
+therefore see accepted user decisions without separate per-phase prompt copies.
+The projection retains complete answers and remains subject to ordinary
+generation-budget admission.
+
+Only answered `native_question` entries are included. External provider forms
+and policy approval entries are excluded, even if they use the same presentation
+metadata or request keys. Native decline/cancel records contain only their action;
+unsubmitted field contents are not passed to the model. Accepted answers remain
+user context and never grant tool, filesystem or project authority.

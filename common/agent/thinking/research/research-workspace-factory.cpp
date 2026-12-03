@@ -1,3 +1,4 @@
+#include "agent/interaction.h"
 #include "agent/thinking/research/research-workspace-factory.h"
 
 #include "agent/thinking/research/research-workspace.h"
@@ -17,6 +18,12 @@ bool common_agent_research_create_workspace(
     const bool resumed = request.research_workspace_seed.has_value();
     if (resumed && !common_agent_research_workspace_validate(*request.research_workspace_seed, error)) return false;
     workspace = resumed ? *request.research_workspace_seed : common_agent_research_workspace{};
+    const auto input = request.interaction ? request.interaction->continuation() : std::nullopt;
+    const bool input_continuation = input && input->stage == common_agent_interaction_stage::research_phase;
+    if (input_continuation && (!resumed || !request.interaction->ready() || input->turn_id != request.turn_id ||
+            input->plan_id != request.plan_id.value_or("") || workspace.turn_id != input->turn_id || workspace.plan_id != input->plan_id)) {
+        error = "Research input continuation does not match the retained workspace"; return false;
+    }
     workspace.workspace_id = request.turn_id.empty() ? "research:turn" : "research:" + request.turn_id;
     if (request.research_draft) {
         workspace.research_id = request.research_draft->research_id;
@@ -49,14 +56,16 @@ bool common_agent_research_create_workspace(
 
     // Counters and tasks are retained as research history. Each new execution
     // gets only the current request's additional budget, rather than inheriting
-    // an already exhausted ceiling or discarding earlier work.
+    // an already exhausted ceiling or discarding earlier work. A user-input
+    // continuation is the same execution and must retain its old ceilings.
     const auto grant_budget = [&](size_t used, size_t granted, int & ceiling) {
         const auto maximum = static_cast<size_t>(std::numeric_limits<int>::max());
         if (used > maximum || granted > maximum - used) {
             error = "research execution budget exceeds its supported counter range";
             return false;
         }
-        ceiling = static_cast<int>(used + granted);
+        const auto candidate = static_cast<int>(used + granted);
+        ceiling = input_continuation ? std::min(ceiling, candidate) : candidate;
         return true;
     };
     const size_t iterations = request.deliberation_policy.max_research_iterations > 0
@@ -68,9 +77,15 @@ bool common_agent_research_create_workspace(
     if (resumed && (!grant_budget(common_agent_research_source_count(workspace), request.max_tool_batches, workspace.budget.max_sources) ||
             !grant_budget(common_agent_research_candidate_count(workspace), request.max_tool_batches, workspace.budget.max_candidates)))
         return false;
-    workspace.no_progress_iterations = 0;
+    if (!input_continuation) {
+        workspace.no_progress_iterations = 0;
+        workspace.execution_elapsed_ms = 0;
+    }
     workspace.budget.minimum_coverage = 1.0;
     workspace.budget.minimum_sources = request.deliberation_policy.require_source_cross_check ? 2 : 1;
+
+    // Input resumes the exact acquisition, not another inventory/recovery pass.
+    if (input_continuation) return common_agent_research_workspace_validate(workspace, error);
 
     for (size_t index = 0; index < request.input_resources.size(); ++index) {
         const auto & input = request.input_resources[index];

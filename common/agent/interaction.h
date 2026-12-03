@@ -31,7 +31,7 @@ struct common_agent_pending_interaction {
     common_agent_interaction_origin origin = common_agent_interaction_origin::external;
 };
 
-enum class common_agent_interaction_stage { saved_plan, route_selection };
+enum class common_agent_interaction_stage { saved_plan, route_selection, research_phase };
 
 struct common_agent_interaction_continuation {
     std::string plan_id;
@@ -43,6 +43,7 @@ struct common_agent_interaction_continuation {
     common_agent_interaction_stage stage = common_agent_interaction_stage::saved_plan;
     std::string stage_prompt;
     std::string question_key;
+    std::string research_task_id;
 };
 class common_agent_interaction_state {
 public:
@@ -58,6 +59,8 @@ public:
     std::optional<json> responses(const std::string & operation_key) const;
     std::optional<common_agent_pending_interaction> request(const std::string & operation_key) const;
     bool ready() const;
+    // Read projection of accepted native questions only; excludes external forms and approvals.
+    json native_answers() const;
     void cancel();
     void release_resources();
     void bind_operation(std::string);

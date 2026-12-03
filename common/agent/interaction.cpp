@@ -1,4 +1,6 @@
 #include "interaction.h"
+#include <set>
+#include <algorithm>
 #include "agent/tooling/contracts/schema-contract.h"
 
 using json = nlohmann::ordered_json;
@@ -71,6 +73,7 @@ bool common_agent_interaction_state::validate_locked(const json & responses, jso
         if (!reply.is_object() || !reply.contains("action") || !reply["action"].is_string()) { error = "Input response requires an action"; return false; }
         const auto action = reply["action"].get<std::string>();
         if (action != "accept" && action != "decline" && action != "cancel") { error = "Invalid input response action"; return false; }
+        json normalized_content;
         if (action == "accept") {
             if (!reply.contains("content") || !reply["content"].is_object()) { error = "Accepted input requires content"; return false; }
             const auto & schema = entry.request.requests[it.key()]["params"]["requestedSchema"];
@@ -79,8 +82,12 @@ bool common_agent_interaction_state::validate_locked(const json & responses, jso
             }
             std::string normalized;
             if (!common_schema_normalize_and_validate_object(reply["content"].dump(), schema.dump(), normalized, error)) return false;
+            normalized_content = json::parse(normalized);
         }
-        accepted[it.key()] = reply;
+        if (entry.request.origin == common_agent_interaction_origin::native_question) {
+            accepted[it.key()] = {{"action", action}};
+            if (action == "accept") accepted[it.key()]["content"] = std::move(normalized_content);
+        } else accepted[it.key()] = reply;
     }
     error.clear(); return true;
 }
@@ -107,6 +114,22 @@ std::optional<common_agent_pending_interaction> common_agent_interaction_state::
     if (found == entries_.end()) return {};
     return found->second.request;
 }
+common_agent_interaction_state::json common_agent_interaction_state::native_answers() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<std::pair<uint64_t, json>> ordered;
+    for (const auto & item : entries_) {
+        const auto & entry = item.second;
+        if (entry.request.origin != common_agent_interaction_origin::native_question ||
+                !entry.request.requests.contains("native") || !entry.responses.contains("native")) continue;
+        ordered.emplace_back(entry.request.revision, json{{"question", entry.request.requests["native"]["params"]["message"]},
+            {"answer", entry.responses["native"]}});
+    }
+    std::sort(ordered.begin(), ordered.end(), [](const auto & a, const auto & b) { return a.first < b.first; });
+    auto result = json::array();
+    for (auto & item : ordered) result.push_back(std::move(item.second));
+    return result;
+}
+
 bool common_agent_interaction_state::ready() const { std::lock_guard<std::mutex> lock(mutex_); return !cancelled_ && active_key_.empty() && !entries_.empty(); }
 void common_agent_interaction_state::cancel() {
     { std::lock_guard<std::mutex> lock(mutex_); cancelled_ = true; active_key_.clear(); }
@@ -147,11 +170,23 @@ void common_agent_interaction_state::bind_operation(std::string key) { std::lock
 std::string common_agent_interaction_state::operation() const { std::lock_guard<std::mutex> lock(mutex_); return operation_; }
 
 std::optional<std::string> common_agent_input_plan_wait_turn(const common_plan_state & plan) {
+    std::set<std::string> resolved;
     for (auto it = plan.observations.rbegin(); it != plan.observations.rend(); ++it) {
+        if (it->source == "host_input_resolved") {
+            const auto value = json::parse(it->summary, nullptr, false);
+            if (value.is_object() && value.contains("question_key") && value["question_key"].is_string())
+                resolved.insert(value["question_key"].get<std::string>());
+            continue;
+        }
         if (it->source != "host_input_wait") continue;
         const auto value = json::parse(it->summary, nullptr, false);
         if (!value.is_object() || !value.contains("step_id") || !value["step_id"].is_string() ||
                 !value.contains("turn_id") || !value["turn_id"].is_string()) return std::string{};
+        if (value.value("phase", std::string{}) == "research") {
+            if (!value.contains("question_key") || !value["question_key"].is_string()) return std::string{};
+            if (resolved.count(value["question_key"].get<std::string>())) continue;
+            return value["turn_id"].get<std::string>();
+        }
         const auto step_id = value["step_id"].get<std::string>();
         bool completed = false;
         for (const auto & step : plan.steps) if (step.id == step_id && step.status == common_plan_step_status::completed) completed = true;

@@ -1,3 +1,4 @@
+#include "agent/interaction.h"
 #include "agent/thinking/research/research-runner.h"
 
 #include "agent/thinking/research/research-workspace.h"
@@ -8,11 +9,20 @@
 #include <algorithm>
 #include <chrono>
 #include <iterator>
+#include <limits>
 #include <nlohmann/json.hpp>
 
 namespace {
 
 using json = nlohmann::ordered_json;
+
+bool research_elapsed_limit(const common_agent_research_workspace & workspace, std::chrono::steady_clock::time_point started) {
+    const auto limit = workspace.budget.max_elapsed_ms;
+    if (workspace.execution_elapsed_ms < 0) return true;
+    return limit > 0 && (workspace.execution_elapsed_ms >= limit ||
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count() >= limit - workspace.execution_elapsed_ms);
+}
+
 
 bool build_call(
         const std::string & tool_name,
@@ -152,10 +162,22 @@ common_agent_research_runtime_adapter::common_agent_research_runtime_adapter(
         std::function<bool(const common_agent_research_workspace &, std::string &)> progress_sink,
         std::function<bool(const std::string &, common_agent_resource_chunk_plan &, std::string &)> plan_chunks,
         decltype(common_agent_request::research_select_tool) select_tool,
-        std::function<void(const std::string &, const std::string &)> selection_trace)
+        std::function<void(const std::string &, const std::string &)> selection_trace,
+        std::shared_ptr<common_agent_interaction_state> interaction)
     : tools(tools), assessor(assessor), should_stop(std::move(should_stop)),
       chunk_max_bytes(chunk_max_bytes), chunk_overlap_bytes(chunk_overlap_bytes), extract_chunk(std::move(extract_chunk)), progress_sink(std::move(progress_sink)), plan_chunks(std::move(plan_chunks)), select_tool(std::move(select_tool)), selection_trace(std::move(selection_trace)),
-      started_at(std::chrono::steady_clock::now()) {}
+      interaction(std::move(interaction)), started_at(std::chrono::steady_clock::now()) {}
+
+bool common_agent_research_runtime_adapter::waiting_for_input() const {
+    const auto pending = interaction ? interaction->pending() : std::nullopt;
+    return pending && pending->origin == common_agent_interaction_origin::native_question;
+}
+
+std::string common_agent_research_runtime_adapter::resuming_input_task() const {
+    const auto saved = interaction ? interaction->continuation() : std::nullopt;
+    return saved && saved->stage == common_agent_interaction_stage::research_phase && interaction->responses(saved->question_key)
+        ? saved->research_task_id : std::string{};
+}
 
 bool common_agent_research_runtime_adapter::execute(
         const common_agent_research_action & action,
@@ -284,6 +306,7 @@ bool common_agent_research_runtime_adapter::execute(
         }
 
         auto result = tools.execute(call);
+        if (interaction && interaction->pending()) { error.clear(); return false; }
         if (!result.ok) {
             executed_failure = true;
             last_failure_code = result.failure_code;
@@ -426,8 +449,7 @@ bool common_agent_research_runtime_adapter::execute(
                 // interval. Continue from the whole-resource completion state.
                 while (!incomplete && !range.value("resource_complete", false)) {
                     if ((should_stop && should_stop()) || workspace.tool_calls >= workspace.budget.max_tool_calls ||
-                            (workspace.budget.max_elapsed_ms > 0 &&
-                             std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started_at).count() >= workspace.budget.max_elapsed_ms) ||
+                            research_elapsed_limit(workspace, started_at) ||
                             !range.contains("next_offset") || !range["next_offset"].is_number_unsigned()) {
                         incomplete = true;
                         break;
@@ -443,6 +465,7 @@ bool common_agent_research_runtime_adapter::execute(
                     if (!tools.validate(page, validation_error)) { incomplete = true; break; }
                     ++workspace.tool_calls;
                     const auto read = tools.execute(page);
+                    if (interaction && interaction->pending()) { error.clear(); return false; }
                     auto next_payload = json::parse(read.output, nullptr, false);
                     if (next_payload.is_object() && next_payload.contains("result") && next_payload["result"].is_object())
                         next_payload = json(next_payload["result"]);
@@ -619,6 +642,7 @@ bool common_agent_research_runtime_adapter::execute(
                             if (!tools.validate(chunk_call, page_error)) { unresolved = true; break; }
                             ++workspace.tool_calls;
                             const auto read = tools.execute(chunk_call);
+                            if (interaction && interaction->pending()) { error.clear(); return false; }
                             payload = json::parse(read.output, nullptr, false);
                             if (payload.is_object() && payload.contains("result") && payload["result"].is_object()) payload = json(payload["result"]);
                             if (!read.ok || !payload.is_object() || !payload.contains("range") || !payload["range"].is_object() ||
@@ -641,8 +665,7 @@ bool common_agent_research_runtime_adapter::execute(
                     }
                     if (!text.empty()) {
                         if ((should_stop && should_stop()) ||
-                                (workspace.budget.max_elapsed_ms > 0 &&
-                                 std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started_at).count() >= workspace.budget.max_elapsed_ms) ||
+                                research_elapsed_limit(workspace, started_at) ||
                                 (workspace.budget.max_tokens > 0 && workspace.generation_tokens_reserved + 384 > workspace.budget.max_tokens)) {
                             unresolved = true;
                             break;
@@ -731,8 +754,7 @@ bool common_agent_research_runtime_adapter::execute(
                     }
                     if (range.value("resource_complete", false)) { complete = true; break; }
                     if (workspace.tool_calls >= workspace.budget.max_tool_calls || (should_stop && should_stop()) ||
-                            (workspace.budget.max_elapsed_ms > 0 &&
-                             std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started_at).count() >= workspace.budget.max_elapsed_ms)) {
+                            research_elapsed_limit(workspace, started_at)) {
                         unresolved = true;
                         break;
                     }
@@ -745,6 +767,7 @@ bool common_agent_research_runtime_adapter::execute(
                     if (!tools.validate(page, page_error)) { unresolved = true; break; }
                     ++workspace.tool_calls;
                     const auto read = tools.execute(page);
+                    if (interaction && interaction->pending()) { error.clear(); return false; }
                     payload = json::parse(read.output, nullptr, false);
                     if (payload.is_object() && payload.contains("result") && payload["result"].is_object()) payload = json(payload["result"]);
                     if (!read.ok || !payload.is_object() || !payload.contains("content") ||
@@ -1081,9 +1104,30 @@ common_agent_research_result common_agent_research_runner::run(
         return result;
     };
     const auto started_at = std::chrono::steady_clock::now();
+    struct elapsed_guard {
+        common_agent_research_workspace & workspace;
+        std::chrono::steady_clock::time_point started;
+        ~elapsed_guard() {
+            if (workspace.execution_elapsed_ms < 0) return;
+            const auto used = std::max<int64_t>(0, std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count());
+            workspace.execution_elapsed_ms += std::min(used, std::numeric_limits<int64_t>::max() - workspace.execution_elapsed_ms);
+        }
+    } elapsed{workspace, started_at};
     std::string terminal_task_failure;
     std::string no_action_message;
-    auto action = controller.begin(workspace, error);
+    common_agent_research_action action;
+    const auto input_task = executor.resuming_input_task();
+    if (input_task.empty()) action = controller.begin(workspace, error);
+    else {
+        if (!common_agent_research_workspace_validate(workspace, error)) return controller.finalize(workspace);
+        const auto task = std::find_if(workspace.tasks.begin(), workspace.tasks.end(),
+            [&](const auto & item) { return item.task_id == input_task && item.status == common_agent_research_task_status::active; });
+        if (task == workspace.tasks.end()) { error = "Research input task no longer matches the saved workspace"; return controller.finalize(workspace); }
+        action.kind = common_agent_research_action_kind::schedule_task;
+        action.task_id = task->task_id; action.gap_id = task->gap_id;
+        action.instruction = task->instruction; action.preferred_tools = task->preferred_tools;
+        action.dependency_ids = task->dependency_ids;
+    }
     if (!error.empty()) return controller.finalize(workspace);
 
     int iterations = 0;
@@ -1104,9 +1148,7 @@ common_agent_research_result common_agent_research_runner::run(
             result.complete = false;
             return result;
         }
-        if (workspace.budget.max_elapsed_ms > 0 &&
-                std::chrono::duration_cast<std::chrono::milliseconds>(
-                    std::chrono::steady_clock::now() - started_at).count() >= workspace.budget.max_elapsed_ms) {
+        if (research_elapsed_limit(workspace, started_at)) {
             auto result = controller.finalize(workspace);
             result.stop_reason = common_agent_research_stop_reason::deadline_exceeded;
             result.complete = false;
@@ -1142,7 +1184,15 @@ common_agent_research_result common_agent_research_runner::run(
             event.retryable = false;
         }
         ++workspace.tool_calls;
-        if (dependencies_ready && !executor.execute(action, workspace, event, error)) return controller.finalize(workspace);
+        const bool executed = !dependencies_ready || executor.execute(action, workspace, event, error);
+        if (executor.waiting_for_input()) {
+            // No source operation ran. Keep the scheduled task and its budget
+            // so the accepted answer can continue this exact acquisition.
+            --workspace.tool_calls;
+            auto result = controller.finalize(workspace); result.complete = false;
+            return result;
+        }
+        if (!executed) return controller.finalize(workspace);
         if (event.type == common_agent_research_event_type::no_action) {
             --workspace.tool_calls;
             no_action_message = event.failure_summary;

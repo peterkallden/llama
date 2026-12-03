@@ -44,7 +44,7 @@ bool select_agent_research_comparison(common_agent_inference &, const common_age
     int & decoded_tokens, std::string & error);
 
 bool select_agent_research_no_action(common_agent_inference &, const common_agent_generation_config &,
-    const common_agent_request &, std::string & message, std::string & error);
+    const common_agent_request &, std::string & message, std::string & error, std::string * clarification = nullptr);
 
 // Eligibility derives only from declared tool prerequisites and host context.
 bool common_agent_workflow_tool_eligible(const common_agent_request &,

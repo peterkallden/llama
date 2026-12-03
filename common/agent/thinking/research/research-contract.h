@@ -134,6 +134,8 @@ struct common_agent_research_workspace {
     int no_progress_iterations = 0;
     // Conservative reserved completion-token cost; survives checkpoints.
     int64_t generation_tokens_reserved = 0;
+    // Compute time for this execution, excluding human input waits.
+    int64_t execution_elapsed_ms = 0;
 };
 
 // Resource payloads hold immutable workspace JSON. The data store keeps only
@@ -293,7 +295,7 @@ inline bool common_agent_research_workspace_validate(const common_agent_research
         return false;
     }
     if (workspace.iterations_completed < 0 || workspace.tool_calls < 0 || workspace.no_progress_iterations < 0 ||
-            workspace.generation_tokens_reserved < 0 ||
+            workspace.generation_tokens_reserved < 0 || workspace.execution_elapsed_ms < 0 ||
             workspace.iterations_completed > budget.max_iterations || workspace.tool_calls > budget.max_tool_calls) {
         error = "research workspace counters exceed their budget";
         return false;

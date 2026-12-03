@@ -50,3 +50,6 @@ std::optional<common_plan_observation> common_agent_resolve_prior_observation(
 common_plan_state common_agent_prior_evidence_view(const common_plan_state & current,
     const common_plan_state & parent,
     const std::function<bool(const common_plan_observation &)> & evidence_is_current);
+
+// The existing bounded allowance is shared by execution and input checkpoints.
+size_t common_agent_method_continuation_allowance(const common_plan_state &);

@@ -491,7 +491,8 @@ bool select_agent_research_comparison(common_agent_inference & inference,
 
 bool select_agent_research_no_action(common_agent_inference & inference,
         const common_agent_generation_config & config, const common_agent_request & request,
-        std::string & message, std::string & error) {
+        std::string & message, std::string & error, std::string * clarification) {
+    if (clarification) clarification->clear();
     const json schema = {{"type", "object"}, {"additionalProperties", false},
         {"required", json::array({"decision", "message"})}, {"properties", {
             {"decision", {{"type", "string"}, {"enum", json::array({"answer", "clarify"})}}},
@@ -511,6 +512,7 @@ bool select_agent_research_no_action(common_agent_inference & inference,
     if (!parse_selection_response(request, "selection.research_no_action", schema, result.content, value, error)) return false;
     message = value.value("message", std::string{});
     if (message.empty()) { error = "research no-action decision did not explain the next step"; return false; }
+    if (clarification && value.value("decision", std::string{}) == "clarify") *clarification = message;
     message = value.value("decision", std::string{}) == "clarify"
         ? "Clarification required: " + message : "No additional tool selected: " + message;
     return true;

@@ -35,9 +35,17 @@ int main() {
     native->bind_operation("plan:next");
     check(common_agent_request_native_interaction(native, args).ok, "second native question rejected");
     native_pending = native->pending();
-    check(native->apply(native_pending->revision, {{"native", {{"action", "decline"}}}}, native_error), "native decline rejected");
+    check(native->apply(native_pending->revision, {{"native", {{"action", "decline"}, {"content", {{"target", "unsubmitted"}}}}}}, native_error), "native decline rejected");
     const auto declined = common_agent_request_native_interaction(native, args);
     check(declined.ok && json::parse(declined.output)["answer"]["action"] == "decline", "native decline lost");
+    const auto native_context = native->native_answers();
+    check(native_context.size() == 2 && native_context[0]["answer"]["content"]["target"] == "a", "accepted native input not projected");
+    check(!native_context[1]["answer"].contains("content"), "declined form leaked unsubmitted content");
+    common_agent_interaction_state external_context;
+    check(external_context.require("external", native_pending->requests, "", "", native_error), "external form rejected");
+    check(external_context.apply(external_context.pending()->revision, {{"native", {{"action", "accept"}, {"content", {{"target", "b"}}}}}}, native_error), "external reply rejected");
+    check(external_context.native_answers().empty(), "external form entered native model context");
+
     common_agent_interaction_state state; std::string error; json accepted;
     check(state.require("operation", question(), "opaque", "", error), "question admission failed");
     const auto pending = state.pending(); check(pending && !state.ready(), "missing pending state");

@@ -1,3 +1,4 @@
+#include "agent/interaction-research.h"
 #include "agent/interaction.h"
 #include "agent/investigation-context.h"
 #include "agent/thinking/reflection-json.h"
@@ -1348,7 +1349,15 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
         request.plan_id = plan.id;
         research_deferred_for_workflow = plan.workflow_definition.has_value() &&
             (plan_has_pending_mandatory_tool_step(plan) || request_has_active_resource_chunk(request));
-        if (!research_deferred_for_workflow && !run_common_agent_research_phase(turn)) return result;
+        if (!research_deferred_for_workflow) {
+            if (!run_common_agent_research_phase(turn)) {
+                common_agent_pause_research_input(turn, {request.max_iterations + common_agent_method_continuation_allowance(plan), request.max_tool_batches,
+                    static_cast<size_t>(std::max(0, request.deliberation_policy.max_plan_revisions)) + common_agent_method_continuation_allowance(plan),
+                    common_plan_remaining_capacity(plan, store.policy_limits()).steps});
+                return result;
+            }
+            if (!common_agent_resolve_research_input(turn)) return result;
+        }
     }
     result.plan_id = plan.id;
     if (plan.workflow_definition && plan.workflow_definition->require_declared_claims &&
@@ -2005,14 +2014,7 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
     };
     size_t tool_batches = 0;
     size_t method_continuations = 0;
-    size_t method_continuation_limit = 0;
-    if (plan.phase_review_required && !plan.workflow_definition) {
-        for (const auto & observation : plan.observations) if (observation.source=="blueprint_outline") {
-            const auto phases=json::parse(observation.summary,nullptr,false);
-            if (phases.is_array()) method_continuation_limit=std::min<size_t>(phases.size(),16)*2;
-            break;
-        }
-    }
+    size_t method_continuation_limit = common_agent_method_continuation_allowance(plan);
     size_t runtime_iteration_limit = request.max_iterations + method_continuation_limit;
     if (request.carried_continuation_budget) {
         runtime_iteration_limit=std::min(runtime_iteration_limit,request.carried_continuation_budget->executions_remaining);
@@ -2607,6 +2609,11 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
             if (request.interaction) request.interaction->bind_operation(plan.id + ":" + tool_step_id);
             const auto execution = tools->execute(*tool_call);
             if (request.interaction && request.interaction->pending()) {
+                if (turn.late_escalation_used) {
+                    request.interaction->cancel();
+                    result.error = "Input after late thinking escalation has no resumable review checkpoint";
+                    return result;
+                }
                 // The operation has yielded, not failed. Do not repair, reflect,
                 // learn from, or mark the pending step complete.
                 common_plan_operation waiting;
@@ -2625,8 +2632,8 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
                     request.carried_continuation_budget
                         ? (request.carried_continuation_budget->revisions_remaining > plan_revision_count + method_continuations
                             ? request.carried_continuation_budget->revisions_remaining - plan_revision_count - method_continuations : 0)
-                        : (static_cast<size_t>(std::max(0, request.deliberation_policy.max_plan_revisions)) > plan_revision_count
-                            ? static_cast<size_t>(std::max(0, request.deliberation_policy.max_plan_revisions)) - plan_revision_count : 0),
+                        : (static_cast<size_t>(std::max(0, request.deliberation_policy.max_plan_revisions)) + method_continuation_limit > plan_revision_count + method_continuations
+                            ? static_cast<size_t>(std::max(0, request.deliberation_policy.max_plan_revisions)) + method_continuation_limit - plan_revision_count - method_continuations : 0),
                     common_plan_remaining_capacity(plan, store.policy_limits()).steps};
                 request.interaction->checkpoint({plan.id, request.turn_id, plan.version,
                     *result.remaining_continuation_budget, reflection_review_count, grounding_revision_count});
@@ -3042,7 +3049,19 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
                 result.error = "invalid cognitive-mode transition before workflow research";
                 return result;
             }
-            if (!run_common_agent_research_phase(turn)) return result;
+            if (!run_common_agent_research_phase(turn)) {
+                common_agent_pause_research_input(turn, {
+                    runtime_iteration_limit > iteration ? runtime_iteration_limit - iteration : 0,
+                    request.max_tool_batches > tool_batches ? request.max_tool_batches - tool_batches : 0,
+                    request.carried_continuation_budget
+                        ? (request.carried_continuation_budget->revisions_remaining > plan_revision_count + method_continuations
+                            ? request.carried_continuation_budget->revisions_remaining - plan_revision_count - method_continuations : 0)
+                        : (static_cast<size_t>(std::max(0, request.deliberation_policy.max_plan_revisions)) + method_continuation_limit > plan_revision_count + method_continuations
+                            ? static_cast<size_t>(std::max(0, request.deliberation_policy.max_plan_revisions)) + method_continuation_limit - plan_revision_count - method_continuations : 0),
+                    common_plan_remaining_capacity(plan, store.policy_limits()).steps}, reflection_review_count, grounding_revision_count);
+                return result;
+            }
+            if (!common_agent_resolve_research_input(turn)) return result;
             research_deferred_for_workflow = false;
             if (!turn.research_synthesis_context.empty()) {
                 request.prompt += "\n\nHost-approved research synthesis context:\n";

@@ -92,7 +92,7 @@ json common_agent_research_workspace_to_json(const common_agent_research_workspa
             {"objective_coverage", w.coverage.objective_coverage}, {"evidence_quality", w.coverage.evidence_quality},
             {"source_diversity", w.coverage.source_diversity}}},
         {"iterations_completed", w.iterations_completed}, {"tool_calls", w.tool_calls},
-        {"no_progress_iterations", w.no_progress_iterations}, {"generation_tokens_reserved", w.generation_tokens_reserved}, {"gaps", json::array()}, {"tasks", json::array()},
+        {"no_progress_iterations", w.no_progress_iterations}, {"generation_tokens_reserved", w.generation_tokens_reserved}, {"execution_elapsed_ms", w.execution_elapsed_ms}, {"gaps", json::array()}, {"tasks", json::array()},
         {"sources", json::array()}, {"evidence", json::array()}, {"comparisons", json::array()},
         {"source_requirements", json::array()}, {"resource_progress", json::array()}};
     for (const auto & g : w.gaps) out["gaps"].push_back({{"id", g.gap_id}, {"question", g.question},
@@ -177,6 +177,7 @@ bool common_agent_research_workspace_from_json(const nlohmann::json & value,
         out.iterations_completed = value.value("iterations_completed", 0); out.tool_calls = value.value("tool_calls", 0);
         out.no_progress_iterations = value.value("no_progress_iterations", 0);
         out.generation_tokens_reserved = value.value("generation_tokens_reserved", int64_t(0));
+        out.execution_elapsed_ms = value.value("execution_elapsed_ms", int64_t(0));
         for (const auto & x : value.at("gaps")) {
             common_agent_research_gap g; g.gap_id=x.at("id").get<std::string>(); g.question=x.at("question").get<std::string>();
             g.reason=x.value("reason",std::string{}); g.completion_criterion=x.at("completion_criterion").get<std::string>();

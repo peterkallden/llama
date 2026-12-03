@@ -306,6 +306,8 @@ common_plan_policy_result common_plan_policy::validate(const common_plan_state &
             return observation.source == "resource_chunk_planned" ||
                 observation.source == "resource_chunk" || observation.source == "resource_chunk_unresolved";
         };
+        if (!op.host_authorized && (op.observation->source == "host_input_wait" || op.observation->source == "host_input_resolved"))
+            return deny("interaction ownership observations are host-authorized only");
         const bool chunk = is_chunk(*op.observation);
         if (chunk && !op.host_authorized) return deny("resource chunk observations are host-authorized only");
         const size_t chunk_count = std::count_if(plan.observations.begin(), plan.observations.end(), is_chunk);

@@ -1,3 +1,4 @@
+#include "agent/interaction-native.h"
 #include "agent/interaction.h"
 #include "agent/investigation-context.h"
 #include "agent/template-library.h"
@@ -1447,8 +1448,30 @@ common_agent_request make_agent_runtime_driver_request(
                 std::fprintf(stderr, "agent research selection: families=%zu needs_tools=%s\n",
                     family.family_ids.size(), family.needs_tools ? "true" : "false");
             }
-            if (!family.needs_tools) return select_agent_research_no_action(inference,
-                execution.runtime_config.generation_config, current, decision_message, error);
+            if (!family.needs_tools) {
+                std::string question;
+                if (!select_agent_research_no_action(inference, execution.runtime_config.generation_config,
+                        current, decision_message, error, &question)) return false;
+                if (question.empty() || !selection_request.interaction) return true;
+                auto state = selection_request.interaction;
+                const auto saved = state->continuation();
+                if (saved && saved->research_task_id == action.task_id && state->responses(saved->question_key)) {
+                    const auto previous = state->request(saved->question_key);
+                    const auto arguments = previous ? json::parse(previous->request_state, nullptr, false) : json();
+                    if (arguments.is_object() && arguments.value("message", std::string{}) == question) {
+                        decision_message = "The previous clarification already has a response; no further source action was selected for this gap.";
+                        return true;
+                    }
+                }
+                state->bind_operation(selection_request.plan_id.value_or(selection_request.turn_id) + ":research:" + workspace.workspace_id + ":" +
+                    action.gap_id + ":q" + std::to_string(state->native_answers().size()));
+                const json arguments = {{"title", "Clarify the investigation"}, {"message", question},
+                    {"schema", {{"type", "object"}, {"properties", {{"answer", {{"type", "string"}, {"minLength", 1}, {"maxLength", 8192}}}}},
+                        {"required", json::array({"answer"})}}}};
+                const auto response = common_agent_request_native_interaction(state, arguments.dump());
+                if (!response.ok) error = response.safe_summary;
+                return false; // The research adapter observes the shared pending interaction.
+            }
             available = common_filter_tools_by_families(available, family.family_ids, execution.tooling.additional_tool_families);
             if (available.empty()) { error = "research family selection contained no authorized operations"; return false; }
         }
@@ -2396,9 +2419,7 @@ bool run_agent_runtime_driver(
             if (saved->turn_id != execution.scope.turn_id || !answer) {
                 error = "Pre-plan continuation has no accepted answer for this turn"; return false;
             }
-            execution.orchestration_config.prompt = saved->stage_prompt +
-                "\n[User response to clarification; data for this assignment]\n" + answer->dump() +
-                "\nContinue the original request within unchanged host authority. Respect a declined or cancelled question.";
+            execution.orchestration_config.prompt = saved->stage_prompt;
         }
     }
     const std::string original_prompt = execution.orchestration_config.prompt;
@@ -2407,7 +2428,14 @@ bool run_agent_runtime_driver(
     std::optional<common_agent_continuation_budget> carried_budget;
     if (execution.execution_control.interaction) {
         const auto saved = execution.execution_control.interaction->continuation();
-        if (saved) carried_budget = saved->budget;
+        if (saved && saved->stage == common_agent_interaction_stage::route_selection) {
+            // No plan execution has started. Restore base ceilings without
+            // suppressing the ordinary allowance of the yet-to-be-chosen method.
+            execution.policy.max_iterations = std::min(execution.policy.max_iterations, saved->budget.executions_remaining);
+            execution.policy.max_tool_rounds = std::min(execution.policy.max_tool_rounds, saved->budget.tool_calls_remaining);
+            execution.policy.deliberation_policy.max_plan_revisions = std::min(
+                execution.policy.deliberation_policy.max_plan_revisions, static_cast<int>(saved->budget.revisions_remaining));
+        } else if (saved) carried_budget = saved->budget;
     }
     // Resource slices are not plan/reflection continuations. Bound their
     // work separately while retaining the ordinary turn deadline and cancel.

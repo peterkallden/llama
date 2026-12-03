@@ -1,3 +1,4 @@
+#include "agent/interaction.h"
 #include "agent/agent-runtime-context.h"
 
 #include "agent/thinking/research/research-workspace-factory.h"
@@ -451,7 +452,7 @@ bool run_common_agent_research_phase(
             context.emit_trace(common_runtime_trace_stage::research, common_runtime_trace_kind::decided,
                 "research tool selection outcome=" + outcome + (tool.empty() ? std::string{} : " tool=" + tool),
                 context.request.plan_id.value_or(""), context.research_workspace->workspace_id);
-        });
+        }, context.request.interaction);
     context.research_runner = std::make_unique<common_agent_research_runner>();
 
     auto research_result = context.research_runner->run(
@@ -462,6 +463,16 @@ bool run_common_agent_research_phase(
         context.request.research_stop_reason,
         make_common_agent_research_lifecycle_sink(context),
         context.request.research_progress_sink);
+    if (context.request.interaction && context.request.interaction->pending()) {
+        if (context.late_escalation_used) {
+            context.request.interaction->cancel();
+            context.result.error = context.error = "Input after late thinking escalation has no resumable review checkpoint";
+            return false;
+        }
+        context.result.research_result = research_result;
+        if (!checkpoint_common_agent_research_workspace(context)) context.error = context.result.error;
+        return false;
+    }
     const bool bounded_stop = research_result.stop_reason == common_agent_research_stop_reason::no_progress ||
         research_result.stop_reason == common_agent_research_stop_reason::budget_exhausted ||
         research_result.stop_reason == common_agent_research_stop_reason::source_access_blocked;

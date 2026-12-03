@@ -1188,10 +1188,10 @@ bool common_agent_runtime_session_host::run_turn(
 
     if (request.execution_control.interaction) {
         if (const auto saved = request.execution_control.interaction->continuation()) {
-            const auto plan = saved->stage == common_agent_interaction_stage::saved_plan
+            const auto plan = saved->stage != common_agent_interaction_stage::route_selection
                 ? config.plan_store.get(saved->plan_id, error) : std::nullopt;
             if (saved->turn_id != turn_id || !request.execution_control.interaction->ready() ||
-                    (saved->stage == common_agent_interaction_stage::saved_plan && (!plan || plan->version != saved->plan_version))) {
+                    (saved->stage != common_agent_interaction_stage::route_selection && (!plan || plan->version != saved->plan_version))) {
                 error = "Input continuation no longer matches the saved plan and turn";
                 return false;
             }

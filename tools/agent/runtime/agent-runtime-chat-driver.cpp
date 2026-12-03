@@ -1,3 +1,4 @@
+#include "agent-runtime-generation-utils.h"
 #include "agent-runtime-chat-driver.h"
 #include "tools/agent/tooling/agent-selection-contracts.h"
 
@@ -51,6 +52,7 @@ common_agent_generation_request make_generation_request(
     const bool textual_tool_output = is_textual_tool_output_format(request.tool_output_format) &&
         !tools.empty();
     std::vector<common_chat_msg> model_messages = messages;
+    append_agent_native_input_context(request, model_messages);
     std::vector<common_chat_tool> model_tools = tools;
     common_chat_tool_choice model_tool_choice = tool_choice;
     if (textual_tool_output) {
@@ -324,6 +326,7 @@ bool common_agent_select_tool_families(
                                         const std::vector<common_chat_msg> & messages,
                                         const std::string & json_schema = std::string{}) {
         auto model_messages = messages;
+        append_agent_native_input_context(request, model_messages);
         agent_selection_presentation presentation;
         const auto schema = nlohmann::ordered_json::parse(required_family_selection
             ? common_tool_family_required_selection_schema(families) : common_tool_family_selection_schema(families));

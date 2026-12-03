@@ -9,6 +9,7 @@
 #include "agent/agent-package-json.h"
 #include "agent/input-resources.h"
 #include "agent/interaction.h"
+#include "agent/interaction-native.h"
 #include "agent/tooling/catalog/tool-catalog.h"
 #include "agent/tooling/catalog/model-projection.h"
 #include "agent/tooling/schema/tool-schema-compact.h"
@@ -932,6 +933,37 @@ void preplan_driver_contract() {
     require(carries_answer, "accepted clarification did not reach subsequent inference");
 }
 
+void research_input_context_contract() {
+    common_agent_request request; request.turn_id = "input-context";
+    request.tool_output_format = common_agent_tool_output_format::native;
+    request.interaction = std::make_shared<common_agent_interaction_state>();
+    auto state = request.interaction; state->bind_operation("research:question");
+    const auto question = R"({"title":"Choose language","message":"Which language?","schema":{"type":"object","properties":{"language":{"type":"string"}},"required":["language"]}})";
+    std::string error;
+    require(common_agent_request_native_interaction(state, question).ok, "native question failed");
+    require(state->apply(state->pending()->revision, {{"native", {{"action", "accept"}, {"content", {{"language", "Rust"}}}}}}, error), error);
+    const json external = {{"native", {{"method", "elicitation/create"}, {"params", {{"message", "External token"},
+        {"requestedSchema", {{"type", "object"}, {"properties", {{"token", {{"type", "string"}}}}}}}}}}}};
+    require(state->require("external", external, "", "", error), error);
+    require(state->apply(state->pending()->revision, {{"native", {{"action", "accept"}, {"content", {{"token", "not-a-real-secret"}}}}}}, error), error);
+    scripted_inference inference;
+    inference.replies = {R"({"status":"inconclusive","confidence":0.2,"summary":"More evidence needed"})",
+        R"({"relation":"qualify","summary":"Different scopes"})"};
+    common_agent_generation_config config;
+    common_agent_research_gap gap; gap.gap_id = "gap"; gap.question = "Which implementation fits?";
+    common_agent_research_evidence evidence; evidence.source_id = "source"; evidence.statement = "Candidate implementation";
+    common_agent_research_assessment assessment; int tokens = 0;
+    require(select_agent_research_assessment(inference, config, request, gap, evidence, assessment, tokens, error), error);
+    common_agent_research_source_comparison comparison;
+    auto other_evidence = evidence; other_evidence.source_id = "other-source"; other_evidence.statement = "Alternative implementation";
+    require(select_agent_research_comparison(inference, config, request, gap, {evidence, other_evidence}, comparison, tokens, error), error);
+    for (const auto & generation : inference.requests) {
+        std::string text; for (const auto & message : generation.messages) text += message.content;
+        require(text.find("Rust") != std::string::npos, "accepted input missing from research reasoning");
+        require(text.find("not-a-real-secret") == std::string::npos, "external form leaked into model context");
+    }
+}
+
 void automatic_resume_capacity() {
     std::string error;
     common_plan_policy_config limits;limits.max_observations=1;
@@ -1250,7 +1282,7 @@ int main(int argc, char ** argv) {
     const std::string group = argv[1];
     if (group == "formats") { selection_formats(); workflow_argument_budget_contracts(); }
     else if (group == "dataset-handles") { workflow_action_dataset_handles(); dataset_projection_contracts(); result_requirement_selection(); }
-    else if (group == "continuation") { resource_argument_contracts(); resumed_resource_review_contract(); transitions_and_resume(); automatic_resume_capacity(); preplan_question_contract(); preplan_driver_contract(); review_read_progress_contracts(); review_entry_contracts(); issued_cursor_contracts(); workflow_no_progress_contracts(); }
+    else if (group == "continuation") { resource_argument_contracts(); resumed_resource_review_contract(); transitions_and_resume(); automatic_resume_capacity(); preplan_question_contract(); preplan_driver_contract(); research_input_context_contract(); review_read_progress_contracts(); review_entry_contracts(); issued_cursor_contracts(); workflow_no_progress_contracts(); }
     else if (group == "blueprint") blueprint_and_publication_context();
     else if (group == "package") package_contracts();
     else require(false, "unknown contract group");

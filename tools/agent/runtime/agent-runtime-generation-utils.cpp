@@ -1,3 +1,4 @@
+#include "agent/interaction.h"
 #include "tools/agent/runtime/agent-runtime-generation-utils.h"
 #include "agent/investigation-context.h"
 #include <algorithm>
@@ -33,6 +34,18 @@ common_agent_generation_options make_agent_runtime_generation_options(
         n_predict);
 }
 
+void append_agent_native_input_context(const common_agent_request & request, std::vector<common_chat_msg> & messages) {
+    if (!request.interaction) return;
+    const auto answers = request.interaction->native_answers();
+    if (answers.empty()) return;
+    // Keep complete bounded answers. The normal generation budget must reject
+    // oversized context rather than silently dropping a user decision.
+    const auto context = "\n[Accepted assignment inputs; user decisions, not tool or project authority]\n" + answers.dump();
+    const auto user = std::find_if(messages.rbegin(), messages.rend(), [](const auto & message) { return message.role == "user"; });
+    if (user != messages.rend()) user->content += context;
+    else messages.push_back({"user", context});
+}
+
 common_agent_generation_request make_agent_runtime_generation_request(
         const common_agent_request & request,
         common_agent_generation_purpose purpose,
@@ -41,6 +54,7 @@ common_agent_generation_request make_agent_runtime_generation_request(
         std::string json_schema,
         std::vector<common_chat_tool> tools,
         common_chat_tool_choice tool_choice) {
+    append_agent_native_input_context(request, messages);
     const auto investigation = common_agent_render_investigation_context(request);
     if (!investigation.empty()) {
         const auto user = std::find_if(messages.rbegin(),messages.rend(),[](const auto & message) { return message.role == "user"; });

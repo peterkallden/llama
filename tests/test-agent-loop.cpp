@@ -1,5 +1,7 @@
 #include "agent/interaction.h"
 #include "agent/interaction-native.h"
+#include "agent/interaction-research.h"
+#include "agent/agent-runtime-context.h"
 #include "agent/agent-runtime.h"
 #include "agent/tooling/registry/tool-registry.h"
 #include "agent/learning/memory-learning.h"
@@ -540,6 +542,49 @@ int main() {
         const auto completed = runtime.run(turn);
         assert(completed.error.empty() && !completed.input_required && completed.response == "draft");
         assert(question_planner.base.calls == 1 && !interaction->pending());
+    }
+
+    {
+        common_plan_in_memory_store phase_store; assert(phase_store.open("", error));
+        common_plan_state phase_plan; phase_plan.id = "research-input-plan"; phase_plan.session_id = request.session_id;
+        phase_plan.goal = "Preserve the investigation"; phase_plan.success_criteria = "evidence";
+        common_plan_step done{"done", "Inspect", "Already inspected"}; done.status = common_plan_step_status::completed;
+        phase_plan.steps.push_back(done); phase_plan.status = common_plan_status::active;
+        assert(phase_store.create(phase_plan, error)); phase_plan = *phase_store.get(phase_plan.id, error);
+        auto input_request = request; input_request.interaction = std::make_shared<common_agent_interaction_state>();
+        input_request.carried_continuation_budget = common_agent_continuation_budget{1, 2, 0, 4};
+        auto state = input_request.interaction;
+        state->bind_operation("research:gap");
+        assert(common_agent_request_native_interaction(state, R"({"title":"Choose source","message":"Which source?","schema":{"type":"object","properties":{"source":{"type":"string"}},"required":["source"]}})").ok);
+        common_agent_result phase_result;
+        common_agent_runtime_turn_context context{input_request, phase_result, error, nullptr, r};
+        context.plan_store = &phase_store; context.outer_plan = &phase_plan;
+        context.research_workspace.emplace();
+        common_agent_research_task acquisition; acquisition.task_id = "acquire"; acquisition.status = common_agent_research_task_status::active;
+        context.research_workspace->tasks.push_back(acquisition);
+        state->checkpoint({phase_plan.id, input_request.turn_id, phase_plan.version, {1, 2, 0, 4}, 3, 2});
+        assert(common_agent_pause_research_input(context, {3, 5, 2, 8}));
+        assert(phase_result.input_required && state->continuation()->stage == common_agent_interaction_stage::research_phase);
+        assert(state->continuation()->reviews_used == 3 && state->continuation()->grounding_revisions_used == 2);
+        assert(state->continuation()->research_task_id == "acquire" && state->continuation()->budget.executions_remaining == 1 &&
+            state->continuation()->budget.tool_calls_remaining == 2);
+        assert(common_agent_input_plan_wait_turn(phase_plan) == input_request.turn_id);
+        common_plan_operation forged; forged.kind = common_plan_operation_kind::record_observation;
+        forged.plan_id = phase_plan.id; forged.expected_version = phase_plan.version;
+        forged.observation = common_plan_observation{"forged", "host_input_resolved", R"({"question_key":"research:gap:native"})", 1.0f};
+        assert(!phase_store.apply(forged, phase_plan, error)); error.clear();
+        const auto pending = state->pending();
+        assert(state->apply(pending->revision, {{"native", {{"action", "accept"}, {"content", {{"source", "repository"}}}}}}, error));
+        assert(common_agent_resolve_research_input(context));
+        assert(!common_agent_input_plan_wait_turn(phase_plan) && phase_plan.steps.front().status == common_plan_step_status::completed);
+        assert(state->native_answers().dump().find("repository") != std::string::npos);
+        assert(state->continuation()->stage == common_agent_interaction_stage::saved_plan &&
+            state->continuation()->plan_version == phase_plan.version);
+        phase_result = {}; context.late_escalation_used = true; error.clear();
+        state->bind_operation("research:unsupported");
+        assert(common_agent_request_native_interaction(state, R"({"title":"Question","message":"Continue?","schema":{"type":"object","properties":{}}})").ok);
+        assert(!common_agent_pause_research_input(context, {1, 1, 0, 0}) && !state->pending() && !phase_result.input_required);
+        assert(phase_result.error.find("review checkpoint") != std::string::npos);
     }
 
     {

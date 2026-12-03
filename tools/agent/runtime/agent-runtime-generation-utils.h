@@ -25,3 +25,6 @@ common_agent_generation_request make_agent_runtime_generation_request(
     std::string json_schema = {},
     std::vector<common_chat_tool> tools = {},
     common_chat_tool_choice tool_choice = COMMON_CHAT_TOOL_CHOICE_NONE);
+
+// Project accepted native input into model context without exposing external form data or granting authority.
+void append_agent_native_input_context(const common_agent_request &, std::vector<common_chat_msg> &);

@@ -7,12 +7,14 @@
 #include "agent/thinking/research/research-runner.h"
 #include "agent/thinking/research/research-workspace-serialization.h"
 #include "agent/input-resources.h"
+#include "agent/interaction.h"
 #include "agent/context/openalex-abstract.h"
 
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
 #include <cassert>
+#include <cstdio>
 
 class selected_provider_runtime final : public common_agent_tool_runtime {
 public:
@@ -62,6 +64,23 @@ public:
         event.gap_id = action.gap_id;
         event.failure_code = "tool.route_denied";
         event.failure_summary = "resource.read is outside the active envelope";
+        return true;
+    }
+};
+
+class waiting_research_executor final : public common_agent_research_tool_executor {
+public:
+    bool waiting = true;
+    mutable std::string task_id;
+    mutable int calls = 0;
+    bool waiting_for_input() const override { return waiting; }
+    std::string resuming_input_task() const override { return task_id; }
+    bool execute(const common_agent_research_action & action, common_agent_research_workspace &,
+            common_agent_research_event & event, std::string & error) const override {
+        ++calls; task_id = action.task_id; error.clear();
+        if (waiting) return false;
+        event.type = common_agent_research_event_type::task_completed;
+        event.task_id = action.task_id; event.gap_id = action.gap_id; event.discovered_sources = 1;
         return true;
     }
 };
@@ -772,6 +791,69 @@ int main() {
     assert(!failed_result.complete);
     assert(run_error.find("tool.route_denied") != std::string::npos);
     assert(run_error.find("outside the active envelope") != std::string::npos);
+
+    auto input_workspace = factory_workspace;
+    input_workspace.gaps.front().status = common_agent_research_gap_status::open;
+    input_workspace.gaps.front().evidence_ids.clear(); input_workspace.tasks.clear(); input_workspace.evidence.clear();
+    input_workspace.tool_calls = 0; input_workspace.iterations_completed = 0;
+    input_workspace.budget.max_iterations = 1; input_workspace.budget.max_tool_calls = 1;
+    input_workspace.no_progress_iterations = 0; input_workspace.coverage = {};
+    waiting_research_executor input_executor; run_error.clear();
+    const auto waiting_result = research_runner.run(input_workspace, input_executor, run_error);
+    assert(run_error.empty() && !waiting_result.complete && input_executor.calls == 1);
+    assert(input_workspace.tool_calls == 0 && input_workspace.iterations_completed == 0 && input_workspace.tasks.size() == 1);
+    assert(input_workspace.tasks.front().status == common_agent_research_task_status::active);
+    const auto input_task_id = input_executor.task_id;
+    auto resume_request = factory_request;
+    auto retained_input = input_workspace;
+    retained_input.no_progress_iterations = 1; retained_input.execution_elapsed_ms = 7; retained_input.budget.max_elapsed_ms = 20;
+    resume_request.research_workspace_seed = retained_input;
+    resume_request.interaction = std::make_shared<common_agent_interaction_state>();
+    const nlohmann::ordered_json input_form = {{"answer", {{"method", "elicitation/create"}, {"params", {{"message", "Choose source"},
+        {"requestedSchema", {{"type", "object"}, {"properties", {{"source", {{"type", "string"}}}}}}}}}}}};
+    assert(resume_request.interaction->require("research-question", input_form, "", "", run_error, common_agent_interaction_origin::native_question));
+    const auto input_revision = resume_request.interaction->pending()->revision;
+    assert(resume_request.interaction->apply(input_revision, {{"answer", {{"action", "decline"}}}}, run_error));
+    common_agent_interaction_continuation input_checkpoint;
+    input_checkpoint.turn_id = factory_request.turn_id; input_checkpoint.plan_id = factory_request.plan_id.value_or("");
+    input_checkpoint.stage = common_agent_interaction_stage::research_phase; input_checkpoint.question_key = "research-question";
+    input_checkpoint.research_task_id = input_executor.task_id; resume_request.interaction->checkpoint(input_checkpoint);
+    common_agent_research_workspace resumed_input;
+    const bool restored_research_input = common_agent_research_create_workspace(resume_request, resumed_input, run_error);
+    if (!restored_research_input) std::fprintf(stderr, "research input restoration: %s\n", run_error.c_str());
+    assert(restored_research_input);
+    assert(resumed_input.budget.max_iterations == retained_input.budget.max_iterations &&
+        resumed_input.budget.max_tool_calls == retained_input.budget.max_tool_calls &&
+        resumed_input.budget.max_tasks == retained_input.budget.max_tasks);
+    assert(resumed_input.no_progress_iterations == 1 && resumed_input.execution_elapsed_ms == 7);
+    assert(common_agent_research_workspace_to_json(resumed_input)["sources"] ==
+        common_agent_research_workspace_to_json(retained_input)["sources"]);
+    const auto restored_input = common_agent_research_workspace_to_json(resumed_input);
+    common_agent_research_workspace decoded_input;
+    assert(common_agent_research_workspace_from_json(restored_input, decoded_input, run_error));
+    assert(decoded_input.execution_elapsed_ms == 7);
+    auto fresh_execution = resume_request; fresh_execution.interaction.reset();
+    fresh_execution.turn_id = "factory-fresh-execution";
+    common_agent_research_workspace fresh_workspace;
+    assert(common_agent_research_create_workspace(fresh_execution, fresh_workspace, run_error));
+    assert(fresh_workspace.execution_elapsed_ms == 0 && fresh_workspace.no_progress_iterations == 0 &&
+        fresh_workspace.budget.max_iterations > retained_input.budget.max_iterations);
+    auto elapsed_input = input_workspace; elapsed_input.execution_elapsed_ms = 20; elapsed_input.budget.max_elapsed_ms = 20;
+    const auto calls_before_elapsed = input_executor.calls;
+    const auto elapsed_result = research_runner.run(elapsed_input, input_executor, run_error);
+    assert(elapsed_result.stop_reason == common_agent_research_stop_reason::deadline_exceeded && input_executor.calls == calls_before_elapsed);
+
+    auto invalid_input_workspace = input_workspace; input_executor.task_id = "missing-task";
+    research_runner.run(invalid_input_workspace, input_executor, run_error);
+    assert(!run_error.empty() && input_executor.calls == 1);
+    input_executor.task_id = input_task_id; input_executor.waiting = false; run_error.clear();
+    research_runner.run(input_workspace, input_executor, run_error);
+    assert(run_error.empty() && input_executor.calls == 2 && input_workspace.tasks.front().task_id == input_task_id);
+    assert(input_workspace.tool_calls == 1 && input_workspace.iterations_completed == 1);
+    assert(input_workspace.tasks.front().status == common_agent_research_task_status::completed);
+    assert(std::count_if(input_workspace.tasks.begin(), input_workspace.tasks.end(), [](const auto & task) {
+        return task.status == common_agent_research_task_status::completed;
+    }) == 1);
 
     // A resumed workspace's iteration limit is a total ceiling, including
     // completed work from prior turns, not a fresh per-run allowance.

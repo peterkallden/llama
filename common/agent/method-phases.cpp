@@ -556,3 +556,12 @@ common_plan_state common_agent_prior_evidence_view(const common_plan_state & cur
     view.observations.insert(view.observations.begin(),inherited.begin(),inherited.end());
     return view;
 }
+
+size_t common_agent_method_continuation_allowance(const common_plan_state & plan) {
+    if (!plan.phase_review_required || plan.workflow_definition) return 0;
+    for (const auto & observation : plan.observations) if (observation.source == "blueprint_outline") {
+        const auto phases = json::parse(observation.summary, nullptr, false);
+        return phases.is_array() ? std::min<size_t>(phases.size(), 16) * 2 : 0;
+    }
+    return 0;
+}

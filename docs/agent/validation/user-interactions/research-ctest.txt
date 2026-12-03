@@ -1,0 +1,44 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+      Start  85: test-agent-research-contract
+ 1/15 Test  #85: test-agent-research-contract ...................   Passed    0.02 sec
+      Start 101: test-agent-loop
+ 2/15 Test #101: test-agent-loop ................................   Passed    0.02 sec
+      Start 196: test-plan-store
+ 3/15 Test #196: test-plan-store ................................   Passed    0.01 sec
+      Start 199: test-tool-adapters
+ 4/15 Test #199: test-tool-adapters .............................   Passed    3.42 sec
+      Start 201: test-tool-catalog
+ 5/15 Test #201: test-tool-catalog ..............................   Passed    0.08 sec
+      Start 221: test-agent-bootstrap
+ 6/15 Test #221: test-agent-bootstrap ...........................   Passed    0.07 sec
+      Start 233: test-agent-flexible-workflow-formats
+ 7/15 Test #233: test-agent-flexible-workflow-formats ...........   Passed    0.02 sec
+      Start 234: test-agent-flexible-workflow-dataset-handles
+ 8/15 Test #234: test-agent-flexible-workflow-dataset-handles ...   Passed    0.06 sec
+      Start 235: test-agent-flexible-workflow-continuation
+ 9/15 Test #235: test-agent-flexible-workflow-continuation ......   Passed    0.05 sec
+      Start 236: test-agent-flexible-workflow-blueprint
+10/15 Test #236: test-agent-flexible-workflow-blueprint .........   Passed    0.02 sec
+      Start 237: test-agent-flexible-workflow-package
+11/15 Test #237: test-agent-flexible-workflow-package ...........   Passed    0.07 sec
+      Start 261: test-agent-mcp-tasks
+12/15 Test #261: test-agent-mcp-tasks ...........................   Passed    0.02 sec
+      Start 266: test-agent-interaction
+13/15 Test #266: test-agent-interaction .........................   Passed    0.02 sec
+      Start 267: test-agent-mcp-interaction-transport
+14/15 Test #267: test-agent-mcp-interaction-transport ...........   Passed    0.63 sec
+      Start 271: test-agent-assignment-operation
+15/15 Test #271: test-agent-assignment-operation ................   Passed    0.02 sec
+
+100% tests passed, 0 tests failed out of 15
+
+Label Time Summary:
+agent            =   4.51 sec*proc (15 tests)
+interaction      =   0.02 sec*proc (1 test)
+investigation    =   0.21 sec*proc (5 tests)
+mcp              =   0.67 sec*proc (3 tests)
+model-free       =   0.89 sec*proc (9 tests)
+orchestration    =   0.21 sec*proc (5 tests)
+smoke            =   0.63 sec*proc (1 test)
+
+Total Test time (real) =   4.55 sec

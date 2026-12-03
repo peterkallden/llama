@@ -68,3 +68,31 @@ session-host stage guard compiled in the normal daemon build, but full live
 transport -> session-host -> inference confirmation remains part of the final
 smokes. Research-phase input, policy approvals and web/App presentation remain
 pending. No push, installation or production restart was performed.
+
+## Research acquisition and accepted-input projection - 2026-12-03
+
+Fifteen selected CTests passed without skips; see `research-ctest.txt`. This adds
+research-runner pause/resume, budget preservation, elapsed-time serialization,
+retained-inventory identity, strict plan-ownership observations and native input
+projection to the earlier verification set.
+
+The runner test pauses an acquisition without spending a source call or a
+completed iteration, rejects a missing task ID, and resumes the same task once.
+Normal next-task scheduling after that completed source operation remains valid.
+The factory test proves that input resume retains old ceilings, no-progress and
+elapsed counters, while a distinct execution retains its existing new-budget
+behavior. The first failing restoration exposed duplicate source-ID creation
+from re-inventorying the same execution; input resume now reuses the saved
+inventory exactly.
+
+The shared input projection is exercised through pre-plan chat continuation and
+research assessment/comparison generation. Tests check that accepted decisions
+reach those messages, external form data does not, and native decline discards
+unsubmitted content. Plan tests reject a forged ownership-release observation.
+The late-escalation guard is tested as an explicit unsupported boundary rather
+than an unresumable pending form.
+
+These are model-free and scripted generation contracts. No live Luna or browser
+proof is included. Per-operation approval, web/App presentation and a complete
+post-reflection review checkpoint remain pending. No package installation,
+production restart or push was performed.
