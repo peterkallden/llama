@@ -1,0 +1,39 @@
+{
+  "status": "passed",
+  "installed_mcp_release": "language-providers-8bed1e68dd-20261203",
+  "http_host": "current local build",
+  "stdio_server": "installed release",
+  "isolated_sources_and_stores": true,
+  "model_inference": false,
+  "exit_code": 0,
+  "languages": [
+    {
+      "language": "rust-analyzer",
+      "symbols": 1,
+      "references": 2,
+      "known_cross_file_caller": true,
+      "call_edges": 1,
+      "assertions": 1,
+      "validation_guards": 1,
+      "syntax": "available",
+      "source_hash_match": true
+    },
+    {
+      "language": "csharp-ls",
+      "symbols": 1,
+      "references": 2,
+      "known_cross_file_caller": true,
+      "call_edges": 1,
+      "assertions": 1,
+      "validation_guards": 1,
+      "syntax": "available",
+      "source_hash_match": true
+    }
+  ],
+  "stdio_contracts": "passed",
+  "cozo_restart_contracts": "passed",
+  "limitations": [
+    "Small controlled fixtures; no claim of project-wide completeness.",
+    "Production project source registry unchanged."
+  ]
+}

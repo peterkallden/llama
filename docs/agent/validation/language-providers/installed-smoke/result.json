@@ -1,0 +1,32 @@
+{
+  "status": "passed",
+  "model_inference": false,
+  "language_servers": [
+    "rust-analyzer",
+    "csharp-ls"
+  ],
+  "compact_measurement": {
+    "inline_json_bytes": 27496,
+    "compact_result_bytes": 2746,
+    "compact_dsl_bytes": 2020
+  },
+  "checks": [
+    "web proposal and exact approval",
+    "confirmation and origin rejection",
+    "stale approval rejection",
+    "two sources with identical relative paths",
+    "revocation",
+    "host API approval",
+    "MCP project isolation",
+    "real clangd with a nonstandard database filename",
+    "index failure preserves file access and fails semantic queries explicitly",
+    "Cozo-backed source authority survives daemon restart",
+    "MCP proposal cannot self-approve",
+    "distinct graph identities survive Cozo reload",
+    "stdio MCP resolves the same approved project source",
+    "stdio exits cleanly after starting background source indexing",
+    "shared compact DSL preserves full readable evidence and dependency metadata",
+    "cross-project evidence resource access denied",
+    "index status preserves unknown coverage"
+  ]
+}

@@ -199,6 +199,13 @@ def main():
                             if language["caller"] in json.dumps(reply): break
                             time.sleep(.2)
                         else: raise AssertionError("language cross-file reference missing: " + language["server"])
+                        location = {"source_id": language["source_id"], "analysis_profile": "language", "symbol": language["symbol"], "path_hint": language["path"], "line": 2, "column": language["column"]}
+                        symbols = call_mcp("code.symbols", {"source_id": language["source_id"], "analysis_profile": "language", "symbol": language["symbol"], "path_hint": language["path"]})
+                        assert not symbols.get("isError", False) and symbols["structuredContent"]["result"]["count"] > 0, symbols
+                        calls = call_mcp("code.calls", {**location, "direction": "callers"})
+                        assert not calls.get("isError", False) and language["caller"] in json.dumps(calls), calls
+                        (args.output / (language["server"] + "-symbols.json")).write_text(json.dumps(symbols, indent=2))
+                        (args.output / (language["server"] + "-calls.json")).write_text(json.dumps(calls, indent=2))
                         contracts = call_code("code.contracts", {"source_id": language["source_id"], "analysis_profile": "language",
                             "path": language["path"], "symbol": language["symbol"], "line": 2, "column": language["column"], "include_documentation": False})
                         assert not contracts.get("isError", False), contracts
