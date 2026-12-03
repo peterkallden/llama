@@ -1358,6 +1358,8 @@ bool parse_agent_host_config_json(
         read_optional(diagnostics, "semantic_backend", config.diagnostics.semantic_backend);
         read_optional(diagnostics, "clang_executable", config.diagnostics.clang_executable);
         read_optional(diagnostics, "clangd_executable", config.diagnostics.clangd_executable);
+        read_optional(diagnostics, "rust_analyzer_executable", config.diagnostics.rust_analyzer_executable);
+        read_optional(diagnostics, "csharp_ls_executable", config.diagnostics.csharp_ls_executable);
         read_optional(diagnostics, "compile_commands", config.diagnostics.compile_commands);
         read_optional(diagnostics, "compile_commands_source", config.diagnostics.compile_commands_source);
         read_optional(diagnostics, "compile_commands_destination", config.diagnostics.compile_commands_destination);
@@ -2020,6 +2022,8 @@ nlohmann::ordered_json agent_host_config_to_json(
             {"semantic_backend", config.diagnostics.semantic_backend},
             {"clang_executable", config.diagnostics.clang_executable},
             {"clangd_executable", config.diagnostics.clangd_executable},
+            {"rust_analyzer_executable", config.diagnostics.rust_analyzer_executable},
+            {"csharp_ls_executable", config.diagnostics.csharp_ls_executable},
             {"compile_commands", config.diagnostics.compile_commands},
             {"compile_commands_source", config.diagnostics.compile_commands_source},
             {"compile_commands_destination", config.diagnostics.compile_commands_destination},
@@ -2439,8 +2443,8 @@ bool validate_agent_host_config(
     if (config.diagnostics.semantic_backend != "auto" &&
             config.diagnostics.semantic_backend != "text" &&
             config.diagnostics.semantic_backend != "clang" &&
-            config.diagnostics.semantic_backend != "clangd") {
-        error = "diagnostics.semantic_backend must be auto, text, clang, or clangd";
+            config.diagnostics.semantic_backend != "clangd" && config.diagnostics.semantic_backend != "lsp") {
+        error = "diagnostics.semantic_backend must be auto, text, clang, clangd, or lsp";
         return false;
     }
     if (config.diagnostics.native_crash_backend != "auto" &&

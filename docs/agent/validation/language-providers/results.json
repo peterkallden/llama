@@ -1,0 +1,130 @@
+{
+  "date": "2026-12-03",
+  "status": "passed",
+  "model_inference": false,
+  "ctest": {
+    "passed": 13,
+    "failed": 0,
+    "skipped": 0
+  },
+  "focused_overload_rerun": "passed",
+  "syntax_disabled_standalone": "passed",
+  "toolchains": {
+    "clangd": "21.1.8",
+    "rust_analyzer": "1.100.1",
+    "rustc": "1.100.1",
+    "dotnet_sdk": "10.0.115",
+    "csharp_ls": "0.28.0",
+    "tree_sitter": "0.25.9"
+  },
+  "transport": {
+    "status": "passed",
+    "model_inference": false,
+    "language_servers": [
+      "rust-analyzer",
+      "csharp-ls"
+    ],
+    "compact_measurement": {
+      "inline_json_bytes": 27148,
+      "compact_result_bytes": 2746,
+      "compact_dsl_bytes": 2020
+    },
+    "checks": [
+      "web proposal and exact approval",
+      "confirmation and origin rejection",
+      "stale approval rejection",
+      "two sources with identical relative paths",
+      "revocation",
+      "host API approval",
+      "MCP project isolation",
+      "real clangd with a nonstandard database filename",
+      "index failure preserves file access and fails semantic queries explicitly",
+      "Cozo-backed source authority survives daemon restart",
+      "MCP proposal cannot self-approve",
+      "distinct graph identities survive Cozo reload",
+      "stdio MCP resolves the same approved project source",
+      "stdio exits cleanly after starting background source indexing",
+      "shared compact DSL preserves full readable evidence and dependency metadata",
+      "cross-project evidence resource access denied",
+      "index status preserves unknown coverage"
+    ]
+  },
+  "language_contracts": [
+    {
+      "server": "rust-analyzer",
+      "http": {
+        "schema": "code-contracts.v1",
+        "source_id": "source-bf4ca52f2e470b2bf74762f083c7a3f1c4f675deb7dc4bdb8c1375d68f2814fc",
+        "analysis_profile": "language",
+        "function_scope": "provider_extent",
+        "assertions": 1,
+        "validation_guards": 1,
+        "syntax_status": "available",
+        "matches_collected_source": true,
+        "source_hash": "sha256:c27b38bd5e46271bd803de4436c599cd39afd3d1a860ac57aa98a43638984cd5"
+      },
+      "stdio": {
+        "schema": "code-contracts.v1",
+        "source_id": "source-bf4ca52f2e470b2bf74762f083c7a3f1c4f675deb7dc4bdb8c1375d68f2814fc",
+        "analysis_profile": "language",
+        "function_scope": "provider_extent",
+        "assertions": 1,
+        "validation_guards": 1,
+        "syntax_status": "available",
+        "matches_collected_source": true,
+        "source_hash": "sha256:c27b38bd5e46271bd803de4436c599cd39afd3d1a860ac57aa98a43638984cd5"
+      },
+      "http_after_cozo_restart": {
+        "schema": "code-contracts.v1",
+        "source_id": "source-bf4ca52f2e470b2bf74762f083c7a3f1c4f675deb7dc4bdb8c1375d68f2814fc",
+        "analysis_profile": "language",
+        "function_scope": "provider_extent",
+        "assertions": 1,
+        "validation_guards": 1,
+        "syntax_status": "available",
+        "matches_collected_source": true,
+        "source_hash": "sha256:c27b38bd5e46271bd803de4436c599cd39afd3d1a860ac57aa98a43638984cd5"
+      }
+    },
+    {
+      "server": "csharp-ls",
+      "http": {
+        "schema": "code-contracts.v1",
+        "source_id": "source-65a9b42d1f5dc11085335d48a75fcf96bdb2dc65d8b9be507971023fc7ef991f",
+        "analysis_profile": "language",
+        "function_scope": "provider_extent",
+        "assertions": 1,
+        "validation_guards": 1,
+        "syntax_status": "available",
+        "matches_collected_source": true,
+        "source_hash": "sha256:7733ffa2175b9ed44160a4b33bf83db1a8fdba3bb0bad43dfdef4ed651f73751"
+      },
+      "stdio": {
+        "schema": "code-contracts.v1",
+        "source_id": "source-65a9b42d1f5dc11085335d48a75fcf96bdb2dc65d8b9be507971023fc7ef991f",
+        "analysis_profile": "language",
+        "function_scope": "provider_extent",
+        "assertions": 1,
+        "validation_guards": 1,
+        "syntax_status": "available",
+        "matches_collected_source": true,
+        "source_hash": "sha256:7733ffa2175b9ed44160a4b33bf83db1a8fdba3bb0bad43dfdef4ed651f73751"
+      },
+      "http_after_cozo_restart": {
+        "schema": "code-contracts.v1",
+        "source_id": "source-65a9b42d1f5dc11085335d48a75fcf96bdb2dc65d8b9be507971023fc7ef991f",
+        "analysis_profile": "language",
+        "function_scope": "provider_extent",
+        "assertions": 1,
+        "validation_guards": 1,
+        "syntax_status": "available",
+        "matches_collected_source": true,
+        "source_hash": "sha256:7733ffa2175b9ed44160a4b33bf83db1a8fdba3bb0bad43dfdef4ed651f73751"
+      }
+    }
+  ],
+  "cache_churn": {
+    "unrelated_source_reconciliations_before": 7,
+    "unrelated_source_reconciliations_after": 0
+  }
+}

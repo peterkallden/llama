@@ -1,0 +1,136 @@
+UpdateCTestConfiguration  from :/home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/DartConfiguration.tcl
+Parse Config file:/home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/DartConfiguration.tcl
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 199
+      Start 199: test-tool-adapters
+
+199: Test command: /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/bin/test-tool-adapters
+199: Working Directory: .
+199: Test timeout computed to be: 1500
+ 1/13 Test #199: test-tool-adapters ............................   Passed    6.37 sec
+test 201
+      Start 201: test-tool-catalog
+
+201: Test command: /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/bin/test-tool-catalog
+201: Working Directory: .
+201: Test timeout computed to be: 1500
+ 2/13 Test #201: test-tool-catalog .............................   Passed    0.17 sec
+test 208
+      Start 208: test-agent-clangd-protocol
+
+208: Test command: /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/bin/test-agent-clangd-protocol
+208: Working Directory: .
+208: Test timeout computed to be: 1500
+ 3/13 Test #208: test-agent-clangd-protocol ....................   Passed    6.50 sec
+test 209
+      Start 209: test-agent-project-file-watch
+
+209: Test command: /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/bin/test-agent-project-file-watch
+209: Working Directory: .
+209: Test timeout computed to be: 1500
+ 4/13 Test #209: test-agent-project-file-watch .................   Passed    1.87 sec
+test 210
+      Start 210: test-agent-project-sources
+
+210: Test command: /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/bin/test-agent-project-sources
+210: Working Directory: .
+210: Test timeout computed to be: 1500
+ 5/13 Test #210: test-agent-project-sources ....................   Passed    0.15 sec
+test 211
+      Start 211: test-agent-code-projection
+
+211: Test command: /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/bin/test-agent-code-projection
+211: Working Directory: .
+211: Test timeout computed to be: 1500
+ 6/13 Test #211: test-agent-code-projection ....................   Passed    0.01 sec
+test 229
+      Start 229: test-agent-mcp-app-bridge
+
+229: Test command: /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/bin/test-agent-mcp-app-bridge
+229: Working Directory: .
+229: Test timeout computed to be: 1500
+ 7/13 Test #229: test-agent-mcp-app-bridge .....................   Passed    0.34 sec
+test 263
+      Start 263: test-agent-mcp-modern
+
+263: Test command: /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/bin/test-agent-mcp-modern
+263: Working Directory: /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/tests
+263: Test timeout computed to be: 120
+263: Modern result classification and HTTP Apps projection passed
+ 8/13 Test #263: test-agent-mcp-modern .........................   Passed    0.04 sec
+test 269
+      Start 269: test-agent-rust-analyzer-smoke
+
+269: Test command: /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/bin/test-agent-language-smoke "rust-analyzer" "/home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/language-tools/rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/rust-analyzer"
+269: Working Directory: /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/tests
+269: Test timeout computed to be: 120
+269: backend=rust-analyzer cross_file_reference=true symbol=true calls=supported syntax="available"
+ 9/13 Test #269: test-agent-rust-analyzer-smoke ................   Passed    2.60 sec
+test 270
+      Start 270: test-agent-csharp-ls-smoke
+
+270: Test command: /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/bin/test-agent-language-smoke "csharp-ls" "/home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/language-tools/csharp/csharp-ls"
+270: Working Directory: /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/tests
+270: Test timeout computed to be: 120
+270: backend=csharp-ls cross_file_reference=true symbol=true calls=supported syntax="available"
+10/13 Test #270: test-agent-csharp-ls-smoke ....................   Passed   13.91 sec
+test 271
+      Start 271: test-agent-clangd-reference-smoke
+
+271: Test command: /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/bin/test-agent-clangd-reference-smoke "/usr/bin/clangd"
+271: Working Directory: /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/tests
+271: Test timeout computed to be: 90
+271: pass=0 semantic_references=4 both_callers=true overload_isolated=true
+271: pass=1 semantic_references=4 both_callers=true overload_isolated=true
+271: persistent_index_shards=true
+11/13 Test #271: test-agent-clangd-reference-smoke .............   Passed    0.25 sec
+test 272
+      Start 272: llama-agent-context-resolve-transport-smoke
+
+272: Test command: /usr/bin/python3 "-B" "/home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/scripts/agent-context-resolve-smoke.py" "/home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna" "--output" "/home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/context-resolve-smoke"
+272: Working Directory: /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/tests
+272: Test timeout computed to be: 90
+272: Context resolve smoke passed: exposed_and_composed_repository_and_memory, cozo_relevance_and_relation_explanations_without_unrelated_rule, explicit_graph_limit_exposed_and_bounded, unbound_plan_and_hidden_source_reported_without_execution, delegated_repository_boundary_preserved, small_budget_bounded_or_explicit_limit
+12/13 Test #272: llama-agent-context-resolve-transport-smoke ...   Passed    0.69 sec
+test 273
+      Start 273: llama-agent-code-evidence-transport-smoke
+
+273: Test command: /usr/bin/python3 "-B" "/home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/scripts/agent-code-evidence-smoke.py" "/home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna" "--output" "/home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/code-evidence-smoke"
+273: Working Directory: /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/tests
+273: Test timeout computed to be: 180
+273: Code evidence MCP smoke passed
+13/13 Test #273: llama-agent-code-evidence-transport-smoke .....   Passed    1.82 sec
+
+The following tests passed:
+	test-tool-adapters
+	test-tool-catalog
+	test-agent-clangd-protocol
+	test-agent-project-file-watch
+	test-agent-project-sources
+	test-agent-code-projection
+	test-agent-mcp-app-bridge
+	test-agent-mcp-modern
+	test-agent-rust-analyzer-smoke
+	test-agent-csharp-ls-smoke
+	test-agent-clangd-reference-smoke
+	llama-agent-context-resolve-transport-smoke
+	llama-agent-code-evidence-transport-smoke
+
+100% tests passed, 0 tests failed out of 13
+
+Label Time Summary:
+agent            =  34.72 sec*proc (13 tests)
+code             =   0.01 sec*proc (1 test)
+code-analysis    =  18.58 sec*proc (4 tests)
+context          =   0.69 sec*proc (1 test)
+mcp              =   2.55 sec*proc (3 tests)
+model-free       =  19.32 sec*proc (7 tests)
+smoke            =  19.28 sec*proc (5 tests)
+
+Total Test time (real) =  34.77 sec

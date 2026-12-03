@@ -12,7 +12,7 @@
 
 namespace {
 using json = agent_clangd_json;
-void require(bool valid, const char * message) { if (!valid) throw std::runtime_error(message); }
+void require(bool valid, const std::string & message) { if (!valid) throw std::runtime_error(message); }
 void environment(const char * value) {
 #ifdef _WIN32
     _putenv_s("LLAMA_CACHE", value ? value : "");
@@ -22,7 +22,7 @@ void environment(const char * value) {
 }
 }
 
-int main(int argc, char ** argv) {
+int run(int argc, char ** argv) {
     if (argc != 2) { std::cout << "clangd unavailable; reference smoke skipped\n"; return 77; }
     namespace fs = std::filesystem;
     const auto root = fs::temp_directory_path() / ("llama-clangd-references-" +
@@ -74,7 +74,8 @@ int main(int argc, char ** argv) {
             std::this_thread::sleep_for(std::chrono::milliseconds(200));
         } while (std::chrono::steady_clock::now() < deadline);
         require(found, "background index did not return both cross-file callers");
-        require(provider.status_snapshot()["reader_running"] == true, "continuous reader stopped");
+        const auto status = provider.status_snapshot();
+        require(status["reader_running"] == true, "continuous reader stopped: " + status.dump());
         std::cout << "pass=" << pass << " semantic_references=" << count << " both_callers=true overload_isolated=true\n";
     }
     bool shards = false;
@@ -82,4 +83,10 @@ int main(int argc, char ** argv) {
         if (entry.is_regular_file() && entry.path().extension() == ".idx") shards = true;
     require(shards, "persistent background index shards missing");
     std::cout << "persistent_index_shards=true\n";
+    return 0;
+}
+
+int main(int argc, char ** argv) {
+    try { return run(argc, argv); }
+    catch (const std::exception & error) { std::cerr << error.what() << "\n"; return 1; }
 }

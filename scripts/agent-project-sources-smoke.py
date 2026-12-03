@@ -22,6 +22,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("build", type=Path)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--rust-analyzer", type=Path)
+    parser.add_argument("--csharp-ls", type=Path)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     build = args.build.resolve() / "bin"
@@ -44,7 +46,7 @@ def main():
         config = {"schema_version": 1, "model": {"path": str(root / "unused.gguf")},
                   "tools": {"profile": "source-smoke", "capabilities": {"source.smoke": [
                       "project.sources.list", "project.sources.propose", "repository.read", "repository.search",
-                      "code.inspect", "code.symbols", "code.references", "code.calls", "code.impact", "code.change_impact",
+                      "code.inspect", "code.refresh", "code.symbols", "code.references", "code.calls", "code.impact", "code.change_impact", "code.contracts",
                       "graph.link.propose", "graph.find", "graph.search", "resource.read"]},
                       "profiles": {"source-smoke": {"include_capabilities": ["source.smoke"], "allow_policy_gated_writes": True}}},
                   "diagnostics": {"semantic_backend": "clangd"},
@@ -53,6 +55,23 @@ def main():
                                 "metadata_backend": "cozo", "metadata_db": str(root / "resources.cozo")},
                   "jsonl": {"tcp": {"enabled": True, "listen": "127.0.0.1", "port": tcp}},
                   "mcp": {"inbound": {"enabled": True, "listen": "127.0.0.1", "port": http, "path": "/mcp", "tokens": tokens}}}
+        language_sources = []
+        if args.rust_analyzer:
+            config["diagnostics"]["rust_analyzer_executable"] = str(args.rust_analyzer.resolve())
+            directory = root / "rust"; directory.mkdir()
+            (directory / "Cargo.toml").write_text('[package]\nname="transport_fixture"\nversion="0.1.0"\nedition="2021"\n[lib]\npath="lib.rs"\n')
+            (directory / "lib.rs").write_text('mod caller;\npub fn lookup(value: i32) -> i32 {\n assert!(value > 0);\n if value < 0 { return 0; }\n value\n}\n')
+            (directory / "caller.rs").write_text('pub fn first() -> i32 { crate::lookup(1) }\n')
+            language_sources.append({"root": str(directory), "name": "Rust", "server": "rust-analyzer", "project_file": "Cargo.toml",
+                                     "path": "lib.rs", "symbol": "lookup", "column": 8, "caller": "caller.rs"})
+        if args.csharp_ls:
+            config["diagnostics"]["csharp_ls_executable"] = str(args.csharp_ls.resolve())
+            directory = root / "csharp"; directory.mkdir()
+            (directory / "Fixture.csproj").write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>')
+            (directory / "Lookup.cs").write_text('public static class Store {\n public static int Lookup(int value) {\n  System.Diagnostics.Debug.Assert(value > 0);\n  if (value < 0) { return 0; }\n  return value;\n }\n}\n')
+            (directory / "Caller.cs").write_text('public static class Caller { public static int First() { return Store.Lookup(1); } }\n')
+            language_sources.append({"root": str(directory), "name": "Csharp", "server": "csharp-ls", "project_file": "Fixture.csproj",
+                                     "path": "Lookup.cs", "symbol": "Lookup", "column": 20, "caller": "Caller.cs"})
         path = root / "config.json"; path.write_text(json.dumps(config))
         environment = os.environ.copy()
         for entry in tokens:
@@ -156,6 +175,37 @@ def main():
                         _, reply, _ = request(endpoint, {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {
                             "name": name, "arguments": arguments}}, token + "-fixture-token", session_headers)
                         return reply["result"]
+                    _, _, language_code_headers = request(endpoint, {"jsonrpc": "2.0", "id": 80, "method": "initialize", "params": {
+                        "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "language-contracts", "version": "1"}}}, "code-fixture-token")
+                    def call_code(name, arguments):
+                        _, reply, _ = request(endpoint, {"jsonrpc": "2.0", "id": 81, "method": "tools/call", "params": {
+                            "name": name, "arguments": arguments}}, "code-fixture-token",
+                            {"Mcp-Session-Id": language_code_headers["Mcp-Session-Id"], "MCP-Protocol-Version": "2025-06-18"})
+                        return reply["result"]
+                    for language in language_sources:
+                        proposal = admin({"operation": "propose", "source": {"name": language["name"], "root": language["root"], "kind": "directory",
+                            "profiles": [{"id": "language", "server": language["server"], "project_file": language["project_file"]}]}})
+                        language_state = admin({"operation": "approve", "proposal_id": proposal["proposal_id"], "expected_revision": proposal["revision"]})
+                        language["source_id"] = next(item["source_id"] for item in language_state["sources"] if item["name"] == language["name"])
+                        arguments = {"source_id": language["source_id"], "analysis_profile": "language", "symbol": language["symbol"],
+                                     "definition_path": language["path"], "definition_line": 2, "definition_column": language["column"]}
+                        for _ in range(60):
+                            reply = call_mcp("code.references", arguments)
+                            if reply.get("isError", False):
+                                if reply.get("errorInfo", {}).get("code") == "tool.code.changes_pending":
+                                    assert not call_mcp("code.refresh", {"source_id": language["source_id"], "analysis_profile": "language"}).get("isError", False)
+                                    continue
+                                raise AssertionError(reply)
+                            if language["caller"] in json.dumps(reply): break
+                            time.sleep(.2)
+                        else: raise AssertionError("language cross-file reference missing: " + language["server"])
+                        contracts = call_code("code.contracts", {"source_id": language["source_id"], "analysis_profile": "language",
+                            "path": language["path"], "symbol": language["symbol"], "line": 2, "column": language["column"], "include_documentation": False})
+                        assert not contracts.get("isError", False), contracts
+                        view = contracts["structuredContent"]["result"]
+                        assert view["syntax_analysis"]["status"] == "available", view
+                        assert len(view["validation_candidates"]) == 1 and len(view["assertion_candidates"]) == 1, view
+                        (args.output / (language["server"] + "-http.json")).write_text(json.dumps({"references": reply, "contracts": contracts}, indent=2))
                     model_proposal = call_mcp("project.sources.propose", {"source": {"name": "MCP B", "root": str(root / "b"), "kind": "directory"}})
                     assert not model_proposal.get("isError", False), model_proposal
                     pending = model_proposal["structuredContent"]["result"]
@@ -163,7 +213,7 @@ def main():
                         "expected_revision": pending["revision"], "confirmed": True})
                     assert forbidden.get("isError", False), "model surface approved its own registration"
                     approved_b = admin({"operation": "approve", "proposal_id": pending["proposal_id"], "expected_revision": pending["revision"]})
-                    mcp_b = approved_b["sources"][1]["source_id"]
+                    mcp_b = next(item["source_id"] for item in approved_b["sources"] if item["name"] == "MCP B")
                     for selected_source in (mcp_source, mcp_b):
                         linked = call_mcp("graph.link.propose", {"source_id": selected_source,
                             "from": {"kind": "file", "name": "same-file", "path": "file.txt"},
@@ -234,6 +284,28 @@ def main():
             stopped = daemon({"command": "shutdown"})
             assert stopped.get("ok"), stopped
             processes[0].wait(timeout=15)
+            if language_sources:
+                messages = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                    "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "language-smoke", "version": "1"}}}]
+                for index, language in enumerate(language_sources, 2):
+                    messages.append({"jsonrpc": "2.0", "id": index, "method": "tools/call", "params": {"name": "code.contracts", "arguments": {
+                        "source_id": language["source_id"], "analysis_profile": "language", "path": language["path"], "symbol": language["symbol"],
+                        "line": 2, "column": language["column"], "include_documentation": False}}})
+                command = [str(build / "llama-agent-mcp-stdio-server"), "--config", str(path), "--tool-profile", "source-smoke",
+                    "--memory-scope", "project", "--memory-namespace", "web", "--memory-project", "scope-mcp", "--backend", "cozo",
+                    "--memory-db", str(root / "stdio-memory.cozo"), "--plan-backend", "cozo", "--plan-db", str(root / "stdio-plans.cozo"),
+                    "--resource-blob-backend", "fs", "--resource-blob-root", str(root / "blobs"), "--resource-metadata-backend", "cozo",
+                    "--resource-metadata-db", str(root / "resources.cozo")]
+                completed = subprocess.run(command, input="".join(json.dumps(message) + "\n" for message in messages), text=True,
+                    capture_output=True, timeout=180, env=environment)
+                (args.output / "languages-stdio.log").write_text(completed.stderr)
+                assert completed.returncode == 0, completed.stderr
+                replies = [json.loads(line) for line in completed.stdout.splitlines() if line.startswith("{")]
+                for index in range(2, 2 + len(language_sources)):
+                    reply = next(item for item in replies if item.get("id") == index)
+                    assert not reply.get("error") and not reply["result"].get("isError", False), reply
+                    assert reply["result"]["structuredContent"]["result"]["syntax_analysis"]["status"] == "available", reply
+                (args.output / "languages-stdio.json").write_text(json.dumps(replies, indent=2))
             processes[0] = subprocess.Popen(commands[0], stdin=subprocess.PIPE, stdout=logs[0], stderr=logs[0], env=environment)
             for _ in range(100):
                 if processes[0].poll() is not None: raise RuntimeError(f"daemon failed to restart: exit={processes[0].returncode}")
@@ -254,6 +326,19 @@ def main():
                 "name": "graph.find", "arguments": {"query": "same-file"}}}, "mcp-fixture-token", restored_headers)
             restored_nodes = restored_graph["result"]["structuredContent"]["result"]["nodes"]
             assert {node["project_source_id"] for node in restored_nodes} == {mcp_source, mcp_b}, restored_nodes
+            if language_sources:
+                _, _, restart_headers = request(endpoint, {"jsonrpc": "2.0", "id": 90, "method": "initialize", "params": {
+                    "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "language-restart", "version": "1"}}}, "code-fixture-token")
+                restarted = []
+                for language in language_sources:
+                    _, reply, _ = request(endpoint, {"jsonrpc": "2.0", "id": 91, "method": "tools/call", "params": {
+                        "name": "code.contracts", "arguments": {"source_id": language["source_id"], "analysis_profile": "language",
+                        "path": language["path"], "symbol": language["symbol"], "line": 2, "column": language["column"], "include_documentation": False}}},
+                        "code-fixture-token", {"Mcp-Session-Id": restart_headers["Mcp-Session-Id"], "MCP-Protocol-Version": "2025-06-18"})
+                    assert not reply["result"].get("isError", False), reply
+                    assert reply["result"]["structuredContent"]["result"]["syntax_analysis"]["matches_collected_source"] is True, reply
+                    restarted.append(reply)
+                (args.output / "languages-after-restart.json").write_text(json.dumps(restarted, indent=2))
 
             stopped = daemon({"command": "shutdown"}); assert stopped.get("ok"), stopped
             processes[0].wait(timeout=15)
@@ -276,7 +361,7 @@ def main():
             assert not stdio_read["result"].get("isError", False) and "repository B" in json.dumps(stdio_read), stdio_read
             stdio_inventory = next(value for value in stdio_results if value.get("id") == 3)
             assert not stdio_inventory["result"].get("isError", False), stdio_inventory
-            summary = {"status": "passed", "model_inference": False, "compact_measurement": compact_measurement,
+            summary = {"status": "passed", "model_inference": False, "language_servers": [item["server"] for item in language_sources], "compact_measurement": compact_measurement,
                        "checks": ["web proposal and exact approval", "confirmation and origin rejection", "stale approval rejection",
                                   "two sources with identical relative paths", "revocation", "host API approval", "MCP project isolation", "real clangd with a nonstandard database filename", "index failure preserves file access and fails semantic queries explicitly", "Cozo-backed source authority survives daemon restart", "MCP proposal cannot self-approve", "distinct graph identities survive Cozo reload", "stdio MCP resolves the same approved project source", "stdio exits cleanly after starting background source indexing", "shared compact DSL preserves full readable evidence and dependency metadata", "cross-project evidence resource access denied", "index status preserves unknown coverage"]}
             (args.output / "result.json").write_text(json.dumps(summary, indent=2) + "\n")

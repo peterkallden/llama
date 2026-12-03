@@ -213,7 +213,24 @@ struct agent_project_file_watch_service::impl {
         for (; !ec && it != end; it.increment(ec)) {
             if (++visited > 250000 || result.size() >= 100000) { complete = false; break; }
             const auto status = it->symlink_status(ec);
-            if (ec) { complete = false; ec.clear(); continue; }
+            if (ec) {
+                // Vanished, unselected scratch entries do not invalidate known sources.
+                // Keep reconciliation for selected paths, known subtrees and other errors.
+                const auto abs = it->path().lexically_normal().string();
+                bool selected = group.snapshot.count(abs) != 0;
+                for (auto id : group.subscriptions) {
+                    const auto sub = subscriptions.find(id);
+                    if (sub != subscriptions.end() && (sub->second.explicit_files.count(abs) ||
+                            watched_file(it->path(), sub->second.file_extensions, sub->second.file_names))) selected = true;
+                }
+                const auto prefix = abs + static_cast<char>(fs::path::preferred_separator);
+                const auto prior = group.snapshot.lower_bound(prefix);
+                const bool known_subtree = prior != group.snapshot.end() && prior->first.rfind(prefix, 0) == 0;
+                const bool transient = ec == std::errc::no_such_file_or_directory && !selected && !known_subtree;
+                if (!transient) complete = false;
+                else it.disable_recursion_pending();
+                ec.clear(); continue;
+            }
             if (fs::is_symlink(status)) {
                 if (fs::is_directory(status)) it.disable_recursion_pending();
                 continue;

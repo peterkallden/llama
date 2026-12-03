@@ -82,11 +82,15 @@ json validate_source(const json & input) {
     std::vector<std::string> ids;
     for (auto & profile : profiles) {
         const auto id = profile.at("id").get<std::string>();
-        const auto database = profile.at("compile_commands").get<std::string>();
+        const auto server = profile.value("server", std::string("clangd"));
+        const auto field = server == "clangd" ? "compile_commands" : "project_file";
+        if (server != "clangd" && server != "rust-analyzer" && server != "csharp-ls") throw std::runtime_error("Unsupported analysis server.");
+        const auto database = profile.at(field).get<std::string>();
         if (id.empty() || id.size() > 64 || database.empty() || database.size() > 4096 || database.find('\0') != std::string::npos ||
                 std::find(ids.begin(), ids.end(), id) != ids.end()) throw std::runtime_error("Invalid or duplicate analysis profile.");
         ids.push_back(id);
-        profile = {{"id", id}, {"compile_commands", database}};
+        profile = {{"id", id}, {field, database}};
+        if (server != "clangd") profile["server"] = server;
     }
     const auto development = input.value("development_profiles", std::vector<std::string>{});
     if (development.size() > 32 || std::any_of(development.begin(), development.end(), [](const auto & id) { return id.empty() || id.size() > 128; }))
@@ -99,12 +103,21 @@ void validate_activation(json & source) {
     const auto root = std::filesystem::u8path(source.at("root").get<std::string>());
     if (source.at("kind") == "git" && !std::filesystem::exists(root / ".git")) throw std::runtime_error("Git source root must be a working-tree root.");
     for (auto & profile : source["profiles"]) {
-        auto path = std::filesystem::u8path(profile.at("compile_commands").get<std::string>());
+        const bool clangd = profile.value("server", std::string("clangd")) == "clangd";
+        const auto field = clangd ? "compile_commands" : "project_file";
+        auto path = std::filesystem::u8path(profile.at(field).get<std::string>());
         if (path.is_relative()) path = root / path;
         std::error_code ec;
         path = std::filesystem::canonical(path, ec);
         if (ec || !std::filesystem::is_regular_file(path, ec) || ec) throw std::runtime_error("Compilation database must be an existing file.");
-        profile["compile_commands"] = path.string();
+        if (!clangd) {
+            const auto relative = path.lexically_relative(root);
+            if (relative.empty() || relative.is_absolute() || *relative.begin() == "..") throw std::runtime_error("Project file is outside the authorized source.");
+            const auto name = path.filename().string(), extension = path.extension().string();
+            if (profile["server"] == "rust-analyzer" ? name != "Cargo.toml" :
+                    extension != ".sln" && extension != ".slnx" && extension != ".csproj") throw std::runtime_error("Invalid language-server project file.");
+        }
+        profile[field] = path.string();
     }
 }
 }

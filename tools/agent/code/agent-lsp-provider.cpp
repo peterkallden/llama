@@ -1,5 +1,8 @@
-#include "agent-clangd-provider.h"
-#include "agent-clangd-projection.h"
+#include "agent-lsp-provider.h"
+#include "agent-code-syntax.h"
+#include "agent-clangd-database.h"
+#include "hash/hash.h"
+#include "agent-lsp-projection.h"
 #include "agent/tooling/adapters/support/source-context.h"
 
 #include <algorithm>
@@ -13,38 +16,22 @@
 #include <chrono>
 
 namespace {
-using json = agent_clangd_json;
+using json = agent_lsp_json;
 
 common_tool_execution_result provider_error(const std::string & code, const std::string & detail) {
-    if (detail == "clangd request timed out") {
-        return common_tool_execution_result::failure("tool.code.clangd_timeout",
-            common_tool_failure_class::timeout, true, "Clangd semantic code analysis timed out.", detail);
+    if (detail == "LSP operation unsupported") return common_tool_execution_result::failure("tool.code.unsupported_feature",
+        common_tool_failure_class::execution, false, "The language server does not support this operation.");
+    if (detail.find(" request timed out") != std::string::npos) {
+        return common_tool_execution_result::failure(detail == "clangd request timed out" ? "tool.code.clangd_timeout" : "tool.code.semantic_timeout",
+            common_tool_failure_class::timeout, true, "Language-server semantic code analysis timed out.", detail);
     }
-    return common_tool_execution_result::failure(code, common_tool_failure_class::execution, false, "Clangd semantic code analysis is unavailable.", detail);
-}
-
-const std::vector<std::string> & supported_file_extensions() {
-    static const std::vector<std::string> extensions = {
-        ".c", ".m", ".mm", ".C", ".H", ".h", ".cc", ".cp", ".cpp", ".cxx", ".c++",
-        ".hh", ".hpp", ".hxx", ".h++", ".inc", ".inl", ".ipp", ".tpp", ".def",
-        ".ixx", ".cppm", ".ccm", ".cxxm", ".c++m", ".cu", ".cuh", ".hip", ".hiph"};
-    return extensions;
-}
-
-std::string language_id(const std::filesystem::path & path) {
-    const auto extension = path.extension().string();
-    if (extension == ".c") return "c";
-    if (extension == ".m") return "objective-c";
-    if (extension == ".mm") return "objective-cpp";
-    const auto & extensions = supported_file_extensions();
-    // CUDA/HIP retain the existing C++ LSP identifier; compile commands select dialect flags.
-    return std::find(extensions.begin(), extensions.end(), extension) != extensions.end() ? "cpp" : "";
+    return common_tool_execution_result::failure(code, common_tool_failure_class::execution, false, "Language-server semantic code analysis is unavailable.", detail);
 }
 
 common_tool_execution_result unsupported_language() {
     return common_tool_execution_result::failure("tool.code.unsupported_language",
         common_tool_failure_class::execution, false,
-        "Clangd semantic analysis does not support this file language. Use a language-specific provider or explicitly labeled text search.");
+        "Language-server semantic analysis does not support this file language. Use a language-specific provider or explicitly labeled text search.");
 }
 
 size_t utf16_units(const std::string & utf8, size_t byte_count) {
@@ -76,6 +63,11 @@ bool valid_arguments(const json & args, int limit) {
         (args["direction"] == "callers" || args["direction"] == "callees" || args["direction"] == "both"));
 }
 
+common_tool_execution_result unsupported_feature(const json & response) {
+    return common_tool_execution_result::failure("tool.code.unsupported_feature", common_tool_failure_class::execution, false,
+        "The language server does not support this operation.", response.value("error", json::object()).dump());
+}
+
 bool result_array(const json & response, json & result) {
     if (!response.is_object() || !response.contains("result")) return false;
     result = response["result"].is_null() ? json::array() : response["result"];
@@ -84,51 +76,48 @@ bool result_array(const json & response, json & result) {
 
 json coverage(bool truncated, bool incomplete) {
     json limitations = json::array();
-    limitations.push_back("Project-wide clangd index coverage is unknown; results may omit symbols and relationships.");
+    limitations.push_back("Project-wide language-server index coverage is unknown; results may omit symbols and relationships.");
     if (incomplete) limitations.push_back("Some provider entries were invalid or outside the authorized repository.");
     if (truncated) limitations.push_back("The configured result limit was reached.");
     return {{"complete", false}, {"truncated", truncated}, {"limitations", limitations}};
 }
 
-bool valid_compile_database(const std::string & contents) {
-    const auto entries = json::parse(contents, nullptr, false);
-    if (!entries.is_array() || entries.size() > 100000) return false;
-    for (const auto & entry : entries) {
-        if (!entry.is_object() || !entry.contains("directory") || !entry["directory"].is_string() ||
-                entry["directory"].get_ref<const std::string &>().empty() ||
-                entry["directory"].get_ref<const std::string &>().find('\0') != std::string::npos ||
-                !entry.contains("file") || !entry["file"].is_string() ||
-                entry["file"].get_ref<const std::string &>().empty() ||
-                entry["file"].get_ref<const std::string &>().find('\0') != std::string::npos ||
-                (!entry.contains("command") && !entry.contains("arguments")) ||
-                (entry.contains("command") && (!entry["command"].is_string() ||
-                    entry["command"].get_ref<const std::string &>().empty() ||
-                    entry["command"].get_ref<const std::string &>().find('\0') != std::string::npos)) ||
-                (entry.contains("arguments") && (!entry["arguments"].is_array() || entry["arguments"].empty()))) return false;
-        if (entry.contains("arguments")) {
-            for (const auto & argument : entry["arguments"])
-                if (!argument.is_string() || argument.get_ref<const std::string &>().find('\0') != std::string::npos) return false;
-        }
-    }
-    return true;
-}
-
-std::filesystem::path database_path(const std::string & value) {
-    auto path = std::filesystem::path(value);
-    if (!value.empty() && path.extension() != ".json") path /= "compile_commands.json";
-    std::error_code ec;
-    const auto canonical = std::filesystem::weakly_canonical(path, ec);
-    return ec ? path.lexically_normal() : canonical;
-}
 
 }
 
-agent_clangd_code_provider::agent_clangd_code_provider(agent_clangd_session_config config)
-    : file_watch_service_(config.file_watch_service ? std::move(config.file_watch_service)
+std::vector<std::string> agent_lsp_code_provider::supported_file_extensions() const {
+    if (backend_ == "rust-analyzer") return {".rs"};
+    if (backend_ == "csharp-ls") return {".cs"};
+    const std::vector<std::string> extensions = {
+        ".c", ".m", ".mm", ".C", ".H", ".h", ".cc", ".cp", ".cpp", ".cxx", ".c++",
+        ".hh", ".hpp", ".hxx", ".h++", ".inc", ".inl", ".ipp", ".tpp", ".def",
+        ".ixx", ".cppm", ".ccm", ".cxxm", ".c++m", ".cu", ".cuh", ".hip", ".hiph"};
+    return extensions;
+}
+
+std::string agent_lsp_code_provider::language_id(const std::filesystem::path & path) const {
+    const auto extension = path.extension().string();
+    if (backend_ == "rust-analyzer") return extension == ".rs" ? "rust" : "";
+    if (backend_ == "csharp-ls") return extension == ".cs" ? "csharp" : "";
+    if (extension == ".c") return "c";
+    if (extension == ".m") return "objective-c";
+    if (extension == ".mm") return "objective-cpp";
+    const auto & extensions = supported_file_extensions();
+    // CUDA/HIP retain the existing C++ LSP identifier; compile commands select dialect flags.
+    return std::find(extensions.begin(), extensions.end(), extension) != extensions.end() ? "cpp" : "";
+}
+
+
+agent_lsp_code_provider::agent_lsp_code_provider(agent_lsp_session_config config)
+    : backend_(config.backend), file_watch_service_(config.file_watch_service ? std::move(config.file_watch_service)
           : std::make_shared<agent_project_file_watch_service>()),
       repository_root_(config.repository_root), compile_commands_dir_(config.compile_commands_dir),
       compile_commands_source_(config.compile_commands_source),
       compile_commands_destination_(config.compile_commands_destination) {
+    if (backend_ != "clangd") {
+        compile_commands_dir_.clear(); compile_commands_source_.clear(); compile_commands_destination_.clear();
+        config.compile_commands_dir.clear(); config.compile_commands_source.clear(); config.compile_commands_destination.clear();
+    }
     if (!compile_commands_destination_.empty()) {
         auto destination = std::filesystem::path(compile_commands_destination_);
         if (destination.extension() == ".json") destination = destination.parent_path();
@@ -141,19 +130,19 @@ agent_clangd_code_provider::agent_clangd_code_provider(agent_clangd_session_conf
             config.compile_commands_dir = compile_commands_dir_;
         }
     }
-    session_ = std::make_unique<agent_clangd_session>(std::move(config));
+    session_ = std::make_unique<agent_lsp_session>(std::move(config));
 }
 
-agent_clangd_code_provider::~agent_clangd_code_provider() {
+agent_lsp_code_provider::~agent_lsp_code_provider() {
     if (watch_subscription_id_) file_watch_service_->unsubscribe(watch_subscription_id_);
 }
 
-agent_clangd_json agent_clangd_code_provider::status_snapshot() {
+agent_lsp_json agent_lsp_code_provider::status_snapshot() {
     std::lock_guard<std::mutex> lock(mutex_);
     std::string watch_error;
     const bool watching = ensure_watcher(watch_error);
     auto status = session_->status_snapshot();
-    status["backend"] = "clangd";
+    status["backend"] = backend_;
     status["supported_file_extensions"] = supported_file_extensions();
     const auto latest = watching ? file_watch_service_->latest_generation(watch_subscription_id_) : 0;
     const auto delivered = watching ? file_watch_service_->delivered_generation(watch_subscription_id_) : 0;
@@ -175,12 +164,14 @@ agent_clangd_json agent_clangd_code_provider::status_snapshot() {
     return status;
 }
 
-bool agent_clangd_code_provider::ensure_watcher(std::string & error) {
+bool agent_lsp_code_provider::ensure_watcher(std::string & error) {
     if (watch_subscription_id_) { error.clear(); return true; }
     agent_project_file_watch_config config;
     config.root = repository_root_;
-    if (!compile_commands_source_.empty()) config.explicit_files.push_back(database_path(compile_commands_source_).string());
-    if (!compile_commands_destination_.empty()) config.explicit_files.push_back(database_path(compile_commands_destination_).string());
+    if (backend_ == "rust-analyzer") { config.file_extensions = {".rs", ".toml"}; config.file_names = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml"}; }
+    if (backend_ == "csharp-ls") { config.file_extensions = {".cs", ".csproj", ".sln", ".slnx", ".props", ".targets"}; config.file_names = {"global.json", "NuGet.Config"}; }
+    if (!compile_commands_source_.empty()) config.explicit_files.push_back(agent_clangd_database_path(compile_commands_source_).string());
+    if (!compile_commands_destination_.empty()) config.explicit_files.push_back(agent_clangd_database_path(compile_commands_destination_).string());
     else if (!compile_commands_dir_.empty() && compile_commands_dir_ != "auto") {
         auto path = std::filesystem::path(compile_commands_dir_);
         if (path.extension() != ".json") path /= "compile_commands.json";
@@ -193,7 +184,7 @@ bool agent_clangd_code_provider::ensure_watcher(std::string & error) {
     return true;
 }
 
-bool agent_clangd_code_provider::on_file_changes(const std::vector<agent_project_file_change> & changes) {
+bool agent_lsp_code_provider::on_file_changes(const std::vector<agent_project_file_change> & changes) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (changes.empty()) return true;
     latest_change_generation_ = changes.back().generation;
@@ -203,15 +194,18 @@ bool agent_clangd_code_provider::on_file_changes(const std::vector<agent_project
         if (change.kind == agent_project_file_change_kind::rescan_required) rescan = true;
         else {
             const auto filename = std::filesystem::path(change.path).filename().string();
+            const auto extension = std::filesystem::path(change.path).extension().string();
+            if ((backend_ == "rust-analyzer" && (filename == "Cargo.toml" || filename == "Cargo.lock" || filename == "rust-toolchain.toml")) ||
+                    (backend_ == "csharp-ls" && (extension == ".csproj" || extension == ".sln" || extension == ".slnx" || filename == "global.json" || filename == "Directory.Build.props"))) rescan = true;
             if (filename == "CMakeLists.txt" || filename == "Makefile" || filename == "makefile" ||
                     filename == "meson.build" || filename == "configure.ac" ||
                     std::filesystem::path(change.path).extension() == ".cmake" ||
                     std::filesystem::path(change.path).extension() == ".mk") compile_commands_may_be_stale_ = true;
             const auto matches_database = [&](const std::string & configured) {
                 if (configured.empty()) return false;
-                const auto expected = database_path(configured);
-                return database_path(change.path) == expected ||
-                    (!change.previous_path.empty() && database_path(change.previous_path) == expected);
+                const auto expected = agent_clangd_database_path(configured);
+                return agent_clangd_database_path(change.path) == expected ||
+                    (!change.previous_path.empty() && agent_clangd_database_path(change.previous_path) == expected);
             };
             if (matches_database(compile_commands_source_) || matches_database(compile_commands_destination_))
                 database_event = true;
@@ -245,67 +239,12 @@ bool agent_clangd_code_provider::on_file_changes(const std::vector<agent_project
     return true;
 }
 
-bool agent_clangd_code_provider::update_compile_commands(bool & changed, std::string & error) {
-    changed = false;
-    if (compile_commands_source_.empty()) return true;
-    namespace fs = std::filesystem;
-    std::error_code ec;
-    fs::path source = fs::absolute(compile_commands_source_, ec);
-    if (ec) { error = "configured compilation database source could not be resolved"; return false; }
-    if (fs::is_directory(source, ec) && !ec) source /= "compile_commands.json";
-    const auto bytes = fs::file_size(source, ec);
-    if (ec || bytes > 16 * 1024 * 1024) { error = "configured compilation database source is unavailable or exceeds 16 MiB"; return false; }
-    std::ifstream input(source, std::ios::binary);
-    if (!input) { error = "configured compilation database source could not be opened"; return false; }
-    std::string contents(static_cast<size_t>(bytes), '\0');
-    input.read(contents.data(), static_cast<std::streamsize>(contents.size()));
-    if (input.bad() || static_cast<size_t>(input.gcount()) != contents.size()) {
-        error = "configured compilation database changed while being read";
-        return false;
-    }
-    if (!valid_compile_database(contents)) { error = "configured compilation database is invalid or exceeds its entry limit"; return false; }
-
-    fs::path destination = compile_commands_destination_.empty()
-        ? fs::path(compile_commands_dir_) : fs::path(compile_commands_destination_);
-    if (destination.empty() || destination == "auto") destination = repository_root_;
-    destination = fs::absolute(destination, ec);
-    if (ec) { error = "configured compilation database destination could not be resolved"; return false; }
-    if (destination.extension() != ".json") destination /= "compile_commands.json";
-    std::error_code source_canonical_error, destination_canonical_error;
-    const auto canonical_source = fs::weakly_canonical(source, source_canonical_error);
-    const auto canonical_destination = fs::weakly_canonical(destination, destination_canonical_error);
-    if (!source_canonical_error && !destination_canonical_error && canonical_source == canonical_destination) {
-        error.clear();
-        return true;
-    }
-    std::ifstream existing(destination, std::ios::binary);
-    if (existing) {
-        std::string prior((std::istreambuf_iterator<char>(existing)), std::istreambuf_iterator<char>());
-        if (prior == contents) { error.clear(); return true; }
-    }
-    fs::create_directories(destination.parent_path(), ec);
-    if (ec) { error = "compilation database destination directory could not be created"; return false; }
-    const auto suffix = std::chrono::steady_clock::now().time_since_epoch().count();
-    auto temporary = destination;
-    temporary += ".tmp." + std::to_string(suffix);
-    {
-        std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
-        output.write(contents.data(), static_cast<std::streamsize>(contents.size()));
-        output.flush();
-        if (!output) { fs::remove(temporary, ec); error = "temporary compilation database could not be written"; return false; }
-    }
-    fs::rename(temporary, destination, ec);
-    if (ec) {
-        fs::remove(temporary, ec);
-        error = "validated compilation database could not be published atomically";
-        return false;
-    }
-    changed = true;
-    error.clear();
-    return true;
+bool agent_lsp_code_provider::update_compile_commands(bool & changed, std::string & error) {
+    return agent_clangd_synchronize_database(compile_commands_source_, compile_commands_destination_,
+        compile_commands_dir_, repository_root_, changed, error);
 }
 
-bool agent_clangd_code_provider::synchronize_compile_commands(std::string & error) {
+bool agent_lsp_code_provider::synchronize_compile_commands(std::string & error) {
     bool changed = false;
     if (!update_compile_commands(changed, error)) {
         compile_commands_error_ = error;
@@ -319,7 +258,7 @@ bool agent_clangd_code_provider::synchronize_compile_commands(std::string & erro
         std::ifstream input(cached, std::ios::binary);
         if (!input) return false;
         std::string contents((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
-        if (input.bad() || contents.size() > 16 * 1024 * 1024 || !valid_compile_database(contents)) return false;
+        if (input.bad() || contents.size() > 16 * 1024 * 1024 || !agent_clangd_valid_database(contents)) return false;
         error.clear();
         return true;
     }
@@ -331,7 +270,7 @@ bool agent_clangd_code_provider::synchronize_compile_commands(std::string & erro
     return true;
 }
 
-bool agent_clangd_code_provider::wait_for_changes(std::unique_lock<std::mutex> & lock) {
+bool agent_lsp_code_provider::wait_for_changes(std::unique_lock<std::mutex> & lock) {
     const auto id = watch_subscription_id_;
     lock.unlock(); // The consumer callback needs the provider lock to apply changes.
     const bool ready = file_watch_service_->wait_for_delivery(id, std::chrono::milliseconds(1000));
@@ -340,7 +279,7 @@ bool agent_clangd_code_provider::wait_for_changes(std::unique_lock<std::mutex> &
         file_watch_service_->delivered_generation(id) >= file_watch_service_->latest_generation(id);
 }
 
-common_tool_execution_result agent_clangd_code_provider::refresh() {
+common_tool_execution_result agent_lsp_code_provider::refresh() {
     std::lock_guard<std::mutex> lock(mutex_);
     std::string error;
     if (!ensure_watcher(error)) return provider_error("tool.code.refresh.unavailable", error);
@@ -358,21 +297,22 @@ common_tool_execution_result agent_clangd_code_provider::refresh() {
     watcher_reconciliation_required_ = false;
     watcher_error_.clear();
     const bool reconciliation_needed = file_watch_service_->needs_reconciliation(watch_subscription_id_);
-    const auto output = json{{"refreshed", true}, {"clangd_restart_on_next_query", true},
+    const auto output = json{{"refreshed", true}, {"backend", backend_}, {"restart_on_next_query", true}, {"clangd_restart_on_next_query", backend_ == "clangd"},
         {"compile_commands_changed", database_changed}, {"index_coverage", "unknown"},
         {"reconciliation_scheduled", true},
         {"watcher_backend", file_watch_service_->backend(watch_subscription_id_)},
         {"reconciliation_required", reconciliation_needed},
         {"message", reconciliation_needed
-            ? "Clangd will reinitialize; the watcher remains degraded and requires reconciliation."
-            : "File reconciliation was scheduled; clangd will reinitialize on the next semantic query."}};
+            ? "The language server will reinitialize; the watcher remains degraded and requires reconciliation."
+            : "File reconciliation was scheduled; the language server will reinitialize on the next semantic query."}};
     return common_tool_execution_result::success(output.dump());
 }
 
-bool agent_clangd_code_provider::start_project_index(std::string & error) {
+bool agent_lsp_code_provider::start_project_index(std::string & error) {
     if (repository_root_.empty()) { error = "clangd project indexing requires a repository root"; return false; }
     if (!ensure_watcher(error)) { watcher_error_ = error; return false; }
     if (!synchronize_compile_commands(error)) { watcher_error_ = error; return false; }
+    if (backend_ != "clangd") return true;
     if (project_index_started_ && session_->initialized()) return true;
     project_index_started_ = false;
     std::error_code ec;
@@ -397,7 +337,7 @@ bool agent_clangd_code_provider::start_project_index(std::string & error) {
         std::string location_error;
         const auto path = std::filesystem::path(entry["directory"].get<std::string>()) /
             std::filesystem::path(entry["file"].get<std::string>());
-        if (!agent_clangd_repository_path(repository_root_, path, source, location_error)) continue;
+        if (!agent_lsp_repository_path(repository_root_, path, source, location_error)) continue;
         if (language_id(source).empty()) continue;
         const auto bytes = std::filesystem::file_size(source, ec);
         if (ec || bytes > 4 * 1024 * 1024) { ec.clear(); continue; }
@@ -409,14 +349,14 @@ bool agent_clangd_code_provider::start_project_index(std::string & error) {
         if (file.bad() || text.size() > 4 * 1024 * 1024) continue;
         // Opening one authorized translation unit makes clangd discover its
         // compilation database and schedule its own background index.
-        if (session_->open_document(agent_clangd_file_uri(source), language_id(source), text, location_error))
+        if (session_->open_document(agent_lsp_file_uri(source), language_id(source), text, location_error))
             project_index_started_ = true;
         return true;
     }
     return true;
 }
 
-common_tool_execution_result agent_clangd_code_provider::symbol(const std::string & arguments_json) {
+common_tool_execution_result agent_lsp_code_provider::symbol(const std::string & arguments_json) {
     std::unique_lock<std::mutex> lock(mutex_);
     std::string watch_error;
     if (!ensure_watcher(watch_error)) return provider_error("tool.diagnostics.symbol.provider_unavailable", watch_error);
@@ -428,12 +368,12 @@ common_tool_execution_result agent_clangd_code_provider::symbol(const std::strin
     return workspace_symbol(arguments);
 }
 
-common_tool_execution_result agent_clangd_code_provider::workspace_symbol(const json & arguments) {
+common_tool_execution_result agent_lsp_code_provider::workspace_symbol(const json & arguments) {
     json response, hinted_symbols = nullptr;
     std::string error;
     std::filesystem::path hint;
     if (arguments.contains("path_hint") &&
-            !agent_clangd_repository_path(repository_root_, arguments["path_hint"].get<std::string>(), hint, error))
+            !agent_lsp_repository_path(repository_root_, arguments["path_hint"].get<std::string>(), hint, error))
         return common_tool_execution_result::failure("tool.diagnostics.symbol.invalid_arguments",
             common_tool_failure_class::validation, false, "Symbol path is outside the repository.", error);
     if (hint.empty() && !start_project_index(error))
@@ -449,7 +389,7 @@ common_tool_execution_result agent_clangd_code_provider::workspace_symbol(const 
         source.resize(static_cast<size_t>(input.gcount()));
         if (input.bad() || source.size() > source_limit)
             return provider_error("tool.diagnostics.symbol.provider_unavailable", "hinted source read failed or exceeded its byte limit");
-        const auto uri = agent_clangd_file_uri(hint);
+        const auto uri = agent_lsp_file_uri(hint);
         if (!session_->open_document(uri, language_id(hint), source, error))
             return provider_error("tool.diagnostics.symbol.provider_unavailable", error);
         json parsed;
@@ -459,20 +399,24 @@ common_tool_execution_result agent_clangd_code_provider::workspace_symbol(const 
     }
     if (!session_->request("workspace/symbol", {{"query", arguments["symbol"]}}, response, error)) return provider_error("tool.diagnostics.symbol.provider_unavailable", error);
     json definitions = json::array(), result;
-    if (!result_array(response, result)) return provider_error("tool.diagnostics.symbol.invalid_result", "clangd returned an invalid symbol result");
+    if (response.contains("error") && response["error"].value("code", 0) == -32601) {
+        if (!hinted_symbols.is_array()) return unsupported_feature(response);
+        response = {{"result", json::array()}};
+    }
+    if (!result_array(response, result)) return provider_error("tool.diagnostics.symbol.invalid_result", "language server returned an invalid symbol result");
     // A workspace index miss is not evidence that a known document has no
     // symbol. Request its current AST once and use document symbols directly;
     // this also acts as a bounded parse barrier without restarting clangd.
     json local_definitions = json::array();
     if (!hint.empty() && std::filesystem::is_regular_file(hint, fs_error) && !fs_error) {
-        const auto uri = agent_clangd_file_uri(hint);
+        const auto uri = agent_lsp_file_uri(hint);
         json document_symbols = hinted_symbols;
         if (!document_symbols.is_array()) {
             json document_response;
             if (!session_->request("textDocument/documentSymbol", {{"textDocument", {{"uri", uri}}}}, document_response, error))
                 return provider_error("tool.diagnostics.symbol.provider_unavailable", error);
             if (!result_array(document_response, document_symbols))
-                return provider_error("tool.diagnostics.symbol.invalid_result", "clangd returned invalid document symbols");
+                return provider_error("tool.diagnostics.symbol.invalid_result", "language server returned invalid document symbols");
         }
         const auto query = arguments["symbol"].get<std::string>();
         auto collect = [&](auto && self, const json & symbols, const std::string & container) -> void {
@@ -505,13 +449,13 @@ common_tool_execution_result agent_clangd_code_provider::workspace_symbol(const 
         if (definitions.size() >= limit) break;
         json definition;
         if (!item.is_object() || !item.contains("location") ||
-                !agent_clangd_project_location(item["location"], repository_root_, definition, error)) {
+                !agent_lsp_project_location(item["location"], repository_root_, definition, error)) {
             incomplete = true; continue;
         }
         if (language_id(std::filesystem::u8path(definition["path"].get<std::string>())).empty()) { incomplete = true; continue; }
         if (!hint.empty()) {
             std::filesystem::path candidate;
-            if (!agent_clangd_repository_path(repository_root_, definition["path"].get<std::string>(), candidate, error)) {
+            if (!agent_lsp_repository_path(repository_root_, definition["path"].get<std::string>(), candidate, error)) {
                 incomplete = true; continue;
             }
             const auto relative = candidate.lexically_relative(hint);
@@ -524,7 +468,7 @@ common_tool_execution_result agent_clangd_code_provider::workspace_symbol(const 
                 definition[std::string(field) == "containerName" ? "container_name" : field] = item[field];
         for (const auto & local : local_definitions) {
             json position;
-            if (!local.contains("location") || !agent_clangd_project_location(local["location"], repository_root_, position, error) ||
+            if (!local.contains("location") || !agent_lsp_project_location(local["location"], repository_root_, position, error) ||
                     position["path"] != definition["path"] || position["line"] != definition["line"] || position["column"] != definition["column"]) continue;
             for (const auto * field : {"containerName", "detail"})
                 if (local.contains(field) && local[field].is_string() && local[field].get_ref<const std::string &>().size() <= 1024)
@@ -532,7 +476,7 @@ common_tool_execution_result agent_clangd_code_provider::workspace_symbol(const 
             break;
         }
         if (hinted_symbols.is_array() && (definition.value("kind", 0) == 6 || definition.value("kind", 0) == 9 || definition.value("kind", 0) == 12)) {
-            const auto function = agent_clangd_enclosing_function(hinted_symbols,
+            const auto function = agent_lsp_enclosing_function(hinted_symbols,
                 definition["line"].get<int64_t>() - 1, definition["column"].get<int64_t>() - 1,
                 definition["uri"].get<std::string>(), repository_root_);
             if (function.is_object() && function.contains("function_extent")) definition["function_extent"] = function["function_extent"];
@@ -555,7 +499,7 @@ common_tool_execution_result agent_clangd_code_provider::workspace_symbol(const 
                     std::set<std::string> seen_declarations;
                     if (locations.is_array()) for (size_t i = 0; i < std::min<size_t>(4, locations.size()); ++i) {
                         json projected;
-                        if (!agent_clangd_project_location(locations[i], repository_root_, projected, error)) { partial = true; continue; }
+                        if (!agent_lsp_project_location(locations[i], repository_root_, projected, error)) { partial = true; continue; }
                         if (seen_declarations.insert(projected.dump()).second) definition["declarations"].push_back(std::move(projected));
                     }
                     definition["declaration_status"] = partial ? "partial" : definition["declarations"].empty() ? "none" : "observed";
@@ -565,12 +509,12 @@ common_tool_execution_result agent_clangd_code_provider::workspace_symbol(const 
         definitions.push_back(std::move(definition));
     }
     auto output = coverage(result.size() > definitions.size() && definitions.size() >= limit, incomplete);
-    output.update({{"backend", "clangd"}, {"semantic", true}, {"symbol", arguments["symbol"]},
+    output.update({{"backend", backend_}, {"semantic", true}, {"symbol", arguments["symbol"]},
         {"definitions", definitions}, {"count", definitions.size()}});
     return common_tool_execution_result::success(output.dump());
 }
 
-bool agent_clangd_code_provider::resolve_location(const json & arguments, source_location & location, std::string & error) {
+bool agent_lsp_code_provider::resolve_location(const json & arguments, source_location & location, std::string & error) {
     if (repository_root_.empty()) { error = "semantic source requires a host repository"; return false; }
     std::filesystem::path requested;
     int line = 0;
@@ -589,7 +533,7 @@ bool agent_clangd_code_provider::resolve_location(const json & arguments, source
     }
 
     std::filesystem::path candidate;
-    if (!agent_clangd_repository_path(repository_root_, requested, candidate, error)) return false;
+    if (!agent_lsp_repository_path(repository_root_, requested, candidate, error)) return false;
     std::error_code path_error;
     if (!std::filesystem::is_regular_file(candidate, path_error) || path_error) {
         error = "semantic source must be a file inside the configured repository"; return false;
@@ -637,15 +581,15 @@ bool agent_clangd_code_provider::resolve_location(const json & arguments, source
         error = "requested source line is unavailable";
         return false;
     }
-    location = {candidate, agent_clangd_file_uri(candidate), std::move(text), line - 1, column - 1};
+    location = {candidate, agent_lsp_file_uri(candidate), std::move(text), line - 1, column - 1};
     return true;
 }
 
-bool agent_clangd_code_provider::open_location(const source_location & location, std::string & error) {
+bool agent_lsp_code_provider::open_location(const source_location & location, std::string & error) {
     return session_->open_document(location.uri, language_id(location.path), location.text, error);
 }
 
-common_tool_execution_result agent_clangd_code_provider::location_query(const json & arguments, const std::string & method) {
+common_tool_execution_result agent_lsp_code_provider::location_query(const json & arguments, const std::string & method) {
     source_location location;
     std::string error;
     // resolve_location and repository-path validation return fixed diagnostics;
@@ -658,7 +602,8 @@ common_tool_execution_result agent_clangd_code_provider::location_query(const js
     if (method == "textDocument/references") params["context"] = {{"includeDeclaration", true}};
     if (!session_->request(method, params, response, error)) return provider_error("tool.diagnostics.semantic.provider_unavailable", error);
     json entries = json::array(), result;
-    if (!result_array(response, result)) return provider_error("tool.diagnostics.semantic.invalid_result", "clangd returned an invalid reference result");
+    if (response.contains("error") && response["error"].value("code", 0) == -32601) return unsupported_feature(response);
+    if (!result_array(response, result)) return provider_error("tool.diagnostics.semantic.invalid_result", "language server returned an invalid reference result");
     const auto limit = std::min<size_t>(arguments.value("max_results", 128), 128);
     bool incomplete = false;
     common_source_context_cache source_context;
@@ -666,12 +611,12 @@ common_tool_execution_result agent_clangd_code_provider::location_query(const js
     for (const auto & item : result) {
         if (entries.size() >= limit) break;
         json entry;
-        if (!agent_clangd_project_location(item, repository_root_, entry, error)) { incomplete = true; continue; }
+        if (!agent_lsp_project_location(item, repository_root_, entry, error)) { incomplete = true; continue; }
         if (language_id(std::filesystem::u8path(entry["path"].get<std::string>())).empty()) { incomplete = true; continue; }
         if (arguments.value("include_context", false)) {
             const auto path = entry["path"].get<std::string>();
             std::filesystem::path resolved;
-            if (agent_clangd_repository_path(repository_root_, path, resolved, error))
+            if (agent_lsp_repository_path(repository_root_, path, resolved, error))
                 entry["context"] = source_context.get(resolved, entry["line"].get<size_t>());
             else entry["context"] = nullptr;
             entry["context_status"] = entry["context"].is_null() ? "unavailable" : "available";
@@ -690,7 +635,7 @@ common_tool_execution_result agent_clangd_code_provider::location_query(const js
                 found = document_symbols.emplace(path, std::move(symbols)).first;
             }
             const bool available = found != document_symbols.end() && found->second.is_array();
-            entry["enclosing_function"] = available ? agent_clangd_enclosing_function(found->second,
+            entry["enclosing_function"] = available ? agent_lsp_enclosing_function(found->second,
                 entry["line"].get<int64_t>() - 1, entry["column"].get<int64_t>() - 1,
                 entry["uri"].get<std::string>(), repository_root_) : json(nullptr);
             entry["enclosing_function_status"] = !available ? "unavailable" : entry["enclosing_function"].is_null() ? "not_reported" : "found";
@@ -699,11 +644,11 @@ common_tool_execution_result agent_clangd_code_provider::location_query(const js
     }
     if (arguments.value("include_context", false)) common_source_limit_context(entries);
     auto output = coverage(result.size() > entries.size() && entries.size() >= limit, incomplete);
-    output.update({{"backend", "clangd"}, {"semantic", true}, {"results", entries}, {"count", entries.size()}});
+    output.update({{"backend", backend_}, {"semantic", true}, {"results", entries}, {"count", entries.size()}});
     return common_tool_execution_result::success(output.dump());
 }
 
-common_tool_execution_result agent_clangd_code_provider::references(const std::string & arguments_json) {
+common_tool_execution_result agent_lsp_code_provider::references(const std::string & arguments_json) {
     std::unique_lock<std::mutex> lock(mutex_);
     std::string watch_error;
     if (!ensure_watcher(watch_error)) return provider_error("tool.diagnostics.references.provider_unavailable", watch_error);
@@ -715,7 +660,7 @@ common_tool_execution_result agent_clangd_code_provider::references(const std::s
     return location_query(arguments, "textDocument/references");
 }
 
-common_tool_execution_result agent_clangd_code_provider::call_hierarchy(const std::string & arguments_json) {
+common_tool_execution_result agent_lsp_code_provider::call_hierarchy(const std::string & arguments_json) {
     std::unique_lock<std::mutex> lock(mutex_);
     std::string watch_error;
     if (!ensure_watcher(watch_error)) return provider_error("tool.diagnostics.call_hierarchy.provider_unavailable", watch_error);
@@ -732,7 +677,8 @@ common_tool_execution_result agent_clangd_code_provider::call_hierarchy(const st
     json prepared;
     if (!session_->request("textDocument/prepareCallHierarchy", {{"textDocument", {{"uri", location.uri}}}, {"position", {{"line", location.line}, {"character", location.column}}}}, prepared, error)) return provider_error("tool.diagnostics.call_hierarchy.provider_unavailable", error);
     json items;
-    if (!result_array(prepared, items)) return provider_error("tool.diagnostics.call_hierarchy.invalid_result", "clangd returned an invalid call hierarchy selection");
+    if (prepared.contains("error") && prepared["error"].value("code", 0) == -32601) return unsupported_feature(prepared);
+    if (!result_array(prepared, items)) return provider_error("tool.diagnostics.call_hierarchy.invalid_result", "language server returned an invalid call hierarchy selection");
     if (items.empty()) {
         // Reconcile the known document AST once before repeating selection.
         // The same authorized source location is retained across both requests.
@@ -744,8 +690,9 @@ common_tool_execution_result agent_clangd_code_provider::call_hierarchy(const st
                 {{"textDocument", {{"uri", location.uri}}},
                  {"position", {{"line", location.line}, {"character", location.column}}}}, prepared, error))
             return provider_error("tool.diagnostics.call_hierarchy.provider_unavailable", error);
-        if (!result_array(prepared, items))
-            return provider_error("tool.diagnostics.call_hierarchy.invalid_result", "clangd returned an invalid call hierarchy selection");
+        if (prepared.contains("error") && prepared["error"].value("code", 0) == -32601) return unsupported_feature(prepared);
+    if (!result_array(prepared, items))
+            return provider_error("tool.diagnostics.call_hierarchy.invalid_result", "language server returned an invalid call hierarchy selection");
     }
     if (items.size() > 1) return provider_error("tool.diagnostics.call_hierarchy.ambiguous", "source position resolved to multiple call hierarchy items");
     const auto direction = arguments.value("direction", std::string("both"));
@@ -755,16 +702,17 @@ common_tool_execution_result agent_clangd_code_provider::call_hierarchy(const st
     if (!items.empty()) {
         const auto & item = items[0];
         json selected;
-        if (!agent_clangd_project_location(item, repository_root_, selected, error))
+        if (!agent_lsp_project_location(item, repository_root_, selected, error))
             return provider_error("tool.diagnostics.call_hierarchy.invalid_result", error);
         auto collect = [&](const char * method, json & output, bool incoming) {
             json response, result;
             if (!session_->request(method, {{"item", item}}, response, error)) return false;
-            if (!result_array(response, result)) { error = "clangd returned an invalid call hierarchy result"; return false; }
+            if (response.contains("error") && response["error"].value("code", 0) == -32601) { error = "LSP operation unsupported"; return false; }
+            if (!result_array(response, result)) { error = "language server returned an invalid call hierarchy result"; return false; }
             for (const auto & entry : result) {
                 if (callers.size() + callees.size() >= limit) { truncated = true; break; }
                 json normalized;
-                if (!agent_clangd_project_call(entry, item, incoming, repository_root_, normalized, error)) {
+                if (!agent_lsp_project_call(entry, item, incoming, repository_root_, normalized, error)) {
                     incomplete = true; continue;
                 }
                 if (language_id(std::filesystem::u8path(normalized["from"]["path"].get<std::string>())).empty() ||
@@ -781,7 +729,29 @@ common_tool_execution_result agent_clangd_code_provider::call_hierarchy(const st
             return provider_error("tool.diagnostics.call_hierarchy.provider_unavailable", error);
     }
     auto output = coverage(truncated, incomplete);
-    output.update({{"backend", "clangd"}, {"semantic", true}, {"callers", callers}, {"callees", callees},
+    output.update({{"backend", backend_}, {"semantic", true}, {"callers", callers}, {"callees", callees},
         {"count", callers.size() + callees.size()}});
     return common_tool_execution_result::success(output.dump());
+}
+
+common_tool_execution_result agent_lsp_code_provider::syntax(const std::string & arguments_json) {
+    const auto args = json::parse(arguments_json, nullptr, false);
+    if (!args.is_object() || !args.contains("path") || !args["path"].is_string())
+        return common_tool_execution_result::failure("tool.code.syntax.invalid_arguments", common_tool_failure_class::validation, false, "Syntax evidence requires a source path.");
+    std::filesystem::path path;
+    std::string error;
+    if (!agent_lsp_repository_path(repository_root_, std::filesystem::u8path(args["path"].get<std::string>()), path, error))
+        return common_tool_execution_result::failure("tool.code.syntax.invalid_path", common_tool_failure_class::validation, false, error);
+    std::error_code source_error;
+    if (!std::filesystem::is_regular_file(path, source_error) || source_error ||
+            std::filesystem::file_size(path, source_error) > 4 * 1024 * 1024 || source_error)
+        return provider_error("tool.code.syntax.unavailable", "Syntax source must be a regular file within the byte budget.");
+    std::ifstream input(path, std::ios::binary);
+    if (!input) return provider_error("tool.code.syntax.unavailable", "Source could not be opened.");
+    std::string text(4 * 1024 * 1024 + 1, '\0');
+    input.read(&text[0], static_cast<std::streamsize>(text.size())); text.resize(static_cast<size_t>(input.gcount()));
+    if (input.bad() || text.size() > 4 * 1024 * 1024) return provider_error("tool.code.syntax.unavailable", "Source exceeds syntax budget.");
+    auto observation = agent_code_syntax(args["path"], text, args.value("symbol", std::string{}), args.value("line", int64_t(0)), args.value("column", int64_t(0)));
+    observation["source_hash"] = "sha256:" + hash_sha256_hex(text.data(), text.size());
+    return common_tool_execution_result::success(observation.dump());
 }

@@ -814,7 +814,7 @@ int main(int argc, char ** argv) {
         config.compile_commands_source = tool_request.diagnostics.compile_commands_source;
         config.compile_commands_destination = tool_request.diagnostics.compile_commands_destination;
         config.file_watch_service = tool_request.file_watch_service;
-        tool_request.clangd_provider = std::make_shared<agent_clangd_code_provider>(std::move(config));
+        tool_request.clangd_provider = agent_make_code_provider(std::move(config));
     }
 #endif
     const auto memory_query = make_memory_query(options);

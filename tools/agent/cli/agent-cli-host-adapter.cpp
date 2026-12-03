@@ -827,13 +827,14 @@ bool resolve_agent_host_tool_selection(
             config.compile_commands_destination = request.diagnostics.compile_commands_destination;
             config.file_watch_service = request.file_watch_service;
             clangd_provider = request.clangd_provider ? request.clangd_provider
-                : std::make_shared<agent_clangd_code_provider>(std::move(config));
+                : agent_make_code_provider(std::move(config));
             bindings.code_compile_commands = request.diagnostics.compile_commands_destination.empty()
                 ? request.diagnostics.compile_commands : request.diagnostics.compile_commands_destination;
             bindings.code_status = [clangd_provider]() { return common_tool_execution_result::success(clangd_provider->status_snapshot().dump()); };
             bindings.code_refresh = [clangd_provider]() { return clangd_provider->refresh(); };
             bindings.code_symbols = [clangd_provider](const std::string & input) { return clangd_provider->symbol(input); };
             bindings.code_references = [clangd_provider](const std::string & input) { return clangd_provider->references(input); };
+            bindings.code_syntax = [clangd_provider](const std::string & input) { return clangd_provider->syntax(input); };
             bindings.code_calls = [clangd_provider](const std::string & input) { return clangd_provider->call_hierarchy(input); };
             bindings.diagnostics_symbol = [clangd_provider](const std::string & input) { return clangd_provider->symbol(input); };
             bindings.diagnostics_references = [clangd_provider](const std::string & input) { return clangd_provider->references(input); };

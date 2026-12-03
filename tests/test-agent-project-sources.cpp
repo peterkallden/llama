@@ -184,5 +184,21 @@ int main(int argc, char ** argv) {
     unrelated.tool_scope.project_id = "new-project"; unrelated.resolve_project_source = {}; unrelated.project_sources = {};
     agent_bind_project_sources(unrelated, *store, diagnostics, sandbox, "legacy-namespace", "legacy-project");
     require(!unrelated.resolve_project_source("", "", selected, error), "new project inherited legacy authority");
+    {
+        common_agent_scope languages = scope; languages.project_id = "language-profiles";
+        std::ofstream(root / "a/Cargo.toml") << "[package]\nname=\"fixture\"\nversion=\"0.1.0\"\n";
+        std::ofstream(root / "a/Fixture.csproj") << "<Project />";
+        const json profiles = json::array({{{"id", "rust"}, {"server", "rust-analyzer"}, {"project_file", "Cargo.toml"}},
+            {{"id", "dotnet"}, {"server", "csharp-ls"}, {"project_file", "Fixture.csproj"}}});
+        auto proposed = service.execute(*store, languages, {{"operation", "propose"}, {"source", {{"name", "mixed"}, {"kind", "directory"}, {"root", (root / "a").string()}, {"profiles", profiles}}}}, false);
+        const auto approved = service.execute(*store, languages, {{"operation", "approve"}, {"proposal_id", proposed["proposal_id"]}, {"expected_revision", proposed["revision"]}}, true);
+        const auto id = approved["sources"][0]["source_id"].get<std::string>();
+        require(service.resolve(*store, languages, id, "rust")["analysis_profile"]["server"] == "rust-analyzer", "Rust profile lost");
+        require(service.resolve(*store, languages, id, "dotnet")["analysis_profile"]["server"] == "csharp-ls", "C# profile lost");
+        denied([&] { service.resolve(*store, languages, id, "missing"); });
+        denied([&] { service.resolve(*store, other, id, "rust"); });
+        auto invalid = profiles; invalid[0]["server"] = "arbitrary-executable";
+        denied([&] { service.execute(*store, languages, {{"operation", "propose"}, {"source", {{"name", "invalid"}, {"root", (root / "a").string()}, {"profiles", invalid}}}}, false); });
+    }
     fs::remove_all(root);
 }

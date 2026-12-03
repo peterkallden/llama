@@ -278,6 +278,26 @@ int main() {
         overflow_release = true;
         require(overflow_entered && overflow_detected, "bounded callback queue overflow must require reconciliation");
         watcher.unsubscribe(overflow_id);
+        {
+            const auto churn_root = root / "build-cache-churn";
+            write_file(churn_root / "stable.cpp", "int stable;\n");
+            std::atomic<int> unrelated_rescans{0};
+            agent_project_file_watch_service isolated;
+            agent_project_file_watch_config churn;
+            churn.root = churn_root.string(); churn.force_polling = true; churn.poll_interval = std::chrono::milliseconds(1);
+            uint64_t churn_id = 0;
+            require(isolated.subscribe(churn, [&](const auto & changes) {
+                for (const auto & change : changes) if (change.kind == agent_project_file_change_kind::rescan_required) ++unrelated_rescans;
+                return true;
+            }, churn_id, error), "cache churn subscription");
+            for (int iteration = 0; iteration < 256; ++iteration) {
+                for (int file = 0; file < 16; ++file) write_file(churn_root / ("unrelated.tmp." + std::to_string(file)), "temporary");
+                for (int file = 0; file < 16; ++file) fs::remove(churn_root / ("unrelated.tmp." + std::to_string(file)));
+            }
+            isolated.wait_for_delivery(churn_id, std::chrono::milliseconds(1000));
+            isolated.unsubscribe(churn_id);
+            require(unrelated_rescans == 0, "unrelated vanished cache files must not require source reconciliation");
+        }
         fs::remove_all(root);
         fs::remove(outside);
         return 0;

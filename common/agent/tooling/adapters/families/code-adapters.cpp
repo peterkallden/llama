@@ -720,6 +720,44 @@ bool common_try_register_code_tool_adapter(
                 if (!contracts || !result.ok) return result;
                 auto brief = json::parse(result.output);
                 common_code_contract_evidence(brief, args);
+                const auto extension = resolved.extension().string();
+                const bool other_language = extension == ".rs" || extension == ".cs";
+                if (other_language) {
+                    brief["assertion_candidates"] = json::array(); brief["validation_candidates"] = json::array();
+                    brief["language_constraint_candidates"] = json::array();
+                    brief["validation_scan"] = {{"method", "unsupported_language"}, {"complete", false}};
+                }
+                if (bindings.code_syntax) {
+                    const auto syntax = bindings.code_syntax(args.dump());
+                    auto observation = syntax.ok ? json::parse(syntax.output, nullptr, false) : json(nullptr);
+                    if (observation.is_object()) {
+                        json source_hash = nullptr;
+                        for (const auto & evidence : brief["evidence"]) if (evidence["tool"] == "repository.read") {
+                            source_hash = evidence["observation"].value("sha256", json(nullptr)); break;
+                        }
+                        const bool matches = source_hash.is_string() && observation.value("source_hash", json(nullptr)) == source_hash;
+                        observation["matches_collected_source"] = matches;
+                        if (!matches) brief["target_content_unchanged_during_query"] = false;
+                        if (!matches && observation.value("status", std::string{}) == "available") {
+                            observation["status"] = "unavailable"; observation["reason"] = "collected_source_changed_or_unavailable";
+                        }
+                        for (const auto * category : {"assertion_candidates", "validation_candidates"})
+                            for (auto & candidate : observation[category]) candidate["evidence_ref"] = "syntax_analysis";
+                    }
+                    brief["syntax_analysis"] = observation.is_object() ? observation : json{{"status", "unavailable"}};
+                    if (observation.is_object() && observation.value("status", std::string{}) == "available") {
+                        brief["assertion_candidates"] = observation["assertion_candidates"];
+                        brief["validation_candidates"] = observation["validation_candidates"];
+                        brief["validation_scan"] = {{"method", "tree_sitter_syntax"}, {"complete", false}, {"establishes_invariants", false}};
+                    }
+                    if (brief["syntax_analysis"].is_object()) {
+                        brief["syntax_analysis"].erase("assertion_candidates");
+                        brief["syntax_analysis"].erase("validation_candidates");
+                    }
+                }
+                brief["contract_candidates"] = json::array();
+                for (const auto * category : {"declaration_candidates", "assertion_candidates", "validation_candidates", "language_constraint_candidates", "documentation_candidates"})
+                    for (const auto & candidate : brief.value(category, json::array())) brief["contract_candidates"].push_back(candidate);
                 return common_adapter_success_json(brief);
             }, error);
     } else if (refresh) {
@@ -811,6 +849,14 @@ bool common_try_register_code_tool_adapter(
                 });
             }
             const bool unsupported = source_language_supported.is_boolean() && !source_language_supported.get<bool>();
+            const auto capability_level = [&](bool configured, const std::string & capability, const std::string & supported) -> std::string {
+                if (!repository_available || !configured) return "unavailable";
+                if (unsupported) return "unsupported_language";
+                if (!provider_status.is_object() || !provider_status.contains("server_capabilities")) return supported;
+                if (provider_status.value("session", std::string{}) != "initialized") return "not_started";
+                const auto advertised = provider_status["server_capabilities"].value(capability, json(nullptr));
+                return advertised.is_object() || (advertised.is_boolean() && advertised.get<bool>()) ? supported : "unsupported_feature";
+            };
             const json watcher_status = provider_status.is_object() && provider_status.contains("file_watcher")
                 ? provider_status["file_watcher"] : json(nullptr);
             return common_adapter_success_json({{"schema", "code-capabilities.v1"},
@@ -826,10 +872,10 @@ bool common_try_register_code_tool_adapter(
                 {"reconciliation_required", watcher_status.is_object() ? watcher_status.value("needs_reconciliation", json(nullptr)) : json(nullptr)},
                 {"provider_status", provider_status},
                 {"index_coverage", semantic_provider ? "unknown" : "unavailable"},
-                {"capabilities", {{"symbols", repository_available ? (symbols_semantic ? (unsupported ? "unsupported_language" : "semantic") : "text_fallback") : "unavailable"},
-                    {"references", repository_available ? (references_semantic ? (unsupported ? "unsupported_language" : "semantic") : "text_fallback") : "unavailable"},
-                    {"calls", repository_available && calls_semantic ? (unsupported ? "unsupported_language" : "semantic") : "unavailable"},
-                    {"impact", repository_available && calls_semantic ? (unsupported ? "unsupported_language" : "bounded_semantic") : "unavailable"}}},
+                {"capabilities", {{"symbols", repository_available ? (symbols_semantic ? capability_level(true, "documentSymbolProvider", "semantic") : "text_fallback") : "unavailable"},
+                    {"references", repository_available ? (references_semantic ? capability_level(true, "referencesProvider", "semantic") : "text_fallback") : "unavailable"},
+                    {"calls", capability_level(calls_semantic, "callHierarchyProvider", "semantic")},
+                    {"impact", capability_level(calls_semantic, "callHierarchyProvider", "bounded_semantic")}}},
                 {"execution", "read_only"},
                 {"limitations", json::array({
                     "Text fallback finds text occurrences only; it does not resolve code semantics.",

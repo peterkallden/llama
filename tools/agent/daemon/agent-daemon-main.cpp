@@ -44,7 +44,7 @@ void refresh_daemon_clangd_provider(daemon_options & options) {
     config.compile_commands_source = options.diagnostics.compile_commands_source;
     config.compile_commands_destination = options.diagnostics.compile_commands_destination;
     config.file_watch_service = options.file_watch_service;
-    options.clangd_provider = std::make_shared<agent_clangd_code_provider>(std::move(config));
+    options.clangd_provider = agent_make_code_provider(std::move(config));
 #else
     (void) options;
 #endif
@@ -54,6 +54,8 @@ bool daemon_clangd_configuration_changed(const daemon_options & a, const daemon_
     return a.repository_root != b.repository_root ||
         a.diagnostics.semantic_backend != b.diagnostics.semantic_backend ||
         a.diagnostics.clangd_executable != b.diagnostics.clangd_executable ||
+        a.diagnostics.rust_analyzer_executable != b.diagnostics.rust_analyzer_executable ||
+        a.diagnostics.csharp_ls_executable != b.diagnostics.csharp_ls_executable ||
         a.diagnostics.compile_commands != b.diagnostics.compile_commands ||
         a.diagnostics.compile_commands_source != b.diagnostics.compile_commands_source ||
         a.diagnostics.compile_commands_destination != b.diagnostics.compile_commands_destination ||

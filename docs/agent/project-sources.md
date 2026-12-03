@@ -175,3 +175,19 @@ The host uses the existing `fs_get_cache_directory()` location: `LLAMA_CACHE` wh
 The dedicated root and each identity directory must be real directories, not symlinks. On POSIX, the host checks ownership and applies owner-only permissions; other platforms use their existing per-user cache access controls and filesystem permission support. A symlink or non-regular cached database is rejected. No raw source paths are used as directory names, and no new cache database or authorization route is introduced. Source removal still denies future tool access and releases queued/in-memory providers; persisted shards are not automatically deleted and cannot authorize a removed source.
 
 `test-agent-project-sources` verifies reuse from a second process, scope/source/profile/database separation, private permissions and link rejection. The real-clangd reference smoke separately checks emitted index shards and correct cross-file symbol identity after session restart.
+
+## Language analysis profiles
+
+Existing profiles containing `id` and `compile_commands` remain clangd profiles. Additional profiles use a registered server and an existing source-local project file:
+
+```json
+{
+  "profiles": [
+    {"id": "cpp", "compile_commands": "build/compile_commands.json"},
+    {"id": "rust", "server": "rust-analyzer", "project_file": "Cargo.toml"},
+    {"id": "dotnet", "server": "csharp-ls", "project_file": "Application.sln"}
+  ]
+}
+```
+
+The existing source proposal/approval process also approves these profiles. Project files are canonicalized and must remain inside the authorized source root. Rust requires `Cargo.toml`; C# accepts `.sln`, `.slnx` or `.csproj`. Server executable settings belong to host configuration, not the source proposal. Profiles do not grant access to other repositories or external language-server documents. No separate language registry or knowledge store is created.

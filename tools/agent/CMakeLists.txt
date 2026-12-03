@@ -52,10 +52,10 @@ set(AGENT_RUNTIME_SOURCES
     ${PROJECT_SOURCE_DIR}/tools/agent/data/agent-investigation-dataset-source.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/data/agent-dataset-importer.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/host/agent-project-file-watch.cpp
-    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-clangd-protocol.cpp
-    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-clangd-session.cpp
-    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-clangd-provider.cpp
-    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-clangd-projection.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-protocol.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-session.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-provider.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-projection.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/diagnostics/agent-native-crash.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-adapter.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-protocol.cpp
@@ -277,10 +277,10 @@ list(REMOVE_ITEM AGENT_RUNTIME_SOURCES
     ${PROJECT_SOURCE_DIR}/tools/agent/resource/processors/agent-tesseract-ocr-processor.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/data/agent-data-store-factory.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/data/agent-dataset-importer.cpp
-    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-clangd-protocol.cpp
-    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-clangd-session.cpp
-    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-clangd-provider.cpp
-    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-clangd-projection.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-protocol.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-session.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-provider.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-projection.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/host/agent-project-file-watch.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/resource/agent-resource-catalog-cozo.cpp
 )
@@ -416,11 +416,59 @@ if (BUILD_SHARED_LIBS)
     )
 endif()
 
+# Syntax grammars are optional and content-pinned; ordinary builds remain offline.
+option(LLAMA_AGENT_CODE_SYNTAX "Build bounded Tree-sitter code evidence" OFF)
+add_library(llama-agent-code-syntax STATIC ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-code-syntax.cpp)
+target_include_directories(llama-agent-code-syntax PUBLIC ${PROJECT_SOURCE_DIR}/tools/agent/code)
+target_link_libraries(llama-agent-code-syntax PUBLIC llama-common)
+set_target_properties(llama-agent-code-syntax PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if (LLAMA_AGENT_CODE_SYNTAX)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(AGENT_TREE_SITTER REQUIRED IMPORTED_TARGET tree-sitter>=0.25)
+    include(FetchContent)
+    FetchContent_Declare(agent_grammar_cpp
+        URL https://codeload.github.com/tree-sitter/tree-sitter-cpp/tar.gz/refs/tags/v0.23.4
+        URL_HASH SHA256=7a2c55afe3028f4105f25762ea58cc16537d1f5a1dcd9cca90410b3cd5d46051
+        SOURCE_SUBDIR agent-unused)
+    FetchContent_MakeAvailable(agent_grammar_cpp)
+    add_library(agent-grammar-cpp STATIC
+        ${agent_grammar_cpp_SOURCE_DIR}/src/parser.c
+        ${agent_grammar_cpp_SOURCE_DIR}/src/scanner.c)
+    target_include_directories(agent-grammar-cpp PRIVATE ${agent_grammar_cpp_SOURCE_DIR}/src)
+    set_target_properties(agent-grammar-cpp PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_link_libraries(llama-agent-code-syntax PRIVATE agent-grammar-cpp)
+    FetchContent_Declare(agent_grammar_rust
+        URL https://codeload.github.com/tree-sitter/tree-sitter-rust/tar.gz/refs/tags/v0.24.0
+        URL_HASH SHA256=79c9eb05af4ebcce8c40760fc65405e0255e2d562702314b813a5dec1273b9a2
+        SOURCE_SUBDIR agent-unused)
+    FetchContent_MakeAvailable(agent_grammar_rust)
+    add_library(agent-grammar-rust STATIC
+        ${agent_grammar_rust_SOURCE_DIR}/src/parser.c
+        ${agent_grammar_rust_SOURCE_DIR}/src/scanner.c)
+    target_include_directories(agent-grammar-rust PRIVATE ${agent_grammar_rust_SOURCE_DIR}/src)
+    set_target_properties(agent-grammar-rust PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_link_libraries(llama-agent-code-syntax PRIVATE agent-grammar-rust)
+    FetchContent_Declare(agent_grammar_c_sharp
+        URL https://codeload.github.com/tree-sitter/tree-sitter-c-sharp/tar.gz/refs/tags/v0.23.1
+        URL_HASH SHA256=c0b008dca3c6820604bf0853b9668ba034f9750d89d170ba834261e94e2cd917
+        SOURCE_SUBDIR agent-unused)
+    FetchContent_MakeAvailable(agent_grammar_c_sharp)
+    add_library(agent-grammar-c_sharp STATIC
+        ${agent_grammar_c_sharp_SOURCE_DIR}/src/parser.c
+        ${agent_grammar_c_sharp_SOURCE_DIR}/src/scanner.c)
+    target_include_directories(agent-grammar-c_sharp PRIVATE ${agent_grammar_c_sharp_SOURCE_DIR}/src)
+    set_target_properties(agent-grammar-c_sharp PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_link_libraries(llama-agent-code-syntax PRIVATE agent-grammar-c_sharp)
+    target_compile_definitions(llama-agent-code-syntax PRIVATE LLAMA_AGENT_CODE_SYNTAX=1)
+    target_link_libraries(llama-agent-code-syntax PRIVATE PkgConfig::AGENT_TREE_SITTER)
+endif()
+
 add_library(llama-agent-code
-    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-clangd-protocol.cpp
-    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-clangd-session.cpp
-    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-clangd-provider.cpp
-    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-clangd-projection.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-clangd-database.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-protocol.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-session.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-provider.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/code/agent-lsp-projection.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/host/agent-project-file-watch.cpp
 )
 target_include_directories(llama-agent-code PUBLIC
@@ -428,6 +476,7 @@ target_include_directories(llama-agent-code PUBLIC
     ${PROJECT_SOURCE_DIR}/tools/agent/code
 )
 target_compile_features(llama-agent-code PUBLIC cxx_std_17)
+target_link_libraries(llama-agent-code PRIVATE llama-agent-code-syntax)
 target_link_libraries(llama-agent-code PUBLIC
     llama-common
     llama-agent-core

@@ -1,0 +1,1 @@
+syntax_disabled_build=true no_tree_sitter_link=true explicit_unavailability=true

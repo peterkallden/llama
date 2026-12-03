@@ -1,0 +1,26 @@
+UpdateCTestConfiguration  from :/home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/DartConfiguration.tcl
+Parse Config file:/home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/DartConfiguration.tcl
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 208
+    Start 208: test-agent-clangd-protocol
+
+208: Test command: /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/bin/test-agent-clangd-protocol
+208: Working Directory: .
+208: Test timeout computed to be: 1500
+1/1 Test #208: test-agent-clangd-protocol .......   Passed    6.28 sec
+
+The following tests passed:
+	test-agent-clangd-protocol
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+agent    =   6.28 sec*proc (1 test)
+
+Total Test time (real) =   6.29 sec

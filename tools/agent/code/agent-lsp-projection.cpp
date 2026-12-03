@@ -1,11 +1,11 @@
-#include "agent-clangd-projection.h"
+#include "agent-lsp-projection.h"
 
 #include <cstdint>
 #include <exception>
 #include <utility>
 
 namespace {
-using json = agent_clangd_json;
+using json = agent_lsp_json;
 
 int hex_digit(char value) {
     if (value >= '0' && value <= '9') return value - '0';
@@ -59,7 +59,7 @@ bool position(const json & range, const char * field, uint64_t & line, uint64_t 
 }
 }
 
-bool agent_clangd_repository_path(const std::string & repository_root, const std::filesystem::path & input,
+bool agent_lsp_repository_path(const std::string & repository_root, const std::filesystem::path & input,
         std::filesystem::path & output, std::string & error) {
     if (repository_root.empty() || input.generic_u8string().find('\0') != std::string::npos) {
         error = "semantic path requires a host repository and a valid path"; return false;
@@ -78,7 +78,7 @@ bool agent_clangd_repository_path(const std::string & repository_root, const std
     error.clear(); return true;
 }
 
-bool agent_clangd_project_location(const json & input, const std::string & repository_root,
+bool agent_lsp_project_location(const json & input, const std::string & repository_root,
         json & output, std::string & error) {
     output = nullptr;
     if (!input.is_object() || repository_root.empty()) { error = "invalid semantic location"; return false; }
@@ -99,24 +99,24 @@ bool agent_clangd_project_location(const json & input, const std::string & repos
     const auto root = std::filesystem::weakly_canonical(repository_root, fs_error);
     if (fs_error) { error = "repository root is unavailable"; return false; }
     std::filesystem::path candidate;
-    if (!agent_clangd_repository_path(repository_root, decoded, candidate, error)) return false;
+    if (!agent_lsp_repository_path(repository_root, decoded, candidate, error)) return false;
     const auto relative = candidate.lexically_relative(root);
     if (relative.empty() || relative == ".") { error = "semantic location is not a source file"; return false; }
-    output = {{"uri", agent_clangd_file_uri(candidate)}, {"path", relative.generic_u8string()},
+    output = {{"uri", agent_lsp_file_uri(candidate)}, {"path", relative.generic_u8string()},
         {"line", line + 1}, {"column", column + 1}, {"column_encoding", "utf-16"}};
     if (input.contains("name") && input["name"].is_string()) output["name"] = input["name"];
     if (input.contains("kind") && input["kind"].is_number_integer()) output["kind"] = input["kind"];
     error.clear(); return true;
 }
 
-bool agent_clangd_project_call(const json & input, const json & selected, bool incoming,
+bool agent_lsp_project_call(const json & input, const json & selected, bool incoming,
         const std::string & repository_root, json & output, std::string & error) {
     output = nullptr;
     const auto endpoint = incoming ? "from" : "to";
     if (!input.is_object() || !input.contains(endpoint)) { error = "call relation lacks its endpoint"; return false; }
     json from, to;
-    if (!agent_clangd_project_location(incoming ? input[endpoint] : selected, repository_root, from, error) ||
-            !agent_clangd_project_location(incoming ? selected : input[endpoint], repository_root, to, error)) return false;
+    if (!agent_lsp_project_location(incoming ? input[endpoint] : selected, repository_root, from, error) ||
+            !agent_lsp_project_location(incoming ? selected : input[endpoint], repository_root, to, error)) return false;
     if (!input.contains("fromRanges") || !input["fromRanges"].is_array() || input["fromRanges"].empty() ||
             input["fromRanges"].size() > 64) { error = "call relation lacks bounded call-site ranges"; return false; }
     json sites = json::array();
@@ -133,7 +133,7 @@ bool agent_clangd_project_call(const json & input, const json & selected, bool i
     error.clear(); return true;
 }
 
-agent_clangd_json agent_clangd_enclosing_function(const agent_clangd_json & symbols,
+agent_lsp_json agent_lsp_enclosing_function(const agent_lsp_json & symbols,
         int64_t line, int64_t column, const std::string & uri, const std::string & repository_root) {
     json selected = nullptr;
     auto visit = [&](auto && self, const json & entries, const std::string & container) -> void {
@@ -154,7 +154,7 @@ agent_clangd_json agent_clangd_enclosing_function(const agent_clangd_json & symb
             if ((kind == 6 || kind == 9 || kind == 12) && !name.empty() && name.size() <= 1024 && (entry.contains("selectionRange") || flat)) {
                 std::string error;
                 json projected;
-                if (agent_clangd_project_location(flat ? entry["location"] : json{{"uri", uri}, {"range", entry["selectionRange"]}}, repository_root, projected, error) && projected.value("uri", std::string{}) == uri) {
+                if (agent_lsp_project_location(flat ? entry["location"] : json{{"uri", uri}, {"range", entry["selectionRange"]}}, repository_root, projected, error) && projected.value("uri", std::string{}) == uri) {
                     projected["name"] = name; projected["kind"] = kind;
                     if (flat) projected["position_kind"] = "range_start";
                     if (!container.empty()) projected["container_name"] = container;

@@ -23,7 +23,8 @@
 #include <vector>
 
 class agent_openapi_dynamic_registry;
-class agent_clangd_code_provider;
+class agent_lsp_code_provider;
+using agent_clangd_code_provider = agent_lsp_code_provider;
 class agent_project_file_watch_service;
 
 struct common_agent_cli_tool_selection {

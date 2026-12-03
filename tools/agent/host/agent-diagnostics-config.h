@@ -7,6 +7,8 @@ struct agent_host_diagnostics_config {
     std::string semantic_backend = "auto";
     std::string clang_executable = "clang";
     std::string clangd_executable = "clangd";
+    std::string rust_analyzer_executable = "rust-analyzer";
+    std::string csharp_ls_executable = "csharp-ls";
     std::string compile_commands = "auto";
     std::string compile_commands_source;
     std::string compile_commands_destination;

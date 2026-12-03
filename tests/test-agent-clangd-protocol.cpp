@@ -2,6 +2,7 @@
 #include "agent-clangd-session.h"
 #include "agent-clangd-provider.h"
 #include "agent-clangd-projection.h"
+#include "agent-code-syntax.h"
 
 #ifdef NDEBUG
 #undef NDEBUG
@@ -68,6 +69,9 @@ static int fake_clangd() {
             continue;
         }
         if (!message.contains("method")) {
+            if (const char * replies = std::getenv("LLAMA_TEST_LSP_REPLIES")) {
+                std::ofstream output(replies, std::ios::app); output << message.dump() << '\n';
+            }
             if (std::getenv("LLAMA_TEST_CLANGD_IDLE") && message.value("id", 0) == 999)
                 send(agent_clangd_notification("$/progress", {{"token", "idle-index"}, {"value", {{"kind", "end"}}}}));
             continue;
@@ -114,7 +118,18 @@ static int fake_clangd() {
         if (method == "initialize") {
             hierarchical = message["params"]["capabilities"].value("textDocument", agent_clangd_json::object()).value("documentSymbol", agent_clangd_json::object()).value("hierarchicalDocumentSymbolSupport", false);
             if (std::getenv("LLAMA_TEST_CLANGD_CONTEXT") && !hierarchical) return 2;
-            send({{"jsonrpc", "2.0"}, {"id", message["id"]}, {"result", {{"capabilities", agent_clangd_json::object()}}}});
+            auto caps = agent_clangd_json::object();
+            if (std::getenv("LLAMA_TEST_LSP_GENERIC")) {
+                caps = {{"workspaceSymbolProvider", true}, {"documentSymbolProvider", true}, {"referencesProvider", true},
+                    {"textDocumentSync", {{"openClose", true}, {"change", 2}}}, {"positionEncoding", "utf-16"}};
+                if (std::getenv("LLAMA_TEST_LSP_BAD_ENCODING")) caps["positionEncoding"] = "utf-8";
+            }
+            if (std::getenv("LLAMA_TEST_LSP_GENERIC")) {
+                send({{"jsonrpc", "2.0"}, {"id", 701}, {"method", "workspace/configuration"}, {"params", {{"items", agent_clangd_json::array({{{"section", "sample.setting"}}})}}}});
+                send({{"jsonrpc", "2.0"}, {"id", 702}, {"method", "workspace/workspaceFolders"}, {"params", agent_clangd_json::object()}});
+                send({{"jsonrpc", "2.0"}, {"id", 703}, {"method", "workspace/applyEdit"}, {"params", {{"edit", agent_clangd_json::object()}}}});
+            }
+            send({{"jsonrpc", "2.0"}, {"id", message["id"]}, {"result", {{"capabilities", caps}}}});
             if (std::getenv("LLAMA_TEST_CLANGD_IDLE")) {
                 send({{"jsonrpc", "2.0"}, {"id", 999}, {"method", "window/workDoneProgress/create"}, {"params", {{"token", "idle-index"}}}});
                 send(agent_clangd_notification("$/progress", {{"token", "idle-index"}, {"value", {{"kind", "begin"}, {"title", "Background Index"}}}}));
@@ -143,7 +158,7 @@ static int fake_clangd() {
 }
 
 int main(int argc, char ** argv) {
-    if (argc > 1 && std::string(argv[1]) == "--offset-encoding=utf-16") return fake_clangd();
+    if (argc > 1 && (std::string(argv[1]) == "--offset-encoding=utf-16" || std::string(argv[1]) == "--fake-lsp")) return fake_clangd();
     const auto request = agent_clangd_request(7, "textDocument/definition", {{"textDocument", {{"uri", "file:///workspace/main.cpp"}}}});
     const auto encoded = agent_clangd_encode_message(request);
     agent_clangd_message_decoder decoder;
@@ -382,6 +397,80 @@ int main(int argc, char ** argv) {
         std::error_code cleanup_error;
         fs::remove_all(root, cleanup_error);
         assert(!cleanup_error);
+    }
+
+    {
+        namespace fs = std::filesystem;
+        const auto root = fs::temp_directory_path() / ("llama-lsp-generic-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        fs::create_directories(root);
+        const auto replies = (root / "replies.jsonl").string();
+        test_environment("LLAMA_TEST_LSP_REPLIES", replies.c_str());
+        test_environment("LLAMA_TEST_LSP_GENERIC", "1");
+        test_environment("LLAMA_TEST_CLANGD_CONTEXT", "1");
+        for (const auto & language : std::vector<std::pair<std::string, std::string>>{{"rust-analyzer", ".rs"}, {"csharp-ls", ".cs"}}) {
+            { std::ofstream(root / ("fixture" + language.second)) << "namespace demo {\nint fixture() {\n return fixture();\n}\n}\n"; }
+            agent_lsp_session_config config{fs::absolute(argv[0]).string(), root.string(), "", 5000, 1000};
+            config.workspace_configuration = {{"sample", {{"setting", "configured"}}}};
+            config.backend = language.first; config.arguments = {"--fake-lsp"}; config.strict_capabilities = true;
+            agent_lsp_code_provider provider(config);
+            const auto path = "fixture" + language.second;
+            const auto symbols = provider.symbol(agent_clangd_json{{"symbol", "fixture"}, {"path_hint", path}}.dump());
+            assert(symbols.ok && agent_clangd_json::parse(symbols.output)["backend"] == language.first);
+            const auto references = provider.references(agent_clangd_json{{"symbol", "fixture"}, {"definition_path", path}, {"definition_line", 2}, {"definition_column", 5}}.dump());
+            assert(references.ok);
+            const auto calls = provider.call_hierarchy(agent_clangd_json{{"symbol", "fixture"}, {"path_hint", path}, {"line", 2}, {"column", 5}}.dump());
+            assert(!calls.ok && calls.failure_code == "tool.code.unsupported_feature");
+            assert(provider.status_snapshot()["server_capabilities"]["referencesProvider"] == true);
+            assert(provider.refresh().ok);
+        }
+        {
+            std::ifstream input(replies); std::string line;
+            int configuration = 0, workspace = 0, edits = 0;
+            while (std::getline(input, line)) {
+                const auto reply = agent_clangd_json::parse(line);
+                if (reply.value("id", 0) == 701) { assert(reply["result"][0] == "configured"); ++configuration; }
+                if (reply.value("id", 0) == 702) { assert(reply["result"].size() == 1); ++workspace; }
+                if (reply.value("id", 0) == 703) { assert(reply["result"]["applied"] == false); ++edits; }
+            }
+            assert(configuration == 2 && workspace == 2 && edits == 2);
+        }
+        test_environment("LLAMA_TEST_LSP_REPLIES", nullptr);
+        test_environment("LLAMA_TEST_LSP_BAD_ENCODING", "1");
+        agent_lsp_session_config config{fs::absolute(argv[0]).string(), root.string(), "", 5000, 1000};
+        config.backend = "rust-analyzer"; config.arguments = {"--fake-lsp"}; config.strict_capabilities = true;
+        agent_lsp_session bad_encoding(config);
+        assert(!bad_encoding.request("workspace/symbol", {{"query", "fixture"}}, decoded, error));
+        assert(error.find("position encoding") != std::string::npos);
+        test_environment("LLAMA_TEST_LSP_BAD_ENCODING", nullptr);
+        test_environment("LLAMA_TEST_LSP_GENERIC", nullptr);
+        test_environment("LLAMA_TEST_CLANGD_CONTEXT", nullptr);
+        std::error_code cleanup; fs::remove_all(root, cleanup); assert(!cleanup);
+    }
+
+    {
+        const std::vector<std::pair<std::string, std::string>> sources = {
+            {"fixture.cpp", "int fixture(int value) { assert(value > 0); if (value < 0) { return 0; } return value; }\nint other() { assert(false); return 0; }\n"},
+            {"fixture.rs", "fn fixture(value: i32) -> i32 { assert!(value > 0); if value < 0 { return 0; } value }\nfn other() { assert!(false); }\n"},
+            {"fixture.cs", "class Store { int fixture(int value) { System.Diagnostics.Debug.Assert(value > 0); if (value < 0) { return 0; } return value; } }\n"}};
+        for (const auto & source : sources) {
+            const auto result = agent_code_syntax(source.first, source.second, "fixture", 1);
+            if (result["status"] == "available") {
+                assert(result["assertion_candidates"].size() == 1 && result["validation_candidates"].size() == 1);
+                assert(result["establishes_invariants"] == false && result["function_extent"]["column_encoding"] == "utf-16");
+            } else assert(result.value("reason", std::string{}) == "syntax_support_not_built");
+        }
+    }
+
+    {
+        const std::string overloads = "int fixture(int v) { assert(v > 0); return v; } int fixture(double v) { assert(v < 0); return 0; }";
+        const auto first = agent_code_syntax("overloads.cpp", overloads, "fixture", 1, overloads.find("fixture") + 1);
+        if (first["status"] == "available") {
+            assert(first["assertion_candidates"].size() == 1 && first["assertion_candidates"][0]["text"] == "assert(v > 0)");
+            const auto second = agent_code_syntax("overloads.cpp", overloads, "fixture", 1, overloads.rfind("fixture") + 1);
+            assert(second["status"] == "available" && second["assertion_candidates"][0]["text"] == "assert(v < 0)");
+            const auto ambiguous = agent_code_syntax("overloads.cpp", overloads, "fixture", 1);
+            assert(ambiguous["status"] == "unavailable" && ambiguous["reason"] == "ambiguous_function");
+        } else assert(first["reason"] == "syntax_support_not_built");
     }
 
     if (std::getenv("LLAMA_AGENT_CLANGD_LIVE_TEST") != nullptr) {
