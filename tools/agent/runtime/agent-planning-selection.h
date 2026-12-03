@@ -96,6 +96,7 @@ bool select_agent_planning_workflow_candidate(
     std::string & error);
 
 struct common_agent_route_selection_result {
+    std::optional<std::string> clarification;
     std::optional<std::string> route_id;
     float confidence = 0.0f;
     std::string reason;

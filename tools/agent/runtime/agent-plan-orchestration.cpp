@@ -1,4 +1,5 @@
 #include "agent/interaction.h"
+#include "agent/interaction-native.h"
 #include "agent/continuation-control.h"
 #include "agent/method-phases.h"
 #include "agent/synthesis-state.h"
@@ -577,15 +578,24 @@ bool maybe_select_agent_route(
         chosen = *found;
         selection_mode = "host";
         reason = "host-selected initial resource orientation";
-    } else if (catalog.candidates.size() == 1) {
+    } else if (catalog.candidates.size() == 1 && !context.interaction) {
         chosen = catalog.candidates.front();
         reason = "single host-compiled route";
     } else {
         std::string selection_error;
+        auto selection_request = make_orchestration_selection_request(context.config, context.scope, context.tool_output_format, context.tooling);
+        selection_request.interaction = context.interaction;
         const auto route_choice = select_agent_planning_route(
-            context.inference, context.generation_config,
-            make_orchestration_selection_request(context.config, context.scope, context.tool_output_format, context.tooling),
-            catalog, selection_error);
+            context.inference, context.generation_config, selection_request, catalog, selection_error);
+        if (route_choice.clarification && context.interaction) {
+            context.interaction->bind_operation(context.scope.turn_id + ":route-selection");
+            const nlohmann::ordered_json question = {{"title", "Clarify the next step"}, {"message", *route_choice.clarification},
+                {"schema", {{"type", "object"}, {"properties", {{"answer", {{"type", "string"}, {"minLength", 1}, {"maxLength", 8192}}}}},
+                    {"required", nlohmann::ordered_json::array({"answer"})}}}};
+            const auto response = common_agent_request_native_interaction(context.interaction, question.dump());
+            if (!response.ok) { error = response.safe_summary; return false; }
+            return true;
+        }
         if (route_choice.route_id) {
             const auto found = std::find_if(catalog.candidates.begin(), catalog.candidates.end(),
                 [&](const auto & candidate) { return candidate.id == *route_choice.route_id; });

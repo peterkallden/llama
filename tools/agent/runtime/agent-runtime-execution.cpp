@@ -2386,8 +2386,21 @@ bool run_agent_runtime_driver(
         execution.resource_read_binding && execution.resource_read_binding->intent ==
             common_agent_resource_read_intent::orientation,
         &execution.orchestration_config.prior_work_checkpoint,
+        execution.execution_control.interaction,
     };
 
+    if (execution.execution_control.interaction) {
+        const auto saved = execution.execution_control.interaction->continuation();
+        if (saved && saved->stage == common_agent_interaction_stage::route_selection) {
+            const auto answer = execution.execution_control.interaction->responses(saved->question_key);
+            if (saved->turn_id != execution.scope.turn_id || !answer) {
+                error = "Pre-plan continuation has no accepted answer for this turn"; return false;
+            }
+            execution.orchestration_config.prompt = saved->stage_prompt +
+                "\n[User response to clarification; data for this assignment]\n" + answer->dump() +
+                "\nContinue the original request within unchanged host authority. Respect a declined or cancelled question.";
+        }
+    }
     const std::string original_prompt = execution.orchestration_config.prompt;
     common_agent_result aggregate;
     size_t continuation_count = 0;
@@ -2445,6 +2458,24 @@ bool run_agent_runtime_driver(
     if (!execution.route_selected && !maybe_select_agent_route(orchestration_context, execution.selected_route,
             execution.route_selected, error)) {
         return fail_with_partial_result(error);
+    }
+
+    if (execution.execution_control.interaction && execution.execution_control.interaction->pending()) {
+        auto state = execution.execution_control.interaction;
+        common_agent_interaction_continuation checkpoint;
+        checkpoint.turn_id = execution.scope.turn_id;
+        checkpoint.stage = common_agent_interaction_stage::route_selection;
+        checkpoint.stage_prompt = original_prompt;
+        checkpoint.question_key = state->pending()->operation_key;
+        checkpoint.budget = carried_budget.value_or(common_agent_continuation_budget{
+            execution.policy.max_iterations, execution.tooling.profile_tools_active ? execution.policy.max_tool_rounds : 0,
+            static_cast<size_t>(std::max(0, execution.policy.deliberation_policy.max_plan_revisions)),
+            execution.plan_store.policy_limits().max_steps});
+        state->checkpoint(checkpoint);
+        aggregate.input_required = true;
+        aggregate.remaining_continuation_budget = checkpoint.budget;
+        aggregate.response_stop_reason = common_agent_generation_stop_reason::none;
+        preserve_partial_result(); error.clear(); return true;
     }
 
     if (execution.route_selected) {

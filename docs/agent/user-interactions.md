@@ -12,7 +12,8 @@ and [verification record](validation/user-interactions/README.md).
 | Shared dispatcher assignment suspension/resume owner | Implemented and contract-tested |
 | Existing external MCP forms, Tasks and MRTR | Existing behavior preserved in selected regression tests |
 | Native model questions and methodology | Implemented and contract-tested for saved-plan steps |
-| Pre-plan/research clarification checkpoints | Pending implementation |
+| Pre-plan route clarification checkpoint | Implemented and tested through the runtime driver |
+| Research-phase clarification checkpoint | Pending implementation |
 | Per-operation policy approval | Pending implementation |
 | Web composer panel and reply endpoints | Pending implementation |
 | Shared first-party MCP App | Pending implementation |
@@ -62,8 +63,10 @@ the remaining compute deadline. Total operation TTL remains a separate bound;
 it is not extended by an answer or reconnect. Existing saved-plan budget and
 receipt validation remains in the runtime and session host.
 
-The current execution checkpoint is saved-plan-bound. Pre-plan and arbitrary
-research-phase yields are not yet resumable native questions. A pending question
+Saved-plan checkpoints retain exact plan/turn/version identity. A separate
+route-selection checkpoint retains the composed prompt, question identity and
+remaining budget without creating a plan. Arbitrary research-phase yields are
+not yet resumable native questions. A pending question
 without a continuation checkpoint is rejected instead of exposing an unusable
 form. Daemon restart interrupts resident work without replay; a durable record
 is not an executable restart checkpoint.
@@ -105,3 +108,20 @@ Other tool calls, including existing remote exchanges, retain their accounting.
 The starter method library includes `user-clarification-v1`. Importing that
 library remains an explicit existing deployment action; editing its source does
 not change an installed daemon's method definitions.
+
+## Clarification before route selection
+
+Input-capable assignments can select a typed clarification outcome from the
+existing route selector. This uses the same native question materializer and
+operation store; it is not a fake plan step or a second planning engine.
+Only the first pre-plan clarification is offered by this stage. Later saved-plan
+questions use `interaction.request` and its normal per-assignment bounds.
+
+The host records a `route_selection` continuation with the original composed
+prompt, turn identity, question key and existing execution/tool/revision/step
+ceilings. Input wait returns before family selection, synthesis, reflection or
+learning. On resume the accepted response is appended to the retained prompt
+and the unfinished route selection continues. Decline/cancel is explicit data,
+not approval or permission. Current caller authority is still rechecked by the
+shared assignment owner. Clients without input support retain the earlier route
+selection behavior.

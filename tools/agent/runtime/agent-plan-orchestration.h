@@ -17,6 +17,7 @@
 #include <vector>
 
 struct common_agent_generation_config;
+class common_agent_interaction_state;
 
 struct common_agent_orchestration_config {
     std::string prompt;
@@ -90,6 +91,7 @@ struct common_agent_orchestration_runtime_context {
     // classification or model-selected tool action.
     bool attachment_orientation = false;
     std::optional<common_plan_observation> * prior_work_checkpoint = nullptr;
+    std::shared_ptr<common_agent_interaction_state> interaction;
 };
 
 bool maybe_auto_select_plan(

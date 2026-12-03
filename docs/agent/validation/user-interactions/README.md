@@ -42,3 +42,29 @@ The initial method test caught a missing procedure reference in one change
 blueprint; references and the expected procedure count were corrected before
 the final run. This remains model-free proof: pre-plan/research checkpoints,
 per-operation approvals, web/App presentation and Luna validation are pending.
+
+## Pre-plan route continuation sweep - 2026-12-03
+
+Added a typed `route_selection` checkpoint alongside the saved-plan checkpoint.
+The existing selector can request a clarification for input-capable assignments.
+The host materializes it with the shared native helper and returns before plan
+creation, family selection, synthesis, reflection or learning. Resume retains
+prompt/answer identity and execution/tool/revision/step ceilings.
+
+Thirteen selected CTests passed without skips; see `preplan-ctest.txt`. A scripted
+runtime-driver test covers question -> plan-free suspension -> acceptance ->
+continued inference containing the accepted answer. A separate selector test
+covers compact DSL; the driver fixture uses native format. Existing flexible
+workflow format, continuation, package and blueprint contracts also pass.
+
+The expanded catalogue test caught an incorrect addition of a session-state
+question tool to the strictly read-only `code-analysis` profile. The tool was
+removed from that profile; the existing read-only assertion was preserved.
+New DSL fixtures were corrected to use the existing DSL syntax and quoted
+whitespace-bearing scalar values. No alternate parser was added.
+
+This is scripted/model-free verification, not Luna or browser proof. The
+session-host stage guard compiled in the normal daemon build, but full live
+transport -> session-host -> inference confirmation remains part of the final
+smokes. Research-phase input, policy approvals and web/App presentation remain
+pending. No push, installation or production restart was performed.

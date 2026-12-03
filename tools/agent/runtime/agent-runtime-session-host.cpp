@@ -1188,12 +1188,14 @@ bool common_agent_runtime_session_host::run_turn(
 
     if (request.execution_control.interaction) {
         if (const auto saved = request.execution_control.interaction->continuation()) {
-            const auto plan = config.plan_store.get(saved->plan_id, error);
-            if (!plan || plan->version != saved->plan_version || saved->turn_id != turn_id) {
+            const auto plan = saved->stage == common_agent_interaction_stage::saved_plan
+                ? config.plan_store.get(saved->plan_id, error) : std::nullopt;
+            if (saved->turn_id != turn_id || !request.execution_control.interaction->ready() ||
+                    (saved->stage == common_agent_interaction_stage::saved_plan && (!plan || plan->version != saved->plan_version))) {
                 error = "Input continuation no longer matches the saved plan and turn";
                 return false;
             }
-            runtime->set_current_plan_id(saved->plan_id);
+            if (plan) runtime->set_current_plan_id(saved->plan_id);
         }
     }
     if (request.execution_control.interaction && !request.execution_control.interaction->keep_alive(resolved_tooling.owned_resources)) {

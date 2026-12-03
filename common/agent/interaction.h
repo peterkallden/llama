@@ -31,6 +31,8 @@ struct common_agent_pending_interaction {
     common_agent_interaction_origin origin = common_agent_interaction_origin::external;
 };
 
+enum class common_agent_interaction_stage { saved_plan, route_selection };
+
 struct common_agent_interaction_continuation {
     std::string plan_id;
     std::string turn_id;
@@ -38,6 +40,9 @@ struct common_agent_interaction_continuation {
     common_agent_continuation_budget budget;
     size_t reviews_used = 0;
     size_t grounding_revisions_used = 0;
+    common_agent_interaction_stage stage = common_agent_interaction_stage::saved_plan;
+    std::string stage_prompt;
+    std::string question_key;
 };
 class common_agent_interaction_state {
 public:

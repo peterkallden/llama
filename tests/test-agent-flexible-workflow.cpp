@@ -2,11 +2,13 @@
 #include "memory/memory-in-memory.h"
 #include "tools/agent/runtime/agent-planning-selection.h"
 #include "tools/agent/runtime/agent-runtime-assembly.h"
+#include "tools/agent/runtime/agent-runtime-execution.h"
 #include "tools/agent/runtime/agent-workflow-transition.h"
 #include "tools/agent/tooling/agent-selection-contracts.h"
 #include "tools/agent/tooling/agent-tool-provider.h"
 #include "agent/agent-package-json.h"
 #include "agent/input-resources.h"
+#include "agent/interaction.h"
 #include "agent/tooling/catalog/tool-catalog.h"
 #include "agent/tooling/catalog/model-projection.h"
 #include "agent/tooling/schema/tool-schema-compact.h"
@@ -861,6 +863,75 @@ void blueprint_and_publication_context() {
         plan.observations.back(), next, "{}", args, error), "a read silently rebased the workflow onto an external revision");
 }
 
+void preplan_question_contract() {
+    std::string error;
+    common_plan_in_memory_store plans; common_memory_in_memory_store memory;
+    require(plans.open("", error) && memory.open("", error), error);
+    scripted_inference inference;
+    inference.replies = {"open! selection.route\nroute_id: __clarify__\nconfidence: 1.0\nquestion: \"Which project language should be used?\""};
+    common_agent_generation_config config;
+    common_agent_orchestration_config orchestration; orchestration.prompt = "Create a small service";
+    common_agent_scope scope; scope.namespace_id = "local"; scope.session_id = "session"; scope.turn_id = "turn";
+    std::string current;
+    std::vector<common_blueprint_candidate> blueprints;
+    common_agent_runtime_tooling tooling;
+    common_agent_route_candidate route; bool selected = false;
+    std::vector<common_memory_hit> memories; std::vector<common_agent_event> events;
+    std::vector<common_runtime_trace_entry> trace;
+    common_agent_orchestration_runtime_context context{inference, config, orchestration, memory, current, scope, plans,
+        blueprints, nullptr, &tooling, route, selected, memories, events, trace};
+    context.interaction = std::make_shared<common_agent_interaction_state>();
+    require(maybe_select_agent_route(context, route, selected, error), error);
+    const auto pending = context.interaction->pending();
+    require(pending && !selected && current.empty() && inference.requests.size() == 1,
+        "pre-plan question created a fake plan or selected a route");
+    require(context.interaction->apply(pending->revision, {{"native", {{"action", "accept"}, {"content", {{"answer", "Rust"}}}}}}, error), error);
+    common_agent_interaction_continuation saved; saved.turn_id = scope.turn_id;
+    saved.stage = common_agent_interaction_stage::route_selection; saved.question_key = pending->operation_key;
+    context.interaction->checkpoint(saved);
+    require(maybe_select_agent_route(context, route, selected, error) && selected && !context.interaction->pending(),
+        "accepted clarification asked another question or failed to select the only route");
+    require(inference.requests.size() == 1, "single route selection repeated inference after clarification");
+}
+
+void preplan_driver_contract() {
+    std::string error, current;
+    common_plan_in_memory_store plans; common_memory_in_memory_store memory;
+    require(plans.open("", error) && memory.open("", error), error);
+    scripted_inference inference;
+    inference.replies = {R"({"route_id":"__clarify__","confidence":1.0,"question":"Which language?"})", "Use Rust for the service."};
+    common_agent_runtime_policy policy; policy.max_iterations = 4;
+    common_agent_runtime_config config; config.generation_config.n_predict = 128;
+    common_agent_orchestration_config orchestration; orchestration.prompt = "Suggest a service language";
+    common_agent_scope scope; scope.namespace_id = "local"; scope.session_id = "session"; scope.turn_id = "turn";
+    std::vector<common_blueprint_candidate> blueprints; std::vector<common_memory_hit> memories;
+    common_agent_runtime_tooling tooling;
+    auto interaction = std::make_shared<common_agent_interaction_state>();
+    const auto make_execution = [&]() {
+        common_agent_runtime_driver_execution execution{memory, plans, inference, policy, config, orchestration,
+            current, scope, blueprints, {}, memories, common_memory_scope::session, false, tooling};
+        execution.execution_control.interaction = interaction;
+        execution.tool_output_format = common_agent_tool_output_format::native;
+        return execution;
+    };
+    auto execution = make_execution(); common_agent_result waiting;
+    require(run_agent_runtime_driver(execution, waiting, error), error);
+    const auto saved = interaction->continuation();
+    require(waiting.input_required && waiting.response.empty() && !waiting.plan_id && saved &&
+        saved->stage == common_agent_interaction_stage::route_selection && saved->budget.executions_remaining == 4,
+        "driver did not preserve a plan-free clarification checkpoint");
+    const auto pending = interaction->pending(); require(pending.has_value(), "missing pre-plan form");
+    require(interaction->apply(pending->revision, {{"native", {{"action", "accept"}, {"content", {{"answer", "Rust"}}}}}}, error), error);
+    auto resumed = make_execution(); common_agent_result completed;
+    require(run_agent_runtime_driver(resumed, completed, error), error);
+    require(!completed.input_required && completed.response == "Use Rust for the service." && inference.requests.size() == 2,
+        "driver failed to consume clarification in the same assignment");
+    bool carries_answer = false;
+    for (const auto & message : inference.requests.back().messages)
+        carries_answer = carries_answer || message.content.find("Rust") != std::string::npos;
+    require(carries_answer, "accepted clarification did not reach subsequent inference");
+}
+
 void automatic_resume_capacity() {
     std::string error;
     common_plan_policy_config limits;limits.max_observations=1;
@@ -1179,7 +1250,7 @@ int main(int argc, char ** argv) {
     const std::string group = argv[1];
     if (group == "formats") { selection_formats(); workflow_argument_budget_contracts(); }
     else if (group == "dataset-handles") { workflow_action_dataset_handles(); dataset_projection_contracts(); result_requirement_selection(); }
-    else if (group == "continuation") { resource_argument_contracts(); resumed_resource_review_contract(); transitions_and_resume(); automatic_resume_capacity(); review_read_progress_contracts(); review_entry_contracts(); issued_cursor_contracts(); workflow_no_progress_contracts(); }
+    else if (group == "continuation") { resource_argument_contracts(); resumed_resource_review_contract(); transitions_and_resume(); automatic_resume_capacity(); preplan_question_contract(); preplan_driver_contract(); review_read_progress_contracts(); review_entry_contracts(); issued_cursor_contracts(); workflow_no_progress_contracts(); }
     else if (group == "blueprint") blueprint_and_publication_context();
     else if (group == "package") package_contracts();
     else require(false, "unknown contract group");

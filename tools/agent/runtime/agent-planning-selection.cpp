@@ -1,3 +1,4 @@
+#include "agent/interaction.h"
 #include "agent/investigation-context.h"
 #include "agent/agent-context-allocation.h"
 #include "tools/agent/runtime/agent-planning-selection.h"
@@ -1476,7 +1477,8 @@ common_agent_route_selection_result select_agent_planning_route(
         result.reason = "route catalog is empty; normal fallback is required";
         return result;
     }
-    if (catalog.candidates.size() == 1) {
+    const bool may_clarify = request.interaction && !request.interaction->continuation() && !continuation_choice;
+    if (catalog.candidates.size() == 1 && !may_clarify) {
         result.route_id = catalog.candidates.front().id;
         result.confidence = 1.0f;
         result.reason = "single host-compiled route";
@@ -1509,10 +1511,12 @@ common_agent_route_selection_result select_agent_planning_route(
         }
         available += "\n";
     }
+    if (may_clarify) ids.push_back("__clarify__");
     json schema = {{"type", "object"}, {"additionalProperties", false},
         {"required", json::array({"route_id", "confidence"})},
         {"properties", {{"route_id", {{"type", "string"}, {"enum", ids}}},
             {"confidence", {{"type", "number"}, {"minimum", 0.0}, {"maximum", 1.0}}}}}};
+    if (may_clarify) schema["properties"]["question"] = {{"type", "string"}, {"maxLength", 4096}};
     const std::string selection_method = continuation_choice
         ? "Choose whether the completed observations are sufficient for the user's request. "
           "normal-plan means finish with the current evidence and disclose its limits; it does not start a new plan. "
@@ -1525,7 +1529,8 @@ common_agent_route_selection_result select_agent_planning_route(
     common_chat_msg system{
         "system",
         "Choose one route_id from the host-compiled routes. "
-        "Do not invent blueprints, workflows, tools, datasets, or arguments. " + selection_method +
+        "Do not invent blueprints, workflows, tools, datasets, or arguments. " +
+        (may_clarify ? std::string("Choose __clarify__ with a self-contained question only when a missing user decision materially changes the requested outcome or next step and cannot be established from available evidence. This does not request execution permission. ") : std::string{}) + selection_method +
         "Consider each entry objective and prerequisite; do not invent missing identifiers or inputs.\n" + available};
     common_chat_msg user{"user", "[User request]\n" + request.prompt};
     common_agent_generation_request selection_request;
@@ -1541,6 +1546,11 @@ common_agent_route_selection_result select_agent_planning_route(
     json value;
     if (!parse_selection_response(request, "selection.route", schema, generation_result.content, value, error)) return result;
     const auto selected = value.value("route_id", std::string{});
+    if (may_clarify && selected == "__clarify__") {
+        const auto question = value.value("question", std::string{});
+        if (question.empty()) { error = "route clarification requires a question"; return result; }
+        result.clarification = question; result.reason = "model requested a user decision before route selection"; return result;
+    }
     const auto found = std::find_if(catalog.candidates.begin(), catalog.candidates.end(),
         [&](const auto & candidate) { return candidate.id == selected; });
     if (found == catalog.candidates.end()) {
