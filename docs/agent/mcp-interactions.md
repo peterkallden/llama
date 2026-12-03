@@ -60,3 +60,9 @@ Standards: [MRTR](https://modelcontextprotocol.io/specification/2026-07-28/basic
 Schema failures retain their safe contract diagnostic in both stdio and HTTP tool results. The diagnostic names the field, expected type or numeric/item bound, and bounded enum choices where applicable. Missing required fields and unexpected fields retain their qualified paths. Invalid argument values are not echoed. Executor diagnostics remain subject to the separate safe-summary policy; this does not expose raw executor errors.
 
 For example, `project.sources.list` with `limit: 10` reports `contract field 'limit' exceeds its maximum (maximum 8)`. An invalid argument is rejected before the tool handler runs. `test-agent-mcp-modern` exercises range, type, enum, nested required fields, item limits and unexpected fields through legacy/modern stdio and modern HTTP, including a private-value non-disclosure check.
+
+
+Native questions share the same operation owner as MCP Tasks. The first-party
+web panel now reads/responds through scoped native controls and reattaches by
+persisted Task identity; see [shared user interactions](user-interactions.md).
+This does not expose a new MCP workflow-start tool or approval capability.

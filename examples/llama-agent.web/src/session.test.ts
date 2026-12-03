@@ -2,6 +2,11 @@ import { afterEach, expect, it, vi } from "vitest";
 
 const transport = vi.hoisted(() => ({
   calls: [] as Array<Record<string, unknown>>,
+  interactionCalls: [] as Array<{ session: string; project: string; operation: string; task?: string }>,
+  task: undefined as Record<string, unknown> | undefined,
+  taskReplies: [] as Array<(value: Record<string, unknown>) => void>,
+  observer: undefined as ((value: Record<string, unknown>) => void) | undefined,
+  failures: [] as Array<(error: Error) => void>,
   signals: [] as Array<AbortSignal | undefined>,
   replies: [] as Array<(value: unknown) => void>,
   history: undefined as ((id: string, project: string) => Promise<unknown>) | undefined,
@@ -26,6 +31,14 @@ vi.mock("./api/agent-api", () => ({ AgentApiError: class extends Error { constru
     return transport.detach?.() ?? Promise.resolve({ chat: {} });
   }
   cancelTurn() { return Promise.resolve({ ok: true }); }
+  interactionOperation(session: string, project: string, operation: string, task?: string) {
+    transport.interactionCalls.push({ session, project, operation, task });
+    return Promise.resolve(transport.task);
+  }
+  waitForAssignment(task: Record<string, unknown>, _project: string, observe: (task: Record<string, unknown>) => void) {
+    observe(task);
+    return new Promise<Record<string, unknown>>((resolve) => transport.taskReplies.push(resolve));
+  }
   putResource(resource: Record<string, unknown>) {
     transport.uploadedResources.push(resource);
     return transport.upload?.() ?? Promise.resolve({ resource: { uri: "resource://upload/test" } });
@@ -34,17 +47,18 @@ vi.mock("./api/agent-api", () => ({ AgentApiError: class extends Error { constru
     transport.sink = sink; connected();
     return new Promise<void>(() => {});
   }
-  submitTurn(turn: Record<string, unknown>, signal?: AbortSignal) {
+  submitTurn(turn: Record<string, unknown>, signal?: AbortSignal, observe?: (value: Record<string, unknown>) => void) {
     transport.calls.push(turn);
+    transport.observer = observe;
     transport.signals.push(signal);
     return new Promise((resolve, reject) => {
-      transport.replies.push(resolve);
+      transport.replies.push(resolve); transport.failures.push(reject);
       signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
     });
   }
 } }));
 
-afterEach(() => { transport.upload = undefined; transport.history = undefined; transport.detach = undefined; transport.detachRequests.length = 0; transport.uploadedResources.length = 0; vi.unstubAllGlobals(); vi.useRealTimers(); });
+afterEach(() => { transport.observer = undefined; transport.failures.length = 0; transport.task = undefined; transport.interactionCalls.length = 0; transport.taskReplies.length = 0; transport.upload = undefined; transport.history = undefined; transport.detach = undefined; transport.detachRequests.length = 0; transport.uploadedResources.length = 0; vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 it("preserves an in-flight answer when initial history arrives after submission", async () => {
   transport.calls.length=0; transport.replies.length=0;
@@ -603,4 +617,57 @@ it("shows a validated blocked outcome without accepting it or displaying an infr
     id:assistant?.id,turn_id:turnId,role:"assistant",content:assistant?.content,recorded_at:1,sequence:1,review_progress:progress}]});
   await session.activateChat({id:session.sessionId,project_id:"",title:"Blocked",created_at:1,last_active_at:1});
   expect(session.messages.find(message=>message.role==="assistant")?.reviewProgress?.blocked_reason).toBe(progress.blocked_reason);
+});
+
+
+it("reattaches a waiting host assignment after reload without submitting another turn", async () => {
+  transport.calls.length = 0;
+  const values = new Map<string, string>([["llama-agent-web.session-id", "web-restored"], ["llama-agent-web.project-id", "p"], ["llama-agent-web.navigation-schema", "1"]]);
+  vi.stubGlobal("sessionStorage", { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) });
+  transport.history = async () => ({ chat: { id: "web-restored", project_id: "p", title: "Waiting", interaction_task_id: "task-restored" }, messages: [], history_available: true });
+  transport.task = { task_id: "task-restored", session_id: "web-restored", turn_id: "original-turn", status: "input_required",
+    interaction_revision: 1, interaction_origin: "native_question", input_requests: {} };
+  vi.resetModules();
+  const { useAgentSession } = await import("./session");
+  const session = useAgentSession();
+  await session.ensureActiveChat();
+  await Promise.resolve();
+  expect(session.pendingInteraction?.task_id).toBe("task-restored");
+  expect(session.busy).toBe(true);
+  expect(session.activeTurnId).toBe("original-turn");
+  await session.respondToInteraction({ q: { action: "decline" } });
+  expect(transport.interactionCalls).toEqual([
+    { session: "web-restored", project: "p", operation: "get", task: "task-restored" },
+    { session: "web-restored", project: "p", operation: "respond", task: "task-restored" },
+  ]);
+  expect(transport.calls).toHaveLength(0);
+  expect(session.messages.filter((message) => message.role === "user")).toHaveLength(0);
+  transport.taskReplies[0]({ ok: true, response: "Continued" });
+  await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+  expect(session.busy).toBe(false);
+});
+
+
+it("keeps an admitted assignment cancellable after losing its polling connection", async () => {
+  transport.calls.length = 0;
+  const values = new Map<string, string>();
+  vi.stubGlobal("sessionStorage", { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) });
+  vi.resetModules();
+  const { useAgentSession } = await import("./session");
+  const session = useAgentSession();
+  const pending = session.submit("Choose a language");
+  const turn = String(transport.calls[0].turn_id);
+  const task = { task_id: "task-disconnected", session_id: session.sessionId, turn_id: turn, status: "input_required",
+    interaction_revision: 1, interaction_origin: "native_question", input_requests: {} };
+  transport.observer?.(task);
+  transport.failures[0](new Error("Polling disconnected"));
+  expect(await pending).toBe(false);
+  expect(session.busy).toBe(true);
+  expect(session.pendingInteraction?.task_id).toBe("task-disconnected");
+  transport.task = { ...task, status: "cancelled" };
+  await session.cancel();
+  expect(transport.interactionCalls.at(-1)).toMatchObject({ operation: "cancel", task: "task-disconnected" });
+  expect(session.busy).toBe(false);
+  expect(session.activeTurnId).toBe("");
+  expect(transport.calls).toHaveLength(1);
 });

@@ -854,6 +854,43 @@ bool run_agent_web_server(
         response.set_content(json{{"ok", true}, {"chat", chat}}.dump(), "application/json");
     });
 
+    server.Post(R"(/api/v1/chats/([^/]+)/interactions)", [&options, authorize](const httplib::Request & request, httplib::Response & response) {
+        if (!authorize(request, response)) return;
+        const auto origin = request.get_header_value("Origin");
+        const auto host = request.get_header_value("Host");
+        if (request.get_header_value("Content-Type").find("application/json") != 0 ||
+                request.get_header_value("Sec-Fetch-Site") == "cross-site" ||
+                (!origin.empty() && origin != options.allowed_origin && origin != "http://" + host && origin != "https://" + host)) {
+            set_json_error(response, 403, "interaction responses require a first-party JSON request"); return;
+        }
+        auto input = json::parse(request.body, nullptr, false);
+        if (!input.is_object() || !input.contains("project_id") || !input["project_id"].is_string() ||
+                !input.contains("operation") || !input["operation"].is_string()) {
+            set_json_error(response, 400, "interaction request requires project_id and operation"); return;
+        }
+        const auto operation = input["operation"].get<std::string>();
+        if (operation != "get" && operation != "respond" && operation != "cancel") {
+            set_json_error(response, 400, "unsupported interaction operation"); return;
+        }
+        const auto session = request.matches[1].str();
+        const auto project = input["project_id"].get<std::string>();
+        json chat; std::string error;
+        if (!validate_chat_scope(options, session, project, chat, error)) { set_json_error(response, 403, error); return; }
+        if (!input.contains("task_id")) input["task_id"] = chat.value("interaction_task_id", std::string());
+        json result;
+        if (!daemon_command(options, {{"command", "execute_tool"}, {"namespace_id", k_web_namespace},
+                {"project_id", project}, {"session_id", session}, {"tool_name", "_host.interactions"},
+                {"arguments", input}, {"read_only_only", true}}, result, error)) {
+            set_json_error(response, 502, error); return;
+        }
+        if (!result.value("ok", false) || !result.contains("tool") || !result["tool"].value("ok", false)) {
+            set_json_error(response, 409, result.contains("tool") && result["tool"].contains("error") && result["tool"]["error"].is_object()
+                ? result["tool"]["error"].value("safe_summary", std::string("Interaction is unavailable"))
+                : "Interaction is unavailable"); return;
+        }
+        response.set_content(result["tool"]["structured_content"].dump(), "application/json");
+    });
+
     server.Post("/api/v1/turns", [&options, authorize](const httplib::Request & request, httplib::Response & response) {
         if (!authorize(request, response)) return;
         auto command = json::parse(request.body, nullptr, false);
@@ -868,6 +905,12 @@ bool run_agent_web_server(
         }
         if (!command.contains("prompt") || !command["prompt"].is_string()) { set_json_error(response, 400, "prompt must be a string"); return; }
         if (command.contains("attachment_orientation") && !command["attachment_orientation"].is_boolean()) { set_json_error(response, 400, "attachment_orientation must be a boolean"); return; }
+        if (command.contains("interactive") && !command["interactive"].is_boolean()) {
+            set_json_error(response, 400, "interactive must be a boolean"); return;
+        }
+        if (command.contains("submission_created_at_ms") && !command["submission_created_at_ms"].is_number_integer()) {
+            set_json_error(response, 400, "submission_created_at_ms must be an integer"); return;
+        }
         const bool conversation_turn = !command.value("attachment_orientation", false);
         command["namespace_id"] = k_web_namespace;
         std::unique_lock<std::mutex> metadata_lock(chat_metadata_mutex);
@@ -895,6 +938,29 @@ bool run_agent_web_server(
         command["command"] = "run_turn";
         command["request_id"] = web_request_id(command);
         const auto turn_id = command["turn_id"].get<std::string>();
+        if (command.value("interactive", false)) {
+            const auto created = command.value("submission_created_at_ms", std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::system_clock::now().time_since_epoch()).count());
+            command.erase("interactive"); command.erase("submission_created_at_ms");
+            json result; std::string error;
+            if (!daemon_command(options, {{"command", "execute_tool"}, {"namespace_id", k_web_namespace},
+                    {"project_id", project_id}, {"session_id", session_id}, {"tool_name", "_host.interactions"},
+                    {"arguments", {{"operation", "submit"}, {"created_at_ms", created}, {"turn", command}}},
+                    {"read_only_only", false}}, result, error)) { set_json_error(response, 502, error); return; }
+            if (!result.value("ok", false) || !result.contains("tool") || !result["tool"].value("ok", false)) {
+                set_json_error(response, 409, result.contains("tool") && result["tool"].contains("error") && result["tool"]["error"].is_object()
+                    ? result["tool"]["error"].value("safe_summary", std::string("Assignment admission failed"))
+                    : "Assignment admission failed"); return;
+            }
+            auto snapshot = result["tool"]["structured_content"];
+            std::lock_guard<std::mutex> lock(chat_metadata_mutex);
+            json current;
+            if (validate_chat_scope(options, session_id, project_id, current, error)) {
+                current["interaction_task_id"] = snapshot.at("task_id");
+                if (!put_catalog_record(options, current, error)) snapshot["catalog_warning"] = error;
+            } else snapshot["catalog_warning"] = error;
+            response.set_content(snapshot.dump(), "application/json"); return;
+        }
         {
             std::lock_guard<std::mutex> lock(active_web_turn_mutex);
             if (active_web_turns.count(turn_id)) { set_json_error(response, 409, "turn id is already active"); return; }

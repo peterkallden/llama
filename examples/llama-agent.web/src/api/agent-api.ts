@@ -1,8 +1,16 @@
 import type { AgentEvent, DaemonStatus, ToolCallResult, TurnRequest, UploadedResource, UnverifiedDraft } from "../types/agent";
 
+export type HostAssignment = {
+  task_id: string; session_id: string; turn_id: string;
+  status: "working" | "input_required" | "completed" | "failed" | "cancelled";
+  interaction_revision: number; interaction_origin: "external" | "native_question" | "policy_approval";
+  input_requests: Record<string, { method: string; params: Record<string, unknown> }>;
+  poll_interval_ms?: number; result?: Record<string, unknown>; error?: { message?: string };
+};
+
 export type EventSink = (event: AgentEvent) => void;
 export type WebProject = { id: string; name: string; created_at: number; last_active_at: number };
-export type WebChat = { id: string; project_id: string; title: string; created_at: number; last_active_at: number; active_turn_id?: string; attachments?: Array<{ uri: string; name: string; mime_type?: string }> };
+export type WebChat = { id: string; project_id: string; title: string; created_at: number; last_active_at: number; active_turn_id?: string; interaction_task_id?: string; attachments?: Array<{ uri: string; name: string; mime_type?: string }> };
 export type WebChatMessage = { id: string; turn_id: string; role: "user" | "assistant"; content: string; recorded_at: number; sequence?: number; evidence_refs?: string[]; unverified_draft?: UnverifiedDraft; review_progress?: import("../types/agent").ReviewProgress };
 
 export class AgentApiError extends Error {
@@ -118,8 +126,41 @@ export class AgentApi {
     return this.request(`/resources?${query}`);
   }
 
-  submitTurn(turn: TurnRequest, signal?: AbortSignal): Promise<unknown> {
-    return this.request("/turns", { method: "POST", body: JSON.stringify(turn), ...(signal ? { signal } : {}) });
+  async submitTurn(turn: TurnRequest, signal?: AbortSignal, observe?: (value: HostAssignment) => void): Promise<unknown> {
+    const result = await this.request<HostAssignment | Record<string, unknown>>("/turns", { method: "POST",
+      body: JSON.stringify(observe ? { ...turn, interactive: true, submission_created_at_ms: Date.now() } : turn),
+      ...(signal ? { signal } : {}) });
+    if (observe && typeof result.task_id === "string")
+      return this.waitForAssignment(result as HostAssignment, turn.project_id, observe, signal);
+    return result;
+  }
+
+  interactionOperation(session: string, project: string, operation: "get" | "respond" | "cancel",
+    taskId?: string, responses?: Record<string, unknown>, signal?: AbortSignal): Promise<HostAssignment> {
+    return this.request(`/chats/${encodeURIComponent(session)}/interactions`, { method: "POST",
+      body: JSON.stringify({ project_id: project, operation, ...(taskId ? { task_id: taskId } : {}),
+        ...(responses ? { responses } : {}) }), ...(signal ? { signal } : {}) });
+  }
+
+  async waitForAssignment(initial: HostAssignment, project: string, observe: (value: HostAssignment) => void,
+    signal?: AbortSignal): Promise<Record<string, unknown>> {
+    let task = initial;
+    for (;;) {
+      if (signal?.aborted) throw new DOMException("Request aborted", "AbortError");
+      observe(task);
+      if (task.status !== "working" && task.status !== "input_required") {
+        if (task.result) return task.result;
+        return { ok: false, error: task.error?.message ?? (task.status === "cancelled" ? "Assignment cancelled" : "Assignment failed") };
+      }
+      await new Promise<void>((resolve, reject) => {
+        const stop = () => { clearTimeout(timer); signal?.removeEventListener("abort", stop); reject(new DOMException("Request aborted", "AbortError")); };
+        const timer = setTimeout(() => { signal?.removeEventListener("abort", stop); resolve(); },
+          Math.max(100, Math.min(2000, task.poll_interval_ms ?? 250)));
+        signal?.addEventListener("abort", stop, { once: true });
+        if (signal?.aborted) stop();
+      });
+      task = await this.interactionOperation(task.session_id, project, "get", task.task_id, undefined, signal);
+    }
   }
 
   callReadOnlyTool(input: {

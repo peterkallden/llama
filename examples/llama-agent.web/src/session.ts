@@ -1,5 +1,5 @@
 import { computed, reactive, ref } from "vue";
-import { AgentApi, AgentApiError, type WebChat, type WebChatMessage, type WebProject } from "./api/agent-api";
+import { AgentApi, AgentApiError, type WebChat, type WebChatMessage, type WebProject, type HostAssignment } from "./api/agent-api";
 import type { AgentEvent, ChatMessage, DaemonStatus, DaemonToolStatus, PutResourceResult, TurnRequest, TurnResult, UploadedResource } from "./types/agent";
 
 const apiBase = import.meta.env.VITE_AGENT_WEB_BASE_URL || "/api/v1";
@@ -23,6 +23,9 @@ const attachments = ref<UploadedResource[]>([]);
 const resourceRefs = ref<string[]>([]);
 const selectedResourceRefs = ref<string[]>([]);
 const activeTurnId = ref("");
+const activeAssignment = ref<HostAssignment | null>(null);
+const pendingInteraction = computed(() => activeAssignment.value?.status === "input_required" ? activeAssignment.value : null);
+const interactionSubmitting = ref(false);
 const recording = ref(false);
 const abortController = ref<AbortController | null>(null);
 let mediaRecorder: MediaRecorder | null = null;
@@ -259,6 +262,7 @@ async function refreshCurrentHistory() {
   mergeHistoryMessages(history.messages);
   if (!historyCursor.value) historyCursor.value = history.next_cursor ?? "";
   sessionStorage.setItem("llama-agent-web.chat-title", chatTitle.value);
+  void restoreAssignment(history.chat);
 }
 
 function mergeHistoryMessages(history: WebChatMessage[]) {
@@ -433,7 +437,7 @@ async function submit(prompt: string, additionalResourceRefs: string[] = [], pro
   }
   const requestEpoch = sessionEpoch;
   const requestSessionId = sessionId.value;
-  error.value = ""; busy.value = true; turnRequestInFlight = true;
+  error.value = ""; busy.value = true; activeAssignment.value = null; turnRequestInFlight = true;
   turnRequestController = new AbortController(); turnRequestFailure = "";
   activeTurnId.value = turnId;
   runningChats.value = { ...runningChats.value, [sessionId.value]: turnId };
@@ -455,7 +459,10 @@ async function submit(prompt: string, additionalResourceRefs: string[] = [], pro
       ? { attachment_context_required: true } : {}),
   };
   try {
-    const result = await api.value.submitTurn(turn, turnRequestController.signal) as TurnResult;
+    const result = await api.value.submitTurn(turn, turnRequestController.signal, (task) => {
+      if (requestEpoch === sessionEpoch && requestSessionId === sessionId.value && task.session_id === requestSessionId)
+        activeAssignment.value = task;
+    }) as TurnResult;
     finishTrackedTurn(requestSessionId, turnId);
     if (requestEpoch !== sessionEpoch || requestSessionId !== sessionId.value) {
       if (requestSessionId === sessionId.value) {
@@ -518,12 +525,13 @@ async function submit(prompt: string, additionalResourceRefs: string[] = [], pro
     activeTurnId.value = "";
   } catch (cause) {
     if (requestEpoch !== sessionEpoch || requestSessionId !== sessionId.value) return false;
-    busy.value = false; activeTurnId.value = "";
+    const stillRunning = assignmentStillRunning(requestSessionId);
+    busy.value = stillRunning; activeTurnId.value = stillRunning ? turnId : "";
     const assistant = messages.value.find((message) => message.turnId === turnId && message.role === "assistant");
-    if (assistant) assistant.pending = false;
+    if (assistant) assistant.pending = stillRunning;
     const failure = turnRequestFailure || (cause instanceof Error ? cause.message : String(cause));
     error.value = assistant?.reviewProgress?.blocked_reason ? "" : failure;
-    if (assistant && !assistant.content) assistant.content = failure;
+    if (assistant && !assistant.content && !stillRunning) assistant.content = failure;
     if (propagateFailure) throw new Error(failure);
     return false;
   } finally {
@@ -654,9 +662,74 @@ function dismissPendingUserTurn(turnId: string) {
   persistPendingUserTurns();
 }
 
+function assignmentStillRunning(session: string): boolean {
+  const task = activeAssignment.value;
+  return task?.session_id === session && (task.status === "working" || task.status === "input_required");
+}
+
+async function respondToInteraction(responses: Record<string, unknown>) {
+  const task = pendingInteraction.value;
+  if (!task || task.session_id !== sessionId.value || interactionSubmitting.value) return;
+  const epoch = sessionEpoch;
+  interactionSubmitting.value = true;
+  try {
+    const next = await api.value.interactionOperation(sessionId.value, projectId.value, "respond", task.task_id, responses);
+    if (epoch === sessionEpoch) {
+      activeAssignment.value = next; error.value = "";
+      if (!turnRequestInFlight) {
+        if (next.status === "working" || next.status === "input_required") void restoreAssignment({ interaction_task_id: next.task_id });
+        else void refreshCurrentHistory();
+      }
+    }
+  } catch (cause) { if (epoch === sessionEpoch) error.value = String(cause); }
+  finally { if (epoch === sessionEpoch) interactionSubmitting.value = false; }
+}
+
+// Reattach by host identity only. Never reconstruct or resubmit the old turn.
+async function restoreAssignment(chat: { interaction_task_id?: string }) {
+  if (!chat.interaction_task_id || turnRequestInFlight) return;
+  const epoch = sessionEpoch;
+  const session = sessionId.value, project = projectId.value;
+  const current = () => !disposed && epoch === sessionEpoch && session === sessionId.value && project === projectId.value;
+  let ownsRequest = false, terminal = false;
+  try {
+    const task = await api.value.interactionOperation(session, project, "get", chat.interaction_task_id);
+    if (!current() || turnRequestInFlight || task.session_id !== session ||
+        (task.status !== "working" && task.status !== "input_required")) return;
+    activeAssignment.value = task; activeTurnId.value = task.turn_id; busy.value = true;
+    ownsRequest = true;
+    turnRequestInFlight = true; turnRequestController = new AbortController();
+    const result = await api.value.waitForAssignment(task, project, (next) => {
+      if (current()) activeAssignment.value = next;
+    }, turnRequestController.signal);
+    if (!current()) return;
+    terminal = true;
+    finishTrackedTurn(session, task.turn_id);
+    busy.value = false; activeTurnId.value = "";
+    if (result.ok === false) error.value = typeof result.error === "string" ? result.error : "Assignment failed";
+    await refreshCurrentHistory();
+  } catch (cause) { if (current()) error.value = String(cause); }
+  finally {
+    if (ownsRequest && current()) {
+      if (terminal) busy.value = false;
+      turnRequestInFlight = false; turnRequestController = null;
+      void drainDocumentReviews();
+    }
+  }
+}
+
 async function cancel() {
   if (!activeTurnId.value) return;
-  try { await api.value.cancelTurn(activeTurnId.value, sessionId.value, projectId.value); } catch (cause) { error.value = String(cause); }
+  try {
+    if (activeAssignment.value && activeAssignment.value.session_id === sessionId.value) {
+      activeAssignment.value = await api.value.interactionOperation(sessionId.value, projectId.value, "cancel", activeAssignment.value.task_id);
+      if (!turnRequestInFlight && activeAssignment.value.status !== "working" && activeAssignment.value.status !== "input_required") {
+        finishTrackedTurn(sessionId.value, activeTurnId.value);
+        busy.value = false; activeTurnId.value = "";
+        void refreshCurrentHistory(); void drainDocumentReviews();
+      }
+    } else await api.value.cancelTurn(activeTurnId.value, sessionId.value, projectId.value);
+  } catch (cause) { error.value = String(cause); }
 }
 
 async function upload(file: File, options: { scope?: "session" | "project"; orient?: boolean; attach?: boolean } = {}): Promise<string | undefined> {
@@ -885,6 +958,8 @@ async function activateChat(chat: WebChat) {
     const history = await api.value.chatMessages(chat.id, chat.project_id);
     if (request !== chatOpenGeneration || disposed) return;
     ++sessionEpoch;
+    if (activeAssignment.value) turnRequestController?.abort();
+    activeAssignment.value = null; interactionSubmitting.value = false;
     drainingDocumentReviews = false;
     turnRequestController = null;
     turnRequestInFlight = false;
@@ -914,6 +989,7 @@ async function activateChat(chat: WebChat) {
       session_id: chat.id, namespace_id: "web", project_id: chat.project_id, uri: item.uri,
     }));
     resourceRefs.value = attachments.value.map((item) => item.uri ?? "").filter(Boolean);
+    void restoreAssignment(history.chat);
   } finally { if (request === chatOpenGeneration) navigationLoading.value = false; }
 }
 
@@ -930,6 +1006,8 @@ async function newSession(forProject = projectId.value) {
   }
   if (priorEpoch !== sessionEpoch || request !== chatOpenGeneration) return;
   sessionEpoch++;
+  if (activeAssignment.value) turnRequestController?.abort();
+  activeAssignment.value = null; interactionSubmitting.value = false;
   drainingDocumentReviews = false;
   // A session switch detaches the browser view; it does not cancel an accepted daemon turn.
   turnRequestController = null;
@@ -977,6 +1055,7 @@ async function ensureActiveChat() {
       session_id: sessionId.value, namespace_id: "web", project_id: projectId.value, uri: item.uri }));
     resourceRefs.value = attachments.value.map((item) => item.uri ?? "").filter(Boolean);
     sessionStorage.setItem("llama-agent-web.chat-title", chatTitle.value);
+    void restoreAssignment(history.chat);
     legacyMigrationPending = false;
     sessionStorage.setItem(navigationSchemaKey, "1");
   } catch (cause) {
@@ -1019,12 +1098,16 @@ async function listResources(input: { scope: "project" | "session"; query?: stri
 async function cancelChat(chatId: string) {
   const turnId = runningChats.value[chatId];
   if (!turnId) return;
-  try { await api.value.cancelTurn(turnId, chatId, chats.value.find((chat) => chat.id === chatId)?.project_id ?? ""); }
+  try {
+    const chat = chats.value.find((item) => item.id === chatId);
+    if (chat?.interaction_task_id) await api.value.interactionOperation(chatId, chat.project_id, "cancel", chat.interaction_task_id);
+    else await api.value.cancelTurn(turnId, chatId, chat?.project_id ?? "");
+  }
   catch (cause) { if (chatId === sessionId.value) error.value = cause instanceof Error ? cause.message : String(cause); }
 }
 
 export function useAgentSession() {
-  return reactive({ apiBase, token, sessionId, projectId, chatTitle, historyAvailable, historyCursor, projects, chats, chatCursor, navigationLoading, runningChats, messages, events, status, capabilities, tools, connected, connectionState, connectionError, busy, error, attachments, resourceRefs, selectedResourceRefs, activeTurnId, recording, documentReviews, attachmentOrientations, pendingUserTurns, refreshStatus, refreshCurrentHistory, loadOlderMessages, refreshNavigation, loadMoreChats, createProject, activateChat, ensureActiveChat, listResources, cancelChat, connect, submit, submitReview, retryDocumentReview, retryPendingUserTurn, dismissPendingUserTurn, callReadOnlyTool, readMcpAppResource, callMcpAppTool, importDocument, readJsonResource, readResourceBlob, cancel, upload, removeAttachment, downloadArtifact, newSession, eventType, toggleRecording });
+  return reactive({ apiBase, token, sessionId, projectId, chatTitle, historyAvailable, historyCursor, projects, chats, chatCursor, navigationLoading, runningChats, messages, events, status, capabilities, tools, connected, connectionState, connectionError, busy, error, attachments, resourceRefs, selectedResourceRefs, activeTurnId, pendingInteraction, interactionSubmitting, respondToInteraction, recording, documentReviews, attachmentOrientations, pendingUserTurns, refreshStatus, refreshCurrentHistory, loadOlderMessages, refreshNavigation, loadMoreChats, createProject, activateChat, ensureActiveChat, listResources, cancelChat, connect, submit, submitReview, retryDocumentReview, retryPendingUserTurn, dismissPendingUserTurn, callReadOnlyTool, readMcpAppResource, callMcpAppTool, importDocument, readJsonResource, readResourceBlob, cancel, upload, removeAttachment, downloadArtifact, newSession, eventType, toggleRecording });
 }
 
 // Replacing this module during Vite development must release its long-lived

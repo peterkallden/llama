@@ -16,7 +16,7 @@ and [verification record](validation/user-interactions/README.md).
 | Initial/post-workflow research acquisition checkpoint | Implemented and contract-tested |
 | Post-reflection interaction checkpoint | Not implemented; input fails explicitly |
 | Per-operation policy approval | Pending implementation |
-| Web composer panel and reply endpoints | Pending implementation |
+| Web composer question panel, scoped replies and reattachment | Implemented and model-free tested; live model/browser acceptance pending |
 | Shared first-party MCP App | Pending implementation |
 
 ## Host ownership and transport seams
@@ -231,3 +231,37 @@ Shutdown cancels resident operations and releases the shared store before the
 dispatcher/data backend are destroyed. Startup recovery still interrupts rather
 than replays resident work. Private control is not a new model/workflow-start
 capability, and ordinary answers remain distinct from policy approval.
+
+
+## Web question surface
+
+Interactive `POST /api/v1/turns` submits once through the private host adapter.
+The response contains the admitted task identity; ordinary legacy requests keep
+the synchronous response contract. The current task ID is recorded in existing
+chat metadata, not a second job store. The browser polls the shared record and
+shows `InteractionPanel.vue` above the composer while input is required.
+
+`POST /api/v1/chats/{session}/interactions` supports `get`, `respond` and `cancel`.
+It authenticates the web request, validates chat/project membership and forwards
+the session-bound control to the daemon. Response mutations require a same-site
+JSON request. The daemon independently enforces the transport principal and
+Task/session scope. The endpoint cannot submit arbitrary private commands.
+
+Forms support flat strings/enums, booleans, numbers/integers and arrays of string
+enums. Recommendations may prefill fields but never submit them. Plain-text
+rendering escapes question metadata. Unsupported forms show an explicit
+limitation. Decline sends no field contents. Cancel addresses the admitted task,
+including when its dispatcher slice has already yielded.
+
+Ordinary replies continue the original assignment without adding a user turn.
+Polling with the same interaction revision preserves edited field values.
+Reload/chat selection reattaches to the task from chat metadata without
+reconstructing/resubmitting the command. Detaching polling does not cancel host
+work. A lost connection retains the known active assignment so it remains
+cancellable and blocks accidental parallel submission. Reconnection uses reads
+rather than execution retries. Daemon restart still reports interrupted work.
+
+This component currently renders questions only. Policy approvals are disabled
+on the ordinary form surface; concrete approval adapters and the shared MCP App
+remain separate pending sweeps. No live Luna/browser acceptance is implied by
+the deterministic web/host tests.

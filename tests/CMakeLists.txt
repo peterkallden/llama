@@ -1265,3 +1265,10 @@ if (LLAMA_AGENT_RUNTIME AND LLAMA_MEMORY_COZO AND LLAMA_PLAN_COZO)
             ${CMAKE_BINARY_DIR} --output ${CMAKE_BINARY_DIR}/code-evidence-smoke)
     set_tests_properties(llama-agent-code-evidence-transport-smoke PROPERTIES LABELS "agent;model-free;mcp;code-analysis;smoke" TIMEOUT 180 RUN_SERIAL TRUE SKIP_RETURN_CODE 77)
 endif()
+
+if (LLAMA_AGENT_RUNTIME)
+    add_test(NAME test-agent-web-interactions
+        COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/scripts/agent-web-interactions-smoke.py
+            --web $<TARGET_FILE:llama-agent-web>)
+    set_tests_properties(test-agent-web-interactions PROPERTIES LABELS "agent;web;model-free;smoke" TIMEOUT 30)
+endif()

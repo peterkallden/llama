@@ -123,3 +123,49 @@ describe("project source review API", () => {
     } finally { globalThis.fetch = originalFetch; }
   });
 });
+
+describe("host-owned assignment interaction", () => {
+  it("keeps one submission while replies and polling address its existing task", async () => {
+    const { vi } = await import("vitest");
+    vi.useFakeTimers();
+    const originalFetch = globalThis.fetch;
+    const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+    let answered = false;
+    const task = { task_id: "task-one", session_id: "web-one", turn_id: "turn-one", status: "input_required",
+      interaction_revision: 1, interaction_origin: "native_question", input_requests: { question: {} } };
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      calls.push({ url: String(input), body });
+      if (body.operation === "respond") answered = true;
+      return new Response(JSON.stringify(answered ? { ...task, status: "completed", input_requests: {}, result: { ok: true, response: "Rust selected" } } : task), { status: 200 });
+    }) as typeof fetch;
+    try {
+      const api = new AgentApi();
+      const observations: string[] = [];
+      const completion = api.submitTurn({ prompt: "Choose language", session_id: "web-one", namespace_id: "web", project_id: "p",
+        turn_id: "turn-one", mode: "agent", n_predict: 0, include_summary: true }, undefined, (value) => observations.push(value.status));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(observations).toEqual(["input_required"]);
+      await api.interactionOperation("web-one", "p", "respond", "task-one", { question: { action: "accept", content: { language: "Rust" } } });
+      await vi.advanceTimersByTimeAsync(250);
+      expect(await completion).toEqual({ ok: true, response: "Rust selected" });
+      expect(calls.filter((call) => call.url.endsWith("/turns"))).toHaveLength(1);
+      expect(calls[0].body).toMatchObject({ interactive: true, submission_created_at_ms: expect.any(Number) });
+      expect(calls.slice(1).every((call) => call.url.endsWith("/chats/web-one/interactions") && call.body.project_id === "p" && call.body.task_id === "task-one")).toBe(true);
+    } finally { globalThis.fetch = originalFetch; vi.useRealTimers(); }
+  });
+});
+
+it("detaches assignment polling on abort without sending a cancellation or new turn", async () => {
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = (async () => { requests++; throw new Error("Unexpected request"); }) as typeof fetch;
+  try {
+    const controller = new AbortController();
+    const pending = new AgentApi().waitForAssignment({ task_id: "task", session_id: "web-one", turn_id: "turn", status: "input_required",
+      interaction_revision: 1, interaction_origin: "native_question", input_requests: {} }, "p", () => {}, controller.signal);
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    expect(requests).toBe(0);
+  } finally { globalThis.fetch = originalFetch; }
+});

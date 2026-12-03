@@ -132,3 +132,28 @@ recovery in the fixture and Cozo backend, with no replay. Transport smokes remai
 model-free. Native web presentation, concrete operation approval, MCP App
 presentation and live Luna acceptance remain pending. No production service was
 restarted and no package was installed or pushed.
+
+## Native web question projection - 2026-12-03
+
+Eighteen selected CTests passed without skips; see `web-ctest.txt`. This includes
+the complete installed frontend suite, the host/MCP regression set and the new
+HTTP projection smoke. The web executable and the Vue production bundle built.
+
+The HTTP smoke runs a private web process against a counted daemon fixture.
+It verifies admission, chat-metadata task lookup after reconnect, scoped replies,
+wrong-project/authentication/Origin rejection and no extra fixture effect for a
+duplicate reply. The actual dispatcher/store single-resume contract remains a
+separate C++ check, not an assertion inferred from the mock.
+
+Frontend cases cover escaped question text, no automatic recommendation
+submission, disabled ordinary-form policy approval, one submission with later
+Task polling/replies, polling detachment without host cancellation, reload
+reattachment without a new user turn, and cancellation after connection loss.
+The initial smoke fixture used an invalid chat identifier; it was corrected to
+the existing `web-` contract without changing production validation. Type checks
+also caught an async-ref narrowing issue; the state reader now explicitly reads
+the current assignment after the asynchronous operation.
+
+These are model-free transport/UI contracts. Live Luna inference, browser
+acceptance, concrete operation approval and MCP App projection remain pending.
+No production daemon was restarted, installed or pushed.

@@ -1,6 +1,6 @@
 # Shared user interaction and operation approval
 
-Status: implementation in progress. Host foundation and saved-plan native questions are implemented and verified; pre-plan route continuation is implemented and verified through the runtime driver. Initial/post-workflow research input and native answer projection are implemented and contract-tested. Post-reflection input, approvals and presentation remain pending. Baseline inspected at
+Status: implementation in progress. Host foundation and saved-plan native questions are implemented and verified; pre-plan route continuation is implemented and verified through the runtime driver. Initial/post-workflow research input and native answer projection are implemented and contract-tested. Native scoped assignment control and the web composer question panel/reconnect path are implemented and model-free tested. Post-reflection input, concrete approvals, MCP App projection and live model/browser acceptance remain pending. Baseline inspected at
 `97b686e1e2` on 2026-12-03. Current delivery status and verified boundaries are tracked in [user interactions](user-interactions.md). Related deferred work: [development lifecycle backlog](development-lifecycle-backlog.md).
 
 ## Objective and ownership
