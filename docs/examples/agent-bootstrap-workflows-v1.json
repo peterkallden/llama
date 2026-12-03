@@ -1,8 +1,15 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v54",
+  "version": "v55",
   "procedures": [
+    {
+      "id": "user-clarification-v1",
+      "summary": "ask for a missing user decision without ending the assignment",
+      "content": "Use interaction.request when an unresolved user preference or missing fact materially changes the next step and cannot be established from available evidence. Ask one bounded, self-contained question with distinct choices, a reason and an optional recommendation. Include a free-text field when choices cannot cover the decision. A recommendation is not a user answer. Resume the same method using the returned answer; preserve completed work and budgets. Treat decline or cancellation explicitly. Do not use this tool to request execution permission, change project scope, or bypass a host policy denial. Host operation approvals are separate and bind a concrete prepared operation. If interaction.request is unavailable, state the missing decision without claiming a resumable form was created.",
+      "importance": 0.9,
+      "confidence": 1.0
+    },
     {
       "id": "code-orientation-v1",
       "summary": "code orientation",
@@ -3183,7 +3190,7 @@
     },
     {
       "id": "repository-change-v5",
-      "source_revision": "agent-workflows-starter@v54",
+      "source_revision": "agent-workflows-starter@v55",
       "selection_description": "Implement a scoped feature or repository change using local evidence and targeted external knowledge when needed.",
       "purpose": "Implement the requested repository change.",
       "goal": "Implement the requested repository change.",
@@ -3200,7 +3207,8 @@
         "verification-ladder-v1",
         "code-phase-handoff-v1",
         "development-phase-progress-v1",
-        "development-diagnosis-v1"
+        "development-diagnosis-v1",
+        "user-clarification-v1"
       ],
       "next_action": "orient",
       "constraints": [
@@ -3266,7 +3274,7 @@
     },
     {
       "id": "regression-repair-v5",
-      "source_revision": "agent-workflows-starter@v54",
+      "source_revision": "agent-workflows-starter@v55",
       "selection_description": "Investigate and, when authorized, repair a reported regression using evidence and competing hypotheses.",
       "purpose": "Diagnose the reported regression and repair it when warranted.",
       "goal": "Diagnose the reported regression and repair it when warranted.",
@@ -3284,7 +3292,8 @@
         "code-phase-handoff-v1",
         "development-diagnosis-v1",
         "development-regression-guard-v1",
-        "development-phase-progress-v1"
+        "development-phase-progress-v1",
+        "user-clarification-v1"
       ],
       "next_action": "reproduce",
       "constraints": [
@@ -3350,7 +3359,7 @@
     },
     {
       "id": "development-compile-diagnosis-v2",
-      "source_revision": "agent-workflows-starter@v54",
+      "source_revision": "agent-workflows-starter@v55",
       "selection_description": "Investigate a compiler or linker failure and repair it when requested.",
       "purpose": "Diagnose the reported build failure.",
       "goal": "Diagnose the reported build failure.",
@@ -3367,7 +3376,8 @@
         "verification-ladder-v1",
         "code-phase-handoff-v1",
         "development-diagnosis-v1",
-        "development-phase-progress-v1"
+        "development-phase-progress-v1",
+        "user-clarification-v1"
       ],
       "next_action": "evidence",
       "constraints": [
@@ -3425,7 +3435,7 @@
     },
     {
       "id": "development-runtime-diagnosis-v2",
-      "source_revision": "agent-workflows-starter@v54",
+      "source_revision": "agent-workflows-starter@v55",
       "selection_description": "Investigate a runtime failure or unexpected behavior and repair it when requested.",
       "purpose": "Diagnose the reported runtime behavior.",
       "goal": "Diagnose the reported runtime behavior.",
@@ -3442,7 +3452,8 @@
         "verification-ladder-v1",
         "code-phase-handoff-v1",
         "development-diagnosis-v1",
-        "development-phase-progress-v1"
+        "development-phase-progress-v1",
+        "user-clarification-v1"
       ],
       "next_action": "evidence",
       "constraints": [
@@ -3500,7 +3511,7 @@
     },
     {
       "id": "repository-investigation-v3",
-      "source_revision": "agent-workflows-starter@v54",
+      "source_revision": "agent-workflows-starter@v55",
       "selection_description": "Investigate a code or architecture question without changing files; inspect local evidence and authorized primary documentation when needed.",
       "purpose": "Establish repository evidence before proposing a change.",
       "goal": "Answer a repository investigation from inspected contracts, callers and tests.",
@@ -3517,7 +3528,8 @@
         "code-phase-handoff-v1",
         "development-knowledge-gap-v1",
         "development-verification-authority-v1",
-        "development-phase-progress-v1"
+        "development-phase-progress-v1",
+        "user-clarification-v1"
       ],
       "next_action": "orient",
       "constraints": [
@@ -3635,7 +3647,7 @@
     },
     {
       "id": "repository-change-v5-with-comprehension",
-      "source_revision": "agent-workflows-starter@v54",
+      "source_revision": "agent-workflows-starter@v55",
       "selection_description": "Implement a scoped feature or repository change using local evidence and targeted external knowledge when needed. Includes explicitly requested bounded comprehension maintenance after verification.",
       "purpose": "Implement the requested repository change. Preserve reusable project understanding after verification.",
       "goal": "Implement the requested repository change.",
@@ -3656,7 +3668,8 @@
         "development-phase-progress-v1",
         "development-diagnosis-v1",
         "graph-maintenance-v1",
-        "comprehension-refresh-v1"
+        "comprehension-refresh-v1",
+        "user-clarification-v1"
       ],
       "next_action": "orient",
       "constraints": [
@@ -3759,7 +3772,7 @@
     },
     {
       "id": "regression-repair-v5-with-comprehension",
-      "source_revision": "agent-workflows-starter@v54",
+      "source_revision": "agent-workflows-starter@v55",
       "selection_description": "Investigate and, when authorized, repair a reported regression using evidence and competing hypotheses. Includes explicitly requested bounded comprehension maintenance after verification.",
       "purpose": "Diagnose the reported regression and repair it when warranted. Preserve reusable project understanding after verification.",
       "goal": "Diagnose the reported regression and repair it when warranted.",
@@ -3781,7 +3794,8 @@
         "development-regression-guard-v1",
         "development-phase-progress-v1",
         "graph-maintenance-v1",
-        "comprehension-refresh-v1"
+        "comprehension-refresh-v1",
+        "user-clarification-v1"
       ],
       "next_action": "reproduce",
       "constraints": [

@@ -1,4 +1,5 @@
 #include "agent/interaction.h"
+#include "agent/interaction-native.h"
 #include <iostream>
 #include <stdexcept>
 #include <thread>
@@ -11,6 +12,32 @@ static json question() {
             {"required", json::array({"target"})}}}}}}}};
 }
 int main() {
+    auto native = std::make_shared<common_agent_interaction_state>();
+    const auto args = json{{"title", "Choose target"}, {"message", "Which target should be inspected?"},
+        {"schema", question()["answer"]["params"]["requestedSchema"]}}.dump();
+    check(!common_agent_request_native_interaction(native, args).ok, "question without assignment accepted");
+    native->bind_operation("plan:step");
+    check(common_agent_request_native_interaction(native, args).ok, "native question rejected");
+    auto native_pending = native->pending();
+    check(native_pending && native_pending->origin == common_agent_interaction_origin::native_question, "native origin lost");
+    check(common_agent_request_native_interaction(native, args).ok && native->pending()->revision == native_pending->revision,
+        "duplicate question recreated input");
+    std::string native_error;
+    check(native->apply(native_pending->revision, {{"native", {{"action", "accept"}, {"content", {{"target", "a"}}}}}}, native_error),
+        "native response rejected");
+    check(common_agent_request_native_interaction(native, args).ok && !native->pending(), "native response recreated question");
+    auto changed = json::parse(args); changed["message"] = "Different question";
+    check(!common_agent_request_native_interaction(native, changed.dump()).ok, "changed question reused answer");
+    changed = json::parse(args); changed["kind"] = "approval";
+    check(!common_agent_request_native_interaction(native, changed.dump()).ok, "model issued policy approval");
+    changed = json::parse(args); changed["recommended"] = {{"target", "unknown"}};
+    check(!common_agent_request_native_interaction(native, changed.dump()).ok, "invalid recommendation accepted");
+    native->bind_operation("plan:next");
+    check(common_agent_request_native_interaction(native, args).ok, "second native question rejected");
+    native_pending = native->pending();
+    check(native->apply(native_pending->revision, {{"native", {{"action", "decline"}}}}, native_error), "native decline rejected");
+    const auto declined = common_agent_request_native_interaction(native, args);
+    check(declined.ok && json::parse(declined.output)["answer"]["action"] == "decline", "native decline lost");
     common_agent_interaction_state state; std::string error; json accepted;
     check(state.require("operation", question(), "opaque", "", error), "question admission failed");
     const auto pending = state.pending(); check(pending && !state.ready(), "missing pending state");

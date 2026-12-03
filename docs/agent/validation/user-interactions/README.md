@@ -23,3 +23,22 @@ true. No policy relaxation was used to pass the tests.
 This sweep does not verify native model question generation, pre-plan input,
 policy approval, browser interaction or model behavior. Those remain planned.
 No production restart, package installation, global SDK changes or push.
+
+## Saved-plan native question sweep - 2026-12-03
+
+Added the assignment-bound `interaction.request` native tool, host-authored
+interaction origins and origin persistence in existing operation records.
+The starter library is v55 and references `user-clarification-v1` from the
+existing development methods. No library import or installed package changed.
+
+Six CTests passed without skips; see `native-ctest.txt`. The runtime loop test
+asks using its last allowed tool call, accepts input and finishes the same plan
+with zero calls remaining. Direct tests cover absent assignment context,
+idempotent question creation, changed-content rejection, recommendation
+validation, explicit decline and rejection of model-authored approval kind.
+Task and transport tests preserve existing remote exchange behavior.
+
+The initial method test caught a missing procedure reference in one change
+blueprint; references and the expected procedure count were corrected before
+the final run. This remains model-free proof: pre-plan/research checkpoints,
+per-operation approvals, web/App presentation and Luna validation are pending.

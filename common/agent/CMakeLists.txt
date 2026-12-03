@@ -458,7 +458,7 @@ endif()
 
 # Assignment interactions are shared by protocol adapters and the runtime.
 # Keep state below both owners; it owns no execution worker or datastore.
-add_library(llama-agent-interaction interaction.cpp interaction.h)
+add_library(llama-agent-interaction interaction.cpp interaction.h interaction-native.cpp interaction-native.h)
 target_include_directories(llama-agent-interaction PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_compile_features(llama-agent-interaction PUBLIC cxx_std_17)
 target_link_libraries(llama-agent-interaction PUBLIC llama-common llama-agent-tooling)

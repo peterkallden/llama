@@ -29,7 +29,7 @@ bool valid_requests(const json & requests) {
 }
 }
 bool common_agent_interaction_state::require(const std::string & key, const json & requests,
-        const std::string & state, const std::string & task_id, std::string & error) {
+        const std::string & state, const std::string & task_id, std::string & error, common_agent_interaction_origin origin) {
     if (key.empty() || key.size() > 512 || state.size() > 65536 || task_id.size() > 1024 || !valid_requests(requests)) {
         error = "Invalid or unsupported form interaction"; return false;
     }
@@ -38,14 +38,14 @@ bool common_agent_interaction_state::require(const std::string & key, const json
     auto found = entries_.find(key);
     if (found != entries_.end()) {
         const auto & old = found->second.request;
-        if (old.requests != requests || old.request_state != state || old.remote_task_id != task_id) {
+        if (old.requests != requests || old.request_state != state || old.remote_task_id != task_id || old.origin != origin) {
             error = "Interaction identity was reused with different content"; return false;
         }
         error.clear(); return true;
     }
     if (entries_.size() >= 32) { error = "Assignment interaction budget exhausted"; return false; }
     if (!active_key_.empty()) { error = "Another interaction is already outstanding"; return false; }
-    common_agent_pending_interaction request{key, requests, state, task_id, ++revision_};
+    common_agent_pending_interaction request{key, requests, state, task_id, ++revision_, origin};
     entries_.emplace(key, entry{std::move(request), json::object()}); active_key_ = key;
     error.clear(); return true;
 }

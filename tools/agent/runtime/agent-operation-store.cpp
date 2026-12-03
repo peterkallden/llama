@@ -24,6 +24,7 @@ agent_operation_json encode(const agent_operation_snapshot & s) {
         {"message", s.status_message}, {"created", s.created_ms}, {"updated", s.updated_ms},
         {"ttl", s.ttl_ms}, {"poll", s.poll_interval_ms}, {"result", s.result}, {"error", s.protocol_error},
         {"inputs", s.input_requests}, {"acceptedInputs", s.accepted_inputs}, {"interactionRevision", s.interaction_revision},
+        {"interactionOrigin", common_agent_interaction_origin_name(s.interaction_origin)},
         {"owner", {{"caller", s.owner.caller_id}, {"audience", s.owner.audience},
             {"namespace", s.owner.namespace_id}, {"project", s.owner.project_id}}},
         {"tool", s.tool_name}, {"requestFingerprint", s.request_fingerprint}, {"request", s.request_id}, {"turn", s.turn_id}, {"cancel", s.cancellation_requested}};
@@ -44,6 +45,10 @@ agent_operation_snapshot decode(const common_agent_task_row & row) {
     s.input_requests = j.value("inputs", agent_operation_json::object());
     s.accepted_inputs = j.value("acceptedInputs", agent_operation_json::object());
     s.interaction_revision = j.value("interactionRevision", uint64_t(0));
+    const auto origin = j.value("interactionOrigin", std::string("external"));
+    if (origin == "native_question") s.interaction_origin = common_agent_interaction_origin::native_question;
+    else if (origin == "policy_approval") s.interaction_origin = common_agent_interaction_origin::policy_approval;
+    else if (origin != "external") throw std::runtime_error("invalid interaction origin");
     s.owner.caller_id = j.at("owner").at("caller"); s.owner.audience = j.at("owner").at("audience");
     s.owner.namespace_id = j.at("owner").at("namespace"); s.owner.project_id = j.at("owner").at("project");
     s.request_fingerprint = j.value("requestFingerprint", "");
@@ -277,7 +282,7 @@ void agent_operation_store::refresh() {
                         (task->snapshot.status != agent_operation_status::input_required ||
                          task->snapshot.interaction_revision != pending->revision)) {
                     auto waiting = task->snapshot; waiting.status = agent_operation_status::input_required;
-                    waiting.input_requests = pending->requests; waiting.interaction_revision = pending->revision;
+                    waiting.interaction_origin = pending->origin; waiting.input_requests = pending->requests; waiting.interaction_revision = pending->revision;
                     waiting.accepted_inputs = agent_operation_json::object();
                     waiting.updated_ms = std::max(now_(), waiting.updated_ms); waiting.last_updated_at = timestamp(waiting.updated_ms);
                     waiting.status_message = "Waiting for client input";
@@ -330,7 +335,7 @@ bool agent_operation_store::update(const std::string & id, const agent_operation
         const auto pending = operation.interaction->pending();
         if (!pending) { error = "Task input was cancelled"; return false; }
         std::lock_guard<std::mutex> lock(mutex_); auto next = task->snapshot;
-        next.interaction_revision = pending->revision; next.input_requests = pending->requests;
+        next.interaction_origin = pending->origin; next.interaction_revision = pending->revision; next.input_requests = pending->requests;
         return persist(*task, next, error);
     }
     {

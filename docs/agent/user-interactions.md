@@ -11,7 +11,7 @@ and [verification record](validation/user-interactions/README.md).
 | Shared durable operation store and MCP compatibility facade | Implemented and contract-tested |
 | Shared dispatcher assignment suspension/resume owner | Implemented and contract-tested |
 | Existing external MCP forms, Tasks and MRTR | Existing behavior preserved in selected regression tests |
-| Native model questions and methodology | Pending implementation |
+| Native model questions and methodology | Implemented and contract-tested for saved-plan steps |
 | Pre-plan/research clarification checkpoints | Pending implementation |
 | Per-operation policy approval | Pending implementation |
 | Web composer panel and reply endpoints | Pending implementation |
@@ -80,3 +80,28 @@ Future native/model fields must never select host identities, review authority
 or arbitrary executors. Approval must bind a concrete host-prepared operation
 and its revisions, and be validated at the side-effecting boundary. The planned
 web/App presentation must not become an alternative permission path.
+
+## Native question contract
+
+`interaction.request` accepts `kind` (`clarification` or `decision`), `title`,
+`message`, a flat form `schema`, optional `reason` and optional `recommended`
+field values. The host chooses the assignment/step identity. Recommendations
+must satisfy their field constraints and are not submitted automatically.
+The model cannot choose an approval origin, operation key or executable action.
+
+The native tool provider exposes this tool only for an interaction-capable
+assignment, and executes it synchronously so the runtime can save its pending
+step. Direct registry execution reports unavailable instead of creating an
+unresumable form. The shared helper records a host-owned `native_question`
+origin and rejects changed content under an existing question identity.
+
+A pending question yields the step without marking it complete or producing a
+final answer. After durable acceptance, the same step receives an `answered`
+result containing the user's action and structured content. Decline and cancel
+remain explicit actions. Reading that answer completes the already charged
+question call; it does not replenish or consume another tool-call allowance.
+Other tool calls, including existing remote exchanges, retain their accounting.
+
+The starter method library includes `user-clarification-v1`. Importing that
+library remains an explicit existing deployment action; editing its source does
+not change an installed daemon's method definitions.

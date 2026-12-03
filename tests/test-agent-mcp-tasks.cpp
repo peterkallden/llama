@@ -105,7 +105,7 @@ static void interactions() {
         {"requestedSchema", {{"type", "object"}, {"properties", {{"name", {{"type", "string"}, {"enum", agent_mcp_json::array({"a", "b"})}}}}},
             {"required", agent_mcp_json::array({"name"})}}}}}}}};
     const auto confirmation = questions["target"]; questions["confirm"] = confirmation;
-    std::string error; check(interaction->require("op", questions, "opaque", "", error), error);
+    std::string error; check(interaction->require("op", questions, "opaque", "", error, common_agent_interaction_origin::native_question), error);
     int resumes = 0, effects = 0; bool finished = false;
     agent_mcp_task_snapshot task;
     check(store.create_external(owner, "delegate_task", "request", "turn", [&](auto admit, auto & operation, std::string & e) {
@@ -123,6 +123,7 @@ static void interactions() {
     }, task, error), error);
     store.refresh(); check(store.get(task.task_id, task, &owner) && task.status == agent_mcp_task_status::input_required, "input wait became terminal");
     check(agent_mcp_render_modern_task(task)["inputRequests"] == questions, "input projection lost questions");
+    check(task.interaction_origin == common_agent_interaction_origin::native_question, "host interaction origin lost");
     const agent_mcp_json reply = {{"target", {{"action", "accept"}, {"content", {{"name", "a"}}}}}};
     auto wrong = owner; wrong.project_id = "other";
     check(!store.update(task.task_id, reply, wrong, error) && !resumes, "cross-project reply resumed work");

@@ -10,6 +10,16 @@
 #include <optional>
 #include <string>
 
+enum class common_agent_interaction_origin { external, native_question, policy_approval };
+inline const char * common_agent_interaction_origin_name(common_agent_interaction_origin value) {
+    switch (value) {
+        case common_agent_interaction_origin::external: return "external";
+        case common_agent_interaction_origin::native_question: return "native_question";
+        case common_agent_interaction_origin::policy_approval: return "policy_approval";
+    }
+    return "external";
+}
+
 // One accepted assignment owns this state. Protocol adapters project it; model
 // output and client requestState never grant execution or filesystem authority.
 struct common_agent_pending_interaction {
@@ -18,6 +28,7 @@ struct common_agent_pending_interaction {
     std::string request_state;
     std::string remote_task_id;
     uint64_t revision = 0;
+    common_agent_interaction_origin origin = common_agent_interaction_origin::external;
 };
 
 struct common_agent_interaction_continuation {
@@ -32,7 +43,8 @@ class common_agent_interaction_state {
 public:
     using json = nlohmann::ordered_json;
     bool require(const std::string & operation_key, const json & requests,
-        const std::string & request_state, const std::string & remote_task_id, std::string & error);
+        const std::string & request_state, const std::string & remote_task_id, std::string & error,
+        common_agent_interaction_origin origin = common_agent_interaction_origin::external);
     std::optional<common_agent_pending_interaction> pending() const;
     // Validation is side-effect free. The durable owner records acceptance
     // before apply is called and before execution can be rescheduled.

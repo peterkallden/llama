@@ -1298,6 +1298,15 @@ bool common_register_native_tool_adapters(const common_tool_catalog & catalog, c
         ? std::make_shared<common_tool_catalog>(catalog) : nullptr;
     for (const auto & definition : definitions) {
         bool installed = false;
+        if (definition.executor_id == "builtin.interaction.request") {
+            installed = register_definition(definition, registry, [](const std::string &) {
+                return common_tool_execution_result::failure("tool.interaction.unavailable", common_tool_failure_class::execution, false,
+                    "A resumable assignment is required to ask for input.");
+            }, error);
+            if (!installed) return false;
+            result.registered.push_back(definition.name);
+            continue;
+        }
         if (definition.name == "project.sources.list" || definition.name == "project.sources.propose") {
             if (bindings.project_sources) {
                 installed = register_definition(definition, registry, [bindings, name = definition.name](const std::string & input) {

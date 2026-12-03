@@ -1,3 +1,4 @@
+#include "agent/interaction-native.h"
 #include "agent/tooling/contracts/project-source-contract.h"
 #include "agent-tool-provider.h"
 #include "plan/plan-bindings.h"
@@ -522,7 +523,7 @@ public:
     }
 
     bool supports_async_call(const std::string & name) const override {
-        return exposes_tool(name) && tool_async_enabled(context, name);
+        return name != "interaction.request" && exposes_tool(name) && tool_async_enabled(context, name);
     }
 
     bool begin_call_async(
@@ -816,9 +817,17 @@ private:
             registry_arguments = arguments.dump();
         }
         const auto started_at = std::chrono::steady_clock::now();
-        auto execution = user_review && call.name == "investigate.association.review"
-            ? user_review_registry.execute({call.name,call.arguments_json})
-            : active_registry->execute({call.name, registry_arguments});
+        auto execution = [&]() {
+            if (call.name == "interaction.request" && definition_it->second.executor_id == "builtin.interaction.request") {
+                std::string normalized, validation;
+                if (!active_registry->normalize_and_validate({call.name, registry_arguments}, normalized, validation))
+                    return common_tool_execution_result::failure("tool.interaction.invalid_arguments", common_tool_failure_class::validation, false, validation);
+                return common_agent_request_native_interaction(execution_context.execution_control.interaction, normalized);
+            }
+            return user_review && call.name == "investigate.association.review"
+                ? user_review_registry.execute({call.name,call.arguments_json})
+                : active_registry->execute({call.name, registry_arguments});
+        }();
         if (execution.ok && (call.name == "graph.get" || call.name == "graph.find" || call.name == "graph.search" || call.name == "graph.expand" || call.name == "context.resolve")) {
             auto data = json::parse(execution.output, nullptr, false);
             if (data.is_object()) {
@@ -1692,6 +1701,7 @@ std::unique_ptr<agent_tool_view> native_agent_tool_provider::resolve_tools(
     std::vector<common_chat_tool> chat_tools;
     std::map<std::string, common_tool_definition> resolved_definitions;
     for (const auto & definition : definitions) {
+        if (definition.name == "interaction.request" && !context.execution_control.interaction) continue;
         if (!definition.enabled || !is_definition_allowed(definition, registry, context)) {
             continue;
         }

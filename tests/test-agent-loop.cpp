@@ -1,4 +1,5 @@
 #include "agent/interaction.h"
+#include "agent/interaction-native.h"
 #include "agent/agent-runtime.h"
 #include "agent/tooling/registry/tool-registry.h"
 #include "agent/learning/memory-learning.h"
@@ -30,6 +31,18 @@ public:
         proposal.plan.steps.push_back(std::move(step));
         proposal.plan.active_step_id = "lookup";
         proposal.plan.status = common_plan_status::active;
+        return proposal;
+    }
+};
+
+class native_question_planner final : public common_planner {
+public:
+    planner base;
+    common_plan_proposal create_plan(const common_agent_request & request, std::string & error) override {
+        auto proposal = base.create_plan(request, error);
+        auto & step = proposal.plan.steps.front();
+        step.selected_tool = "interaction.request";
+        step.tool_call = common_plan_tool_call{"interaction.request", R"({"title":"Choose scope","message":"Which scope?","schema":{"type":"object","properties":{"scope":{"type":"string"}},"required":["scope"]}})"};
         return proposal;
     }
 };
@@ -505,6 +518,28 @@ int main() {
         paused_request.carried_continuation_budget = suspended.remaining_continuation_budget;
         const auto resumed = paused_runtime.run(paused_request);
         assert(resumed.error.empty() && !resumed.input_required && effects == 1 && paused_planner.calls == 1 && resumed.response == "draft");
+    }
+
+    {
+        common_plan_in_memory_store question_store; assert(question_store.open("", error));
+        native_question_planner question_planner; counting_reflector question_reflector;
+        auto interaction = std::make_shared<common_agent_interaction_state>();
+        common_tool_registry question_tools; common_registered_tool question_tool;
+        question_tool.name = "interaction.request"; question_tool.arguments_schema = R"({"type":"object"})";
+        question_tool.handler = [&](const std::string & args) { return common_agent_request_native_interaction(interaction, args); };
+        assert(question_tools.register_tool(std::move(question_tool), error));
+        test_tool_runtime_registry_adapter adapter(question_tools);
+        common_agent_runtime runtime(question_store, question_planner, e, question_reflector, &adapter);
+        auto turn = request; turn.interaction = interaction; turn.max_tool_batches = 1; turn.max_iterations = 4;
+        const auto waiting = runtime.run(turn);
+        assert(waiting.input_required && waiting.error.empty() && waiting.remaining_continuation_budget);
+        assert(waiting.remaining_continuation_budget->tool_calls_remaining == 0);
+        const auto pending = interaction->pending(); assert(pending);
+        assert(interaction->apply(pending->revision, {{"native", {{"action", "accept"}, {"content", {{"scope", "runtime"}}}}}}, error));
+        turn.plan_id = waiting.plan_id; turn.carried_continuation_budget = waiting.remaining_continuation_budget;
+        const auto completed = runtime.run(turn);
+        assert(completed.error.empty() && !completed.input_required && completed.response == "draft");
+        assert(question_planner.base.calls == 1 && !interaction->pending());
     }
 
     {
