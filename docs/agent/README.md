@@ -250,6 +250,13 @@ remote MCP providers, status/readiness, and Docker usage.
   optional LXC execution with deterministic local/sandbox fallback and
   artifact handling. See [Agent Sandbox Workspaces](agent-sandbox-workspaces.md).
 
+## User questions and operation approval
+
+[Shared user interactions and operation approval](user-interactions.md) describes
+host ownership, pause/resume, caller authority, question versus approval semantics,
+and the implementation status. The linked implementation plan and verification
+record distinguish delivered contracts from pending native tools and UI.
+
 ## MCP integration
 
 Inbound legacy and stateless modern protocol support, and read-only Skills derived from existing method libraries, are documented in [MCP protocol generations and method Skills](mcp-skills.md). Asynchronous agent assignments and stdio forwarding are documented in [MCP Tasks](mcp-tasks.md).

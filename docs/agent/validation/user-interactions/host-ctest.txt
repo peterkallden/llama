@@ -1,0 +1,22 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start 261: test-agent-mcp-tasks
+1/5 Test #261: test-agent-mcp-tasks ...................   Passed    0.02 sec
+    Start 266: test-agent-interaction
+2/5 Test #266: test-agent-interaction .................   Passed    0.02 sec
+    Start 267: test-agent-mcp-interaction-transport
+3/5 Test #267: test-agent-mcp-interaction-transport ...   Passed    0.63 sec
+    Start 271: test-agent-assignment-operation
+4/5 Test #271: test-agent-assignment-operation ........   Passed    0.02 sec
+    Start 333: llama-agent-daemon-mcp-config-ctest
+5/5 Test #333: llama-agent-daemon-mcp-config-ctest ....   Passed    3.89 sec
+
+100% tests passed, 0 tests failed out of 5
+
+Label Time Summary:
+agent          =   4.58 sec*proc (5 tests)
+interaction    =   0.02 sec*proc (1 test)
+mcp            =   0.67 sec*proc (3 tests)
+model-free     =   0.69 sec*proc (4 tests)
+smoke          =   0.63 sec*proc (1 test)
+
+Total Test time (real) =   4.59 sec

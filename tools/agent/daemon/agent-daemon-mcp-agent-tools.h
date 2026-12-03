@@ -15,6 +15,6 @@ bool render_agent_daemon_mcp_result(const agent_daemon_mcp_command &,
     const common_agent_daemon_command_result &, agent_mcp_server_tool_result &, std::string &);
 
 class common_agent_daemon_dispatcher;
-struct agent_mcp_task_operation;
+#include "../mcp/agent-mcp-task.h"
 bool submit_agent_daemon_mcp_task(common_agent_daemon_dispatcher &, agent_daemon_mcp_command,
     const agent_mcp_caller_policy &, bool supports_input, std::function<bool(std::string &)>, agent_mcp_task_operation &, std::string &);

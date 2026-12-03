@@ -1,4 +1,5 @@
 #include "agent-daemon-dispatcher.h"
+#include "../runtime/agent-assignment-operation.h"
 #include "agent/interaction.h"
 #include "agent-daemon-mcp-agent-tools.h"
 #include "agent/agent-inbound-contract.h"
@@ -236,71 +237,24 @@ bool render_agent_daemon_mcp_result(const agent_daemon_mcp_command & prepared,
 bool submit_agent_daemon_mcp_task(common_agent_daemon_dispatcher & dispatcher, agent_daemon_mcp_command prepared,
         const agent_mcp_caller_policy & owner, bool supports_input, std::function<bool(std::string &)> admit,
         agent_mcp_task_operation & observed, std::string & error) {
-    struct execution {
-        std::mutex mutex;
-        agent_daemon_mcp_command prepared;
-        common_agent_daemon_operation handle;
-        std::optional<std::chrono::steady_clock::duration> compute_remaining;
-        bool suspended = false;
-    };
-    auto state = std::make_shared<execution>(); state->prepared = std::move(prepared);
-    auto interaction = std::make_shared<common_agent_interaction_state>();
-    if (supports_input) state->prepared.command.turn->request.turn.execution_control.interaction = interaction;
-    if (!dispatcher.submit(state->prepared.command, state->handle, error, std::move(admit))) return false;
-    observed.interaction = interaction;
-    observed.poll = [state, interaction](bool & ready, agent_mcp_task_completion & completion, std::string & error) {
-        std::lock_guard<std::mutex> lock(state->mutex);
-        ready = state->handle.ready(); if (!ready) return true;
-        const auto outcome = state->handle.completion.get();
+    auto state = std::make_shared<agent_assignment_operation>(prepared.command, owner, supports_input,
+        agent_assignment_dispatcher_driver(dispatcher));
+    if (!state->start(std::move(admit), error)) return false;
+    observed.interaction = state->interaction();
+    observed.poll = [state, prepared](bool & ready, agent_mcp_task_completion & completion, std::string & error) {
+        common_agent_daemon_completion outcome;
+        if (!state->poll(ready, outcome, error) || !ready) return error.empty();
         if (!outcome.infrastructure_error.empty()) {
             completion.protocol_error = {{"code", -32603}, {"message", "Agent executor failed"}}; return true;
         }
-        if (outcome.result.turn_result.input_required && interaction->pending()) {
-            if (outcome.result.turn_result.research_workspace_checkpoint)
-                state->prepared.command.turn->request.turn.research_workspace_seed =
-                    outcome.result.turn_result.research_workspace_checkpoint->workspace;
-            if (!state->suspended) {
-                auto & control = state->prepared.command.turn->request.turn.execution_control;
-                if (control.deadline) state->compute_remaining = std::max(std::chrono::steady_clock::duration::zero(),
-                    *control.deadline - std::chrono::steady_clock::now());
-                control.deadline.reset(); state->suspended = true;
-            }
-            return true;
-        }
-        // Unsupported pre-plan/research-phase yields must remain explicit
-        // failures, not a question with no valid continuation checkpoint.
-        if (interaction->pending()) interaction->cancel();
-        interaction->release_resources();
+        if (outcome.result.turn_result.input_required && state->interaction()->pending()) return true;
         agent_mcp_server_tool_result result;
-        render_agent_daemon_mcp_result(state->prepared, outcome.result, result, error);
+        render_agent_daemon_mcp_result(prepared, outcome.result, result, error);
         completion.result = agent_mcp_render_tool_call_result(result);
         completion.cancelled = outcome.result.turn_result.cancelled || outcome.result.event == "turn_cancelled";
         return true;
     };
-    observed.resume = [state, interaction, owner, &dispatcher](const agent_mcp_caller_policy & policy, std::string & error) {
-        std::lock_guard<std::mutex> lock(state->mutex);
-        // A changed catalog must be resolved afresh by a new assignment rather
-        // than silently interpreting an empty intersection as unrestricted.
-        if (policy.allowed_tools != owner.allowed_tools || policy.tool_profile != owner.tool_profile) {
-            error = "Task authority changed while awaiting input"; return false;
-        }
-        auto & turn = state->prepared.command.turn->request.turn;
-        if (turn.execution_control.should_stop() || !interaction->ready() || !interaction->continuation()) {
-            error = "Task continuation is cancelled, expired or missing"; return false;
-        }
-        turn.allow_policy_gated_writes = owner.allow_writes && policy.allow_writes;
-        if (state->compute_remaining) turn.execution_control.deadline = std::chrono::steady_clock::now() + *state->compute_remaining;
-        state->suspended = false;
-        return dispatcher.submit(state->prepared.command, state->handle, error);
-    };
-    observed.cancel = [&dispatcher, interaction, control = state->prepared.command.turn->request.turn.execution_control,
-            request_id = state->prepared.command.request_id, turn_id = state->prepared.command.turn->request.turn.turn_id](std::string & error) {
-        interaction->cancel();
-        if (control.cancellation) control.cancellation->request_cancel("MCP task cancellation requested");
-        common_agent_daemon_command command; command.type = common_agent_daemon_command_type::cancel_turn;
-        command.request_id = "cancel-" + request_id; command.cancel = common_agent_daemon_cancel_payload{};
-        command.cancel->target_request_id = request_id; command.cancel->target_turn_id = turn_id;
-        common_agent_daemon_command_result result; return dispatcher.execute(command, result, error);
-    };
+    observed.resume = [state](const agent_mcp_caller_policy & policy, std::string & error) { return state->resume(policy, error); };
+    observed.cancel = [state](std::string & error) { return state->cancel(error); };
     return true;
 }

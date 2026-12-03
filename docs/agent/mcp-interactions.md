@@ -12,6 +12,10 @@ A remote Task is followed using its original ID, preserving the final tool's `is
 
 ## Structured input
 
+Shared host ownership, implementation status and invariants are documented in
+[user interactions](user-interactions.md). The MCP names remain compatibility
+facades over the existing durable operation lane.
+
 A capable modern caller can receive form requests through either:
 
 - an agent Task's `input_required` state and `tasks/update`; or

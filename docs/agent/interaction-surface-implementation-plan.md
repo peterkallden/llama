@@ -1,8 +1,7 @@
 # Shared user interaction and operation approval
 
-Status: proposed implementation plan, not implemented. Baseline inspected at
-`97b686e1e2` on 2026-12-03. No runtime, policy or UI changes are included in this
-planning document. Related deferred work: [development lifecycle backlog](development-lifecycle-backlog.md).
+Status: implementation in progress. Host foundation sweep implemented and verified; remaining sweeps are pending. Baseline inspected at
+`97b686e1e2` on 2026-12-03. Current delivery status and verified boundaries are tracked in [user interactions](user-interactions.md). Related deferred work: [development lifecycle backlog](development-lifecycle-backlog.md).
 
 ## Objective and ownership
 
