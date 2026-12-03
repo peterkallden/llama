@@ -886,7 +886,7 @@ void preplan_question_contract() {
     const auto pending = context.interaction->pending();
     require(pending && !selected && current.empty() && inference.requests.size() == 1,
         "pre-plan question created a fake plan or selected a route");
-    require(context.interaction->apply(pending->revision, {{"native", {{"action", "accept"}, {"content", {{"answer", "Rust"}}}}}}, error), error);
+    require(context.interaction->apply(pending->revision, {{pending->requests.begin().key(), {{"action", "accept"}, {"content", {{"answer", "Rust"}}}}}}, error), error);
     common_agent_interaction_continuation saved; saved.turn_id = scope.turn_id;
     saved.stage = common_agent_interaction_stage::route_selection; saved.question_key = pending->operation_key;
     context.interaction->checkpoint(saved);
@@ -922,7 +922,7 @@ void preplan_driver_contract() {
         saved->stage == common_agent_interaction_stage::route_selection && saved->budget.executions_remaining == 4,
         "driver did not preserve a plan-free clarification checkpoint");
     const auto pending = interaction->pending(); require(pending.has_value(), "missing pre-plan form");
-    require(interaction->apply(pending->revision, {{"native", {{"action", "accept"}, {"content", {{"answer", "Rust"}}}}}}, error), error);
+    require(interaction->apply(pending->revision, {{pending->requests.begin().key(), {{"action", "accept"}, {"content", {{"answer", "Rust"}}}}}}, error), error);
     auto resumed = make_execution(); common_agent_result completed;
     require(run_agent_runtime_driver(resumed, completed, error), error);
     require(!completed.input_required && completed.response == "Use Rust for the service." && inference.requests.size() == 2,
@@ -941,7 +941,7 @@ void research_input_context_contract() {
     const auto question = R"({"title":"Choose language","message":"Which language?","schema":{"type":"object","properties":{"language":{"type":"string"}},"required":["language"]}})";
     std::string error;
     require(common_agent_request_native_interaction(state, question).ok, "native question failed");
-    require(state->apply(state->pending()->revision, {{"native", {{"action", "accept"}, {"content", {{"language", "Rust"}}}}}}, error), error);
+    require(state->apply(state->pending()->revision, {{state->pending()->requests.begin().key(), {{"action", "accept"}, {"content", {{"language", "Rust"}}}}}}, error), error);
     const json external = {{"native", {{"method", "elicitation/create"}, {"params", {{"message", "External token"},
         {"requestedSchema", {{"type", "object"}, {"properties", {{"token", {{"type", "string"}}}}}}}}}}}};
     require(state->require("external", external, "", "", error), error);

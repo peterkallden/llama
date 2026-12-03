@@ -176,3 +176,12 @@ and policy approval entries are excluded, even if they use the same presentation
 metadata or request keys. Native decline/cancel records contain only their action;
 unsubmitted field contents are not passed to the model. Accepted answers remain
 user context and never grant tool, filesystem or project authority.
+
+## Form response identity
+
+Native form request IDs are opaque and derived from the host operation key.
+Clients must echo the supplied ID; they must not assume a fixed `native` key.
+Different question steps/follow-ups get different IDs, while replay of the same
+pending step preserves its ID. A late answer from an earlier question is ignored
+rather than applied to a later form, even when both forms have the same schema.
+This follows the existing operation-bound projection used for remote MCP input.

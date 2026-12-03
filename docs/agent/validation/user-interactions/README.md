@@ -96,3 +96,13 @@ These are model-free and scripted generation contracts. No live Luna or browser
 proof is included. Per-operation approval, web/App presentation and a complete
 post-reflection review checkpoint remain pending. No package installation,
 production restart or push was performed.
+
+## Native form response correlation - 2026-12-03
+
+Fifteen selected CTests passed again; see `form-identity-ctest.txt`. A regression
+test sends the first question's accepted response while the second question with
+the identical schema is pending. The second form remains unanswered and keeps
+its own response ID. Same-step replay still returns the recorded answer.
+The native ID now derives from the existing host operation key rather than a
+fixed request-map key. External MCP request projection retains its existing
+operation-bound namespacing. No deployment, restart or push was performed.

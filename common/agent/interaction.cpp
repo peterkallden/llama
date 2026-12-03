@@ -119,10 +119,12 @@ common_agent_interaction_state::json common_agent_interaction_state::native_answ
     std::vector<std::pair<uint64_t, json>> ordered;
     for (const auto & item : entries_) {
         const auto & entry = item.second;
-        if (entry.request.origin != common_agent_interaction_origin::native_question ||
-                !entry.request.requests.contains("native") || !entry.responses.contains("native")) continue;
-        ordered.emplace_back(entry.request.revision, json{{"question", entry.request.requests["native"]["params"]["message"]},
-            {"answer", entry.responses["native"]}});
+        if (entry.request.origin != common_agent_interaction_origin::native_question) continue;
+        for (const auto & response : entry.responses.items()) {
+            if (!entry.request.requests.contains(response.key())) continue;
+            ordered.emplace_back(entry.request.revision, json{{"question", entry.request.requests[response.key()]["params"]["message"]},
+                {"answer", response.value()}});
+        }
     }
     std::sort(ordered.begin(), ordered.end(), [](const auto & a, const auto & b) { return a.first < b.first; });
     auto result = json::array();

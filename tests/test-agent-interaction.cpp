@@ -23,7 +23,9 @@ int main() {
     check(common_agent_request_native_interaction(native, args).ok && native->pending()->revision == native_pending->revision,
         "duplicate question recreated input");
     std::string native_error;
-    check(native->apply(native_pending->revision, {{"native", {{"action", "accept"}, {"content", {{"target", "a"}}}}}}, native_error),
+    const auto first_request_id = native_pending->requests.begin().key();
+    const json first_native_reply = {{first_request_id, {{"action", "accept"}, {"content", {{"target", "a"}}}}}};
+    check(native->apply(native_pending->revision, first_native_reply, native_error),
         "native response rejected");
     check(common_agent_request_native_interaction(native, args).ok && !native->pending(), "native response recreated question");
     auto changed = json::parse(args); changed["message"] = "Different question";
@@ -35,7 +37,11 @@ int main() {
     native->bind_operation("plan:next");
     check(common_agent_request_native_interaction(native, args).ok, "second native question rejected");
     native_pending = native->pending();
-    check(native->apply(native_pending->revision, {{"native", {{"action", "decline"}, {"content", {{"target", "unsubmitted"}}}}}}, native_error), "native decline rejected");
+    const auto second_request_id = native_pending->requests.begin().key();
+    check(first_request_id != second_request_id, "native questions reused a response ID");
+    check(native->apply(native_pending->revision, first_native_reply, native_error) && native->pending() && !native->ready(),
+        "late answer satisfied a different native question");
+    check(native->apply(native_pending->revision, {{second_request_id, {{"action", "decline"}, {"content", {{"target", "unsubmitted"}}}}}}, native_error), "native decline rejected");
     const auto declined = common_agent_request_native_interaction(native, args);
     check(declined.ok && json::parse(declined.output)["answer"]["action"] == "decline", "native decline lost");
     const auto native_context = native->native_answers();
@@ -43,7 +49,7 @@ int main() {
     check(!native_context[1]["answer"].contains("content"), "declined form leaked unsubmitted content");
     common_agent_interaction_state external_context;
     check(external_context.require("external", native_pending->requests, "", "", native_error), "external form rejected");
-    check(external_context.apply(external_context.pending()->revision, {{"native", {{"action", "accept"}, {"content", {{"target", "b"}}}}}}, native_error), "external reply rejected");
+    check(external_context.apply(external_context.pending()->revision, {{external_context.pending()->requests.begin().key(), {{"action", "accept"}, {"content", {{"target", "b"}}}}}}, native_error), "external reply rejected");
     check(external_context.native_answers().empty(), "external form entered native model context");
 
     common_agent_interaction_state state; std::string error; json accepted;

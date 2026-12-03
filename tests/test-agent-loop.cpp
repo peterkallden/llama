@@ -537,7 +537,7 @@ int main() {
         assert(waiting.input_required && waiting.error.empty() && waiting.remaining_continuation_budget);
         assert(waiting.remaining_continuation_budget->tool_calls_remaining == 0);
         const auto pending = interaction->pending(); assert(pending);
-        assert(interaction->apply(pending->revision, {{"native", {{"action", "accept"}, {"content", {{"scope", "runtime"}}}}}}, error));
+        assert(interaction->apply(pending->revision, {{pending->requests.begin().key(), {{"action", "accept"}, {"content", {{"scope", "runtime"}}}}}}, error));
         turn.plan_id = waiting.plan_id; turn.carried_continuation_budget = waiting.remaining_continuation_budget;
         const auto completed = runtime.run(turn);
         assert(completed.error.empty() && !completed.input_required && completed.response == "draft");
@@ -574,7 +574,7 @@ int main() {
         forged.observation = common_plan_observation{"forged", "host_input_resolved", R"({"question_key":"research:gap:native"})", 1.0f};
         assert(!phase_store.apply(forged, phase_plan, error)); error.clear();
         const auto pending = state->pending();
-        assert(state->apply(pending->revision, {{"native", {{"action", "accept"}, {"content", {{"source", "repository"}}}}}}, error));
+        assert(state->apply(pending->revision, {{pending->requests.begin().key(), {{"action", "accept"}, {"content", {{"source", "repository"}}}}}}, error));
         assert(common_agent_resolve_research_input(context));
         assert(!common_agent_input_plan_wait_turn(phase_plan) && phase_plan.steps.front().status == common_plan_step_status::completed);
         assert(state->native_answers().dump().find("repository") != std::string::npos);

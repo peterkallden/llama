@@ -1,4 +1,5 @@
 #include "interaction-native.h"
+#include "hash/hash.h"
 #include <set>
 #include "agent/tooling/contracts/schema-contract.h"
 using json = nlohmann::ordered_json;
@@ -30,16 +31,17 @@ common_tool_execution_result common_agent_request_native_interaction(
         if (!common_schema_normalize_and_validate_object(value["recommended"].dump(), recommendation_schema.dump(), normalized, error))
             return fail("tool.interaction.invalid_recommendation", error);
     }
+    const auto key = state->operation() + ":native";
+    const auto request_id = "native:" + hash_sha256_hex(key.data(), key.size()).substr(0, 32);
     const json presentation = {{"kind", kind}, {"title", value["title"]}, {"reason", value.value("reason", json(""))},
         {"recommended", value.value("recommended", json::object())}};
-    const json requests = {{"native", {{"method", "elicitation/create"}, {"params", {{"mode", "form"},
+    const json requests = {{request_id, {{"method", "elicitation/create"}, {"params", {{"mode", "form"},
         {"message", value["message"]}, {"requestedSchema", value["schema"]},
         {"_meta", {{"io.llama-agent/interaction", presentation}}}}}}}};
-    const auto key = state->operation() + ":native";
     std::string error;
     if (!state->require(key, requests, value.dump(), {}, error, common_agent_interaction_origin::native_question))
         return fail("tool.interaction.invalid_question", error);
     if (const auto response = state->responses(key))
-        return common_tool_execution_result::success(json{{"status", "answered"}, {"kind", kind}, {"title", value["title"]}, {"answer", response->at("native")}}.dump());
+        return common_tool_execution_result::success(json{{"status", "answered"}, {"kind", kind}, {"title", value["title"]}, {"answer", response->at(request_id)}}.dump());
     return common_tool_execution_result::success(json{{"status", "input_required"}, {"kind", kind}, {"title", value["title"]}}.dump());
 }
