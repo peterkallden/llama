@@ -117,3 +117,18 @@ wrong namespace/project, unauthorized tools and private host calls from Apps.
 They preserve explicit false write flags and bind permitted selected projects.
 The project-source administration gate now checks the optional write flag by
 value. These checks do not constitute web/approval or model-backed acceptance.
+
+## Shared native assignment service - 2026-12-03
+
+The daemon and affected targets built with CPU/Cozo/ccache. Four selected CTests
+passed without skips; see `service-ctest.txt`. The assignment contract now uses
+the shared store through submit/wait/reply/resume/result. It rejects wrong
+session/project, request-ID reuse with different input, private App access and
+unbound caller metadata. A duplicate answer dispatches no additional slice;
+a host configuration change prevents resume and records failure.
+
+The existing MCP Task test also checks that session/fingerprint binding survives
+recovery in the fixture and Cozo backend, with no replay. Transport smokes remain
+model-free. Native web presentation, concrete operation approval, MCP App
+presentation and live Luna acceptance remain pending. No production service was
+restarted and no package was installed or pushed.

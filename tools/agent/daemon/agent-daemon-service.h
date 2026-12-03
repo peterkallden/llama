@@ -93,6 +93,8 @@ struct common_agent_daemon_provider_readiness {
     std::string warning;
 };
 
+class agent_host_operation_service;
+
 struct common_agent_daemon_runtime {
     std::shared_ptr<const common_agent_template_library_snapshot> template_libraries;
     std::vector<common_blueprint_candidate> template_library_candidates;
@@ -100,6 +102,7 @@ struct common_agent_daemon_runtime {
     std::unique_ptr<common_memory_store> memory_store;
     std::unique_ptr<common_plan_store> plan_store;
     std::unique_ptr<common_agent_data_store> data_store;
+    std::shared_ptr<agent_host_operation_service> host_operations;
     std::unique_ptr<common_agent_virtual_dataset_source> investigation_dataset_source;
     // SemiOracle shares the configured adaptation database; the daemon owns
     // the store for the full lifetime of all session tool callbacks.

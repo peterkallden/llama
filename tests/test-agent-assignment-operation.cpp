@@ -1,6 +1,9 @@
 // Exercise the shared assignment owner through injected dispatcher callbacks;
 // no model, subprocess, scheduler or production storage is involved.
 #include "tools/agent/runtime/agent-assignment-operation.h"
+#include "tools/agent/runtime/agent-host-operation-service.h"
+#include "tools/agent/runtime/agent-host-operation-control.h"
+#include "tools/agent/daemon/agent-daemon-adapter.h"
 #include <iostream>
 #include <stdexcept>
 
@@ -67,6 +70,79 @@ int main() {
             {{"answer", {{"action", "accept"}, {"content", {{"choice", "a"}}}}}}, error), "read-only answer failed");
         check(read_only.resume(owner, error) && !resumed->turn->request.turn.allow_policy_gated_writes.value_or(false),
             "read-only command ceiling widened to caller ceiling");
+        auto records = std::make_shared<agent_operation_store>(60000, 250, nullptr,
+            [] { return int64_t(1000); }, false);
+        agent_host_operation_service host(records);
+        std::shared_ptr<const void> configuration = std::make_shared<const int>(1);
+        host.bind_driver(driver, [&] { return configuration; });
+        command.request_id = "native-assignment";
+        command.turn->request.turn.namespace_id = owner.namespace_id;
+        command.turn->request.turn.project_id = owner.project_id;
+        command.turn->request.turn.session_id = "session";
+        agent_operation_snapshot snapshot;
+        const auto before_host = submits;
+        check(host.submit(command, owner, "fingerprint", snapshot, error), "host admission failed");
+        const auto task_id = snapshot.task_id;
+        check(snapshot.session_id == "session", "operation lost session identity");
+        check(host.submit(command, owner, "fingerprint", snapshot, error) && submits == before_host + 1,
+            "duplicate host admission dispatched twice");
+        check(!host.submit(command, owner, "changed-input", snapshot, error), "request ID rebound to changed input");
+        check(!host.get(task_id, owner, "other-session", snapshot), "wrong session read operation");
+        check(!host.get(task_id, stranger, "session", snapshot), "wrong project read operation");
+        const auto host_state = resumed->turn->request.turn.execution_control.interaction;
+        check(host_state->require("host-question", question(), "", "", error,
+            common_agent_interaction_origin::native_question), "host question failed");
+        host_state->checkpoint({"plan", "turn", 7, {3, 4, 2, 8}, 1, 0});
+        promise->set_value(waiting);
+        records->refresh();
+        check(host.get(task_id, owner, "session", snapshot) && snapshot.status == agent_operation_status::input_required,
+            "host question not exposed through shared store");
+        const json reply = {{"answer", {{"action", "accept"}, {"content", {{"choice", "b"}}}}}};
+        check(!host.respond(task_id, owner, "other-session", reply, error), "wrong session answered operation");
+        check(host.respond(task_id, owner, "session", reply, error) && submits == before_host + 2,
+            "host answer did not resume exactly once");
+        check(host.respond(task_id, owner, "session", reply, error) && submits == before_host + 2,
+            "duplicate host answer resumed twice");
+        completed.result.ok = true;
+        promise->set_value(completed);
+        records->refresh();
+        check(host.get(task_id, owner, "session", snapshot) && snapshot.status == agent_operation_status::completed,
+            "host completion missing");
+        daemon_options host_options;
+        common_agent_daemon_tool_payload control;
+        control.tool_name = "_host.interactions";
+        control.session.session_id = "session";
+        control.arguments_json = json{{"operation", "get"}, {"task_id", task_id}}.dump();
+        agent_tool_result control_result;
+        check(!agent_host_operation_control(host, host_options, control, control_result, error),
+            "control accepted an unauthenticated payload");
+        control.authenticated_caller = owner;
+        check(agent_host_operation_control(host, host_options, control, control_result, error), "scoped read control failed");
+        check(json::parse(control_result.content_json).at("task_id") == task_id, "control returned another assignment");
+        control.session.session_id = "other-session";
+        check(!agent_host_operation_control(host, host_options, control, control_result, error), "control crossed sessions");
+        control.session.session_id = "session"; control.mcp_app_call = true;
+        check(!agent_host_operation_control(host, host_options, control, control_result, error), "App accessed private control");
+        control.mcp_app_call = false;
+        control.authenticated_caller->tool_profile.clear();
+        control.arguments_json = json{{"operation", "submit"}, {"created_at_ms", 1}, {"turn", json::object()}}.dump();
+        check(!agent_host_operation_control(host, host_options, control, control_result, error) &&
+            error.find("expired") != std::string::npos, "expired submission was admitted");
+        command.request_id = "configuration-change";
+        check(host.submit(command, owner, "new-fingerprint", snapshot, error), "second host admission failed");
+        const auto guarded_task = snapshot.task_id;
+        auto guarded_state = resumed->turn->request.turn.execution_control.interaction;
+        check(guarded_state->require("guarded-question", question(), "", "", error), "guarded question failed");
+        guarded_state->checkpoint({"plan", "turn", 7, {3, 4, 2, 8}, 1, 0});
+        promise->set_value(waiting); records->refresh();
+        configuration = std::make_shared<const int>(2);
+        const auto before_reconfigured = submits;
+        check(!host.respond(guarded_task, owner, "session", reply, error) && submits == before_reconfigured,
+            "configuration change resumed an old assignment");
+        check(host.get(guarded_task, owner, "session", snapshot) && snapshot.status == agent_operation_status::failed,
+            "failed resume was not recorded");
+        host.shutdown();
+        check(!host.get(task_id, owner, "session", snapshot), "stopped service still accepts control");
         std::cout << "Assignment ownership, scope, suspension and single resume passed\n";
         return 0;
     } catch (const std::exception & exception) { std::cerr << exception.what() << '\n'; return 1; }

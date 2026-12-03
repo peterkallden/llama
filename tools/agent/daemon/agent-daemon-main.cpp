@@ -1,3 +1,4 @@
+#include "../runtime/agent-host-operation-service.h"
 #include "agent-daemon-scope.h"
 #include "agent-daemon-mcp-agent-tools.h"
 #include "../mcp/agent-mcp-library-skills.h"
@@ -1039,6 +1040,8 @@ int main(int argc, char ** argv) {
                     persist_effects, schedule, recovery_error) &&
                 common_flydelta_recover_anchor_continuations(*lifecycle_store, queue_root, queue_limits, recovery_error);
         };
+    std::weak_ptr<agent_host_operation_service> pending_host_operations = runtime.host_operations;
+    auto operation_config = runtime.config_store;
     std::optional<common_agent_daemon_dispatcher> dispatcher_holder;
     try {
         dispatcher_holder.emplace(std::move(runtime), options.queue_capacity, options.worker_count,
@@ -1048,6 +1051,13 @@ int main(int argc, char ** argv) {
         return 2;
     }
     auto & dispatcher = *dispatcher_holder;
+    auto host_operations = pending_host_operations.lock();
+    struct operation_shutdown {
+        std::shared_ptr<agent_host_operation_service> service;
+        ~operation_shutdown() { if (service) service->shutdown(); }
+    } shutdown_operations{host_operations};
+    if (host_operations) host_operations->bind_driver(agent_assignment_dispatcher_driver(dispatcher),
+        [operation_config]() -> std::shared_ptr<const void> { return operation_config->snapshot(); });
     if (options.http_enabled && !build_http_tool_catalog(options, http_registry, error)) {
         std::fprintf(stderr, "failed to resolve daemon MCP HTTP tool catalog: %s\n", error.c_str());
         return 2;
@@ -1168,7 +1178,7 @@ int main(int argc, char ** argv) {
             return result.ok;
         };
         if (http_options.tasks_enabled && catalog_data_store && catalog_data_store->supports_task_records()) {
-            http_options.task_store = std::make_shared<agent_mcp_task_store>(3600000, http_options.task_poll_interval_ms, catalog_data_store);
+            http_options.task_store = host_operations ? host_operations->store() : nullptr;
         }
         http_options.execute_agent_tool = [&dispatcher, &options](const agent_mcp_caller_policy & policy,
                 const std::string & operation, const agent_mcp_json & arguments,

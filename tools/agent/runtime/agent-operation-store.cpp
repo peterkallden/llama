@@ -27,7 +27,7 @@ agent_operation_json encode(const agent_operation_snapshot & s) {
         {"interactionOrigin", common_agent_interaction_origin_name(s.interaction_origin)},
         {"owner", {{"caller", s.owner.caller_id}, {"audience", s.owner.audience},
             {"namespace", s.owner.namespace_id}, {"project", s.owner.project_id}}},
-        {"tool", s.tool_name}, {"requestFingerprint", s.request_fingerprint}, {"request", s.request_id}, {"turn", s.turn_id}, {"cancel", s.cancellation_requested}};
+        {"tool", s.tool_name}, {"requestFingerprint", s.request_fingerprint}, {"request", s.request_id}, {"turn", s.turn_id}, {"session", s.session_id}, {"cancel", s.cancellation_requested}};
 }
 agent_operation_snapshot decode(const common_agent_task_row & row) {
     const auto j = agent_operation_json::parse(row.payload);
@@ -51,6 +51,7 @@ agent_operation_snapshot decode(const common_agent_task_row & row) {
     else if (origin != "external") throw std::runtime_error("invalid interaction origin");
     s.owner.caller_id = j.at("owner").at("caller"); s.owner.audience = j.at("owner").at("audience");
     s.owner.namespace_id = j.at("owner").at("namespace"); s.owner.project_id = j.at("owner").at("project");
+    s.session_id = j.value("session", "");
     s.request_fingerprint = j.value("requestFingerprint", "");
     s.tool_name = j.at("tool"); s.request_id = j.at("request"); s.turn_id = j.at("turn"); s.cancellation_requested = j.at("cancel");
     if (s.created_ms < 0 || s.updated_ms < s.created_ms || s.created_ms > INT64_MAX - int64_t(max_ttl_ms) ||
@@ -101,6 +102,10 @@ agent_operation_store::~agent_operation_store() {
     { std::lock_guard<std::mutex> lock(mutex_); stopping_ = true; }
     condition_.notify_all(); if (monitor_.joinable()) monitor_.join();
     for (auto & pair : tasks_) {
+        // Stop resident dispatcher work even when its TTL made it invisible.
+        if (pair.second->operation.cancel && !pair.second->snapshot.cancellation_requested) {
+            try { std::string ignored; pair.second->operation.cancel(ignored); } catch (...) {}
+        }
         if (pair.second->operation.interaction) pair.second->operation.interaction->cancel();
         if (pair.second->worker.joinable()) pair.second->worker.join();
     }
@@ -140,9 +145,10 @@ bool agent_operation_store::admit(const std::shared_ptr<entry> & task, std::stri
 }
 bool agent_operation_store::create_external(const agent_caller_policy & owner, const std::string & tool,
         const std::string & request_id, const std::string & turn_id, submit submit_operation,
-        agent_operation_snapshot & snapshot, std::string & error, uint64_t ttl, std::string request_fingerprint) {
+        agent_operation_snapshot & snapshot, std::string & error, uint64_t ttl, std::string request_fingerprint, std::string session_id) {
     auto task = prepare(owner, tool, ttl); task->snapshot.request_id = request_id; task->snapshot.turn_id = turn_id;
     task->snapshot.request_fingerprint = std::move(request_fingerprint);
+    task->snapshot.session_id = std::move(session_id);
     agent_operation_observer operation;
     if (!submit_operation([this, task](std::string & e) { return admit(task, e); }, operation, error)) return false;
     if (!operation.poll) { error = "submitted task has no observation callback"; finish(task, {{}, {{"code", -32603}, {"message", error}}, false}); return false; }

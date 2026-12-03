@@ -200,3 +200,34 @@ tool and still pass the existing resource/visibility checks for child calls.
 Native private controls retain their own authorization; their reserved names
 are not entries in the model's tool catalogue. Project source writes require a
 true write value, not merely a populated optional flag.
+
+## Native assignment control service
+
+`agent-host-operation-service.*` projects native submission/read/reply/cancel over
+that same operation store. `agent-assignment-observer.*` shares dispatcher
+observation between native control and MCP; only result rendering differs.
+The daemon creates one durable store when its data backend supports task rows,
+even without inbound MCP HTTP, and HTTP Tasks reuse that instance.
+
+The private `_host.interactions` adapter accepts only transport-bound caller
+metadata and rejects App calls. Reads/replies/cancellation require the original
+caller, audience, namespace, project and session. A session binding is stored
+additively in the existing task schema; older rows have no native session
+binding. Original MCP projections retain their existing visibility rules.
+
+Admission retries with the same request ID and fingerprint return the existing
+record while retained; changed input cannot reuse it. Native transport
+submissions carry a creation timestamp and expire after five minutes, before
+the one-hour operation TTL. Clients must inspect a known task after a lost
+response, not blindly create new work. Replies do not renew the Task TTL.
+
+Native assignments currently require a fixed caller profile to match the host
+assignment profile. Explicit tool ceilings are carried into the turn. Changing
+the host configuration during input wait fails resume without replay, including
+pre-plan waits that have no saved plan envelope yet. This conservative boundary
+does not implement per-turn profile switching.
+
+Shutdown cancels resident operations and releases the shared store before the
+dispatcher/data backend are destroyed. Startup recovery still interrupts rather
+than replays resident work. Private control is not a new model/workflow-start
+capability, and ordinary answers remain distinct from policy approval.

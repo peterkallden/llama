@@ -1,3 +1,4 @@
+#include "../runtime/agent-host-operation-control.h"
 #include "../host/agent-project-sources.h"
 #include "../host/agent-project-source-bindings.h"
 #include "agent/continuation-budget.h"
@@ -2152,11 +2153,17 @@ bool initialize_agent_daemon_environment(
             session_manager_build_config.context_resource_store_persistent,
         }));
 
+    if (runtime.data_store && runtime.data_store->supports_task_records()) {
+        try {
+            runtime.host_operations = std::make_shared<agent_host_operation_service>(
+                std::make_shared<agent_operation_store>(3600000, 250, runtime.data_store.get()));
+        } catch (const std::exception & exception) { error = exception.what(); return false; }
+    }
     common_memory_store * memory_store = runtime.memory_store.get();
     common_plan_store * plan_store = runtime.plan_store.get();
     agent_resource_store * resource_store = runtime.resource_store.get();
     common_agent_data_store * data_store = runtime.data_store.get();
-    runtime.tool_executor = [config_store = runtime.config_store, memory_store, plan_store,
+    runtime.tool_executor = [config_store = runtime.config_store, host_operations = runtime.host_operations, memory_store, plan_store,
             resource_store, data_store, semi_oracle_store = runtime.semi_oracle_store.get(),
             lifecycle_store = runtime.flydelta_review_lifecycle_store](
             const common_agent_daemon_tool_payload & payload,
@@ -2169,6 +2176,10 @@ bool initialize_agent_daemon_environment(
         daemon_options call_options = *config_store->snapshot();
         if (!payload.tool_profile.empty()) {
             call_options.tool_profile = payload.tool_profile;
+        }
+        if (payload.tool_name == "_host.interactions") {
+            if (!host_operations) { callback_error = "Durable host interactions are unavailable"; return false; }
+            return agent_host_operation_control(*host_operations, *config_store->snapshot(), payload, result, callback_error);
         }
         if (payload.tool_name == "_host.project.sources") {
             common_agent_scope scope;

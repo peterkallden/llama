@@ -1,5 +1,5 @@
 #include "agent-daemon-dispatcher.h"
-#include "../runtime/agent-assignment-operation.h"
+#include "../runtime/agent-assignment-observer.h"
 #include "agent/interaction.h"
 #include "agent-daemon-mcp-agent-tools.h"
 #include "agent/agent-inbound-contract.h"
@@ -237,24 +237,11 @@ bool render_agent_daemon_mcp_result(const agent_daemon_mcp_command & prepared,
 bool submit_agent_daemon_mcp_task(common_agent_daemon_dispatcher & dispatcher, agent_daemon_mcp_command prepared,
         const agent_mcp_caller_policy & owner, bool supports_input, std::function<bool(std::string &)> admit,
         agent_mcp_task_operation & observed, std::string & error) {
-    auto state = std::make_shared<agent_assignment_operation>(prepared.command, owner, supports_input,
-        agent_assignment_dispatcher_driver(dispatcher));
-    if (!state->start(std::move(admit), error)) return false;
-    observed.interaction = state->interaction();
-    observed.poll = [state, prepared](bool & ready, agent_mcp_task_completion & completion, std::string & error) {
-        common_agent_daemon_completion outcome;
-        if (!state->poll(ready, outcome, error) || !ready) return error.empty();
-        if (!outcome.infrastructure_error.empty()) {
-            completion.protocol_error = {{"code", -32603}, {"message", "Agent executor failed"}}; return true;
-        }
-        if (outcome.result.turn_result.input_required && state->interaction()->pending()) return true;
-        agent_mcp_server_tool_result result;
-        render_agent_daemon_mcp_result(prepared, outcome.result, result, error);
-        completion.result = agent_mcp_render_tool_call_result(result);
-        completion.cancelled = outcome.result.turn_result.cancelled || outcome.result.event == "turn_cancelled";
-        return true;
-    };
-    observed.resume = [state](const agent_mcp_caller_policy & policy, std::string & error) { return state->resume(policy, error); };
-    observed.cancel = [state](std::string & error) { return state->cancel(error); };
-    return true;
+    return agent_assignment_observe(prepared.command, owner, supports_input,
+        agent_assignment_dispatcher_driver(dispatcher), std::move(admit),
+        [prepared](const common_agent_daemon_completion & outcome, auto & completion, std::string & e) {
+            agent_mcp_server_tool_result result;
+            render_agent_daemon_mcp_result(prepared, outcome.result, result, e);
+            completion.result = agent_mcp_render_tool_call_result(result);
+        }, observed, error);
 }

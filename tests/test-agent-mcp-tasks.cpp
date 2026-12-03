@@ -82,7 +82,7 @@ static void contracts(common_agent_data_store & backend, fixture_store * faults 
         check(agent_mcp_render_modern_task(task)["result"]["isError"] == true && agent_mcp_render_task_snapshot(task)["status"] == "failed", "era result mapping changed");
         check(store.cancel(finished_id, &owner) && cancels == 1, "late cancellation overwrote completion");
         ready = false;
-        check(store.create_external(owner, "delegate_task", "pending-request", "pending-turn", submit, task, error), error);
+        check(store.create_external(owner, "delegate_task", "pending-request", "pending-turn", submit, task, error, 0, "fingerprint", "native-session"), error);
         interrupted_id = task.task_id;
     }
     {
@@ -90,6 +90,8 @@ static void contracts(common_agent_data_store & backend, fixture_store * faults 
         agent_mcp_task_snapshot task;
         check(reopened.get(finished_id, task, &owner) && task.status == agent_mcp_task_status::completed, "lost persisted result");
         check(reopened.get(interrupted_id, task, &owner) && task.status == agent_mcp_task_status::failed && task.protocol_error["code"] == -32603, "restart did not interrupt resident work");
+        check(task.session_id == "native-session" && task.request_fingerprint == "fingerprint",
+            "restart lost the assignment session binding");
         check(submits == 2, "restart replayed operation");
         now += 1001; reopened.refresh();
         check(!reopened.get(finished_id, task, &owner) && reopened.list(&owner).empty(), "expired task is visible");

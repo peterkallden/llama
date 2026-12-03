@@ -40,6 +40,7 @@ struct agent_operation_snapshot {
     std::string request_fingerprint;
     std::string request_id;
     std::string turn_id;
+    std::string session_id;
     int64_t created_ms = 0;
     int64_t updated_ms = 0;
     bool cancellation_requested = false;
@@ -74,7 +75,7 @@ public:
     bool durable() const { return storage_ != nullptr; }
     bool create_external(const agent_caller_policy & owner, const std::string & tool,
         const std::string & request_id, const std::string & turn_id, submit submit_operation,
-        agent_operation_snapshot & snapshot, std::string & error, uint64_t ttl_ms = 0, std::string request_fingerprint = {});
+        agent_operation_snapshot & snapshot, std::string & error, uint64_t ttl_ms = 0, std::string request_fingerprint = {}, std::string session_id = {});
     // Legacy compatibility only. Agent tasks use create_external and the existing dispatcher.
     std::string create(work operation, uint64_t requested_ttl_ms,
         agent_caller_policy owner = {}, std::string tool = {});
