@@ -1,4 +1,6 @@
 #include "tools/agent/runtime/agent-runtime-execution.h"
+#include "agent/interaction.h"
+#include "agent/interaction-native.h"
 #include "tools/agent/runtime/agent-runtime-resident.h"
 #include "tools/agent/runtime/agent-planning-selection.h"
 #include "agent/thinking/research/research-workspace-factory.h"
@@ -111,6 +113,49 @@ int main() {
     require(!resident_base.request.research_draft && !resident_base.request.research_workspace_seed &&
         !resident_base.request.research_progress_sink, "resident turn retained a completed turn's binding");
 
+    {
+        // Exercise the resident admission seam, not only the scripted driver.
+        common_plan_in_memory_store input_plans; std::string input_error;
+        require(input_plans.open("", input_error), "input plan store");
+        common_agent_runtime_execution_control control;
+        control.interaction = std::make_shared<common_agent_interaction_state>();
+        const auto state = control.interaction;
+        state->bind_operation("route:preplan-turn");
+        require(common_agent_request_native_interaction(state, R"({"title":"Language","message":"Python or Rust?","schema":{"type":"object","properties":{"language":{"type":"string"}}}})").ok, "route question");
+        common_agent_interaction_continuation saved;
+        saved.turn_id = "preplan-turn"; saved.stage = common_agent_interaction_stage::route_selection;
+        saved.question_key = state->pending()->operation_key; saved.stage_prompt = "Prepare the selected project";
+        saved.budget = {2, 3, 1, 8}; state->checkpoint(saved);
+        std::string cursor = "previous-plan";
+        require(!resolve_agent_runtime_input_plan(input_plans, control, saved.turn_id, cursor, input_error) && cursor.empty(), "unanswered route admitted");
+        const auto pending = state->pending();
+        require(state->apply(pending->revision, {{pending->requests.begin().key(), {{"action","accept"},{"content",{{"language","Python"}}}}}}, input_error), "route answer");
+        require(resolve_agent_runtime_input_plan(input_plans, control, saved.turn_id, cursor, input_error) && cursor.empty(), "answered pre-plan input required a plan");
+        require(state->continuation()->budget.tool_calls_remaining == 3, "resident gate changed input budget");
+        require(!resolve_agent_runtime_input_plan(input_plans, control, "other-turn", cursor, input_error), "route input crossed turns");
+        auto invalid = saved; invalid.plan_id = "injected-plan"; state->checkpoint(invalid);
+        require(!resolve_agent_runtime_input_plan(input_plans, control, saved.turn_id, cursor, input_error), "route input supplied a plan cursor");
+        invalid = saved; invalid.question_key = "another-question"; state->checkpoint(invalid);
+        require(!resolve_agent_runtime_input_plan(input_plans, control, saved.turn_id, cursor, input_error), "route input reused an unrelated answer");
+        saved.stage = common_agent_interaction_stage::saved_plan; saved.plan_id = "missing-plan"; state->checkpoint(saved);
+        require(!resolve_agent_runtime_input_plan(input_plans, control, saved.turn_id, cursor, input_error), "ordinary plan validation was bypassed");
+        common_plan_state active; active.id = "resident-active"; active.session_id = "session";
+        active.goal = "Complete the task"; active.success_criteria = "answer"; active.status = common_plan_status::active;
+        common_plan_step step{"pending", "Continue", "Continue existing work"}; step.status = common_plan_step_status::active;
+        active.steps.push_back(step); active.active_step_id = step.id;
+        require(input_plans.create(active, input_error), "active resident fixture");
+        const auto stored = input_plans.get(active.id, input_error); require(bool(stored), "stored resident fixture");
+        saved.plan_id = stored->id; saved.plan_version = stored->version; state->checkpoint(saved);
+        require(resolve_agent_runtime_input_plan(input_plans, control, saved.turn_id, cursor, input_error) && cursor == active.id, "valid plan input was rejected");
+        ++saved.plan_version; state->checkpoint(saved);
+        require(!resolve_agent_runtime_input_plan(input_plans, control, saved.turn_id, cursor, input_error), "changed plan input was admitted");
+        active.id = "resident-terminal"; active.status = common_plan_status::completed;
+        active.steps.front().status = common_plan_step_status::completed; active.active_step_id.reset();
+        require(input_plans.create(active, input_error), "terminal resident fixture");
+        const auto terminal = input_plans.get(active.id, input_error); require(bool(terminal), "stored terminal fixture");
+        saved.plan_id = terminal->id; saved.plan_version = terminal->version; state->checkpoint(saved);
+        require(!resolve_agent_runtime_input_plan(input_plans, control, saved.turn_id, cursor, input_error), "terminal plan input was admitted");
+    }
     common_memory_in_memory_store memories;
     common_plan_in_memory_store plans;
     unused_inference inference;

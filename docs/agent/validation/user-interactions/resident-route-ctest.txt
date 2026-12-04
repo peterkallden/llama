@@ -1,0 +1,55 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+      Start  85: test-agent-research-contract
+ 1/20 Test  #85: test-agent-research-contract ...................   Passed    0.05 sec
+      Start  86: test-agent-research-driver
+ 2/20 Test  #86: test-agent-research-driver .....................   Passed    0.06 sec
+      Start 101: test-agent-loop
+ 3/20 Test #101: test-agent-loop ................................   Passed    0.06 sec
+      Start 196: test-plan-store
+ 4/20 Test #196: test-plan-store ................................   Passed    0.01 sec
+      Start 199: test-tool-adapters
+ 5/20 Test #199: test-tool-adapters .............................   Passed    8.27 sec
+      Start 201: test-tool-catalog
+ 6/20 Test #201: test-tool-catalog ..............................   Passed    0.39 sec
+      Start 210: test-agent-project-sources
+ 7/20 Test #210: test-agent-project-sources .....................   Passed    0.21 sec
+      Start 221: test-agent-bootstrap
+ 8/20 Test #221: test-agent-bootstrap ...........................   Passed    0.20 sec
+      Start 227: test-agent-daemon-scope
+ 9/20 Test #227: test-agent-daemon-scope ........................   Passed    0.06 sec
+      Start 233: test-agent-flexible-workflow-formats
+10/20 Test #233: test-agent-flexible-workflow-formats ...........   Passed    0.07 sec
+      Start 234: test-agent-flexible-workflow-dataset-handles
+11/20 Test #234: test-agent-flexible-workflow-dataset-handles ...   Passed    0.14 sec
+      Start 235: test-agent-flexible-workflow-continuation
+12/20 Test #235: test-agent-flexible-workflow-continuation ......   Passed    0.11 sec
+      Start 236: test-agent-flexible-workflow-blueprint
+13/20 Test #236: test-agent-flexible-workflow-blueprint .........   Passed    0.04 sec
+      Start 237: test-agent-flexible-workflow-package
+14/20 Test #237: test-agent-flexible-workflow-package ...........   Passed    0.16 sec
+      Start 256: test-agent-web-workspace
+15/20 Test #256: test-agent-web-workspace .......................   Passed   13.99 sec
+      Start 261: test-agent-mcp-tasks
+16/20 Test #261: test-agent-mcp-tasks ...........................   Passed    0.07 sec
+      Start 266: test-agent-interaction
+17/20 Test #266: test-agent-interaction .........................   Passed    0.01 sec
+      Start 267: test-agent-mcp-interaction-transport
+18/20 Test #267: test-agent-mcp-interaction-transport ...........   Passed    0.74 sec
+      Start 271: test-agent-assignment-operation
+19/20 Test #271: test-agent-assignment-operation ................   Passed    0.05 sec
+      Start 277: test-agent-web-interactions
+20/20 Test #277: test-agent-web-interactions ....................   Passed    0.95 sec
+
+100% tests passed, 0 tests failed out of 20
+
+Label Time Summary:
+agent            =  25.63 sec*proc (20 tests)
+interaction      =   0.05 sec*proc (1 test)
+investigation    =   0.53 sec*proc (5 tests)
+mcp              =   0.81 sec*proc (3 tests)
+model-free       =  16.33 sec*proc (11 tests)
+orchestration    =   0.53 sec*proc (5 tests)
+smoke            =   1.68 sec*proc (2 tests)
+web              =  14.94 sec*proc (2 tests)
+
+Total Test time (real) =  25.66 sec

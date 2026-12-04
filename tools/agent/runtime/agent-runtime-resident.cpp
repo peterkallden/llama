@@ -291,6 +291,17 @@ bool resolve_agent_runtime_input_plan(common_plan_store & plans, const common_ag
     if (!control.interaction->ready() || control.interaction->pending() || saved->turn_id != turn_id) {
         error = "Input continuation is unanswered or belongs to another turn"; return false;
     }
+    if (saved->stage == common_agent_interaction_stage::route_selection) {
+        const auto question = control.interaction->request(saved->question_key);
+        if (!saved->plan_id.empty() || saved->plan_version != 0 || saved->stage_prompt.empty() ||
+                !question || question->origin != common_agent_interaction_origin::native_question ||
+                !control.interaction->responses(saved->question_key)) {
+            error = "Pre-plan input continuation has an invalid question or plan binding"; return false;
+        }
+        // Route selection has not created a plan. The driver resumes its saved
+        // prompt/answer and performs normal route admission with the old caps.
+        error.clear(); return true;
+    }
     const auto plan = plans.get(saved->plan_id, error);
     if (!plan || plan->version != saved->plan_version ||
             (plan->status != common_plan_status::active && plan->status != common_plan_status::blocked)) {

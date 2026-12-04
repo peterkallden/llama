@@ -217,3 +217,20 @@ guidance, review allowance, exhausted tool budget and wrong-scope rejection.
 An observer fixture receives no adaptation call while input is outstanding even
 when an earlier step produced a learning signal. No live Luna/browser proof is
 claimed. No push, installation or production restart.
+
+
+## Resident pre-plan admission correction - 2026-12-04
+
+The first live Luna/browser reply exposed a missing seam in the earlier tests:
+the resident admission helper required an active plan for an answered
+`route_selection` checkpoint, while the scripted driver correctly supported
+plan-free route continuation. The helper now accepts only an answered native
+route question with the same turn, saved prompt and no plan cursor/version.
+Other stages retain normal active/blocked plan lookup and version checks.
+
+The affected resident/daemon components rebuilt successfully with the existing
+CPU/Cozo/ccache configuration. All 20 selected CTests passed without skips; see
+`resident-route-ctest.txt`. The added resident test checks valid plan-free input,
+unanswered input, another turn, an injected cursor, an unrelated question and
+ordinary missing/changed/terminal plans. The live rerun is recorded separately
+in `luna-web-smoke.md`; this contract pass is not its behavioral result.
