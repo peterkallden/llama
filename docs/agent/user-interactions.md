@@ -366,3 +366,10 @@ Model aliases keep their short parser limits. After aliases are rebound to
 host-issued durable method-step identities, argument materialization checks the
 exact completed source step and its retained observation instead of applying
 the alias length limit again. JSON pointer and total argument budgets remain.
+
+The native model-facing tool description projects the effective `ask` policy:
+a concrete invocation prepares the operation and requests host review before
+publication/execution. This is informational; only the trusted reply adapter
+can grant approval. The `workspace.patch` schema also exposes the existing
+operation types, one-based inclusive line fields and text content, rather than
+requiring the model to infer an undocumented object format.

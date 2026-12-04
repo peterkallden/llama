@@ -76,3 +76,21 @@ the 64-byte model-alias limit to that durable identity. The attempted source-lis
 binding also chose a container field rather than a scalar source ID; correcting
 the host identity check must not imply that invalid typed model output is valid.
 The fixture remains `language=unset`; no reviewed write is claimed.
+
+## Model-facing review contract follow-up
+
+With patch availability corrected, the live planner can see `workspace.patch`
+and reads the authorized `settings.txt`. It repeatedly prepares the change as
+reasoning instead of invoking the review adapter. It eventually attempts a
+patch with invalid operations, and no bytes are written. Two missing contract
+projections were identified: the effective `ask` policy did not explain that a
+concrete tool call requests review before publication, and the operations item
+schema exposed an arbitrary object rather than the adapter's required `type`
+and its accepted line/content fields.
+
+The native model projection now describes the effective review gate, and the
+catalog schema describes all five existing operation types and one-based
+inclusive line ranges. These clarify existing behavior; they do not supply user
+consent or bypass policy. The host-tool-selection regression checks both the
+review description and operation schema. A final live acceptance pass is still
+required; the earlier read/prepare attempt is not reported as an approved write.

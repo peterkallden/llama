@@ -257,3 +257,8 @@ backend exposes the policy-gated native patch and hides build/test. A durable
 91-byte step identity resolves its saved output, while an absent source is
 rejected. The shorter model-facing alias contract is unchanged. The live rerun
 is tracked separately and is not included in this model-free pass count.
+
+The review-contract follow-up also passed 23/23 (`review-contract-ctest.txt`).
+The real native selection fixture checks the effective `ask` description and
+explicit patch-operation schema as well as policy gating and backend filtering.
+This remains separate from the live model-backed acceptance result.

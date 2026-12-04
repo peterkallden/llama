@@ -1291,6 +1291,17 @@ int main() {
             "container availability incorrectly gates a native reviewed file patch");
         require(selected.tooling.tool_view && selected.tooling.tool_view->is_policy_gated("workspace.patch"),
             "native patch lost its policy gate");
+        const auto patch = std::find_if(selected.tooling.tools.begin(), selected.tooling.tools.end(),
+            [](const auto & tool) { return tool.name == "workspace.patch"; });
+        require(patch->description.find("Host review policy: ask") != std::string::npos &&
+            patch->description.find("before publishing") != std::string::npos,
+            "model cannot discover how to request a prepared operation review");
+        const auto patch_schema = nlohmann::json::parse(patch->parameters);
+        const auto & operation = patch_schema["properties"]["operations"]["items"];
+        require(operation["required"] == nlohmann::json::array({"type"}) &&
+            operation["properties"]["type"]["enum"].size() == 5 &&
+            operation["properties"].contains("content"),
+            "native patch operation contract is opaque to the model");
     }
     require(memories.open("", error), error.c_str());
     require(plans.open("", error), error.c_str());
