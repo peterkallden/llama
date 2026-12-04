@@ -1296,6 +1296,20 @@ int main() {
         require(patch->description.find("Host review policy: ask") != std::string::npos &&
             patch->description.find("before publishing") != std::string::npos,
             "model cannot discover how to request a prepared operation review");
+        planner_prompt_inference review_inference;
+        review_inference.replies = {R"({"goal":"Inspect the requested change","steps":[{"mode":"reasoning","objective":"Inspect existing evidence"}]})"};
+        common_agent_generation_config review_generation;
+        auto review_planner = make_llama_cli_planner(review_inference, review_generation, selected.tooling.tools);
+        common_agent_request review_request;
+        review_request.session_id = "review-projection";
+        review_request.prompt = "Prepare a concrete operation for host review.";
+        std::string review_error;
+        review_planner->create_plan(review_request, review_error);
+        require(!review_inference.requests.empty(), "review projection did not reach model generation");
+        std::string review_prompt;
+        for (const auto & message : review_inference.requests.front().messages) review_prompt += message.content;
+        require(review_prompt.find("Host review policy: ask") != std::string::npos,
+            "planner compaction discarded the effective review policy");
         const auto patch_schema = nlohmann::json::parse(patch->parameters);
         const auto & operation = patch_schema["properties"]["operations"]["items"];
         require(operation["required"] == nlohmann::json::array({"type"}) &&

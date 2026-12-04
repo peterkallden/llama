@@ -262,3 +262,11 @@ The review-contract follow-up also passed 23/23 (`review-contract-ctest.txt`).
 The real native selection fixture checks the effective `ask` description and
 explicit patch-operation schema as well as policy gating and backend filtering.
 This remains separate from the live model-backed acceptance result.
+
+Stable plan-tool registration passed the same 23 selected CTests
+(`stable-plan-catalog-ctest.txt`). The final-consumer follow-up passed four
+focused CTests (`review-consumer-ctest.txt`), including actual planner generation
+from the selected native tool view. It asserts that the effective `ask` policy
+survives the planner's second compact-description rendering. Appending it after
+the compact schema had made it visible in the tool view but absent from the
+model's prompt; it now belongs to the source description before rendering.

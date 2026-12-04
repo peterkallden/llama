@@ -1746,10 +1746,16 @@ std::unique_ptr<agent_tool_view> native_agent_tool_provider::resolve_tools(
         if (!definition.enabled || !is_definition_allowed(definition, registry, context)) {
             continue;
         }
+        const auto review = common_agent_operation_review_policy(bindings.operation_reviews, definition.name);
+        const auto review_description = review == common_agent_operation_review_mode::ask
+            ? " Host review policy: ask. Invoke this tool with the concrete operation to prepare its review. "
+              "The host pauses for trusted approval before publishing the change or executing the command; "
+              "ordinary answers and model reasoning cannot approve it."
+            : "";
         std::string compact_error;
         const auto model_description = common_render_compact_tool_description(
             definition.name,
-            definition.description,
+            definition.description + review_description,
             common_tool_model_input_schema(definition),
             common_tool_model_result_schema(definition),
             compact_error);
@@ -1757,15 +1763,9 @@ std::unique_ptr<agent_tool_view> native_agent_tool_provider::resolve_tools(
             error = compact_error;
             return nullptr;
         }
-        const auto review = common_agent_operation_review_policy(bindings.operation_reviews, definition.name);
-        const auto review_description = review == common_agent_operation_review_mode::ask
-            ? " Host review policy: ask. Invoke this tool with the concrete operation to prepare its review. "
-              "The host pauses for trusted approval before publishing the change or executing the command; "
-              "ordinary answers and model reasoning cannot approve it."
-            : "";
         chat_tools.push_back({
             definition.name,
-            model_description + review_description,
+            model_description,
             common_tool_model_input_schema(definition),
             common_tool_model_result_schema(definition),
             definition.result_schema_json,
