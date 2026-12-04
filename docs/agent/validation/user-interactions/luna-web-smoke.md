@@ -1,7 +1,7 @@
 # Isolated Luna web acceptance - 2026-12-04
 
-Status: in progress. This page records observed failures and their corrections;
-it is not a full acceptance pass yet.
+Status: diagnostic sweep completed; live end-to-end acceptance did not pass.
+Model-free contracts passed, but no approved fixture write was verified.
 
 ## Setup
 
@@ -113,3 +113,67 @@ adapter regression exercises the same registry before and after the first plan
 and compares its registrations with a freshly bound registry. The envelope
 fingerprint check remains unchanged. Live confirmation of this last correction
 is pending.
+
+## Final-consumer correction and remaining orchestration gap
+
+The effective review description initially survived the native view but was
+lost when the CLI planner compacted that description again. It is now appended
+to the original description before rendering, not after the compact field list.
+A real planner-generation fixture checks the final request text; four focused
+CTests passed (`review-consumer-ctest.txt`). The live generation trace also
+contains `Host review policy: ask` after this correction.
+
+The next unchanged-prompt run still failed before review because Luna bound a
+source ID to `$sources.result`; no such JSON pointer exists in the source-list
+output. This is a remaining free-planning/dataflow issue. It must not be reported
+as an approval success or repaired by guessing an authorized source identity.
+A separate focused mechanism smoke uses the already configured default source
+and explicitly requests sequential read, reviewed patch and readback. Its
+outcome is recorded separately below; it does not establish reliability of the
+freer source-discovery prompt.
+
+The first focused prompt was also blocked before approval: a planner alias
+`settings` caused the literal filename `settings.txt` to be rejected as a
+missing-dollar reference, and its regenerated goal exceeded the 256-character
+schema limit (265). These are separate planner/parser/generation-repair gaps;
+this sweep does not claim to resolve them. A final short prompt without aliases
+isolates the question/read/review/readback mechanism. No test fixture write has
+yet occurred, and no broad autonomous-planning pass is claimed.
+
+The short prompt reached a native question, but after its native Python reply
+Luna emitted a redundant textual “Python or Rust?” and ended that assignment.
+A subsequent explicit Python/proceed turn is used solely to exercise the patch
+approval/resume path. This extra turn is a behavior limitation, not a clean
+question-to-write acceptance pass. The final report keeps these distinctions.
+
+## Sweep outcome
+
+| Check | Observation |
+| --- | --- |
+| Contract suite | 23/23 passed after stable plan registration |
+| Final model consumer regression | 4/4 focused CTests passed |
+| Native question | Rendered, accepted and resumed in real Luna runs |
+| Prepared review | Exact before/after rendered; file unchanged before approval |
+| Trusted approval reply | Sent through native review endpoint; its pre-fix resume failed closed |
+| Stable `plan.get` catalog | Verified by adapter contracts; successful live post-approval write remains unproven |
+| Final short-prompt continuation | Family selector returned `NO_TOOLS`, then conversation claimed tools were unavailable |
+| Fixture | Remained exactly `language=unset\n` |
+| Production/push | No production restart/install or push |
+
+The final family-selection request contained both the explicit Python/proceed
+request naming `workspace.patch` and the available `workspace` family. Its
+`NO_TOOLS` result therefore was not evidence that the transport removed all
+workspace tools. The precise selection/context-description problem remains to
+be investigated; do not silently override it with semantic host routing.
+
+Remaining development gaps observed in this sweep are: source-list output/schema
+and `/result` bindings; false missing-dollar inference for a literal filename
+matching an alias; bounded recovery from model output rejected for schema length;
+and family selection/accepted-input context on the free conversational path.
+These are not a successful live acceptance result. The optional shared MCP App
+projection also remains outside this completed native-web sweep.
+
+All experiments used isolated processes/stores and the same disposable source.
+The isolated runner is stopped after the sweep. The native review screenshot was
+saved in the private run directory as `review.jpg`; it proves presentation, not a
+completed approved write.
