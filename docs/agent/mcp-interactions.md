@@ -66,3 +66,10 @@ Native questions share the same operation owner as MCP Tasks. The first-party
 web panel now reads/responds through scoped native controls and reattaches by
 persisted Task identity; see [shared user interactions](user-interactions.md).
 This does not expose a new MCP workflow-start tool or approval capability.
+
+Concrete operation approval is opt-in and first-party-only. Configured `ask`
+operations cannot be approved with `tasks/update`, ordinary elicitation answers,
+App tool calls or a model-selected authority field. The native review endpoint
+binds the current authenticated caller, session and prepared-operation fingerprint
+before selecting host review authority. MCP assignments without that trusted
+surface report review unavailable; no modern approval capability is advertised.

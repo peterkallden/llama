@@ -350,3 +350,25 @@ the client default. A future private first-party review adapter must choose the
 host authority after authentication and current write-policy checks; actor text
 in a form is never sufficient. This authority gate alone does not implement a
 producer, approval grant, side-effect adapter or review UI.
+
+
+## Prepared-operation implementation sweep
+
+The opt-in profile review map now reaches canonical native adapter registration,
+including project-source rebinding. A binding factory cannot discard a configured
+review requirement. Concrete patch and immutable-snapshot development operations
+use `common/agent/operation-review.*`; sandbox descriptor rendering is isolated in
+`sandbox-operation-review.h`. The existing schema validator has one internal
+library owner, avoiding a tooling/interaction dependency cycle.
+
+The native private review endpoint selects trusted reply authority after checking
+caller, project, session, current writes and the exact operation fingerprint.
+Ordinary replies and MCP App calls cannot select that authority. Full patch text
+or resolved command/snapshot details are rendered by `PreparedOperationView.vue`.
+The final one-use dispatch gate checks cancellation after approval and before the
+side effect. Durable accepted fingerprint/actor fields remain additive to the
+existing task schema.
+
+Remaining separate work: post-reflection checkpoints, optional first-party MCP
+App projection and live Luna/browser acceptance. No production deployment or
+restart is part of this sweep.

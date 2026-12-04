@@ -1,6 +1,8 @@
 // Exercise the shared assignment owner through injected dispatcher callbacks;
 // no model, subprocess, scheduler or production storage is involved.
 #include "tools/agent/runtime/agent-assignment-operation.h"
+#include "agent/operation-review.h"
+#include "tools/agent/host/agent-host-config.h"
 #include "tools/agent/runtime/agent-host-operation-service.h"
 #include "tools/agent/runtime/agent-host-operation-control.h"
 #include "tools/agent/daemon/agent-daemon-adapter.h"
@@ -15,6 +17,18 @@ json question() { return {{"answer", {{"method", "elicitation/create"}, {"params
 }
 int main() {
     try {
+        {
+            agent_host_config config;
+            std::string config_error;
+            const json input = {{"tools", {{"profiles", {{"review-profile", {{"allow_policy_gated_writes", false},
+                {"operation_reviews", {{"workspace.patch", "ask"}, {"development.test", "deny"}}}}}}}}}};
+            check(parse_agent_host_config_json(input, config, config_error), "review configuration rejected");
+            const auto serialized = agent_host_config_to_json(config);
+            check(serialized["tools"]["profiles"]["review-profile"]["operation_reviews"]["workspace.patch"] == "ask" &&
+                serialized["tools"]["profiles"]["review-profile"]["allow_policy_gated_writes"] == false, "review configuration widened or lost policy");
+            auto invalid = input; invalid["tools"]["profiles"]["review-profile"]["operation_reviews"]["workspace.patch"] = "auto-approve";
+            check(!parse_agent_host_config_json(invalid, config, config_error), "unknown review mode accepted");
+        }
         agent_caller_policy owner{"caller", "agent", "local", "project", "analysis", {}, true};
         common_agent_daemon_command command; command.request_id = "assignment";
         command.turn.emplace(); command.turn->request.turn.turn_id = "turn";
@@ -37,6 +51,7 @@ int main() {
         bool ready = true; common_agent_daemon_completion outcome;
         check(operation.poll(ready, outcome, error) && !ready, "unfinished work reported ready");
         auto state = operation.interaction();
+        check(!state->supports_host_review(), "ordinary assignment gained a trusted review surface");
         check(state == resumed->turn->request.turn.execution_control.interaction, "assignment uses another interaction state");
         check(state->require("op", question(), "", "", error), "question rejected");
         state->checkpoint({"plan", "turn", 7, {3, 4, 2, 8}, 1, 0});
@@ -128,6 +143,39 @@ int main() {
         control.arguments_json = json{{"operation", "submit"}, {"created_at_ms", 1}, {"turn", json::object()}}.dump();
         check(!agent_host_operation_control(host, host_options, control, control_result, error) &&
             error.find("expired") != std::string::npos, "expired submission was admitted");
+        command.request_id = "reviewed-assignment";
+        command.turn->request.turn.allow_policy_gated_writes = true;
+        check(host.submit(command, owner, "reviewed-fingerprint", snapshot, error), "review assignment admission failed");
+        const auto reviewed_task = snapshot.task_id;
+        auto reviewed_state = resumed->turn->request.turn.execution_control.interaction;
+        check(reviewed_state->supports_host_review(), "native host lost its review surface");
+        reviewed_state->bind_operation("plan:reviewed-step");
+        const common_agent_prepared_operation prepared{"workspace.patch", {{"before", "hash-a"}, {"after", "hash-b"}}, {{"path", "file.cpp"}}};
+        const auto review = common_agent_review_operation(reviewed_state, common_agent_operation_review_mode::ask, prepared);
+        check(review.status == common_agent_operation_review_status::waiting, "review was not requested");
+        reviewed_state->checkpoint({"plan", "turn", 7, {3, 4, 2, 8}, 1, 0});
+        promise->set_value(waiting); records->refresh();
+        const auto before_review = submits;
+        check(!host.review(reviewed_task, owner, "session", "wrong-fingerprint", true, error), "wrong fingerprint reviewed");
+        check(!host.review(reviewed_task, narrowed, "session", review.fingerprint, true, error), "revoked writes approved operation");
+        const auto review_id = reviewed_state->pending()->requests.begin().key();
+        check(!host.respond(reviewed_task, owner, "session", {{review_id, {{"action", "accept"}, {"content", {{"confirm", true}}}}}}, error),
+            "ordinary host response approved operation");
+        control.authenticated_caller = owner;
+        control.read_only_only = true; control.allow_policy_gated_writes = true;
+        control.arguments_json = json{{"operation", "review"}, {"task_id", reviewed_task}, {"fingerprint", review.fingerprint}, {"approved", true}}.dump();
+        check(!agent_host_operation_control(host, host_options, control, control_result, error) && submits == before_review,
+            "read-only control approved operation");
+        control.read_only_only = false;
+        check(agent_host_operation_control(host, host_options, control, control_result, error) && submits == before_review + 1,
+            "trusted review did not resume once");
+        check(agent_host_operation_control(host, host_options, control, control_result, error) && submits == before_review + 1,
+            "duplicate review resumed again");
+        const auto granted = common_agent_review_operation(reviewed_state, common_agent_operation_review_mode::ask, prepared);
+        check(granted.user_approved && granted.dispatch && granted.dispatch() && !granted.dispatch(), "review dispatch grant not single-use");
+        promise->set_value(completed); records->refresh();
+        check(host.get(reviewed_task, owner, "session", snapshot) && snapshot.accepted_review_fingerprint == review.fingerprint,
+            "review fingerprint not durable in operation record");
         command.request_id = "configuration-change";
         check(host.submit(command, owner, "new-fingerprint", snapshot, error), "second host admission failed");
         const auto guarded_task = snapshot.task_id;

@@ -586,6 +586,16 @@ const char * common_tool_risk_class_name(common_tool_risk_class value) {
     return "unknown";
 }
 
+bool common_tool_operation_reviews_valid(const std::map<std::string, std::string> & reviews, std::string & error) {
+    for (const auto & review : reviews) {
+        if ((review.first != "workspace.patch" && review.first != "development.build" && review.first != "development.test") ||
+                (review.second != "allow" && review.second != "ask" && review.second != "deny")) {
+            error = "Operation reviews require workspace.patch/development.build/development.test and allow/ask/deny"; return false;
+        }
+    }
+    error.clear(); return true;
+}
+
 bool common_tool_catalog::bootstrap(
         const std::string & profile_id,
         common_tool_bootstrap_result & result,
@@ -622,6 +632,7 @@ bool common_tool_catalog::bootstrap(
     for (const auto & configured : configured_profiles) {
         common_tool_profile profile = configured.second;
         profile.id = configured.first;
+        if (!common_tool_operation_reviews_valid(profile.operation_reviews, error)) return false;
         if (profile.id.empty()) {
             error = "configured tool profile id must not be empty";
             return false;
@@ -675,6 +686,7 @@ bool common_tool_catalog::resolve_profile(
     snapshot.id = profile->id;
     snapshot.allow_network = profile->allow_network;
     snapshot.allow_policy_gated_writes = profile->allow_policy_gated_writes;
+    snapshot.operation_reviews = profile->operation_reviews;
     std::vector<common_tool_definition> loaded;
     std::set<std::pair<std::string, uint32_t>> loaded_definitions;
     const auto append_definition = [&](const common_tool_definition & definition) {

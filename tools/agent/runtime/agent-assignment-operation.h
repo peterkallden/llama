@@ -16,7 +16,8 @@ agent_assignment_driver agent_assignment_dispatcher_driver(common_agent_daemon_d
 class agent_assignment_operation {
 public:
     agent_assignment_operation(common_agent_daemon_command command, agent_caller_policy owner,
-        bool supports_input, agent_assignment_driver driver);
+        bool supports_input, agent_assignment_driver driver,
+        common_agent_interaction_host_surface = common_agent_interaction_host_surface::ordinary);
     bool start(common_agent_daemon_dispatcher::admission, std::string & error);
     bool poll(bool & ready, common_agent_daemon_completion &, std::string & error);
     bool resume(const agent_caller_policy &, std::string & error);

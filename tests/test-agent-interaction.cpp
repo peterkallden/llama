@@ -1,5 +1,6 @@
 #include "agent/interaction.h"
 #include "agent/interaction-native.h"
+#include "agent/operation-review.h"
 #include <iostream>
 #include <stdexcept>
 #include <thread>
@@ -13,7 +14,7 @@ static json question() {
 }
 int main() {
     {
-        common_agent_interaction_state review; std::string error; json accepted;
+        common_agent_interaction_state review(common_agent_interaction_host_surface::trusted_review); std::string error; json accepted;
         check(review.require("prepared-operation", question(), "host-fingerprint", "", error,
             common_agent_interaction_origin::policy_approval), "host review rejected");
         const auto revision = review.pending()->revision;
@@ -31,6 +32,58 @@ int main() {
         check(review.native_answers().empty(), "policy approval became ordinary model context");
     }
 
+    {
+        using mode = common_agent_operation_review_mode;
+        using status = common_agent_operation_review_status;
+        const common_agent_prepared_operation operation{"workspace.patch", {{"source", "source-one"}, {"before", "hash-a"}, {"after", "hash-b"}},
+            {{"path", "file.cpp"}, {"change", "Replace the prepared contents"}}};
+        auto state = std::make_shared<common_agent_interaction_state>(common_agent_interaction_host_surface::trusted_review);
+        auto ordinary = std::make_shared<common_agent_interaction_state>(); ordinary->bind_operation("ordinary-step");
+        check(common_agent_review_operation(ordinary, mode::ask, operation).status == status::denied && !ordinary->pending(),
+            "ordinary client was stranded in an unsupported host review");
+        check(common_agent_review_operation(state, mode::deny, operation).status == status::denied && !state->pending(),
+            "hard deny asked for approval");
+        check(common_agent_review_operation({}, mode::allow, operation).status == status::permitted,
+            "existing allow policy changed");
+        check(common_agent_review_operation(state, mode::ask, operation).status == status::denied,
+            "unbound assignment entered review");
+        state->bind_operation("plan:prepared-step");
+        const auto waiting = common_agent_review_operation(state, mode::ask, operation);
+        check(waiting.status == status::waiting && !waiting.fingerprint.empty(), "prepared review not issued");
+        check(common_agent_review_operation(state, mode::allow, operation).status == status::denied,
+            "policy change bypassed an outstanding review");
+        auto changed = operation; changed.identity["after"] = "different-hash";
+        check(common_agent_review_operation(state, mode::ask, changed).status == status::denied,
+            "changed operation silently reused or replaced review");
+        const auto pending = state->pending();
+        const auto id = pending->requests.begin().key();
+        std::string error;
+        check(!state->apply(pending->revision, {{id, {{"action", "accept"}, {"content", {{"confirm", true}}}}}}, error),
+            "ordinary form approved a prepared operation");
+        check(state->apply(pending->revision, {{id, {{"action", "accept"}, {"content", {{"confirm", true}}}}}}, error,
+            common_agent_interaction_reply_authority::first_party_user), "trusted prepared review failed");
+        check(!state->claim_approval("plan:prepared-step:review", "wrong-fingerprint", error), "wrong fingerprint claimed approval");
+        const auto permitted = common_agent_review_operation(state, mode::ask, operation);
+        check(permitted.status == status::permitted && permitted.user_approved && permitted.fingerprint == waiting.fingerprint,
+            "reviewed operation was not permitted");
+        check(permitted.dispatch && permitted.dispatch() && !permitted.dispatch(), "approval dispatched more than once");
+        check(common_agent_review_operation(state, mode::ask, operation).status == status::denied,
+            "one approval permitted a second side effect");
+    }
+    {
+        auto state = std::make_shared<common_agent_interaction_state>(common_agent_interaction_host_surface::trusted_review);
+        state->bind_operation("plan:cancel-before-dispatch");
+        const common_agent_prepared_operation operation{"workspace.patch", {{"after", "hash"}}, {{"path", "file.cpp"}}};
+        const auto waiting = common_agent_review_operation(state, common_agent_operation_review_mode::ask, operation);
+        check(waiting.status == common_agent_operation_review_status::waiting, "cancellation fixture did not wait");
+        const auto pending = state->pending(); std::string error;
+        check(state->apply(pending->revision, {{pending->requests.begin().key(), {{"action", "accept"}, {"content", {{"confirm", true}}}}}}, error,
+            common_agent_interaction_reply_authority::first_party_user), "cancellation fixture review failed");
+        const auto approved = common_agent_review_operation(state, common_agent_operation_review_mode::ask, operation);
+        check(approved.user_approved && approved.dispatch, "cancellation fixture grant missing");
+        state->cancel();
+        check(!approved.dispatch(), "cancelled approval dispatched a side effect");
+    }
     auto native = std::make_shared<common_agent_interaction_state>();
     const auto args = json{{"title", "Choose target"}, {"message", "Which target should be inspected?"},
         {"schema", question()["answer"]["params"]["requestedSchema"]}}.dump();

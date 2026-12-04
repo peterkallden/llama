@@ -142,6 +142,11 @@ export class AgentApi {
         ...(responses ? { responses } : {}) }), ...(signal ? { signal } : {}) });
   }
 
+  reviewOperation(session: string, project: string, taskId: string, fingerprint: string, approved: boolean): Promise<HostAssignment> {
+    return this.request(`/chats/${encodeURIComponent(session)}/interactions`, { method: "POST",
+      body: JSON.stringify({ project_id: project, operation: "review", task_id: taskId, fingerprint, approved, confirmed: true }) });
+  }
+
   async waitForAssignment(initial: HostAssignment, project: string, observe: (value: HostAssignment) => void,
     signal?: AbortSignal): Promise<Record<string, unknown>> {
     let task = initial;

@@ -2367,21 +2367,28 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
                 if (activation != activation_outcome::runnable) break;
                 continue;
             }
-            // Reading an accepted native answer completes the already charged
-            // question dispatch. It does not purchase another tool call.
-            bool native_answer_resume = false;
+            // Accepted host input completes the already charged pending dispatch.
+            // Its adapter still revalidates the concrete operation before execution.
+            bool host_input_resume = false;
             if (request.interaction && tool_call->name == "interaction.request") {
                 const auto key = plan.id + ":" + tool_step_id + ":native";
                 const auto saved = request.interaction->request(key);
-                native_answer_resume = saved && saved->origin == common_agent_interaction_origin::native_question &&
+                host_input_resume = saved && saved->origin == common_agent_interaction_origin::native_question &&
                     request.interaction->responses(key).has_value() &&
                     json::parse(saved->request_state, nullptr, false) == json::parse(tool_call->arguments_json, nullptr, false);
             }
-            if (!native_answer_resume && tool_batches >= request.max_tool_batches) {
+            if (request.interaction && !host_input_resume) {
+                const auto key = plan.id + ":" + tool_step_id + ":review";
+                const auto saved = request.interaction->request(key);
+                host_input_resume = saved && saved->origin == common_agent_interaction_origin::policy_approval &&
+                    request.interaction->responses(key).has_value() && request.interaction->response_authority(key) ==
+                        common_agent_interaction_reply_authority::first_party_user;
+            }
+            if (!host_input_resume && tool_batches >= request.max_tool_batches) {
                 tool_budget_blocks_work = tool_step_id == "request" || has_unresolved_required_tool_step();
                 break;
             }
-            if (!tools || (!native_answer_resume && request.max_tool_batches == 0)) { result.failures.push_back(tool_failure(tool_call->name, tool_step_id, {}, "tool.unavailable", common_agent_failure_class::execution, false, "Registered tool execution is unavailable.")); append_event(result, request, {common_agent_event_type::tool_rejected, "registered tool execution is unavailable", {}, plan.id}); result.error = "registered tool execution is unavailable"; return result; }
+            if (!tools || (!host_input_resume && request.max_tool_batches == 0)) { result.failures.push_back(tool_failure(tool_call->name, tool_step_id, {}, "tool.unavailable", common_agent_failure_class::execution, false, "Registered tool execution is unavailable.")); append_event(result, request, {common_agent_event_type::tool_rejected, "registered tool execution is unavailable", {}, plan.id}); result.error = "registered tool execution is unavailable"; return result; }
             if (!common_agent_workflow_storage_available(plan, store.policy_limits(), error)) {
                 result.plan_storage_exhausted = true;
                 stop_unverified_response(error);
@@ -2605,7 +2612,7 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
                 if (!store.apply(arguments, plan, error)) { result.error = error; return result; }
             }
             // Every dispatched call spends budget, including failed calls.
-            if (!native_answer_resume) ++tool_batches;
+            if (!host_input_resume) ++tool_batches;
             if (request.interaction) request.interaction->bind_operation(plan.id + ":" + tool_step_id);
             const auto execution = tools->execute(*tool_call);
             if (request.interaction && request.interaction->pending()) {

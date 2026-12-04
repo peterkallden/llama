@@ -58,6 +58,12 @@ bool agent_host_operation_control(agent_host_operation_service & service, const 
             const auto id = input.at("task_id").get<std::string>();
             if (operation == "respond") {
                 if (!service.respond(id, owner, session, input.at("responses"), error)) throw std::runtime_error(error);
+            } else if (operation == "review") {
+                if (!owner.allow_writes || payload.read_only_only || !payload.allow_policy_gated_writes.value_or(false) ||
+                        !input.at("approved").is_boolean() || !input.at("fingerprint").is_string())
+                    throw std::runtime_error("Prepared operation review requires current first-party write authority");
+                if (!service.review(id, owner, session, input.at("fingerprint").get<std::string>(), input.at("approved").get<bool>(), error))
+                    throw std::runtime_error(error);
             } else if (operation == "cancel") {
                 if (!service.cancel(id, owner, session, error)) throw std::runtime_error(error);
             } else if (operation != "get") throw std::runtime_error("Unsupported host interaction operation");

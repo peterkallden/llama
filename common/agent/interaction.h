@@ -13,6 +13,7 @@
 // Only a trusted host control adapter may select first_party_user. This is not
 // a wire field and never comes from model or form content.
 enum class common_agent_interaction_reply_authority { client, first_party_user };
+enum class common_agent_interaction_host_surface { ordinary, trusted_review };
 
 enum class common_agent_interaction_origin { external, native_question, policy_approval };
 inline const char * common_agent_interaction_origin_name(common_agent_interaction_origin value) {
@@ -52,6 +53,9 @@ struct common_agent_interaction_continuation {
 class common_agent_interaction_state {
 public:
     using json = nlohmann::ordered_json;
+    explicit common_agent_interaction_state(common_agent_interaction_host_surface surface = common_agent_interaction_host_surface::ordinary)
+        : host_surface_(surface) {}
+    bool supports_host_review() const { return host_surface_ == common_agent_interaction_host_surface::trusted_review; }
     bool require(const std::string & operation_key, const json & requests,
         const std::string & request_state, const std::string & remote_task_id, std::string & error,
         common_agent_interaction_origin origin = common_agent_interaction_origin::external);
@@ -66,6 +70,10 @@ public:
     std::optional<json> responses(const std::string & operation_key) const;
     std::optional<common_agent_pending_interaction> request(const std::string & operation_key) const;
     bool ready() const;
+    // Claim a host-approved fingerprint once before a concrete side effect.
+    bool claim_approval(const std::string & operation_key, const std::string & fingerprint, std::string & error);
+    // Final cancellation check and single dispatch of an already claimed grant.
+    bool commit_approval(const std::string & operation_key, const std::string & fingerprint);
     // Read projection of accepted native questions only; excludes external forms and approvals.
     json native_answers() const;
     void cancel();
@@ -81,9 +89,12 @@ private:
     struct entry {
         common_agent_pending_interaction request;
         json responses = json::object();
+        bool approval_claimed = false;
+        bool approval_dispatched = false;
         common_agent_interaction_reply_authority authority = common_agent_interaction_reply_authority::client;
     };
     bool validate_locked(const json &, json &, std::string &, common_agent_interaction_reply_authority) const;
+    const common_agent_interaction_host_surface host_surface_;
     mutable std::mutex mutex_;
     std::map<std::string, entry> entries_;
     std::string active_key_;

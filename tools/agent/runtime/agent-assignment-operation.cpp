@@ -13,9 +13,9 @@ agent_assignment_driver agent_assignment_dispatcher_driver(common_agent_daemon_d
     };
 }
 agent_assignment_operation::agent_assignment_operation(common_agent_daemon_command command,
-        agent_caller_policy owner, bool supports_input, agent_assignment_driver driver)
+        agent_caller_policy owner, bool supports_input, agent_assignment_driver driver, common_agent_interaction_host_surface surface)
     : command_(std::move(command)), owner_(std::move(owner)), driver_(std::move(driver)),
-      interaction_(std::make_shared<common_agent_interaction_state>()) {
+      interaction_(std::make_shared<common_agent_interaction_state>(supports_input ? surface : common_agent_interaction_host_surface::ordinary)) {
     write_ceiling_ = command_.turn && command_.turn->request.turn.allow_policy_gated_writes.value_or(false) && owner_.allow_writes;
     if (supports_input && command_.turn) command_.turn->request.turn.execution_control.interaction = interaction_;
 }

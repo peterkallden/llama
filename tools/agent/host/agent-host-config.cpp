@@ -1317,6 +1317,15 @@ bool parse_agent_host_config_json(
                     }
                     profile.allow_policy_gated_writes = it.value()["allow_policy_gated_writes"].get<bool>();
                 }
+                if (it.value().contains("operation_reviews")) {
+                    const auto & reviews = it.value()["operation_reviews"];
+                    if (!reviews.is_object() || reviews.size() > 3) { error = "tools.profiles.operation_reviews must be a bounded object"; return false; }
+                    for (const auto & review : reviews.items()) {
+                        if (!review.value().is_string()) { error = "Operation review modes must be strings"; return false; }
+                        profile.operation_reviews[review.key()] = review.value().get<std::string>();
+                    }
+                    if (!common_tool_operation_reviews_valid(profile.operation_reviews, error)) return false;
+                }
                 config.tool_profiles.emplace(it.key(), std::move(profile));
             }
         }
@@ -1758,6 +1767,7 @@ nlohmann::ordered_json agent_host_config_to_json(
         if (entry.second.allow_policy_gated_writes.has_value()) {
             profile["allow_policy_gated_writes"] = *entry.second.allow_policy_gated_writes;
         }
+        if (!entry.second.operation_reviews.empty()) profile["operation_reviews"] = entry.second.operation_reviews;
         profiles[entry.first] = std::move(profile);
     }
     json sandbox_classes = json::object();

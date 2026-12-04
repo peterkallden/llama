@@ -685,6 +685,24 @@ async function respondToInteraction(responses: Record<string, unknown>) {
   finally { if (epoch === sessionEpoch) interactionSubmitting.value = false; }
 }
 
+async function reviewPreparedOperation(review: { fingerprint: string; approved: boolean }) {
+  const task = pendingInteraction.value;
+  if (!task || task.interaction_origin !== "policy_approval" || task.session_id !== sessionId.value || interactionSubmitting.value) return;
+  const epoch = sessionEpoch;
+  interactionSubmitting.value = true;
+  try {
+    const next = await api.value.reviewOperation(sessionId.value, projectId.value, task.task_id, review.fingerprint, review.approved);
+    if (epoch === sessionEpoch) {
+      activeAssignment.value = next; error.value = "";
+      if (!turnRequestInFlight) {
+        if (next.status === "working" || next.status === "input_required") void restoreAssignment({ interaction_task_id: next.task_id });
+        else { busy.value = false; activeTurnId.value = ""; void refreshCurrentHistory(); }
+      }
+    }
+  } catch (cause) { if (epoch === sessionEpoch) error.value = String(cause); }
+  finally { if (epoch === sessionEpoch) interactionSubmitting.value = false; }
+}
+
 // Reattach by host identity only. Never reconstruct or resubmit the old turn.
 async function restoreAssignment(chat: { interaction_task_id?: string }) {
   if (!chat.interaction_task_id || turnRequestInFlight) return;
@@ -1107,7 +1125,7 @@ async function cancelChat(chatId: string) {
 }
 
 export function useAgentSession() {
-  return reactive({ apiBase, token, sessionId, projectId, chatTitle, historyAvailable, historyCursor, projects, chats, chatCursor, navigationLoading, runningChats, messages, events, status, capabilities, tools, connected, connectionState, connectionError, busy, error, attachments, resourceRefs, selectedResourceRefs, activeTurnId, pendingInteraction, interactionSubmitting, respondToInteraction, recording, documentReviews, attachmentOrientations, pendingUserTurns, refreshStatus, refreshCurrentHistory, loadOlderMessages, refreshNavigation, loadMoreChats, createProject, activateChat, ensureActiveChat, listResources, cancelChat, connect, submit, submitReview, retryDocumentReview, retryPendingUserTurn, dismissPendingUserTurn, callReadOnlyTool, readMcpAppResource, callMcpAppTool, importDocument, readJsonResource, readResourceBlob, cancel, upload, removeAttachment, downloadArtifact, newSession, eventType, toggleRecording });
+  return reactive({ apiBase, token, sessionId, projectId, chatTitle, historyAvailable, historyCursor, projects, chats, chatCursor, navigationLoading, runningChats, messages, events, status, capabilities, tools, connected, connectionState, connectionError, busy, error, attachments, resourceRefs, selectedResourceRefs, activeTurnId, pendingInteraction, interactionSubmitting, respondToInteraction, reviewPreparedOperation, recording, documentReviews, attachmentOrientations, pendingUserTurns, refreshStatus, refreshCurrentHistory, loadOlderMessages, refreshNavigation, loadMoreChats, createProject, activateChat, ensureActiveChat, listResources, cancelChat, connect, submit, submitReview, retryDocumentReview, retryPendingUserTurn, dismissPendingUserTurn, callReadOnlyTool, readMcpAppResource, callMcpAppTool, importDocument, readJsonResource, readResourceBlob, cancel, upload, removeAttachment, downloadArtifact, newSession, eventType, toggleRecording });
 }
 
 // Replacing this module during Vite development must release its long-lived

@@ -168,3 +168,28 @@ and prevent duplicate replies from dispatching again. Native/external form
 compatibility remains covered by the transport fixture. This is the approval
 reply boundary only; prepared-operation gates/UI and live model/browser proof
 remain pending.
+
+## Prepared-operation review sweep - 2026-12-04
+
+Added the opt-in profile review contract and native patch/build/test producers,
+trusted review endpoint, one-use dispatch grant, durable accepted fingerprint,
+and concrete web review presentation. No new operation store or scheduler.
+
+The frontend production build passed and all 128 frontend tests passed. The final CPU/Cozo/ccache build passed for all affected targets and all 19
+selected CTests passed without skips; see `prepared-operations-ctest.txt`. This
+includes the isolated HTTP web-interaction smoke, durable Cozo review records,
+source rebinding, one-use dispatch and the runtime last-tool-call resume case.
+The adapter precheck caught a deny guard accidentally placed in source snapshot
+reading instead of patch dispatch. The guard was moved to the patch adapter and
+a regression checks both deny-on-no-op and continued snapshot availability.
+A separate owner-fixture precheck was missing the operation key that the real
+runtime binds before dispatch; the fixture now establishes that same contract.
+Another precheck correction reads approval evidence from its immutable change
+receipt rather than expecting it in the short inline tool response.
+
+The connected analysis tool reported unresolved symbols and incomplete/stale
+index coverage; its output was not treated as complete call-graph evidence.
+The reconnect test also covers immediate completion after review while polling is
+disconnected, so the web UI releases its busy state and reloads history.
+Live Luna/browser acceptance remains unrun. No push, installation or production
+restart was performed.

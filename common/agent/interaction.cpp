@@ -32,6 +32,9 @@ bool valid_requests(const json & requests) {
 }
 bool common_agent_interaction_state::require(const std::string & key, const json & requests,
         const std::string & state, const std::string & task_id, std::string & error, common_agent_interaction_origin origin) {
+    if (origin == common_agent_interaction_origin::policy_approval && !supports_host_review()) {
+        error = "Operation approval requires a trusted host review surface"; return false;
+    }
     if (key.empty() || key.size() > 512 || state.size() > 65536 || task_id.size() > 1024 || !valid_requests(requests)) {
         error = "Invalid or unsupported form interaction"; return false;
     }
@@ -116,6 +119,31 @@ std::optional<json> common_agent_interaction_state::responses(const std::string 
     std::lock_guard<std::mutex> lock(mutex_); const auto found = entries_.find(key);
     if (cancelled_ || found == entries_.end() || found->second.responses.size() != found->second.request.requests.size()) return {};
     return found->second.responses;
+}
+bool common_agent_interaction_state::claim_approval(const std::string & key, const std::string & fingerprint, std::string & error) {
+    std::lock_guard<std::mutex> lock(mutex_); const auto found = entries_.find(key);
+    if (!supports_host_review() || cancelled_ || found == entries_.end() || found->second.request.origin != common_agent_interaction_origin::policy_approval ||
+            found->second.request.request_state != fingerprint || found->second.authority != common_agent_interaction_reply_authority::first_party_user ||
+            found->second.responses.size() != found->second.request.requests.size() || found->second.approval_claimed) {
+        error = "Operation approval is missing, changed, cancelled or already claimed"; return false;
+    }
+    if (found->second.responses.size() != 1) { error = "Operation approval must name one prepared operation"; return false; }
+    const auto & reply = found->second.responses.begin().value();
+    const auto content = reply.find("content");
+    if (reply.value("action", std::string()) != "accept" || content == reply.end() || !content->is_object() ||
+            !content->contains("confirm") || !(*content)["confirm"].is_boolean() || !(*content)["confirm"].get<bool>()) {
+        error = "Prepared operation was not approved"; return false;
+    }
+    found->second.approval_claimed = true;
+    error.clear(); return true;
+}
+bool common_agent_interaction_state::commit_approval(const std::string & key, const std::string & fingerprint) {
+    std::lock_guard<std::mutex> lock(mutex_); const auto found = entries_.find(key);
+    if (!supports_host_review() || cancelled_ || found == entries_.end() || !found->second.approval_claimed ||
+            found->second.approval_dispatched || found->second.request.request_state != fingerprint ||
+            found->second.request.origin != common_agent_interaction_origin::policy_approval ||
+            found->second.authority != common_agent_interaction_reply_authority::first_party_user) return false;
+    found->second.approval_dispatched = true; return true;
 }
 std::optional<common_agent_interaction_reply_authority> common_agent_interaction_state::response_authority(const std::string & key) const {
     std::lock_guard<std::mutex> lock(mutex_); const auto found = entries_.find(key);

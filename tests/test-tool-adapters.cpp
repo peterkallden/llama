@@ -1,4 +1,5 @@
 #include "agent/tooling/adapters/tool-adapters.h"
+#include "agent/interaction.h"
 #include "agent/tooling/adapters/families/code-adapters.h"
 #include "agent/tooling/adapters/families/change-impact-presentation.h"
 #include "agent/tooling/contracts/code-index-status.h"
@@ -1229,8 +1230,15 @@ int main() {
             common_agent_sandbox_request last_request;
             common_agent_sandbox_result next_result;
             bool transport_ok = true;
+            int executions = 0;
+            common_agent_sandbox_capabilities capabilities() const override {
+                common_agent_sandbox_capabilities result;
+                result.process_isolation = result.filesystem_workspace_write = result.network_none = result.cpu_limit = result.artifact_collection = true;
+                return result;
+            }
             bool execute(const common_agent_sandbox_request & request, common_agent_sandbox_result & out,
                     std::string & runtime_error) override {
+                ++executions;
                 last_request = request;
                 out = next_result;
                 runtime_error.clear();
@@ -1291,6 +1299,30 @@ int main() {
             receipt.at("status") == "completed" &&
             receipt.at("source_snapshot").at("resource_uri") == manifest_uri &&
             receipt.at("output_resources").size() == 1);
+        {
+            auto reviewed_request = sandbox_request;
+            reviewed_request.review_mode = common_agent_operation_review_mode::ask;
+            auto state = std::make_shared<common_agent_interaction_state>(common_agent_interaction_host_surface::trusted_review);
+            state->bind_operation("plan:build-review");
+            reviewed_request.review_prepared = [state](const common_agent_prepared_operation & prepared) {
+                auto operation = prepared; operation.tool_name = "development.build";
+                return common_agent_review_operation(state, common_agent_operation_review_mode::ask, operation);
+            };
+            const auto prior_executions = sandbox_runtime.executions;
+            auto reviewed = sandbox_helper.run_for_workspace(workspace_context, "reviewed-build", reviewed_request);
+            assert(reviewed.ok && nlohmann::json::parse(reviewed.output)["status"] == "input_required" && sandbox_runtime.executions == prior_executions);
+            const auto pending = state->pending();
+            const auto id = pending->requests.begin().key();
+            assert(state->apply(pending->revision, {{id, {{"action", "accept"}, {"content", {{"confirm", true}}}}}}, error,
+                common_agent_interaction_reply_authority::first_party_user));
+            reviewed = sandbox_helper.run_for_workspace(workspace_context, "reviewed-build", reviewed_request);
+            assert(reviewed.ok && sandbox_runtime.executions == prior_executions + 1);
+            const auto output = nlohmann::json::parse(reviewed.output);
+            const auto reviewed_receipt = nlohmann::json::parse(foundation_resources.contents.at(output.at("receipt_uri").get<std::string>()));
+            assert(reviewed_receipt["approval"]["authority"] == "first_party_user");
+            reviewed = sandbox_helper.run_for_workspace(workspace_context, "reviewed-build", reviewed_request);
+            assert(!reviewed.ok && sandbox_runtime.executions == prior_executions + 1);
+        }
         // Shared parser rejects malformed contracts without JSON conversion exceptions.
         common_agent_source_snapshot parsed_snapshot;
         assert(common_agent_parse_source_snapshot(manifest_payload.dump(), parsed_snapshot, error));
@@ -1684,6 +1716,68 @@ int main() {
     const std::string crlf_result((std::istreambuf_iterator<char>(crlf_file)), std::istreambuf_iterator<char>());
     assert(crlf_result == "first\r\nupdated\r\n");
     crlf_file.close();
+    {
+        const auto reviewed_path = repository / "src" / "reviewed.txt";
+        { std::ofstream output(reviewed_path); output << "before\n"; }
+        // Direct registration must preserve catalogue review policy even when
+        // a caller has not populated the optional native review bindings.
+        auto configured_profiles = foundation_profiles;
+        configured_profiles.at(foundation_profile.id).operation_reviews["workspace.patch"] = "ask";
+        common_tool_catalog configured_catalog;
+        assert(configured_catalog.bootstrap(foundation_profile.id, bootstrap, error, {}, configured_profiles));
+        common_tool_registry unbound_review_registry;
+        assert(common_register_native_tool_adapters(configured_catalog, foundation_profile.id, foundation_bindings,
+            unbound_review_registry, adapters, error));
+        const auto unbound_arguments = nlohmann::json{{"path", "src/reviewed.txt"}, {"operations", nlohmann::json::array({
+            {{"type", "replace_range"}, {"start_line", 1}, {"end_line", 1}, {"content", "unapproved"}}})}}.dump();
+        const auto unbound_review = unbound_review_registry.execute({"workspace.patch", unbound_arguments});
+        assert(!unbound_review.ok && unbound_review.failure_code == "tool.workspace.patch.review_denied");
+        { std::ifstream input(reviewed_path); assert(std::string(std::istreambuf_iterator<char>(input), {}) == "before\n"); }
+        auto review_bindings = foundation_bindings;
+        review_bindings.operation_reviews["workspace.patch"] = "ask";
+        review_bindings.operation_review_policy_id = "test-profile:ask";
+        auto review_state = std::make_shared<common_agent_interaction_state>(common_agent_interaction_host_surface::trusted_review);
+        review_state->bind_operation("plan:patch-review");
+        review_bindings.operation_review_state = review_state;
+        common_tool_registry reviewed_registry;
+        assert(common_register_native_tool_adapters(foundation_catalog, foundation_profile.id, review_bindings,
+            reviewed_registry, adapters, error));
+        const auto before_hash = "sha256:" + hash_sha256_hex("before\n", 7);
+        const auto arguments = nlohmann::json{{"path", "src/reviewed.txt"}, {"expected_hash", before_hash},
+            {"operations", nlohmann::json::array({{{"type", "replace_range"}, {"start_line", 1}, {"end_line", 1}, {"content", "after"}}})}}.dump();
+        auto reviewed = reviewed_registry.execute({"workspace.patch", arguments});
+        assert(reviewed.ok && nlohmann::json::parse(reviewed.output)["status"] == "input_required");
+        const auto read_file = [&] { std::ifstream input(reviewed_path); return std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()); };
+        assert(read_file() == "before\n");
+        const auto pending = review_state->pending();
+        const auto id = pending->requests.begin().key();
+        const nlohmann::ordered_json reply = {{id, {{"action", "accept"}, {"content", {{"confirm", true}}}}}};
+        assert(!review_state->apply(pending->revision, reply, error));
+        assert(review_state->apply(pending->revision, reply, error, common_agent_interaction_reply_authority::first_party_user));
+        { std::ofstream output(reviewed_path); output << "changed outside the proposal\n"; }
+        reviewed = reviewed_registry.execute({"workspace.patch", arguments});
+        assert(!reviewed.ok && reviewed.failure_code == "tool.workspace.patch.conflict");
+        { std::ofstream output(reviewed_path); output << "before\n"; }
+        reviewed = reviewed_registry.execute({"workspace.patch", arguments});
+        assert(reviewed.ok && read_file() == "after\n");
+        const auto summary = nlohmann::json::parse(reviewed.output);
+        const auto receipt = nlohmann::json::parse(foundation_resources.contents.at(summary.at("receipt_uri").get<std::string>()));
+        assert(receipt.contains("approval"));
+        assert(receipt["approval"]["authority"] == "first_party_user" && !receipt["approval"]["fingerprint"].get<std::string>().empty());
+        { std::ofstream output(reviewed_path); output << "before\n"; }
+        reviewed = reviewed_registry.execute({"workspace.patch", arguments});
+        assert(!reviewed.ok && reviewed.failure_code == "tool.workspace.patch.review_denied" && read_file() == "before\n");
+        review_bindings.operation_reviews["workspace.patch"] = "deny";
+        common_tool_registry denied_registry;
+        assert(common_register_native_tool_adapters(foundation_catalog, foundation_profile.id, review_bindings,
+            denied_registry, adapters, error));
+        const auto no_op = nlohmann::json{{"path", "src/reviewed.txt"}, {"operations", nlohmann::json::array({
+            {{"type", "replace_range"}, {"start_line", 1}, {"end_line", 1}, {"content", "before"}}})}}.dump();
+        reviewed = denied_registry.execute({"workspace.patch", no_op});
+        assert(!reviewed.ok && reviewed.failure_code == "tool.workspace.patch.review_denied");
+        assert(denied_registry.execute({"repository.snapshot", "{}"}).ok);
+    }
+
     {
         using json = nlohmann::ordered_json;
         const auto active = common_code_index_status({{"session", "initialized"}, {"index_activity", "active"}}, true);

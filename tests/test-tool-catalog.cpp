@@ -635,5 +635,20 @@ int main() {
     assert(second.definitions_unchanged.size() >= first.definitions_created.size());
     assert(!catalog.bootstrap("not-a-profile", second, error));
     assert(error == "tool profile is unavailable: not-a-profile");
+    {
+        common_tool_profile review_profile;
+        review_profile.id = "review-profile";
+        review_profile.members = {{"workspace.patch", 1, true, "{}"}};
+        review_profile.allow_policy_gated_writes = true;
+        review_profile.operation_reviews = {{"workspace.patch", "ask"}, {"development.test", "deny"}};
+        common_tool_catalog reviewed;
+        assert(reviewed.bootstrap(review_profile.id, second, error, {}, {{review_profile.id, review_profile}}));
+        common_tool_profile_snapshot snapshot;
+        assert(reviewed.resolve_profile(review_profile.id, snapshot, error) && snapshot.operation_reviews == review_profile.operation_reviews);
+        review_profile.operation_reviews["unregistered.executor"] = "ask";
+        assert(!reviewed.bootstrap(review_profile.id, second, error, {}, {{review_profile.id, review_profile}}));
+        review_profile.operation_reviews = {{"workspace.patch", "auto-approve"}};
+        assert(!reviewed.bootstrap(review_profile.id, second, error, {}, {{review_profile.id, review_profile}}));
+    }
     return 0;
 }

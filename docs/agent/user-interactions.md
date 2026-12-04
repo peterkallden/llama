@@ -15,7 +15,7 @@ and [verification record](validation/user-interactions/README.md).
 | Pre-plan route clarification checkpoint | Implemented and tested through the runtime driver |
 | Initial/post-workflow research acquisition checkpoint | Implemented and contract-tested |
 | Post-reflection interaction checkpoint | Not implemented; input fails explicitly |
-| Per-operation policy approval | Pending implementation |
+| Per-operation policy approval | Implemented and contract-tested for native patch/build/test; live acceptance pending |
 | Web composer question panel, scoped replies and reattachment | Implemented and model-free tested; live model/browser acceptance pending |
 | Shared first-party MCP App | Pending implementation |
 
@@ -75,16 +75,43 @@ is not an executable restart checkpoint.
 
 ## Questions versus approvals
 
-Ordinary form acceptance currently grants no tool, filesystem or project access.
-A native model question and a host policy approval are separate planned origins
-using the same interaction state and presentation contract. `requires_confirmation`
-metadata is not an implemented per-operation user-approval mechanism. Until the
-approval stage is delivered, existing host/profile gates retain their behavior.
+Ordinary form acceptance grants no tool, filesystem or project access. Native
+questions and host operation approvals use the same durable interaction lane,
+but only the authenticated first-party review endpoint can approve an operation.
+MCP clients and Apps cannot acquire approval authority by submitting a form.
 
-Future native/model fields must never select host identities, review authority
-or arbitrary executors. Approval must bind a concrete host-prepared operation
-and its revisions, and be validated at the side-effecting boundary. The planned
-web/App presentation must not become an alternative permission path.
+Profiles may opt into concrete review without changing the existing capability
+ceiling:
+
+```json
+{"tools":{"profiles":{"development":{"operation_reviews":{
+  "workspace.patch":"ask", "development.build":"ask", "development.test":"deny"
+}}}}}
+```
+
+Supported modes are `allow`, `ask`, and `deny`; absence preserves existing
+behavior. Hidden tools, read-only callers and unavailable runtimes remain denied.
+Source rebinding retains the stricter parent review policy and cancellation gate.
+A changed policy/configuration cannot silently reuse a pending approval.
+
+`workspace.patch` presents the complete before/after text and binds root/source,
+arguments and content hashes. Review material is bounded to 24 KiB; oversized
+proposals fail explicitly rather than hiding part of the change. The existing
+workspace preflight runs again after the answer. Changed input cannot reuse the
+approval, and the immutable change receipt records its fingerprint and authority.
+
+Build/test review binds the resolved target, configuration/filter, immutable
+source snapshot, command, runtime and enforcement policy. Initial reviewed runs
+require exactly one code-source snapshot; additional input resources are not yet
+supported for `ask`. Snapshot validation precedes the question; materialization
+and runtime execution follow approval. Unsupported isolation fails before asking.
+
+A grant is claimed once and committed immediately before dispatch, subject to
+current cancellation/deadline checks. Repeating an accepted HTTP review can
+acknowledge the same answer but cannot schedule another execution. Restart never
+replays an approved side effect. Native web review displays the concrete patch
+or command above the composer; the shared component defaults to read-only review
+when hosted on another surface.
 
 ## Native question contract
 

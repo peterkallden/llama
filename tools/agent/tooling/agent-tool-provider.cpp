@@ -523,6 +523,10 @@ public:
     }
 
     bool supports_async_call(const std::string & name) const override {
+        if (context.profile_snapshot) {
+            const auto review = context.profile_snapshot->operation_reviews.find(name);
+            if (review != context.profile_snapshot->operation_reviews.end() && review->second == "ask") return false;
+        }
         return name != "interaction.request" && exposes_tool(name) && tool_async_enabled(context, name);
     }
 
@@ -1663,11 +1667,48 @@ native_agent_tool_provider::native_agent_tool_provider(
     , make_bindings(std::move(make_bindings)) {}
 
 std::unique_ptr<agent_tool_view> native_agent_tool_provider::resolve_tools(
-        const agent_tool_context & context,
+        const agent_tool_context & requested_context,
         std::string & error) {
+    auto context = requested_context;
+    if (!context.profile_snapshot) {
+        common_tool_profile_snapshot profile;
+        if (!catalog.resolve_profile(context.profile_id, profile, error)) return nullptr;
+        context.profile_snapshot = std::make_shared<const common_tool_profile_snapshot>(std::move(profile));
+    }
     common_native_tool_bindings bindings;
     if (make_bindings && !make_bindings(context, bindings, error)) {
         return nullptr;
+    }
+    for (const auto & review : context.profile_snapshot->operation_reviews) {
+        if (int(common_agent_operation_review_policy(context.profile_snapshot->operation_reviews, review.first)) >
+                int(common_agent_operation_review_policy(bindings.operation_reviews, review.first)))
+            bindings.operation_reviews[review.first] = review.second;
+    }
+    auto effective_profile = *context.profile_snapshot;
+    effective_profile.operation_reviews = bindings.operation_reviews;
+    context.profile_snapshot = std::make_shared<const common_tool_profile_snapshot>(std::move(effective_profile));
+    const auto bind_review = [policy = bindings.operation_reviews, profile_id = context.profile_id,
+            writes = context.allow_policy_gated_writes, state = context.execution_control.interaction,
+            control = context.execution_control](common_native_tool_bindings & resolved) {
+        for (const auto & review : policy) {
+            if (int(common_agent_operation_review_policy(policy, review.first)) >
+                    int(common_agent_operation_review_policy(resolved.operation_reviews, review.first)))
+                resolved.operation_reviews[review.first] = review.second;
+        }
+        resolved.operation_review_policy_id = profile_id + ":" + nlohmann::ordered_json(resolved.operation_reviews).dump() + (writes ? ":writes" : ":read-only");
+        resolved.operation_review_state = state;
+        const auto existing_dispatch = resolved.operation_dispatch_allowed;
+        resolved.operation_dispatch_allowed = [control, existing_dispatch] {
+            return !control.should_stop() && (!existing_dispatch || existing_dispatch());
+        };
+    };
+    bind_review(bindings);
+    if (bindings.resolve_project_source) {
+        const auto resolve_source = bindings.resolve_project_source;
+        bindings.resolve_project_source = [resolve_source, bind_review](const auto & id, const auto & profile, auto & resolved, auto & e) {
+            if (!resolve_source(id, profile, resolved, e)) return false;
+            bind_review(resolved); return true;
+        };
     }
 
     // Binding factories cannot accidentally grant model calls review authority.

@@ -1,5 +1,6 @@
 #include "agent/interaction.h"
 #include "agent/interaction-native.h"
+#include "agent/operation-review.h"
 #include "agent/interaction-research.h"
 #include "agent/agent-runtime-context.h"
 #include "agent/agent-runtime.h"
@@ -39,10 +40,16 @@ public:
 
 class native_question_planner final : public common_planner {
 public:
+    bool review_operation = false;
     planner base;
     common_plan_proposal create_plan(const common_agent_request & request, std::string & error) override {
         auto proposal = base.create_plan(request, error);
         auto & step = proposal.plan.steps.front();
+        if (review_operation) {
+            step.selected_tool = "reviewed.write";
+            step.tool_call = common_plan_tool_call{"reviewed.write", "{}"};
+            return proposal;
+        }
         step.selected_tool = "interaction.request";
         step.tool_call = common_plan_tool_call{"interaction.request", R"({"title":"Choose scope","message":"Which scope?","schema":{"type":"object","properties":{"scope":{"type":"string"}},"required":["scope"]}})"};
         return proposal;
@@ -542,6 +549,39 @@ int main() {
         const auto completed = runtime.run(turn);
         assert(completed.error.empty() && !completed.input_required && completed.response == "draft");
         assert(question_planner.base.calls == 1 && !interaction->pending());
+    }
+
+    {
+        common_plan_in_memory_store review_store; assert(review_store.open("", error));
+        native_question_planner review_planner; review_planner.review_operation = true;
+        counting_reflector review_reflector;
+        auto state = std::make_shared<common_agent_interaction_state>(common_agent_interaction_host_surface::trusted_review);
+        common_tool_registry registry; common_registered_tool tool;
+        int effects = 0;
+        tool.name = "reviewed.write"; tool.arguments_schema = R"({"type":"object"})";
+        tool.handler = [&](const std::string &) {
+            const auto reviewed = common_agent_review_operation(state, common_agent_operation_review_mode::ask,
+                {"reviewed.write", {{"before", "hash-a"}, {"after", "hash-b"}}, {{"path", "file.cpp"}}});
+            if (reviewed.status == common_agent_operation_review_status::waiting)
+                return common_tool_execution_result::success(R"({"status":"input_required"})");
+            if (reviewed.status != common_agent_operation_review_status::permitted || !reviewed.dispatch || !reviewed.dispatch())
+                return common_tool_execution_result::failure("review.denied", common_tool_failure_class::policy, false, "Review denied");
+            ++effects;
+            return common_tool_execution_result::success(R"({"status":"applied"})");
+        };
+        assert(registry.register_tool(std::move(tool), error));
+        test_tool_runtime_registry_adapter adapter(registry);
+        common_agent_runtime runtime(review_store, review_planner, e, review_reflector, &adapter);
+        auto turn = request; turn.interaction = state; turn.max_tool_batches = 1; turn.max_iterations = 4;
+        const auto waiting = runtime.run(turn);
+        assert(waiting.input_required && waiting.error.empty() && effects == 0 && waiting.remaining_continuation_budget &&
+            waiting.remaining_continuation_budget->tool_calls_remaining == 0);
+        const auto pending = state->pending(); assert(pending);
+        assert(state->apply(pending->revision, {{pending->requests.begin().key(), {{"action", "accept"}, {"content", {{"confirm", true}}}}}}, error,
+            common_agent_interaction_reply_authority::first_party_user));
+        turn.plan_id = waiting.plan_id; turn.carried_continuation_budget = waiting.remaining_continuation_budget;
+        const auto completed = runtime.run(turn);
+        assert(completed.error.empty() && !completed.input_required && effects == 1 && completed.response == "draft" && review_planner.base.calls == 1);
     }
 
     {

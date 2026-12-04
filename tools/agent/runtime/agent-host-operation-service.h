@@ -16,6 +16,8 @@ public:
         agent_operation_snapshot &) const;
     bool respond(const std::string &, const agent_caller_policy &, const std::string & session,
         const agent_operation_json &, std::string &);
+    bool review(const std::string &, const agent_caller_policy &, const std::string & session,
+        const std::string & fingerprint, bool approve, std::string &);
     bool cancel(const std::string &, const agent_caller_policy &, const std::string & session, std::string &);
     std::shared_ptr<agent_operation_store> store() const;
     void shutdown();

@@ -35,6 +35,10 @@ vi.mock("./api/agent-api", () => ({ AgentApiError: class extends Error { constru
     transport.interactionCalls.push({ session, project, operation, task });
     return Promise.resolve(transport.task);
   }
+  reviewOperation(session: string, project: string, task: string) {
+    transport.interactionCalls.push({ session, project, operation: "review", task });
+    return Promise.resolve(transport.task);
+  }
   waitForAssignment(task: Record<string, unknown>, _project: string, observe: (task: Record<string, unknown>) => void) {
     observe(task);
     return new Promise<Record<string, unknown>>((resolve) => transport.taskReplies.push(resolve));
@@ -667,6 +671,29 @@ it("keeps an admitted assignment cancellable after losing its polling connection
   transport.task = { ...task, status: "cancelled" };
   await session.cancel();
   expect(transport.interactionCalls.at(-1)).toMatchObject({ operation: "cancel", task: "task-disconnected" });
+  expect(session.busy).toBe(false);
+  expect(session.activeTurnId).toBe("");
+  expect(transport.calls).toHaveLength(1);
+});
+
+
+it("clears a disconnected assignment when a trusted review immediately completes it", async () => {
+  transport.calls.length = 0;
+  const values = new Map<string, string>();
+  vi.stubGlobal("sessionStorage", { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) });
+  vi.resetModules();
+  const { useAgentSession } = await import("./session");
+  const session = useAgentSession();
+  const pending = session.submit("Prepare the change");
+  const task = { task_id: "review-completed", session_id: session.sessionId, turn_id: String(transport.calls[0].turn_id),
+    status: "input_required", interaction_revision: 1, interaction_origin: "policy_approval", input_requests: {} };
+  transport.observer?.(task);
+  transport.failures[0](new Error("Polling disconnected"));
+  expect(await pending).toBe(false);
+  expect(session.busy).toBe(true);
+  transport.task = { ...task, status: "completed" };
+  await session.reviewPreparedOperation({ fingerprint: "sha256:test", approved: true });
+  expect(transport.interactionCalls.at(-1)).toMatchObject({ operation: "review", task: "review-completed" });
   expect(session.busy).toBe(false);
   expect(session.activeTurnId).toBe("");
   expect(transport.calls).toHaveLength(1);

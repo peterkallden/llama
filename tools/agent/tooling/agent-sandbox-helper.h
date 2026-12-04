@@ -2,6 +2,7 @@
 
 #include "agent/sandbox/sandbox-contract.h"
 #include "agent/sandbox/sandbox-policy.h"
+#include "agent/sandbox/sandbox-operation-review.h"
 #include "agent/sandbox/sandbox-runtime.h"
 #include "agent/sandbox/source-snapshot.h"
 #include "agent/workspace-manager.h"
@@ -34,10 +35,13 @@ public:
                 error);
         }
 
-        auto resolved_request = request;
-        if (resolved_request.image.empty()) resolved_request.image = policy.image;
         common_agent_sandbox_result result;
-        if (!runtime.execute(resolved_request, result, error)) {
+        common_agent_operation_review_result review; review.status = common_agent_operation_review_status::permitted;
+        if (!run_raw(request, result, error, &review)) {
+            if (review.status == common_agent_operation_review_status::waiting)
+                return common_tool_execution_result::success(nlohmann::ordered_json{{"status", "input_required"}, {"review_fingerprint", review.fingerprint}}.dump());
+            if (review.status == common_agent_operation_review_status::denied)
+                return common_tool_execution_result::failure("sandbox.review_denied", common_tool_failure_class::policy, false, review.message);
             return common_tool_execution_result::failure(
                 "sandbox.execution_failed",
                 common_tool_failure_class::execution,
@@ -74,6 +78,7 @@ public:
             {"stderr", result.stderr_excerpt},
             {"backend_execution_id", result.backend_execution_id},
         };
+        if (review.user_approved) output["approval"] = {{"fingerprint", review.fingerprint}, {"authority", "first_party_user"}};
         if (!request.workspace.source_snapshot_uri.empty()) {
             output["source_snapshot"] = {
                 {"resource_uri", request.workspace.source_snapshot_uri},
@@ -108,8 +113,12 @@ public:
                 "sandbox.policy_rejected", common_tool_failure_class::policy, false,
                 "The sandbox request was rejected by host policy.", error);
         }
-        if (!prepare_workspace_request(
-                context, operation_id, request, operation, operation_out, error)) {
+        common_agent_operation_review_result review; review.status = common_agent_operation_review_status::permitted;
+        if (!prepare_reviewed_workspace(context, operation_id, request, operation, operation_out, review, error)) {
+            if (review.status == common_agent_operation_review_status::waiting)
+                return common_tool_execution_result::success(nlohmann::ordered_json{{"status", "input_required"}, {"review_fingerprint", review.fingerprint}}.dump());
+            if (review.status == common_agent_operation_review_status::denied)
+                return common_tool_execution_result::failure("sandbox.review_denied", common_tool_failure_class::policy, false, review.message);
             const bool materialization_failed =
                 error.rfind("sandbox resource materialization failed:", 0) == 0;
             return common_tool_execution_result::failure(
@@ -128,7 +137,11 @@ public:
         if (resource_store == nullptr) return run(request);
         const auto started_at = static_cast<int64_t>(std::time(nullptr));
         common_agent_sandbox_result sandbox_result;
-        const bool executed = run_raw(request, sandbox_result, error);
+        const bool executed = run_raw(request, sandbox_result, error, review.user_approved ? nullptr : &review);
+        if (review.status == common_agent_operation_review_status::waiting)
+            return common_tool_execution_result::success(nlohmann::ordered_json{{"status", "input_required"}, {"review_fingerprint", review.fingerprint}}.dump());
+        if (review.status == common_agent_operation_review_status::denied)
+            return common_tool_execution_result::failure("sandbox.review_denied", common_tool_failure_class::policy, false, review.message);
         const auto completed_at = static_cast<int64_t>(std::time(nullptr));
         std::vector<common_runtime_resource_ref> retained_outputs;
         std::vector<std::string> output_retention_errors;
@@ -177,6 +190,7 @@ public:
                 {"output_bytes", sandbox_result.usage.output_bytes}}},
             {"artifacts", nlohmann::ordered_json::array()},
         };
+        if (review.user_approved) receipt["approval"] = {{"fingerprint", review.fingerprint}, {"authority", "first_party_user"}};
         for (const auto & output_ref : retained_outputs) {
             receipt["output_resources"].push_back({{"uri", output_ref.uri}, {"name", output_ref.name},
                 {"size_bytes", output_ref.size_bytes}, {"content_hash", output_ref.metadata.content_hash}});
@@ -242,21 +256,40 @@ public:
             std::string & error,
             common_agent_workspace_operation * operation_out = nullptr) {
         common_agent_workspace_operation operation;
-        if (!prepare_workspace_request(
-                context, operation_id, request, operation, operation_out, error)) {
-            return false;
-        }
+        common_agent_operation_review_result review;
+        if (!prepare_reviewed_workspace(context, operation_id, request, operation, operation_out, review, error)) return false;
         return run_raw(request, result, error);
     }
 
     bool run_raw(
             const common_agent_sandbox_request & request,
             common_agent_sandbox_result & result,
-            std::string & error) {
+            std::string & error, common_agent_operation_review_result * reviewed = nullptr) {
+        common_agent_operation_review_result review;
+        if (!review_request(request, review, error)) { if (reviewed) *reviewed = review; return false; }
+        if (reviewed) *reviewed = review;
+        auto resolved_request = request;
+        if (resolved_request.image.empty()) resolved_request.image = policy.image;
+        const auto dispatch = request.review_dispatch ? request.review_dispatch : review.dispatch;
+        if (dispatch && !dispatch()) { error = "Operation approval was cancelled or already dispatched"; return false; }
+        return runtime.execute(resolved_request, result, error);
+    }
+
+    bool review_request(const common_agent_sandbox_request & request,
+            common_agent_operation_review_result & review, std::string & error) {
+        review.status = common_agent_operation_review_status::permitted;
         if (!policy.validate(request, error)) return false;
         auto resolved_request = request;
         if (resolved_request.image.empty()) resolved_request.image = policy.image;
-        if (!runtime.execute(resolved_request, result, error)) return false;
+        if (request.review_prepared) {
+            if (request.review_mode == common_agent_operation_review_mode::ask &&
+                    !common_agent_sandbox_validate_capabilities(resolved_request, runtime.capabilities(), error)) return false;
+            const auto prepared = common_agent_prepare_sandbox_operation(request, policy);
+            review = request.review_prepared(prepared);
+            if (review.status != common_agent_operation_review_status::permitted) { error = review.message; return false; }
+        } else if (request.review_mode != common_agent_operation_review_mode::allow) {
+            error = "Required host operation review is unavailable"; return false;
+        }
         return true;
     }
 
@@ -338,13 +371,32 @@ private:
         return true;
     }
 
+    bool prepare_reviewed_workspace(const common_agent_workspace_context & context, const std::string & operation_id,
+            common_agent_sandbox_request & request, common_agent_workspace_operation & operation,
+            common_agent_workspace_operation * operation_out, common_agent_operation_review_result & review, std::string & error) {
+        std::string reviewed_snapshot;
+        if (request.review_mode == common_agent_operation_review_mode::ask) {
+            if (!prepare_workspace_request(context, operation_id, request, operation, operation_out, error, true)) return false;
+            if (!review_request(request, review, error)) return false;
+            reviewed_snapshot = request.workspace.source_snapshot_sha256;
+            // The grant is already claimed. Materialization must not claim it again.
+            request.review_dispatch = review.dispatch;
+            request.review_prepared = {}; request.review_mode = common_agent_operation_review_mode::allow;
+        }
+        if (!prepare_workspace_request(context, operation_id, request, operation, operation_out, error)) return false;
+        if (!reviewed_snapshot.empty() && request.workspace.source_snapshot_sha256 != reviewed_snapshot) {
+            error = "Reviewed source snapshot changed before execution"; return false;
+        }
+        return true;
+    }
+
     bool prepare_workspace_request(
             const common_agent_workspace_context & context,
             const std::string & operation_id,
             common_agent_sandbox_request & request,
             common_agent_workspace_operation & operation,
             common_agent_workspace_operation * operation_out,
-            std::string & error) {
+            std::string & error, bool validate_only = false) {
         if (workspace_manager == nullptr) {
             error = "sandbox workspace manager is required for workspace execution";
             return false;
@@ -361,6 +413,12 @@ private:
         // A previous operation's verified identity cannot authorize a new tree.
         request.workspace.source_snapshot_uri.clear();
         request.workspace.source_snapshot_sha256.clear();
+        if (validate_only) {
+            std::error_code ec;
+            if (request.workspace.input_resources.size() != 1 || !std::filesystem::is_empty(operation.source_path, ec) || ec) {
+                error = "Reviewed development preparation requires one immutable snapshot and an empty staged source"; return false;
+            }
+        }
         if (resource_store != nullptr) {
             bool saw_source_snapshot = false;
             for (size_t index = 0; index < request.workspace.input_resources.size(); ++index) {
@@ -375,12 +433,13 @@ private:
                         return false;
                     }
                     saw_source_snapshot = true;
-                    if (!materialize_code_source_snapshot(operation, resource, request, error)) {
+                    if (!materialize_code_source_snapshot(operation, resource, request, error, validate_only)) {
                         error = "sandbox resource materialization failed: " + error;
                         return false;
                     }
                     continue;
                 }
+                if (validate_only) { error = "Reviewed development execution accepts only a code source snapshot"; return false; }
                 const auto file_name = resource.name.empty()
                     ? "input-" + std::to_string(index + 1) + ".txt"
                     : resource.name;
@@ -415,7 +474,7 @@ private:
             const common_agent_workspace_operation & operation,
             const common_runtime_resource_ref & resource,
             common_agent_sandbox_request & request,
-            std::string & error) const {
+            std::string & error, bool validate_only = false) const {
         std::string serialized;
         if (!resource_store->read_text(resource.uri, resource_authority,
                 common_agent_source_snapshot::max_total_bytes, serialized, error)) return false;
@@ -444,6 +503,7 @@ private:
                 error = "source snapshot file bytes do not match their declared size and hash";
                 return false;
             }
+            if (validate_only) continue;
             const auto output_path = source_root / relative;
             std::error_code fs_error;
             std::filesystem::create_directories(output_path.parent_path(), fs_error);

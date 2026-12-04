@@ -1,3 +1,5 @@
+#include "agent/interaction.h"
+#include "hash/hash.h"
 #include <memory>
 #include "agent/tooling/contracts/project-source-contract.h"
 #include "agent/tooling/adapters/tool-adapters.h"
@@ -1289,11 +1291,20 @@ bool parse_search_results(const std::string & html, int limit, json & results) {
 } // namespace
 
 bool common_register_native_tool_adapters(const common_tool_catalog & catalog, const std::string & profile_id,
-        const common_native_tool_bindings & bindings, common_tool_registry & registry,
+        const common_native_tool_bindings & supplied_bindings, common_tool_registry & registry,
         common_tool_adapter_result & result, std::string & error) {
     result = {};
-    const auto definitions = catalog.load_profile(profile_id, error);
-    if (!error.empty()) return false;
+    common_tool_profile_snapshot profile;
+    if (!catalog.resolve_profile(profile_id, profile, error)) return false;
+    auto bindings = supplied_bindings;
+    if (!common_tool_operation_reviews_valid(bindings.operation_reviews, error)) return false;
+    for (const auto & review : profile.operation_reviews) {
+        const auto current = common_agent_operation_review_policy(bindings.operation_reviews, review.first);
+        const auto required = common_agent_operation_review_policy(profile.operation_reviews, review.first);
+        if (int(required) > int(current)) bindings.operation_reviews[review.first] = review.second;
+    }
+    if (bindings.operation_review_policy_id.empty()) bindings.operation_review_policy_id = profile_id;
+    const auto & definitions = profile.tools;
     const auto source_catalog = bindings.resolve_project_source && !bindings.project_source_pinned
         ? std::make_shared<common_tool_catalog>(catalog) : nullptr;
     for (const auto & definition : definitions) {
@@ -1329,6 +1340,20 @@ bool common_register_native_tool_adapters(const common_tool_catalog & catalog, c
                     auto resolved = bindings;
                     if (selection.required && !bindings.resolve_project_source(selection.source_id, selection.analysis_profile, resolved, source_error))
                         return common_tool_execution_result::failure("tool.project.source_unavailable", common_tool_failure_class::policy, false, source_error);
+                    // A source resolver may narrow authority, but cannot drop the parent review gate.
+                    for (const auto & review : bindings.operation_reviews) {
+                        if (int(common_agent_operation_review_policy(bindings.operation_reviews, review.first)) >
+                                int(common_agent_operation_review_policy(resolved.operation_reviews, review.first)))
+                            resolved.operation_reviews[review.first] = review.second;
+                    }
+                    resolved.operation_review_state = bindings.operation_review_state;
+                    const auto source_dispatch = resolved.operation_dispatch_allowed;
+                    const auto parent_dispatch = bindings.operation_dispatch_allowed;
+                    resolved.operation_dispatch_allowed = [source_dispatch, parent_dispatch] {
+                        return (!source_dispatch || source_dispatch()) && (!parent_dispatch || parent_dispatch());
+                    };
+                    resolved.operation_review_policy_id = bindings.operation_review_policy_id + ":source:" +
+                        resolved.operation_review_policy_id + ":" + json(resolved.operation_reviews).dump();
                     if (!resolved.project_source.is_null()) {
                         if (name.rfind("code.", 0) == 0 && name != "code.inspect" && resolved.project_source.value("available_analysis_profiles", json::array()).size() > 1 &&
                                 resolved.project_source["analysis_profile"].is_null())
@@ -1514,6 +1539,41 @@ bool common_register_native_tool_adapters(const common_tool_catalog & catalog, c
                 if (!make_sandbox_request(tool_name, input, request, err)) {
                     return tool_validation_failure("tool." + tool_name + ".invalid_arguments", std::move(err), "Sandbox execution arguments are invalid.");
                 }
+                request.review_mode = common_agent_operation_review_policy(bindings.operation_reviews, tool_name);
+                if (request.review_mode == common_agent_operation_review_mode::deny)
+                    return common_tool_execution_result::failure("sandbox.review_denied", common_tool_failure_class::policy, false, "Host policy denies this operation");
+                if (request.review_mode == common_agent_operation_review_mode::ask) {
+                    const auto state = bindings.operation_review_state;
+                    if (!state || !state->supports_host_review() || state->operation().empty())
+                        return common_tool_execution_result::failure("sandbox.review_unavailable", common_tool_failure_class::policy, false,
+                            "Operation review requires a resumable first-party host assignment");
+                    const auto identity = json::array({bindings.tool_scope.namespace_id, bindings.tool_scope.project_id,
+                        bindings.tool_scope.session_id, bindings.tool_scope.turn_id, state->operation(), tool_name}).dump();
+                    request.operation_id = "review-" + hash_sha256_hex(identity.data(), identity.size()).substr(0, 32);
+                }
+                request.review_prepared = [state = bindings.operation_review_state, policy_id = bindings.operation_review_policy_id,
+                        mode = request.review_mode, review_policy = bindings.operation_reviews, can_dispatch = bindings.operation_dispatch_allowed, tool_name](const common_agent_prepared_operation & prepared) {
+                    if (can_dispatch && !can_dispatch()) {
+                        common_agent_operation_review_result denied;
+                        denied.message = "Operation was cancelled or its compute budget expired"; return denied;
+                    }
+                    auto scoped = prepared;
+                    scoped.tool_name = tool_name;
+                    scoped.identity["profile_policy"] = policy_id;
+                    scoped.identity["review_policy"] = review_policy;
+                    if (mode == common_agent_operation_review_mode::ask &&
+                            scoped.identity.value("source_snapshot_sha256", std::string()).empty()) {
+                        common_agent_operation_review_result denied;
+                        denied.message = "Reviewed development execution requires an immutable source snapshot";
+                        return denied;
+                    }
+                    auto result = common_agent_review_operation(state, mode, scoped);
+                    if (result.status == common_agent_operation_review_status::permitted && can_dispatch) {
+                        const auto grant = result.dispatch;
+                        result.dispatch = [can_dispatch, grant] { return can_dispatch() && (!grant || grant()); };
+                    }
+                    return result;
+                };
                 return bindings.sandbox_execute(std::move(request));
             }, error, false, true);
         } else if (definition.executor_id == "builtin.web_search") {

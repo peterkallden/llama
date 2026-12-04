@@ -111,6 +111,8 @@ agent_host_sandbox_assembly make_agent_host_sandbox_assembly(
                 : (backend == "kubernetes"
                     ? static_cast<common_agent_sandbox_runtime &>(*kubernetes_runtime)
                     : static_cast<common_agent_sandbox_runtime &>(*lxc_runtime));
+            sandbox_request.review_context = {{"backend", backend}, {"source_id", source_id},
+                {"namespace", scope.namespace_id}, {"project", scope.project_id}, {"session", scope.session_id}, {"turn", scope.turn_id}};
             common_agent_sandbox_tool_helper helper(runtime, policy);
             helper.set_workspace_manager(workspace_manager.get());
             helper.set_resource_store(resource_store, {

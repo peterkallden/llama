@@ -2,6 +2,7 @@
 #include "tools/agent/host/agent-project-sources.h"
 #include "tools/agent/resource/agent-resource-store.h"
 #include "agent/tooling/adapters/tool-adapters.h"
+#include "agent/interaction.h"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -177,9 +178,16 @@ int main(int argc, char ** argv) {
     legacy.repository_root = (root / "a").string(); legacy.resource_runtime.store = store.get();
     agent_host_diagnostics_config diagnostics; diagnostics.semantic_backend = "text";
     common_agent_sandbox_host_config sandbox;
+    legacy.operation_reviews = {{"workspace.patch", "ask"}, {"development.build", "ask"}};
+    legacy.operation_review_policy_id = "review-profile";
+    legacy.operation_dispatch_allowed = [] { return false; };
+    legacy.operation_review_state = std::make_shared<common_agent_interaction_state>(common_agent_interaction_host_surface::trusted_review);
     agent_bind_project_sources(legacy, *store, diagnostics, sandbox, "legacy-namespace", "legacy-project");
     common_native_tool_bindings selected;
     require(legacy.resolve_project_source("", "", selected, error) && selected.repository_root == fs::canonical(root / "a").string(), "legacy scope migration");
+    require(selected.operation_reviews == legacy.operation_reviews && selected.operation_review_state == legacy.operation_review_state &&
+        selected.operation_review_policy_id == legacy.operation_review_policy_id && selected.operation_dispatch_allowed &&
+        !selected.operation_dispatch_allowed(), "source rebinding lost operation review");
     auto unrelated = legacy;
     unrelated.tool_scope.project_id = "new-project"; unrelated.resolve_project_source = {}; unrelated.project_sources = {};
     agent_bind_project_sources(unrelated, *store, diagnostics, sandbox, "legacy-namespace", "legacy-project");

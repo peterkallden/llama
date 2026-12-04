@@ -1,6 +1,8 @@
 #pragma once
 
 #include "resource/resource-contract.h"
+#include "agent/operation-review.h"
+#include <functional>
 
 #include <cstddef>
 #include <cstdint>
@@ -130,6 +132,11 @@ struct common_agent_sandbox_request {
     common_agent_sandbox_network_scope network = common_agent_sandbox_network_scope::none;
     common_agent_sandbox_filesystem_scope filesystem = common_agent_sandbox_filesystem_scope::readonly;
     common_agent_sandbox_artifact_policy artifacts;
+    // Host-only callback populated by the native adapter, never request JSON.
+    std::function<common_agent_operation_review_result(const common_agent_prepared_operation &)> review_prepared;
+    std::function<bool()> review_dispatch;
+    common_agent_operation_review_mode review_mode = common_agent_operation_review_mode::allow;
+    nlohmann::ordered_json review_context = nlohmann::ordered_json::object();
 };
 
 inline bool common_agent_sandbox_validate_capabilities(

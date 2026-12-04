@@ -34,6 +34,7 @@ struct agent_operation_snapshot {
     agent_operation_json input_requests = agent_operation_json::object();
     agent_operation_json accepted_inputs = agent_operation_json::object();
     uint64_t interaction_revision = 0;
+    std::string accepted_review_fingerprint;
     common_agent_interaction_reply_authority accepted_input_authority = common_agent_interaction_reply_authority::client;
     common_agent_interaction_origin interaction_origin = common_agent_interaction_origin::external;
     agent_caller_policy owner;

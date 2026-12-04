@@ -25,6 +25,7 @@ agent_operation_json encode(const agent_operation_snapshot & s) {
         {"ttl", s.ttl_ms}, {"poll", s.poll_interval_ms}, {"result", s.result}, {"error", s.protocol_error},
         {"inputs", s.input_requests}, {"acceptedInputs", s.accepted_inputs}, {"interactionRevision", s.interaction_revision},
         {"interactionOrigin", common_agent_interaction_origin_name(s.interaction_origin)},
+        {"acceptedReviewFingerprint", s.accepted_review_fingerprint},
         {"acceptedInputAuthority", s.accepted_input_authority == common_agent_interaction_reply_authority::first_party_user ? "first_party_user" : "client"},
         {"owner", {{"caller", s.owner.caller_id}, {"audience", s.owner.audience},
             {"namespace", s.owner.namespace_id}, {"project", s.owner.project_id}}},
@@ -46,6 +47,8 @@ agent_operation_snapshot decode(const common_agent_task_row & row) {
     s.input_requests = j.value("inputs", agent_operation_json::object());
     s.accepted_inputs = j.value("acceptedInputs", agent_operation_json::object());
     s.interaction_revision = j.value("interactionRevision", uint64_t(0));
+    s.accepted_review_fingerprint = j.value("acceptedReviewFingerprint", std::string());
+    if (s.accepted_review_fingerprint.size() > 256) throw std::runtime_error("invalid review fingerprint");
     const auto authority = j.value("acceptedInputAuthority", std::string("client"));
     if (authority == "first_party_user") s.accepted_input_authority = common_agent_interaction_reply_authority::first_party_user;
     else if (authority != "client") throw std::runtime_error("invalid input authority");
@@ -295,6 +298,7 @@ void agent_operation_store::refresh() {
                     waiting.interaction_origin = pending->origin; waiting.input_requests = pending->requests; waiting.interaction_revision = pending->revision;
                     waiting.accepted_inputs = agent_operation_json::object();
                     waiting.accepted_input_authority = common_agent_interaction_reply_authority::client;
+                    waiting.accepted_review_fingerprint.clear();
                     waiting.updated_ms = std::max(now_(), waiting.updated_ms); waiting.last_updated_at = timestamp(waiting.updated_ms);
                     waiting.status_message = "Waiting for client input";
                     persist(*task, waiting, error);
@@ -341,6 +345,17 @@ bool agent_operation_store::update(const std::string & id, const agent_operation
                     task->snapshot.cancellation_requested) { error = "Task input state changed"; return false; }
             auto next = task->snapshot;
             next.accepted_input_authority = authority;
+            if (next.interaction_origin == common_agent_interaction_origin::policy_approval && next.input_requests.size() == 1) {
+                const auto metadata = next.input_requests.begin().value().at("params").value("_meta", agent_operation_json::object());
+                if (metadata.is_object() && metadata.contains("io.llama-agent/interaction") && metadata["io.llama-agent/interaction"].is_object()) {
+                    const auto & presentation = metadata["io.llama-agent/interaction"];
+                    if (presentation.contains("fingerprint") && !presentation["fingerprint"].is_string()) {
+                        error = "Invalid prepared operation fingerprint"; return false;
+                    }
+                    next.accepted_review_fingerprint = presentation.value("fingerprint", std::string());
+                    if (next.accepted_review_fingerprint.size() > 256) { error = "Prepared operation fingerprint exceeds its limit"; return false; }
+                }
+            }
             for (const auto & item : accepted.items()) next.accepted_inputs[item.key()] = item.value();
             next.updated_ms = std::max(now_(), next.updated_ms); next.last_updated_at = timestamp(next.updated_ms);
             if (!persist(*task, next, error)) return false;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "agent/data-store.h"
+#include "agent/operation-review.h"
 #include "agent/sandbox/sandbox-contract.h"
 #include "agent/tooling/contracts/tool-runtime-contract.h"
 #include "memory/memory-store.h"
@@ -18,6 +19,10 @@ class agent_resource_processing_provider;
 // pull in the complete adapter router.
 struct common_native_tool_bindings {
     common_agent_scope tool_scope;
+    std::map<std::string, std::string> operation_reviews;
+    std::string operation_review_policy_id;
+    std::shared_ptr<common_agent_interaction_state> operation_review_state;
+    std::function<bool()> operation_dispatch_allowed;
     // Populated only in the host's isolated first-party user-review executor.
     // Ordinary model and native tool bindings leave this empty.
     std::string investigation_reviewer_id;

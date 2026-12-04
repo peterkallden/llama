@@ -869,9 +869,14 @@ bool run_agent_web_server(
             set_json_error(response, 400, "interaction request requires project_id and operation"); return;
         }
         const auto operation = input["operation"].get<std::string>();
-        if (operation != "get" && operation != "respond" && operation != "cancel") {
+        if (operation != "get" && operation != "respond" && operation != "cancel" && operation != "review") {
             set_json_error(response, 400, "unsupported interaction operation"); return;
         }
+        if (operation == "review" && (!input.contains("confirmed") || !input["confirmed"].is_boolean() || !input["confirmed"].get<bool>() || !input.contains("approved") || !input["approved"].is_boolean() ||
+                !input.contains("fingerprint") || !input["fingerprint"].is_string())) {
+            set_json_error(response, 400, "review requires explicit confirmation, fingerprint and approved value"); return;
+        }
+        input.erase("confirmed");
         const auto session = request.matches[1].str();
         const auto project = input["project_id"].get<std::string>();
         json chat; std::string error;
@@ -880,7 +885,7 @@ bool run_agent_web_server(
         json result;
         if (!daemon_command(options, {{"command", "execute_tool"}, {"namespace_id", k_web_namespace},
                 {"project_id", project}, {"session_id", session}, {"tool_name", "_host.interactions"},
-                {"arguments", input}, {"read_only_only", true}}, result, error)) {
+                {"arguments", input}, {"read_only_only", operation != "review"}}, result, error)) {
             set_json_error(response, 502, error); return;
         }
         if (!result.value("ok", false) || !result.contains("tool") || !result["tool"].value("ok", false)) {

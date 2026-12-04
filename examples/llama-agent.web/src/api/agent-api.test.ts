@@ -169,3 +169,17 @@ it("detaches assignment polling on abort without sending a cancellation or new t
     expect(requests).toBe(0);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+
+it("uses the separate concrete-review operation with explicit confirmation", async () => {
+  const originalFetch = globalThis.fetch;
+  let body: Record<string, unknown> = {};
+  globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    body = JSON.parse(String(init?.body));
+    return new Response("{}", { status: 200 });
+  }) as typeof fetch;
+  try {
+    await new AgentApi().reviewOperation("web-one", "p", "task", "sha256:prepared", true);
+    expect(body).toEqual({ project_id: "p", operation: "review", task_id: "task", fingerprint: "sha256:prepared", approved: true, confirmed: true });
+  } finally { globalThis.fetch = originalFetch; }
+});

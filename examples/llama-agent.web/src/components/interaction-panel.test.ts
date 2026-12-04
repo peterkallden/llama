@@ -25,6 +25,23 @@ describe("native interaction presentation", () => {
   it("does not turn a policy request into an ordinary permission button", async () => {
     const html = await renderToString(createSSRApp(InteractionPanel, { task: question("policy_approval"), busy: false }));
     expect(html).toContain("This form cannot grant permission");
-    expect(html).toMatch(/type="submit"[^>]*disabled/);
+    expect(html).not.toContain('type="submit"');
+  });
+  it("offers concrete review only on the trusted host surface", async () => {
+    const task = question("policy_approval");
+    task.input_requests.q.params._meta = { "io.llama-agent/interaction": {
+      title: "Review patch", fingerprint: `sha256:${"a".repeat(64)}`, operation: { path: "file.cpp", before: "<script>old()</script>", after: "new" },
+    } };
+    const ordinary = await renderToString(createSSRApp(InteractionPanel, { task, busy: false }));
+    expect(ordinary).not.toContain("Approve this operation");
+    const trusted = await renderToString(createSSRApp(InteractionPanel, { task, busy: false, allowHostReview: true }));
+    expect(trusted).toContain("Approve this operation");
+    expect(trusted).toContain("file.cpp");
+    expect(trusted).toContain("&lt;script&gt;old()&lt;/script&gt;");
+    expect(trusted).not.toContain("<script>");
+    expect(trusted).not.toContain('type="submit"');
+    task.interaction_origin = "native_question";
+    const forged = await renderToString(createSSRApp(InteractionPanel, { task, busy: false, allowHostReview: true }));
+    expect(forged).not.toContain("Approve this operation");
   });
 });

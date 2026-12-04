@@ -54,7 +54,7 @@ bool agent_host_operation_service::submit(common_agent_daemon_command command, c
                 [](const common_agent_daemon_completion & outcome, auto & completion, std::string &) {
                     completion.result = make_agent_daemon_command_response(outcome.result);
                     completion.result["isError"] = !outcome.ok;
-                }, observer, e);
+                }, observer, e, common_agent_interaction_host_surface::trusted_review);
         }, snapshot, error, 0, fingerprint, session);
 }
 bool agent_host_operation_service::get(const std::string & id, const agent_caller_policy & owner,
@@ -70,6 +70,38 @@ bool agent_host_operation_service::respond(const std::string & id, const agent_c
     const auto operations = store();
     if (!operations) { error = "Host operation service has stopped"; return false; }
     return operations->update(id, replies, owner, error);
+}
+bool agent_host_operation_service::review(const std::string & id, const agent_caller_policy & owner,
+        const std::string & session, const std::string & fingerprint, bool approve, std::string & error) {
+    agent_operation_snapshot snapshot;
+    if (!owner.allow_writes || !get(id, owner, session, snapshot) || fingerprint.empty()) {
+        error = "Prepared operation is unavailable for host review"; return false;
+    }
+    if (snapshot.status != agent_operation_status::input_required) {
+        if (snapshot.status != agent_operation_status::cancelled && snapshot.accepted_review_fingerprint == fingerprint &&
+                snapshot.accepted_input_authority == common_agent_interaction_reply_authority::first_party_user && snapshot.accepted_inputs.size() == 1) {
+            const auto & reply = snapshot.accepted_inputs.begin().value();
+            const bool same = approve ? reply.value("action", std::string()) == "accept" &&
+                reply.value("content", agent_operation_json::object()).value("confirm", false) : reply.value("action", std::string()) == "decline";
+            if (same) { error.clear(); return true; }
+        }
+        error = "Prepared operation is no longer waiting for review"; return false;
+    }
+    if (snapshot.interaction_origin != common_agent_interaction_origin::policy_approval || snapshot.input_requests.size() != 1) {
+        error = "This interaction is not a prepared operation review"; return false;
+    }
+    const auto & request = snapshot.input_requests.begin().value();
+    const auto metadata = request.at("params").value("_meta", agent_operation_json::object());
+    if (!metadata.is_object() || !metadata.contains("io.llama-agent/interaction") || !metadata["io.llama-agent/interaction"].is_object() ||
+            metadata["io.llama-agent/interaction"].value("fingerprint", std::string()) != fingerprint) {
+        error = "Prepared operation fingerprint changed; review its current contents"; return false;
+    }
+    const auto operations = store();
+    if (!operations) { error = "Host operation service has stopped"; return false; }
+    agent_operation_json response = {{"action", approve ? "accept" : "decline"}};
+    if (approve) response["content"] = {{"confirm", true}};
+    return operations->update(id, {{snapshot.input_requests.begin().key(), response}}, owner, error,
+        common_agent_interaction_reply_authority::first_party_user);
 }
 bool agent_host_operation_service::cancel(const std::string & id, const agent_caller_policy & owner,
         const std::string & session, std::string & error) {

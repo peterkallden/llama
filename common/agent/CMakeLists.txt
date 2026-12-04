@@ -369,11 +369,19 @@ list(APPEND AGENT_FLYDELTA_SOURCES
 )
 set_property(TARGET ${TARGET} PROPERTY SOURCES ${AGENT_CORE_SOURCES})
 
+# Form validation is shared below both interaction ownership and tool adapters.
+list(REMOVE_ITEM AGENT_TOOLING_SOURCES tooling/contracts/schema-contract.cpp)
+add_library(llama-agent-schema-contract tooling/contracts/schema-contract.cpp tooling/contracts/schema-contract.h)
+target_include_directories(llama-agent-schema-contract PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
+target_compile_features(llama-agent-schema-contract PUBLIC cxx_std_17)
+target_link_libraries(llama-agent-schema-contract PUBLIC llama-common)
+set_target_properties(llama-agent-schema-contract PROPERTIES POSITION_INDEPENDENT_CODE ON WINDOWS_EXPORT_ALL_SYMBOLS ON)
+
 add_library(llama-agent-tooling ${AGENT_TOOLING_SOURCES})
 target_include_directories(llama-agent-tooling PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_compile_features(llama-agent-tooling PUBLIC cxx_std_17)
 target_link_libraries(llama-agent-tooling
-    PUBLIC llama-common llama-agent-artifact llama-agent-dataset-contracts llama-agent-visualization-contracts
+    PUBLIC llama-common llama-agent-schema-contract llama-agent-interaction llama-agent-artifact llama-agent-dataset-contracts llama-agent-visualization-contracts
         llama-agent-research-contracts llama-agent-plan llama-agent-memory
     PRIVATE cpp-httplib vendor::hash
 )
@@ -459,9 +467,9 @@ endif()
 
 # Assignment interactions are shared by protocol adapters and the runtime.
 # Keep state below both owners; it owns no execution worker or datastore.
-add_library(llama-agent-interaction interaction.cpp interaction.h interaction-native.cpp interaction-native.h)
+add_library(llama-agent-interaction interaction.cpp interaction.h interaction-native.cpp interaction-native.h operation-review.cpp operation-review.h)
 target_include_directories(llama-agent-interaction PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_compile_features(llama-agent-interaction PUBLIC cxx_std_17)
-target_link_libraries(llama-agent-interaction PUBLIC llama-common llama-agent-tooling PRIVATE vendor::hash)
+target_link_libraries(llama-agent-interaction PUBLIC llama-common llama-agent-schema-contract PRIVATE vendor::hash)
 set_target_properties(llama-agent-interaction PROPERTIES POSITION_INDEPENDENT_CODE ON WINDOWS_EXPORT_ALL_SYMBOLS ON)
 target_link_libraries(${TARGET} PUBLIC llama-agent-interaction)

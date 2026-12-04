@@ -186,6 +186,7 @@ public:
 
 class native_agent_tool_provider : public agent_tool_provider {
 public:
+    // The native provider supplies a resolved, immutable profile snapshot.
     using binding_factory = std::function<bool(
         const agent_tool_context & context,
         common_native_tool_bindings & bindings,

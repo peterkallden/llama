@@ -55,6 +55,7 @@ struct common_tool_profile {
     std::vector<std::string> exclude_capabilities;
     std::optional<bool> allow_network;
     std::optional<bool> allow_policy_gated_writes;
+    std::map<std::string, std::string> operation_reviews;
 };
 
 struct common_tool_profile_snapshot {
@@ -62,6 +63,7 @@ struct common_tool_profile_snapshot {
     std::vector<common_tool_definition> tools;
     std::optional<bool> allow_network;
     std::optional<bool> allow_policy_gated_writes;
+    std::map<std::string, std::string> operation_reviews;
 };
 
 struct common_tool_bootstrap_result {
@@ -100,3 +102,6 @@ bool resolve_common_tool_profile_snapshot(
     std::string & error);
 
 const char * common_tool_risk_class_name(common_tool_risk_class value);
+
+// Opt-in review metadata for concrete adapters; never a capability grant.
+bool common_tool_operation_reviews_valid(const std::map<std::string, std::string> &, std::string & error);

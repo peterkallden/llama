@@ -65,10 +65,19 @@ def main():
                             assert control["turn"]["turn_id"] == "t"
                             assert control["turn"]["namespace_id"] == "web"
                         elif control["operation"] == "respond":
+                            if snapshot["interaction_origin"] == "policy_approval":
+                                self.send({"ok": False, "tool": {"ok": False, "error": {"safe_summary": "Host review required"}}})
+                                return
                             assert control["task_id"] == "task-fixture"
                             if snapshot["status"] == "input_required":
                                 effects += 1
                                 snapshot.update(status="completed", input_requests={}, result={"ok": True, "response": "Done"})
+                        elif control["operation"] == "review":
+                            assert not command["read_only_only"] and "confirmed" not in control
+                            assert control["fingerprint"] == "sha256:" + "a" * 64 and control["approved"] is True
+                            if snapshot["status"] == "input_required":
+                                effects += 1
+                                snapshot.update(status="completed", input_requests={}, result={"ok": True})
                         self.send({"ok": True, "tool": {"ok": True, "structured_content": snapshot}})
                     else:
                         raise AssertionError(f"Unexpected daemon command: {kind}")
@@ -130,8 +139,15 @@ def main():
             status, finished = request(endpoint, reply)
             assert status == 200 and finished["result"]["response"] == "Done"
             assert request(endpoint, reply)[0] == 200 and effects == 1
+            snapshot.update(status="input_required", interaction_origin="policy_approval", input_requests={"review": {}})
+            review = {"project_id": "p", "operation": "review", "fingerprint": "sha256:" + "a" * 64, "approved": True}
+            assert request(endpoint, review)[0] == 400
+            assert request(endpoint, reply)[0] == 409 and effects == 1
+            review["confirmed"] = True
+            assert request(endpoint, review)[0] == 200 and effects == 2
+            assert request(endpoint, review)[0] == 200 and effects == 2
             assert not failures, failures
-            print("Web assignment admission, scoped replies, reconnect lookup and one counted effect passed")
+            print("Web assignment scope, reconnect, separate review and one effect per accepted operation passed")
         finally:
             process.terminate()
             try:

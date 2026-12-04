@@ -706,6 +706,9 @@ bool common_try_register_repository_tool_adapter(
         installed = common_adapter_register_definition(definition, registry, [bindings](const std::string & input) {
             std::string error; json arguments;
             if (!common_adapter_parse_object(input, arguments, error) || !arguments.contains("path") || !arguments["path"].is_string() || !arguments.contains("operations") || !arguments["operations"].is_array()) return common_adapter_validation_failure("tool.workspace.patch.invalid_arguments", "workspace.patch requires path and operations");
+            if (common_agent_operation_review_policy(bindings.operation_reviews, "workspace.patch") == common_agent_operation_review_mode::deny)
+                return common_adapter_failure("tool.workspace.patch.review_denied", common_tool_failure_class::policy, false,
+                    "Host policy denies this operation", "Host policy denies this operation");
             auto & write_mutex = workspace_write_mutex(bindings.repository_root);
             std::lock_guard<std::mutex> write_guard(write_mutex);
             std::filesystem::path path;
@@ -783,6 +786,31 @@ bool common_try_register_repository_tool_adapter(
             const auto before_hash = "sha256:" + hash_sha256_hex(content.data(), content.size());
             const auto after_hash = "sha256:" + hash_sha256_hex(updated_content.data(), updated_content.size());
             const bool changed = content != updated_content;
+            common_agent_operation_review_result review;
+            if (changed) {
+                const auto mode = common_agent_operation_review_policy(bindings.operation_reviews, "workspace.patch");
+                common_agent_prepared_operation prepared;
+                if (mode == common_agent_operation_review_mode::ask) {
+                    const auto relative = std::filesystem::relative(path, bindings.repository_root).generic_string();
+                    prepared = {"workspace.patch",
+                    {{"root", std::filesystem::weakly_canonical(bindings.repository_root).generic_string()},
+                     {"source", bindings.project_source}, {"path", relative}, {"before", before_hash}, {"after", after_hash},
+                     {"arguments", arguments}, {"policy", bindings.operation_review_policy_id}, {"review_policy", bindings.operation_reviews}},
+                    {{"path", relative}, {"before_sha256", before_hash}, {"after_sha256", after_hash},
+                     {"before", content}, {"after", updated_content}}};
+                }
+                if (bindings.operation_dispatch_allowed && !bindings.operation_dispatch_allowed())
+                    return common_adapter_failure("tool.workspace.patch.review_denied", common_tool_failure_class::policy, false,
+                        "Operation was cancelled or its compute budget expired", "Operation was cancelled or its compute budget expired");
+                review = common_agent_review_operation(bindings.operation_review_state,
+                    mode, prepared);
+                if (review.status == common_agent_operation_review_status::waiting)
+                    return common_tool_execution_result::success(json{{"status", "input_required"}, {"review_fingerprint", review.fingerprint}}.dump());
+                if (review.status != common_agent_operation_review_status::permitted ||
+                        (bindings.operation_dispatch_allowed && !bindings.operation_dispatch_allowed()) || (review.dispatch && !review.dispatch()))
+                    return common_adapter_failure("tool.workspace.patch.review_denied", common_tool_failure_class::policy,
+                        false, review.message.empty() ? "Operation approval is no longer active" : review.message, review.message);
+            }
             std::string write_error;
             if (changed && !write_file_atomically(path, updated_content, write_error))
                 return common_adapter_execution_failure("tool.workspace.patch.write_failed",
@@ -795,6 +823,7 @@ bool common_try_register_repository_tool_adapter(
                 {"before_sha256", before_hash}, {"after_sha256", after_hash},
                 {"changed", changed}, {"status", changed ? "applied" : "unchanged"},
                 {"operations", arguments["operations"]}, {"created_at", static_cast<int64_t>(std::time(nullptr))}};
+            if (review.user_approved) patch_receipt["approval"] = {{"fingerprint", review.fingerprint}, {"authority", "first_party_user"}};
             common_runtime_resource_ref receipt_ref;
             if (bindings.resource_runtime.store != nullptr) {
                 const auto receipt_content = patch_receipt.dump(2);
