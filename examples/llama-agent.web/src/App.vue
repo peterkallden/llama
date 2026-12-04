@@ -21,6 +21,12 @@ const ContextGraph = defineAsyncComponent(() => import("./components/ContextGrap
 const ProjectGraphBrowser = defineAsyncComponent(() => import("./components/ProjectGraphBrowser.vue"));
 
 const session = useAgentSession();
+const sessionCaption = computed(() => {
+  if (!session.connected) return "Disconnected";
+  if (session.pendingInteraction) return session.pendingInteraction.interaction_origin === "policy_approval"
+    ? "Waiting for your review" : "Waiting for your answer";
+  return session.busy ? "Agent working" : "Ready for your next question";
+});
 const prompt = ref("");
 const expanded = ref<Set<number>>(new Set());
 const eventsExpanded = ref(false);
@@ -476,7 +482,7 @@ function isArtifactEvent(event: Record<string, unknown>) {
 
 <template>
   <main class="shell">
-    <header class="topbar"><div><p class="eyebrow">WORKSPACE</p><h1>llama-agent</h1></div><span class="session-caption">{{ !session.connected ? 'Disconnected' : session.busy ? 'Agent working' : 'Ready for your next question' }}</span></header>
+    <header class="topbar"><div><p class="eyebrow">WORKSPACE</p><h1>llama-agent</h1></div><span class="session-caption">{{ sessionCaption }}</span></header>
     <div class="workspace-toolbar">
       <nav class="workspace-nav" aria-label="Workspace">
         <ChatMenu :locked="navigationLocked" />

@@ -75,6 +75,12 @@ without a continuation checkpoint is rejected instead of exposing an unusable
 form. Daemon restart interrupts resident work without replay; a durable record
 is not an executable restart checkpoint.
 
+For the Vite development proxy, preserve the browser-facing Host header so
+Origin and Host refer to the same front door. The example proxy does this by
+default. A different reverse-proxy setup must either preserve that relationship
+or configure the web adapter's exact `--allowed-origin`. Do not bypass the
+first-party JSON checks to accommodate a proxy.
+
 ## Resident runtime checkpoint
 
 `common/agent/interaction-runtime.*` owns the host-only continuation values used
@@ -332,3 +338,12 @@ responses are excluded from the native decision projection sent to the model.
 This gate does not yet create a prepared operation, claim a grant or expose a
 trusted approval route. Native question replies and standard MCP Tasks/update
 still use the ordinary client authority and cannot approve operations.
+
+### Control responsiveness
+
+Native `_host.interactions` calls use the dispatcher's synchronous control path,
+through the same service and caller-bound executor as queued tool calls. They do
+not wait behind the assignment worker whose progress they inspect or resume.
+Ordinary tools remain queued. This scheduling distinction grants no additional
+project, tool or approval authority. Dispatcher locks are released before control
+execution, since accepting input can enqueue continuation work.

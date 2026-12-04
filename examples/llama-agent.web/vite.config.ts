@@ -29,7 +29,9 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       proxy: {
-        "/api": env.VITE_AGENT_DEV_PROXY || "http://127.0.0.1:8090",
+        // Preserve the browser-facing Host so first-party Origin checks see
+        // the same origin through the development proxy as the browser does.
+        "/api": { target: env.VITE_AGENT_DEV_PROXY || "http://127.0.0.1:8090", changeOrigin: false },
       },
     },
   };

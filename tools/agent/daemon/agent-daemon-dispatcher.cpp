@@ -257,6 +257,37 @@ bool common_agent_daemon_dispatcher::execute(
     if (is_session_lifecycle_command(command)) {
         return execute_session_lifecycle(command, result, error);
     }
+    // Native task controls must remain reachable while the sole work lane is
+    // busy. Authorization and caller binding remain in the canonical executor.
+    // Never hold the dispatcher lock across a reply that can resume queued work.
+    if (command.type == common_agent_daemon_command_type::execute_tool &&
+            command.tool && command.tool->tool_name == "_host.interactions") {
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            if (!accepting_commands) {
+                error = "daemon dispatcher is not accepting new commands";
+                return fail_lifecycle_result_locked(command, result, error,
+                    "command_rejected", common_agent_daemon_event_type::command_rejected);
+            }
+            ++commands_accepted;
+        }
+        bool ok = false;
+        try {
+            ok = service.execute(command, result, error);
+        } catch (...) {
+            error = "daemon control execution failed unexpectedly";
+            result.request_id = command.request_id;
+            result.ok = false;
+            result.error = error;
+        }
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            ++commands_completed;
+            if (ok) ++tools_completed;
+            else ++commands_failed;
+        }
+        return ok;
+    }
 
     common_agent_daemon_operation operation;
     if (!submit(command, operation, error, {}, &result)) return false;

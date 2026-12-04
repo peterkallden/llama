@@ -1,4 +1,7 @@
 #include "tools/agent/daemon/agent-daemon-service.h"
+#include "tools/agent/daemon/agent-daemon-dispatcher.h"
+#include <future>
+#include <chrono>
 #include <iostream>
 #include <utility>
 
@@ -44,6 +47,40 @@ int main() {
             CHECK(event.resource_mime_type == "application/vnd.llama-agent.document+json");
         }
         CHECK(found);
+    }
+    {
+        // Control reads/replies/cancellation must not wait behind the work
+        // whose state they inspect. Ordinary tools retain the worker queue.
+        std::promise<void> entered, release;
+        auto release_work = release.get_future().share();
+        common_agent_daemon_runtime controlled;
+        controlled.tool_executor = [&](const common_agent_daemon_tool_payload & payload, agent_tool_result & result, std::string &) {
+            if (payload.tool_name == "blocking.tool") { entered.set_value(); release_work.wait(); }
+            result.ok = true; result.content_json = R"({"status":"working"})"; return true;
+        };
+        common_agent_daemon_dispatcher dispatcher(std::move(controlled), 8, 1);
+        common_agent_daemon_command blocking; blocking.type = common_agent_daemon_command_type::execute_tool;
+        blocking.request_id = "blocked-work"; blocking.tool.emplace(); blocking.tool->tool_name = "blocking.tool";
+        common_agent_daemon_operation work;
+        CHECK(dispatcher.submit(blocking, work, error));
+        const bool started = entered.get_future().wait_for(std::chrono::seconds(2)) == std::future_status::ready;
+        if (!started) release.set_value();
+        CHECK(started);
+        auto ordinary = blocking; ordinary.request_id = "ordinary-work"; ordinary.tool->tool_name = "ordinary.tool";
+        common_agent_daemon_operation queued;
+        const bool submitted = dispatcher.submit(ordinary, queued, error);
+        auto control = blocking; control.request_id = "host-control"; control.tool->tool_name = "_host.interactions";
+        auto response = std::async(std::launch::async, [&] {
+            common_agent_daemon_command_result result; std::string failure;
+            return dispatcher.execute(control, result, failure) && result.ok;
+        });
+        const bool responsive = response.wait_for(std::chrono::seconds(1)) == std::future_status::ready;
+        const bool ordinary_waited = !queued.ready();
+        release.set_value();
+        const bool succeeded = response.get();
+        work.completion.wait(); if (submitted) queued.completion.wait();
+        CHECK(submitted && ordinary_waited && succeeded);
+        CHECK(responsive);
     }
     return 0;
 }
