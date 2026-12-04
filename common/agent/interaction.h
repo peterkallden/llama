@@ -10,6 +10,10 @@
 #include <optional>
 #include <string>
 
+// Only a trusted host control adapter may select first_party_user. This is not
+// a wire field and never comes from model or form content.
+enum class common_agent_interaction_reply_authority { client, first_party_user };
+
 enum class common_agent_interaction_origin { external, native_question, policy_approval };
 inline const char * common_agent_interaction_origin_name(common_agent_interaction_origin value) {
     switch (value) {
@@ -54,8 +58,11 @@ public:
     std::optional<common_agent_pending_interaction> pending() const;
     // Validation is side-effect free. The durable owner records acceptance
     // before apply is called and before execution can be rescheduled.
-    bool validate(const json & responses, json & accepted, std::string & error) const;
-    bool apply(uint64_t expected_revision, const json & accepted, std::string & error);
+    bool validate(const json & responses, json & accepted, std::string & error,
+        common_agent_interaction_reply_authority = common_agent_interaction_reply_authority::client) const;
+    bool apply(uint64_t expected_revision, const json & accepted, std::string & error,
+        common_agent_interaction_reply_authority = common_agent_interaction_reply_authority::client);
+    std::optional<common_agent_interaction_reply_authority> response_authority(const std::string & operation_key) const;
     std::optional<json> responses(const std::string & operation_key) const;
     std::optional<common_agent_pending_interaction> request(const std::string & operation_key) const;
     bool ready() const;
@@ -71,8 +78,12 @@ public:
     void checkpoint(common_agent_interaction_continuation continuation);
     std::optional<common_agent_interaction_continuation> continuation() const;
 private:
-    struct entry { common_agent_pending_interaction request; json responses = json::object(); };
-    bool validate_locked(const json &, json &, std::string &) const;
+    struct entry {
+        common_agent_pending_interaction request;
+        json responses = json::object();
+        common_agent_interaction_reply_authority authority = common_agent_interaction_reply_authority::client;
+    };
+    bool validate_locked(const json &, json &, std::string &, common_agent_interaction_reply_authority) const;
     mutable std::mutex mutex_;
     std::map<std::string, entry> entries_;
     std::string active_key_;

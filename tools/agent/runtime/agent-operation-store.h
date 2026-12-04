@@ -34,6 +34,7 @@ struct agent_operation_snapshot {
     agent_operation_json input_requests = agent_operation_json::object();
     agent_operation_json accepted_inputs = agent_operation_json::object();
     uint64_t interaction_revision = 0;
+    common_agent_interaction_reply_authority accepted_input_authority = common_agent_interaction_reply_authority::client;
     common_agent_interaction_origin interaction_origin = common_agent_interaction_origin::external;
     agent_caller_policy owner;
     std::string tool_name;
@@ -83,7 +84,8 @@ public:
     bool wait_result(const std::string &, agent_operation_snapshot &, const agent_caller_policy * = nullptr);
     bool cancel(const std::string &, const agent_caller_policy * = nullptr);
     std::vector<agent_operation_snapshot> list(const agent_caller_policy * = nullptr) const;
-    bool update(const std::string &, const agent_operation_json &, const agent_caller_policy &, std::string &);
+    bool update(const std::string &, const agent_operation_json &, const agent_caller_policy &, std::string &,
+        common_agent_interaction_reply_authority = common_agent_interaction_reply_authority::client);
     void refresh();
 
 private:

@@ -265,3 +265,17 @@ This component currently renders questions only. Policy approvals are disabled
 on the ordinary form surface; concrete approval adapters and the shared MCP App
 remain separate pending sweeps. No live Luna/browser acceptance is implied by
 the deterministic web/host tests.
+
+## Typed approval-response authority
+
+Interaction validation/apply and durable Task update take a host-only typed
+reply authority. The compatible default is `client`. A `policy_approval`
+interaction rejects that default, even if response JSON claims to be a trusted
+review. The store additionally requires the current caller's write ceiling,
+persists the accepted authority before resume and resets it for a new question.
+Accepted host-form content excludes user-supplied authority metadata. Approval
+responses are excluded from the native decision projection sent to the model.
+
+This gate does not yet create a prepared operation, claim a grant or expose a
+trusted approval route. Native question replies and standard MCP Tasks/update
+still use the ordinary client authority and cannot approve operations.

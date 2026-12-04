@@ -58,15 +58,21 @@ std::optional<common_agent_pending_interaction> common_agent_interaction_state::
     for (const auto & item : entries_.at(active_key_).responses.items()) result.requests.erase(item.key());
     return result.requests.empty() ? std::nullopt : std::optional<common_agent_pending_interaction>(result);
 }
-bool common_agent_interaction_state::validate(const json & responses, json & accepted, std::string & error) const {
+bool common_agent_interaction_state::validate(const json & responses, json & accepted, std::string & error,
+        common_agent_interaction_reply_authority authority) const {
     std::lock_guard<std::mutex> lock(mutex_);
-    return validate_locked(responses, accepted, error);
+    return validate_locked(responses, accepted, error, authority);
 }
-bool common_agent_interaction_state::validate_locked(const json & responses, json & accepted, std::string & error) const {
+bool common_agent_interaction_state::validate_locked(const json & responses, json & accepted, std::string & error,
+        common_agent_interaction_reply_authority authority) const {
     accepted = json::object();
     if (!responses.is_object() || responses.size() > 32 || responses.dump().size() > 65536) { error = "Input responses exceed the interaction contract"; return false; }
     if (cancelled_ || active_key_.empty()) { error.clear(); return true; }
     const auto & entry = entries_.at(active_key_);
+    if (entry.request.origin == common_agent_interaction_origin::policy_approval &&
+            authority != common_agent_interaction_reply_authority::first_party_user) {
+        error = "Operation approval requires authenticated host review"; return false;
+    }
     for (auto it = responses.begin(); it != responses.end(); ++it) {
         if (!entry.request.requests.contains(it.key()) || entry.responses.contains(it.key())) continue;
         const auto & reply = it.value();
@@ -84,22 +90,24 @@ bool common_agent_interaction_state::validate_locked(const json & responses, jso
             if (!common_schema_normalize_and_validate_object(reply["content"].dump(), schema.dump(), normalized, error)) return false;
             normalized_content = json::parse(normalized);
         }
-        if (entry.request.origin == common_agent_interaction_origin::native_question) {
+        if (entry.request.origin != common_agent_interaction_origin::external) {
             accepted[it.key()] = {{"action", action}};
             if (action == "accept") accepted[it.key()]["content"] = std::move(normalized_content);
         } else accepted[it.key()] = reply;
     }
     error.clear(); return true;
 }
-bool common_agent_interaction_state::apply(uint64_t expected, const json & accepted, std::string & error) {
+bool common_agent_interaction_state::apply(uint64_t expected, const json & accepted, std::string & error,
+        common_agent_interaction_reply_authority authority) {
     std::lock_guard<std::mutex> lock(mutex_);
     json checked;
-    if (!validate_locked(accepted, checked, error)) return false;
+    if (!validate_locked(accepted, checked, error, authority)) return false;
     if (checked.empty()) { error.clear(); return true; }
     if (cancelled_ || active_key_.empty()) { error.clear(); return checked.empty(); }
     auto & entry = entries_.at(active_key_);
     if (entry.request.revision != expected) { error = "Interaction revision changed"; return false; }
     for (const auto & item : checked.items()) entry.responses[item.key()] = item.value();
+    entry.authority = authority;
     entry.request.revision = ++revision_;
     if (entry.responses.size() == entry.request.requests.size()) active_key_.clear();
     error.clear(); return true;
@@ -108,6 +116,11 @@ std::optional<json> common_agent_interaction_state::responses(const std::string 
     std::lock_guard<std::mutex> lock(mutex_); const auto found = entries_.find(key);
     if (cancelled_ || found == entries_.end() || found->second.responses.size() != found->second.request.requests.size()) return {};
     return found->second.responses;
+}
+std::optional<common_agent_interaction_reply_authority> common_agent_interaction_state::response_authority(const std::string & key) const {
+    std::lock_guard<std::mutex> lock(mutex_); const auto found = entries_.find(key);
+    if (cancelled_ || found == entries_.end() || found->second.responses.size() != found->second.request.requests.size()) return {};
+    return found->second.authority;
 }
 std::optional<common_agent_pending_interaction> common_agent_interaction_state::request(const std::string & key) const {
     std::lock_guard<std::mutex> lock(mutex_); const auto found = entries_.find(key);

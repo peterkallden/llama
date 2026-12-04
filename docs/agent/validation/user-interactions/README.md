@@ -157,3 +157,14 @@ the current assignment after the asynchronous operation.
 These are model-free transport/UI contracts. Live Luna inference, browser
 acceptance, concrete operation approval and MCP App projection remain pending.
 No production daemon was restarted, installed or pushed.
+
+## Approval-response authority boundary - 2026-12-04
+
+The daemon and four selected contract/transport targets built with CPU/Cozo/ccache.
+All four CTests passed without skips; see `review-authority-ctest.txt`. Cases
+reject forged authority text and ordinary Task updates for policy approvals,
+reject approval with revoked writes, require durable authority before resume,
+and prevent duplicate replies from dispatching again. Native/external form
+compatibility remains covered by the transport fixture. This is the approval
+reply boundary only; prepared-operation gates/UI and live model/browser proof
+remain pending.

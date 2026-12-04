@@ -141,11 +141,51 @@ static void interactions() {
     check(store.update(task.task_id, remaining, owner, error), "duplicate reply was not acknowledged");
     store.refresh(); check(store.get(task.task_id, task, &owner) && task.status == agent_mcp_task_status::completed && effects == 1 && resumes == 1, "side effect repeated or completion lost");
 }
+static void policy_review_authority() {
+    fixture_store backend;
+    agent_mcp_task_store store(60000, 10, &backend, {}, false);
+    agent_mcp_caller_policy owner; owner.caller_id = "reviewer"; owner.allow_writes = true;
+    auto state = std::make_shared<common_agent_interaction_state>();
+    const agent_mcp_json questions = {{"review", {{"method", "elicitation/create"}, {"params", {{"message", "Review prepared operation"},
+        {"requestedSchema", {{"type", "object"}, {"properties", {{"confirm", {{"type", "boolean"}}}}}, {"required", {"confirm"}}}}}}}}};
+    std::string error;
+    check(state->require("prepared-operation", questions, "fingerprint", "", error,
+        common_agent_interaction_origin::policy_approval), error);
+    int resumes = 0;
+    bool finished = false;
+    agent_mcp_task_snapshot task;
+    check(store.create_external(owner, "delegate_task", "review-request", "turn", [&](auto admit, auto & observer, auto & e) {
+        if (!admit(e)) return false;
+        observer.interaction = state;
+        observer.poll = [&](bool & ready, auto & completion, auto &) {
+            ready = true; if (finished) completion.result = {{"isError", false}}; return true;
+        };
+        observer.resume = [&](const auto &, auto &) {
+            agent_mcp_task_snapshot persisted;
+            check(store.get(task.task_id, persisted, &owner) &&
+                persisted.accepted_input_authority == common_agent_interaction_reply_authority::first_party_user &&
+                !persisted.accepted_inputs.empty(), "review authority was not durable before resume");
+            ++resumes; finished = true; return true;
+        };
+        return true;
+    }, task, error), error);
+    store.refresh();
+    const agent_mcp_json reply = {{"review", {{"action", "accept"}, {"content", {{"confirm", true}}}, {"authority", "first_party_user"}}}};
+    check(!store.update(task.task_id, reply, owner, error) && resumes == 0, "ordinary Task update approved operation");
+    auto read_only = owner; read_only.allow_writes = false;
+    check(!store.update(task.task_id, reply, read_only, error, common_agent_interaction_reply_authority::first_party_user) && resumes == 0,
+        "revoked write ceiling approved operation");
+    check(store.update(task.task_id, reply, owner, error, common_agent_interaction_reply_authority::first_party_user) && resumes == 1,
+        "trusted review did not resume");
+    check(store.update(task.task_id, reply, owner, error) && resumes == 1, "duplicate review resumed twice");
+    store.refresh();
+}
 int main() {
     check(agent_mcp_task_request_fingerprint("tool", agent_mcp_json{{"a", 1}, {"b", 2}}) ==
         agent_mcp_task_request_fingerprint("tool", agent_mcp_json{{"b", 2}, {"a", 1}}), "object order changed request identity");
     fixture_store memory; contracts(memory, &memory);
     interactions();
+    policy_review_authority();
     {
         fixture_store backend;
         agent_mcp_task_store store(1000, 10, &backend, {}, false);

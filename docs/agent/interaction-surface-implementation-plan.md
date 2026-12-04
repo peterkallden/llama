@@ -317,3 +317,36 @@ Suggested acceptance cases:
 Completion requires the full create/wait/reply/resume/result chain, not only a
 rendered form or a successful tool registration. Remaining limitations, including
 lack of executable continuation after daemon restart, must be shown to users.
+
+## Approval wiring notes from the current source trace
+
+The existing source resolver (`agent_bind_project_sources`) copies base native
+bindings and rebuilds the sandbox executor for the selected source. Root-only
+review wrapping would therefore miss source-resolved build/test calls. Bind
+review context before this copy, then carry a host-only prepared-operation
+callback into the resolved development request. Evaluate it after
+`common_agent_sandbox_resolve_development_target`, before the workspace/runtime
+helper can perform side effects. Keep the existing unavailable-runtime and
+capability/policy failures; a form must not make an unavailable target runnable.
+
+For `workspace.patch`, prepare the complete replacement under the existing
+workspace lock and review its canonical root/source identity and before/after
+hashes before `write_file_atomically`. Yield releases the lock. Resume recomputes
+preflight and must match the reviewed fingerprint; changed content cannot reuse
+the answer. Claim the grant once before dispatch, and record its fingerprint in
+the existing change receipt. Unknown side-effect outcomes must not reuse it.
+
+Use an opt-in per-profile allow/ask/deny map for supported operations, retaining
+the existing write boolean and hidden-tool rules as the ceiling. Include these
+settings in normal profile serialization/fingerprints. The default must preserve
+previously authorized behavior, not manufacture extra questions. Concrete
+sandbox review material must bind the resolved target/configuration/filter,
+source/workspace, runtime policy and command/environment fingerprint. Display
+safe command/profile details and environment names; never render secret values.
+
+The first approval sub-sweep adds a typed reply authority to interaction
+validation and durable acceptance. Ordinary MCP/native question replies retain
+the client default. A future private first-party review adapter must choose the
+host authority after authentication and current write-policy checks; actor text
+in a form is never sufficient. This authority gate alone does not implement a
+producer, approval grant, side-effect adapter or review UI.

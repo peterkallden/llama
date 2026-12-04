@@ -25,6 +25,7 @@ agent_operation_json encode(const agent_operation_snapshot & s) {
         {"ttl", s.ttl_ms}, {"poll", s.poll_interval_ms}, {"result", s.result}, {"error", s.protocol_error},
         {"inputs", s.input_requests}, {"acceptedInputs", s.accepted_inputs}, {"interactionRevision", s.interaction_revision},
         {"interactionOrigin", common_agent_interaction_origin_name(s.interaction_origin)},
+        {"acceptedInputAuthority", s.accepted_input_authority == common_agent_interaction_reply_authority::first_party_user ? "first_party_user" : "client"},
         {"owner", {{"caller", s.owner.caller_id}, {"audience", s.owner.audience},
             {"namespace", s.owner.namespace_id}, {"project", s.owner.project_id}}},
         {"tool", s.tool_name}, {"requestFingerprint", s.request_fingerprint}, {"request", s.request_id}, {"turn", s.turn_id}, {"session", s.session_id}, {"cancel", s.cancellation_requested}};
@@ -45,6 +46,9 @@ agent_operation_snapshot decode(const common_agent_task_row & row) {
     s.input_requests = j.value("inputs", agent_operation_json::object());
     s.accepted_inputs = j.value("acceptedInputs", agent_operation_json::object());
     s.interaction_revision = j.value("interactionRevision", uint64_t(0));
+    const auto authority = j.value("acceptedInputAuthority", std::string("client"));
+    if (authority == "first_party_user") s.accepted_input_authority = common_agent_interaction_reply_authority::first_party_user;
+    else if (authority != "client") throw std::runtime_error("invalid input authority");
     const auto origin = j.value("interactionOrigin", std::string("external"));
     if (origin == "native_question") s.interaction_origin = common_agent_interaction_origin::native_question;
     else if (origin == "policy_approval") s.interaction_origin = common_agent_interaction_origin::policy_approval;
@@ -290,6 +294,7 @@ void agent_operation_store::refresh() {
                     auto waiting = task->snapshot; waiting.status = agent_operation_status::input_required;
                     waiting.interaction_origin = pending->origin; waiting.input_requests = pending->requests; waiting.interaction_revision = pending->revision;
                     waiting.accepted_inputs = agent_operation_json::object();
+                    waiting.accepted_input_authority = common_agent_interaction_reply_authority::client;
                     waiting.updated_ms = std::max(now_(), waiting.updated_ms); waiting.last_updated_at = timestamp(waiting.updated_ms);
                     waiting.status_message = "Waiting for client input";
                     persist(*task, waiting, error);
@@ -311,7 +316,7 @@ void agent_operation_store::refresh() {
     for (auto & task : retired) if (task->worker.joinable() && task->worker.get_id() != std::this_thread::get_id()) task->worker.join();
 }
 bool agent_operation_store::update(const std::string & id, const agent_operation_json & replies,
-        const agent_caller_policy & policy, std::string & error) {
+        const agent_caller_policy & policy, std::string & error, common_agent_interaction_reply_authority authority) {
     // Serialize acceptance with observation, but never execute callbacks under the record lock.
     std::unique_lock<std::mutex> refreshing(refresh_mutex_);
     std::shared_ptr<entry> task; agent_operation_observer operation; uint64_t revision = 0;
@@ -320,22 +325,27 @@ bool agent_operation_store::update(const std::string & id, const agent_operation
         if (found == tasks_.end() || !visible(*found->second, &policy)) { error = "Task is unavailable"; return false; }
         task = found->second;
         if (task->snapshot.status != agent_operation_status::input_required) { error.clear(); return true; }
+        if (task->snapshot.interaction_origin == common_agent_interaction_origin::policy_approval &&
+                (authority != common_agent_interaction_reply_authority::first_party_user || !policy.allow_writes)) {
+            error = "Caller cannot approve this operation"; return false;
+        }
         operation = task->operation; revision = task->snapshot.interaction_revision;
     }
     if (!operation.interaction || !operation.resume) { error = "Task input continuation is unavailable"; return false; }
     agent_operation_json accepted;
-    if (!operation.interaction->validate(replies, accepted, error)) return false;
+    if (!operation.interaction->validate(replies, accepted, error, authority)) return false;
     if (!accepted.empty()) {
         {
             std::lock_guard<std::mutex> lock(mutex_);
             if (task->snapshot.status != agent_operation_status::input_required || task->snapshot.interaction_revision != revision ||
                     task->snapshot.cancellation_requested) { error = "Task input state changed"; return false; }
             auto next = task->snapshot;
+            next.accepted_input_authority = authority;
             for (const auto & item : accepted.items()) next.accepted_inputs[item.key()] = item.value();
             next.updated_ms = std::max(now_(), next.updated_ms); next.last_updated_at = timestamp(next.updated_ms);
             if (!persist(*task, next, error)) return false;
         }
-        if (!operation.interaction->apply(revision, accepted, error)) return false;
+        if (!operation.interaction->apply(revision, accepted, error, authority)) return false;
     } else if (!operation.interaction->ready()) { error.clear(); return true; }
     if (!operation.interaction->ready()) {
         const auto pending = operation.interaction->pending();
