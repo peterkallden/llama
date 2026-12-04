@@ -94,3 +94,22 @@ inclusive line ranges. These clarify existing behavior; they do not supply user
 consent or bypass policy. The host-tool-selection regression checks both the
 review description and operation schema. A final live acceptance pass is still
 required; the earlier read/prepare attempt is not reported as an approved write.
+
+## Trusted review reached; resume catalog mismatch
+
+The final-contract live run reached a real native policy review with exact
+`settings.txt` before/after content. The file was independently checked as
+`language=unset` while waiting. The browser approval was sent through the trusted
+review adapter. Resume then failed closed with `route binding is stale:
+execution envelope or policy revision changed`; the file remained unchanged.
+
+Inspection found that `plan.get` was registered only when the bound plan ID
+was nonempty. The initially admitted route therefore omitted it, while the
+post-approval route included it. The envelope hashes the authorized tool names,
+so this data-dependent registration changes its identity without a policy
+change. Registration is now stable when the plan store and host plan-ID binding
+exist. Calls before the first plan return `tool.plan_get.unavailable`. The
+adapter regression exercises the same registry before and after the first plan
+and compares its registrations with a freshly bound registry. The envelope
+fingerprint check remains unchanged. Live confirmation of this last correction
+is pending.

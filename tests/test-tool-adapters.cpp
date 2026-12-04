@@ -500,11 +500,21 @@ int main() {
     bindings.plan_store = &plans;
     bindings.memory_query.scope = common_memory_scope::session;
     bindings.memory_query.session_id = "session-1";
-    std::string active_plan_id = "plan-1";
+    std::string active_plan_id;
     bindings.plan_id = &active_plan_id;
     common_tool_adapter_result adapters;
     assert(common_register_native_tool_adapters(catalog, "memory-read", bindings, registry, adapters, error));
     assert(adapters.registered.size() == 7);
+    // The catalog stays stable across the first plan and an input pause.
+    // An unavailable value is a call result, not a new tool capability.
+    const auto unbound_plan = registry.execute({"plan.get", "{}"});
+    assert(!unbound_plan.ok && unbound_plan.failure_code == "tool.plan_get.unavailable");
+    active_plan_id = "plan-1";
+    assert(registry.execute({"plan.get", "{}"}).ok);
+    common_tool_registry rebound;
+    common_tool_adapter_result rebound_adapters;
+    assert(common_register_native_tool_adapters(catalog, "memory-read", bindings, rebound, rebound_adapters, error));
+    assert(adapters.registered == rebound_adapters.registered);
     auto result = registry.execute({"math.calculate", R"({"expression":"(18 + 2) * 3"})"});
     assert(result.ok);
     auto output = result.output;

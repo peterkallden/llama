@@ -373,3 +373,8 @@ publication/execution. This is informational; only the trusted reply adapter
 can grant approval. The `workspace.patch` schema also exposes the existing
 operation types, one-based inclusive line fields and text content, rather than
 requiring the model to infer an undocumented object format.
+
+`plan.get` remains registered when its host plan store and plan-ID binding are
+configured, including before the first plan. An empty binding returns an
+unavailable result. Creating the plan must not add a tool to a paused route and
+invalidate its execution-envelope identity on resume.

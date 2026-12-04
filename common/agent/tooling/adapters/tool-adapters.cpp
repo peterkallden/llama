@@ -1800,11 +1800,14 @@ bool common_register_native_tool_adapters(const common_tool_catalog & catalog, c
             if (bindings.openapi_connect) {
                 installed = register_definition(definition, registry, bindings.openapi_connect, error);
             }
-        } else if (definition.executor_id == "builtin.plan_get" && bindings.plan_store && bindings.plan_id != nullptr && !bindings.plan_id->empty()) {
+        } else if (definition.executor_id == "builtin.plan_get" && bindings.plan_store && bindings.plan_id != nullptr) {
+            // Catalog identity must not change when the first plan is created:
+            // an input-resumed route validates the same authorized tool set.
             installed = register_definition(definition, registry, [bindings](const std::string & input) {
                 std::string err;
                 json arguments;
                 if (!parse_object(input, arguments, err)) return tool_validation_failure("tool.plan_get.invalid_arguments", std::move(err));
+                if (bindings.plan_id->empty()) return tool_not_found_failure("tool.plan_get.unavailable", "no bound plan", "Bound plan is unavailable.");
                 const auto plan = bindings.plan_store->get(*bindings.plan_id, err);
                 if (!err.empty()) return tool_execution_failure("tool.plan_get.load_failed", std::move(err), "Plan could not be loaded.");
                 if (!plan) return tool_not_found_failure("tool.plan_get.unavailable", "bound plan is unavailable", "Bound plan is unavailable.");
