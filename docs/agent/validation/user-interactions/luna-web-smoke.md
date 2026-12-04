@@ -57,3 +57,22 @@ fixture remained unchanged. No production service was restarted or installed.
    review authority. The phased-method correction preserves the existing
    authorized catalog for concrete slice selection; dispatch policy still gates
    writes. Live approval/write acceptance remains pending.
+
+## Corrected-catalog rerun
+
+All 22 selected CTests passed (`corrected-chain-ctest.txt`). Luna again asked for
+Python/Rust and accepted Python in the same assignment. The new planner sees
+multiple authorized families rather than only `repository`, confirming the
+catalog-lifetime correction. It still cannot see `workspace.patch`: the host's
+container-availability filter removes its `sandbox_execution` risk class. The
+patch adapter itself performs a reviewed native file mutation, not sandbox
+execution. Its classification is being corrected to `artifact_write`, retaining
+write policy and confirmation; container-backed build/test remain hidden without
+a backend.
+
+This rerun then ended with an explicit argument-binding failure before writing:
+a host-renamed source step ID was 91 bytes, while the binding resolver applied
+the 64-byte model-alias limit to that durable identity. The attempted source-list
+binding also chose a container field rather than a scalar source ID; correcting
+the host identity check must not imply that invalid typed model output is valid.
+The fixture remains `language=unset`; no reviewed write is claimed.

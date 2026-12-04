@@ -384,6 +384,16 @@ bool select_model_tool_families(
         }
         return run_tool_free_conversation();
     }
+    if (phased_method) {
+        // This planner is retained across dependency-ready method phases.
+        // A family selected for orientation is not a capability ceiling for
+        // implementation or verification. Let each concrete slice select from
+        // the route's authorized catalog; the runtime envelope still enforces
+        // phase and operation policy at dispatch.
+        execution.model_tools = execution.tooling.tools;
+        execution.model_tools_selected = true;
+        return true;
+    }
     if (!generation_config.enable_tool_family_routing) {
         return true;
     }
@@ -418,10 +428,6 @@ bool select_model_tool_families(
         if (execution.require_tool_execution) {
             error = "tool family selection declined tools for a tool-required request";
             return false;
-        }
-        if (phased_method) {
-            execution.model_tools_selected = true;
-            return true;
         }
         return run_tool_free_conversation();
     }

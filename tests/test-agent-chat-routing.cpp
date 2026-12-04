@@ -1265,6 +1265,33 @@ int main() {
     // and the driver's already-completed preflight trace.
     common_memory_in_memory_store memories;
     common_plan_in_memory_store plans;
+    {
+        // File patching needs write policy and review, not a container runner.
+        // Build/test execution still requires the configured sandbox backend.
+        agent_host_tool_selection_request request;
+        request.repository_root = ".";
+        request.tool_context.scope.namespace_id = "test";
+        request.tool_context.scope.session_id = "patch-exposure";
+        common_tool_profile profile;
+        profile.id = "patch-exposure";
+        profile.allow_policy_gated_writes = true;
+        profile.operation_reviews = {{"workspace.patch", "ask"}};
+        profile.members = {{"workspace.patch", 1, true, "{}"},
+            {"development.build", 1, true, "{}"}, {"development.test", 1, true, "{}"}};
+        request.tool_profiles[profile.id] = profile;
+        common_agent_cli_tool_selection selected;
+        common_memory_query query;
+        require(resolve_agent_host_tool_selection(memories, &plans, nullptr, nullptr,
+            profile.id, request, query, nullptr, selected, error), error);
+        const auto exposed = [&](const std::string & name) {
+            return std::any_of(selected.tooling.tools.begin(), selected.tooling.tools.end(),
+                [&](const auto & tool) { return tool.name == name; });
+        };
+        require(exposed("workspace.patch") && !exposed("development.build") && !exposed("development.test"),
+            "container availability incorrectly gates a native reviewed file patch");
+        require(selected.tooling.tool_view && selected.tooling.tool_view->is_policy_gated("workspace.patch"),
+            "native patch lost its policy gate");
+    }
     require(memories.open("", error), error.c_str());
     require(plans.open("", error), error.c_str());
     common_agent_runtime_turn_request turn;
@@ -1388,6 +1415,34 @@ int main() {
             planner_prompt.find("web.search") == std::string::npos,
             "blueprint planner received tools outside its selected family");
         require(bounded_plan.empty(), "failed blueprint planning left a nonexistent active plan");
+        {
+            // A multi-phase planner outlives orientation: a family preflight
+            // must not remove tools needed by a later method slice.
+            auto phased = blueprint;
+            phased.id = "test-phased-blueprint";
+            phased.phase_review_required = true;
+            require(plans.create(phased, error), "phased fixture could not be stored: " + error);
+            auto phased_candidate = candidate;
+            phased_candidate.persisted_id = phased.id;
+            std::vector<common_blueprint_candidate> phased_methods{phased_candidate};
+            auto phased_turn = blueprint_turn;
+            phased_turn.scope.turn_id = "phased-catalog-turn";
+            std::string phased_plan;
+            common_agent_runtime_host_build_context phased_context{memories, &plans, phased_turn,
+                &phased_plan, &phased_methods, memories_found, bounded_tooling};
+            auto phased_inputs = make_agent_runtime_host_agent_inputs(phased_context, phased_turn.orchestration_config);
+            auto phased_execution = make_agent_runtime_host_execution(phased_inputs, inference);
+            inference.requests.clear();
+            require(!run_agent_runtime_host(phased_execution, result, error), "synthetic phased planner unexpectedly completed");
+            require(!inference.requests.empty() &&
+                inference.requests.front().purpose != common_agent_generation_purpose::tool_family_selection,
+                "method catalog was frozen by a turn-wide family preflight");
+            std::string phased_prompt;
+            for (const auto & message : inference.requests.front().messages) phased_prompt += message.content;
+            require(phased_prompt.find("dataset.schema") != std::string::npos &&
+                phased_prompt.find("web.search") != std::string::npos,
+                "multi-phase planner lost an authorized later-phase family");
+        }
         common_memory_hit context_hit;
         context_hit.memory.id = "host-context-fixture";
         context_hit.memory.kind = common_memory_kind::fact;

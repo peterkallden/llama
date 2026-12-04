@@ -252,6 +252,22 @@ int main() {
         materialized_arguments_json,
         error));
     assert(same_json_object(materialized_arguments_json, R"({"path":"pocs/agent/agent-runtime-host.cpp"})"));
+    {
+        auto durable = materialize_plan;
+        const auto id = std::string(91, 's');
+        durable.steps.front().id = id;
+        durable.observations.front().id = "tool:" + id + ":1";
+        durable.observations.front().source = durable.observations.front().id;
+        auto target = read_step;
+        target.depends_on = {id};
+        const auto arguments = nlohmann::json{{"path", {{"$from_step", id},
+            {"$json_pointer", "/matches/0/path"}}}}.dump();
+        assert(common_plan_materialize_tool_arguments(durable, target, arguments, materialized_arguments_json, error));
+        assert(same_json_object(materialized_arguments_json, R"({"path":"pocs/agent/agent-runtime-host.cpp"})"));
+        durable.steps.clear();
+        assert(!common_plan_materialize_tool_arguments(durable, target, arguments, materialized_arguments_json, error));
+        assert(error.find("completed source step") != std::string::npos);
+    }
 
     common_plan_step table_result{"table", "Table", "Resolve table"};
     table_result.status = common_plan_step_status::completed;

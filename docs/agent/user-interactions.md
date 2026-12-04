@@ -213,12 +213,11 @@ Identical answered questions are not requested again. A distinct follow-up gets
 a host-owned question identity and remains within the same assignment's bounded
 interaction count and accumulated research/compute budgets.
 
-Post-reflection input needs an additional review/draft continuation contract.
-That path currently returns an explicit limitation and cancels its pending form.
-Source-provided research forms likewise have no replayable provider-call
+Post-reflection native input retains the resident review/draft continuation
+described below. Source-provided research forms have no replayable provider-call
 checkpoint; they fail explicitly. Existing external MCP forms in saved tool
-steps retain their previous support. Neither limitation is advertised as a
-working interactive path.
+steps retain their previous support. Source-provided research forms are not
+advertised as a working interactive path.
 
 ## Accepted input in model context
 
@@ -320,10 +319,10 @@ work. A lost connection retains the known active assignment so it remains
 cancellable and blocks accidental parallel submission. Reconnection uses reads
 rather than execution retries. Daemon restart still reports interrupted work.
 
-This component currently renders questions only. Policy approvals are disabled
-on the ordinary form surface; concrete approval adapters and the shared MCP App
-remain separate pending sweeps. No live Luna/browser acceptance is implied by
-the deterministic web/host tests.
+The ordinary form surface renders questions and cannot approve operations.
+Native web operation review uses the separate trusted response adapter described
+below. The optional shared MCP App remains pending. Deterministic web/host tests
+do not imply live Luna/browser acceptance.
 
 ## Typed approval-response authority
 
@@ -347,3 +346,23 @@ not wait behind the assignment worker whose progress they inspect or resume.
 Ordinary tools remain queued. This scheduling distinction grants no additional
 project, tool or approval authority. Dispatcher locks are released before control
 execution, since accepting input can enqueue continuation work.
+
+### Multi-phase method tool lifetime
+
+A standalone blueprint with phase review keeps the host-authorized tool catalog
+for the lifetime of its retained planner. An orientation-time family choice is
+not a later implementation/verification capability ceiling. Each concrete slice
+selects its operations from that catalog; execution-envelope phase rules,
+project-source scope and prepared-operation review are still enforced at dispatch.
+Ordinary single-plan family routing retains its existing filtering behavior.
+
+Native `workspace.patch` is classified as a policy-gated `artifact_write`.
+It does not require the container backend used by `development.build` and
+`development.test`. The classification changes availability, not authority:
+the profile must permit writes, the caller/source ceilings still apply, and an
+`ask` review still requires a trusted one-use approval before file publication.
+
+Model aliases keep their short parser limits. After aliases are rebound to
+host-issued durable method-step identities, argument materialization checks the
+exact completed source step and its retained observation instead of applying
+the alias length limit again. JSON pointer and total argument budgets remain.

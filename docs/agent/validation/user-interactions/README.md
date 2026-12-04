@@ -234,3 +234,26 @@ CPU/Cozo/ccache configuration. All 20 selected CTests passed without skips; see
 unanswered input, another turn, an injected cursor, an unrelated question and
 ordinary missing/changed/terminal plans. The live rerun is recorded separately
 in `luna-web-smoke.md`; this contract pass is not its behavioral result.
+
+## Live web findings and control/catalog corrections - 2026-12-04
+
+The isolated Luna browser run produced a native pre-plan question and accepted
+its answer. It exposed three integration failures beyond the scripted driver:
+front-door Host/Origin mismatch, plan-free resident admission and control queue
+starvation. The first two were corrected in the preceding sweeps. The new
+single-worker starvation reproduction failed before the control-path correction
+and passed afterward; all six targeted CTests passed (`control-lane-ctest.txt`).
+
+Generation traces then established a distinct catalog-lifetime failure: the
+initial `repository` family choice removed `workspace.patch` from every later
+method slice. Multi-phase standalone blueprints now retain their authorized
+catalog; ordinary family-filtered plans remain unchanged. The routing test
+checks both behaviors (`phase-catalog-ctest.txt`). See `luna-web-smoke.md` for live
+acceptance status; a question/answer alone is not proof of an approved write.
+
+The extended follow-up suite passed 23/23, including `test-plan-json`; see
+`final-chain-ctest.txt`. A real host-tool-selection fixture without a container
+backend exposes the policy-gated native patch and hides build/test. A durable
+91-byte step identity resolves its saved output, while an absent source is
+rejected. The shorter model-facing alias contract is unchanged. The live rerun
+is tracked separately and is not included in this model-free pass count.
