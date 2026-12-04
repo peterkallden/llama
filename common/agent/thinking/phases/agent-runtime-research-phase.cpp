@@ -464,7 +464,7 @@ bool run_common_agent_research_phase(
         make_common_agent_research_lifecycle_sink(context),
         context.request.research_progress_sink);
     if (context.request.interaction && context.request.interaction->pending()) {
-        if (context.late_escalation_used) {
+        if (context.late_escalation_used && !context.input_checkpoint) {
             context.request.interaction->cancel();
             context.result.error = context.error = "Input after late thinking escalation has no resumable review checkpoint";
             return false;

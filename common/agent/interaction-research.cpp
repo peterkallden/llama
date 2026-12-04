@@ -10,7 +10,7 @@ bool common_agent_pause_research_input(common_agent_runtime_turn_context & conte
     const auto state = context.request.interaction;
     const auto pending = state ? state->pending() : std::nullopt;
     if (!pending || !context.outer_plan || !context.plan_store || !context.error.empty() || !context.result.error.empty()) return false;
-    if (context.late_escalation_used) {
+    if (context.late_escalation_used && !context.input_checkpoint) {
         state->cancel();
         context.result.error = context.error = "Input after late thinking escalation has no resumable review checkpoint";
         return false;
@@ -29,7 +29,7 @@ bool common_agent_pause_research_input(common_agent_runtime_turn_context & conte
     auto & plan = *context.outer_plan;
     if (context.request.carried_continuation_budget) {
         const auto & ceiling = *context.request.carried_continuation_budget;
-        budget.executions_remaining = std::min(budget.executions_remaining, ceiling.executions_remaining);
+        if (!context.late_escalation_used) budget.executions_remaining = std::min(budget.executions_remaining, ceiling.executions_remaining);
         budget.tool_calls_remaining = std::min(budget.tool_calls_remaining, ceiling.tool_calls_remaining);
         budget.revisions_remaining = std::min(budget.revisions_remaining, ceiling.revisions_remaining);
         budget.new_steps_remaining = std::min(budget.new_steps_remaining, ceiling.new_steps_remaining);
@@ -50,6 +50,7 @@ bool common_agent_pause_research_input(common_agent_runtime_turn_context & conte
     }
     common_agent_interaction_continuation saved{plan.id, context.request.turn_id, plan.version, budget, reviews, grounding_revisions};
     saved.stage = common_agent_interaction_stage::research_phase; saved.question_key = key; saved.research_task_id = task_id;
+    if (context.input_checkpoint) saved.runtime = context.input_checkpoint();
     state->checkpoint(std::move(saved));
     context.result.input_required = true;
     context.result.plan_id = plan.id; context.result.plan_version = plan.version;

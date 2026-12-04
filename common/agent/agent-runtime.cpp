@@ -1,5 +1,6 @@
 #include "agent/interaction-research.h"
 #include "agent/interaction.h"
+#include "agent/interaction-runtime.h"
 #include "agent/investigation-context.h"
 #include "agent/thinking/reflection-json.h"
 #include "agent/method-phases.h"
@@ -808,13 +809,16 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
     common_agent_result result;
     std::string error;
     common_plan_state plan;
+    const auto input_continuation = request.interaction ? request.interaction->continuation() : std::nullopt;
+    const auto input_frame = input_continuation ? input_continuation->runtime : nullptr;
+    if (!common_agent_restore_input_runtime(request, result, tools, input_frame)) return result;
     struct adaptation_finalizer {
         common_agent_adaptation_observer * observer;
         const common_agent_request & request;
         const common_plan_state & plan;
         const common_agent_result & result;
         ~adaptation_finalizer() {
-            if (!observer || result.learning_signals.empty()) return;
+            if (!observer || result.input_required || result.learning_signals.empty()) return;
             std::string ignored_error;
             (void) observer->observe(request, plan, result, ignored_error);
         }
@@ -861,6 +865,18 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
             return policy_after_escalation(current, target);
         },
     };
+    if (input_frame) {
+        turn.late_escalation_used = input_frame->late_escalation_used;
+        turn.research_reopened = input_frame->research_reopened;
+        turn.research_synthesis_context = input_frame->research_synthesis_context;
+        if (request.research_workspace_seed) turn.research_workspace = *request.research_workspace_seed;
+        // Acquisition can ask again before the plan-loop frame is rebuilt.
+        turn.input_checkpoint = [&, input_frame] {
+            auto frame = std::make_shared<common_agent_interaction_runtime_checkpoint>(*input_frame);
+            common_agent_capture_input_values(*frame, turn);
+            return frame;
+        };
+    }
     append_trace(result, common_runtime_trace_stage::turn, common_runtime_trace_kind::started,
         "agent runtime turn started", {}, {}, {}, {}, request.turn_id);
     common_agent_escalation_signals escalation_signals;
@@ -872,12 +888,12 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
     // that may appear in ordinary conversation or quoted source content.
     const auto escalation = resolve_common_agent_escalation(
         request.deliberation_policy, escalation_signals);
-    if (escalation.escalation_requested && escalation.allowed) {
+    if (!input_frame && escalation.escalation_requested && escalation.allowed) {
         request.deliberation_policy = policy_after_escalation(
             request.deliberation_policy, escalation.to_mode);
         append_event(result, request, common_agent_event_type::thinking_escalation_allowed,
             escalation.summary + " reason=" + common_agent_escalation_reason_name(escalation.reason));
-    } else if (escalation.escalation_requested) {
+    } else if (!input_frame && escalation.escalation_requested) {
         append_event(result, request, common_agent_event_type::thinking_escalation_denied,
             escalation.summary + " reason=" + common_agent_escalation_reason_name(escalation.reason));
     }
@@ -1345,15 +1361,18 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
         return result;
     }
     bool research_deferred_for_workflow = false;
-    if (request.deliberation_policy.mode == common_agent_thinking_mode::research) {
+    if (request.deliberation_policy.mode == common_agent_thinking_mode::research &&
+            !(input_frame && input_frame->research_completed && input_continuation->stage != common_agent_interaction_stage::research_phase)) {
         request.plan_id = plan.id;
         research_deferred_for_workflow = plan.workflow_definition.has_value() &&
             (plan_has_pending_mandatory_tool_step(plan) || request_has_active_resource_chunk(request));
         if (!research_deferred_for_workflow) {
             if (!run_common_agent_research_phase(turn)) {
-                common_agent_pause_research_input(turn, {request.max_iterations + common_agent_method_continuation_allowance(plan), request.max_tool_batches,
+                const auto budget = input_frame && request.carried_continuation_budget ? *request.carried_continuation_budget :
+                    common_agent_continuation_budget{request.max_iterations + common_agent_method_continuation_allowance(plan), request.max_tool_batches,
                     static_cast<size_t>(std::max(0, request.deliberation_policy.max_plan_revisions)) + common_agent_method_continuation_allowance(plan),
-                    common_plan_remaining_capacity(plan, store.policy_limits()).steps});
+                    common_plan_remaining_capacity(plan, store.policy_limits()).steps};
+                common_agent_pause_research_input(turn, budget);
                 return result;
             }
             if (!common_agent_resolve_research_input(turn)) return result;
@@ -1929,6 +1948,13 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
             unresolved_review=true;
         }
     }
+    if (input_frame) {
+        guidance = input_frame->guidance;
+        executed_step_ids = input_frame->executed_step_ids;
+        last_complete_draft = input_frame->last_complete_draft;
+        last_complete_draft_evidence = input_frame->last_complete_draft_evidence;
+        checklist = input_frame->checklist;
+    }
     request.review_checklist=checklist;
     if(unresolved_review) for(const auto & issue:checklist.blocking)
         guidance.push_back(issue.correction.empty()?issue.description:issue.correction);
@@ -2021,6 +2047,14 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
         request.max_tool_batches=std::min(request.max_tool_batches,request.carried_continuation_budget->tool_calls_remaining);
         method_continuation_limit=std::min(method_continuation_limit,request.carried_continuation_budget->revisions_remaining);
     }
+    turn.input_checkpoint = [&]() {
+        auto frame = std::make_shared<common_agent_interaction_runtime_checkpoint>();
+        common_agent_capture_input_values(*frame, turn);
+        frame->guidance = guidance; frame->executed_step_ids = executed_step_ids;
+        frame->last_complete_draft = last_complete_draft; frame->last_complete_draft_evidence = last_complete_draft_evidence;
+        frame->checklist = checklist;
+        return frame;
+    };
     // Finalization uses only the reserved answer-review allowance, never tools.
     for (size_t iteration = 0; iteration < runtime_iteration_limit + request.max_reflection_rounds; ++iteration) {
         if (iteration >= runtime_iteration_limit && !budget_finalization &&
@@ -2616,11 +2650,6 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
             if (request.interaction) request.interaction->bind_operation(plan.id + ":" + tool_step_id);
             const auto execution = tools->execute(*tool_call);
             if (request.interaction && request.interaction->pending()) {
-                if (turn.late_escalation_used) {
-                    request.interaction->cancel();
-                    result.error = "Input after late thinking escalation has no resumable review checkpoint";
-                    return result;
-                }
                 // The operation has yielded, not failed. Do not repair, reflect,
                 // learn from, or mark the pending step complete.
                 common_plan_operation waiting;
@@ -2642,8 +2671,10 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
                         : (static_cast<size_t>(std::max(0, request.deliberation_policy.max_plan_revisions)) + method_continuation_limit > plan_revision_count + method_continuations
                             ? static_cast<size_t>(std::max(0, request.deliberation_policy.max_plan_revisions)) + method_continuation_limit - plan_revision_count - method_continuations : 0),
                     common_plan_remaining_capacity(plan, store.policy_limits()).steps};
-                request.interaction->checkpoint({plan.id, request.turn_id, plan.version,
-                    *result.remaining_continuation_budget, reflection_review_count, grounding_revision_count});
+                common_agent_interaction_continuation saved{plan.id, request.turn_id, plan.version,
+                    *result.remaining_continuation_budget, reflection_review_count, grounding_revision_count};
+                saved.runtime = turn.input_checkpoint();
+                request.interaction->checkpoint(std::move(saved));
                 result.response_stop_reason = common_agent_generation_stop_reason::none;
                 return result;
             }
@@ -3820,6 +3851,23 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
             runtime_iteration_limit);
         const bool reflection_requested_escalation = reflection_escalation.requested;
         const bool reflection_escalation_denied = reflection_escalation.denied;
+        if (reflection_escalation.stop_turn && request.interaction && request.interaction->pending() &&
+                turn.late_escalation_used && error.empty() && result.error.empty()) {
+            // Escalation has already been authorized and its review recorded.
+            // Resume acquisition, then continue synthesis; never ask reflection
+            // to authorize the same escalation a second time.
+            for (const auto & issue : reflection.issues) if (!issue.description.empty()) guidance.push_back(issue.description);
+            guidance.insert(guidance.end(), reflection.revision_guidance.begin(), reflection.revision_guidance.end());
+            runtime_iteration_limit = std::max(runtime_iteration_limit, iteration + 2);
+            const auto remaining = request.continuation_budget.value_or(common_agent_continuation_budget{});
+            common_agent_pause_research_input(turn, {
+                runtime_iteration_limit - iteration - 1,
+                request.max_tool_batches > tool_batches ? request.max_tool_batches - tool_batches : 0,
+                remaining.revisions_remaining, common_plan_remaining_capacity(plan, store.policy_limits()).steps},
+                reflection_review_count, grounding_revision_count);
+            if (result.input_required) result.response.clear();
+            return result;
+        }
         if (reflection_escalation.stop_turn) {
             stop_unverified_response(result.error.empty() ? "reflection escalation did not produce verified evidence" : result.error,
                 common_agent_failure_class::execution);

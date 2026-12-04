@@ -372,3 +372,22 @@ existing task schema.
 Remaining separate work: post-reflection checkpoints, optional first-party MCP
 App projection and live Luna/browser acceptance. No production deployment or
 restart is part of this sweep.
+
+
+## Resident post-reflection checkpoint sweep
+
+The continuation now carries typed, immutable runtime values in
+`interaction-runtime.*`, separate from protocol and persistence. Runtime entry
+restores only a matching assignment, retains the effective authorized policy and
+remaining budget, and rechecks the current execution envelope. Reflection/research
+suspension retains draft/evidence, review checklist/counters, guidance and the
+specific acquisition task. Research explicitly binds the enclosing plan ID and
+its own per-task native question key. No callback or executable handle is stored
+in the frame, and no restart replay is introduced.
+
+Regression fixtures cover ordinary native completion, a host-captured late-frame
+consumer, a real reflection/research question, a prior native question followed
+by a research question, wrong-scope rejection and suppressed adaptation while
+waiting. Final build and regression results are recorded in the verification
+page when complete. The shared MCP App and live Luna/browser acceptance remain
+separate pending work.

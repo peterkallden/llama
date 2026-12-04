@@ -193,3 +193,27 @@ The reconnect test also covers immediate completion after review while polling i
 disconnected, so the web UI releases its busy state and reloads history.
 Live Luna/browser acceptance remains unrun. No push, installation or production
 restart was performed.
+
+
+## Resident reflection continuation - 2026-12-04
+
+Implemented the typed resident checkpoint and post-reflection native input path.
+The initial targeted runtime test reached the resumed final review, where the
+fixture incorrectly accepted an unresolved checklist after declined acquisition.
+The production validator correctly rejected that. The fixture now reports a
+bounded refusal with the unresolved needs retained, rather than weakening the
+review validator. Additional fixtures cover successful ordinary/late-frame
+completion and a question before reflection followed by a research question.
+
+Source tracing also found that late research must explicitly bind the enclosing
+plan ID, and that native research questions need their acquisition task identity
+instead of the previously executed plan step. Both integration seams are fixed.
+The final CPU/Cozo/ccache build passed for all affected targets. All 19 selected
+CTests passed without skips; see `runtime-checkpoint-ctest.txt`. This includes the
+128 frontend tests through the web-workspace check and the isolated HTTP smoke.
+The producer fixture covers a question before reflection and another acquisition
+question after escalation. A separate consumer fixture checks retained mode,
+guidance, review allowance, exhausted tool budget and wrong-scope rejection.
+An observer fixture receives no adaptation call while input is outstanding even
+when an earlier step produced a learning signal. No live Luna/browser proof is
+claimed. No push, installation or production restart.

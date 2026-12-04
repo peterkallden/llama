@@ -14,7 +14,7 @@ and [verification record](validation/user-interactions/README.md).
 | Native model questions and methodology | Implemented and contract-tested for saved-plan steps |
 | Pre-plan route clarification checkpoint | Implemented and tested through the runtime driver |
 | Initial/post-workflow research acquisition checkpoint | Implemented and contract-tested |
-| Post-reflection interaction checkpoint | Not implemented; input fails explicitly |
+| Post-reflection interaction checkpoint | Implemented and contract-tested for resident assignments; live acceptance pending |
 | Per-operation policy approval | Implemented and contract-tested for native patch/build/test; live acceptance pending |
 | Web composer question panel, scoped replies and reattachment | Implemented and model-free tested; live model/browser acceptance pending |
 | Shared first-party MCP App | Pending implementation |
@@ -67,11 +67,37 @@ receipt validation remains in the runtime and session host.
 Saved-plan checkpoints retain exact plan/turn/version identity. A separate
 route-selection checkpoint retains the composed prompt, question identity and
 remaining budget without creating a plan. Research acquisition retains a specific active task in the saved workspace.
-Post-reflection input and source-provided research forms remain unsupported and
-fail explicitly instead of presenting an unresumable form. A pending question
+Source-provided research forms remain unsupported and fail explicitly instead of
+presenting an unresumable form. Native input after an authorized reflection
+escalation retains its effective mode, review counters, draft/evidence binding,
+guidance and research acquisition identity. A pending question
 without a continuation checkpoint is rejected instead of exposing an unusable
 form. Daemon restart interrupts resident work without replay; a durable record
 is not an executable restart checkpoint.
+
+## Resident runtime checkpoint
+
+`common/agent/interaction-runtime.*` owns the host-only continuation values used
+across slices. The generic interaction state holds a typed, immutable pointer;
+no runtime callbacks, owner pointers or executable handles are serialized in it.
+A restored frame must match namespace, project, session, turn and saved plan.
+The host still validates the current plan version and execution envelope.
+Remaining execution/tool/revision/step budgets are intersected, not replenished
+by an answer. An already authorized escalation can retain its original bounded
+extra execution allowance; the answer does not authorize another escalation.
+
+The frame retains the effective deliberation/cognitive policy, consumed review
+counts, unresolved checklist, last draft and its evidence fingerprint, guidance,
+executed step IDs and research synthesis values. Research owns native question
+identities per acquisition task rather than inheriting the last outer plan step.
+A second acquisition pause before the plan loop is reconstructed retains the
+same frame and remaining budget. A declined acquisition may finish with an
+explicit bounded failure; continuation is not quality approval.
+
+No adaptation observer is invoked while input remains outstanding, even if an
+earlier step produced learning signals. A terminal assignment releases resident
+checkpoint values. Daemon restart interrupts the task rather than reconstructing
+or replaying this in-memory frame.
 
 ## Questions versus approvals
 

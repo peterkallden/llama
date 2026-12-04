@@ -181,7 +181,9 @@ void common_agent_interaction_state::cancel() {
 void common_agent_interaction_state::release_resources() {
     std::map<std::string, std::shared_ptr<void>> retained;
     std::vector<std::shared_ptr<void>> keep;
-    { std::lock_guard<std::mutex> lock(mutex_); retained.swap(retained_); keep.swap(keep_alive_); }
+    std::shared_ptr<const common_agent_interaction_runtime_checkpoint> runtime;
+    { std::lock_guard<std::mutex> lock(mutex_); retained.swap(retained_); keep.swap(keep_alive_);
+      if (continuation_) runtime.swap(continuation_->runtime); }
 }
 
 void common_agent_interaction_state::checkpoint(common_agent_interaction_continuation continuation) {

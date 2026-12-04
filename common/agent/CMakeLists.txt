@@ -157,6 +157,7 @@ add_library(${TARGET}
     thinking/phases/agent-runtime-research-phase.cpp
     agent-runtime.cpp agent-runtime.h
     interaction-research.cpp interaction-research.h
+    interaction-runtime.cpp interaction-runtime.h
     grounding/workflow-grounding.cpp grounding/workflow-grounding.h
     runtime-json-contracts.cpp runtime-json-contracts.h
     synthesis-state.cpp synthesis-state.h

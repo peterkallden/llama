@@ -9,6 +9,8 @@
 #include <optional>
 #include <set>
 
+struct common_agent_interaction_runtime_checkpoint;
+
 // Research owns the result; synthesis only projects its existing disposition.
 void common_agent_apply_research_synthesis_state(common_agent_request &,
     const common_agent_research_result &);
@@ -46,6 +48,8 @@ struct common_agent_runtime_turn_context {
     // scoped and owns the acquisition details.
     common_plan_store * plan_store = nullptr;
     common_plan_state * outer_plan = nullptr;
+    // Installed only once the runtime frame exists; initial research needs none.
+    std::function<std::shared_ptr<const common_agent_interaction_runtime_checkpoint>()> input_checkpoint;
 };
 
 bool common_agent_runtime_transition_cognitive_mode(

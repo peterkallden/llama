@@ -187,6 +187,9 @@ bool common_agent_research_runtime_adapter::execute(
     event = {};
     event.task_id = action.task_id;
     event.gap_id = action.gap_id;
+    // Research owns its acquisition identity. Do not inherit the last outer
+    // plan step (or an empty key during initial acquisition) for native input.
+    if (interaction) interaction->bind_operation("research:" + workspace.workspace_id + ":" + action.task_id);
 
     std::string last_failure_code;
     std::string last_failure_summary;

@@ -38,6 +38,7 @@ struct common_agent_pending_interaction {
 
 enum class common_agent_interaction_stage { saved_plan, route_selection, research_phase };
 
+struct common_agent_interaction_runtime_checkpoint;
 struct common_agent_interaction_continuation {
     std::string plan_id;
     std::string turn_id;
@@ -49,6 +50,7 @@ struct common_agent_interaction_continuation {
     std::string stage_prompt;
     std::string question_key;
     std::string research_task_id;
+    std::shared_ptr<const common_agent_interaction_runtime_checkpoint> runtime;
 };
 class common_agent_interaction_state {
 public:

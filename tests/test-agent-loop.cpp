@@ -1,4 +1,6 @@
 #include "agent/interaction.h"
+#include "agent/interaction-runtime.h"
+#include "agent/adaptation/adaptation-observer.h"
 #include "agent/interaction-native.h"
 #include "agent/operation-review.h"
 #include "agent/interaction-research.h"
@@ -303,6 +305,19 @@ public:
     }
 };
 
+class research_escalating_reflector final : public common_reflection_engine {
+public:
+    int calls = 0;
+    common_reflection_result evaluate(const common_agent_request &, const common_plan_state &, const std::string &, std::string & error) override {
+        error.clear(); common_reflection_result result;
+        result.decision = calls++ == 0 ? common_reflection_decision::revise : common_reflection_decision::abort;
+        result.next_action = calls == 1 ? common_agent_reflection_next_action::escalate_research : common_agent_reflection_next_action::fail_bounded;
+        result.ready_to_answer = false;
+        result.revision_guidance = {calls == 1 ? "Verify the source selected by the user" : "User declined further acquisition"};
+        return result;
+    }
+};
+
 class ambiguous_accept_reflector final : public common_reflection_engine {
 public:
     int calls = 0;
@@ -529,7 +544,7 @@ int main() {
         assert(resumed.error.empty() && !resumed.input_required && effects == 1 && paused_planner.calls == 1 && resumed.response == "draft");
     }
 
-    {
+    for (const bool restored_late_frame : {false, true}) {
         common_plan_in_memory_store question_store; assert(question_store.open("", error));
         native_question_planner question_planner; counting_reflector question_reflector;
         auto interaction = std::make_shared<common_agent_interaction_state>();
@@ -538,14 +553,41 @@ int main() {
         question_tool.handler = [&](const std::string & args) { return common_agent_request_native_interaction(interaction, args); };
         assert(question_tools.register_tool(std::move(question_tool), error));
         test_tool_runtime_registry_adapter adapter(question_tools);
-        common_agent_runtime runtime(question_store, question_planner, e, question_reflector, &adapter);
+        class checkpoint_executor final : public common_action_executor {
+        public:
+            bool verify = false;
+            std::string generate_draft(const common_agent_request & request, const common_plan_state &,
+                    const std::vector<std::string> & guidance, std::string & error) override {
+                error.clear();
+                if (verify) {
+                    assert(request.deliberation_policy.mode == common_agent_thinking_mode::deliberate &&
+                        request.deliberation_policy.max_escalations == 0 && request.max_reflection_rounds == 2 && request.max_tool_batches == 0);
+                    assert(std::find(guidance.begin(), guidance.end(), "Retained review guidance") != guidance.end());
+                }
+                return "draft";
+            }
+        } checked_executor;
+        checked_executor.verify = restored_late_frame;
+        common_agent_runtime runtime(question_store, question_planner, checked_executor, question_reflector, &adapter);
         auto turn = request; turn.interaction = interaction; turn.max_tool_batches = 1; turn.max_iterations = 4;
         const auto waiting = runtime.run(turn);
         assert(waiting.input_required && waiting.error.empty() && waiting.remaining_continuation_budget);
         assert(waiting.remaining_continuation_budget->tool_calls_remaining == 0);
+        auto saved = *interaction->continuation(); assert(saved.runtime);
+        if (restored_late_frame) {
+            // A host-produced frame consumer test; the real producer is
+            // exercised separately through reflection/research below.
+            auto frame = std::make_shared<common_agent_interaction_runtime_checkpoint>(*saved.runtime);
+            frame->late_escalation_used = true; frame->policy.mode = common_agent_thinking_mode::deliberate;
+            frame->policy.max_escalations = 0; frame->max_reflection_rounds = 2;
+            frame->guidance = {"Retained review guidance"}; saved.runtime = frame;
+            interaction->checkpoint(saved);
+        }
         const auto pending = interaction->pending(); assert(pending);
         assert(interaction->apply(pending->revision, {{pending->requests.begin().key(), {{"action", "accept"}, {"content", {{"scope", "runtime"}}}}}}, error));
         turn.plan_id = waiting.plan_id; turn.carried_continuation_budget = waiting.remaining_continuation_budget;
+        auto wrong_scope = turn; wrong_scope.project_id = "other-project";
+        assert(runtime.run(wrong_scope).error.find("checkpoint") != std::string::npos && question_planner.base.calls == 1);
         const auto completed = runtime.run(turn);
         assert(completed.error.empty() && !completed.input_required && completed.response == "draft");
         assert(question_planner.base.calls == 1 && !interaction->pending());
@@ -582,6 +624,77 @@ int main() {
         turn.plan_id = waiting.plan_id; turn.carried_continuation_budget = waiting.remaining_continuation_budget;
         const auto completed = runtime.run(turn);
         assert(completed.error.empty() && !completed.input_required && effects == 1 && completed.response == "draft" && review_planner.base.calls == 1);
+    }
+
+    for (const bool earlier_question : {false, true}) {
+        // Real reflection -> authorized research -> native input suspension.
+        // The user can decline acquisition; that is a bounded outcome, not a
+        // license to rerun completed tools or request another escalation.
+        common_plan_in_memory_store late_store; assert(late_store.open("", error));
+        planner late_planner; research_escalating_reflector late_reflector;
+        auto state = std::make_shared<common_agent_interaction_state>();
+        common_tool_registry registry;
+        int lookups = 0;
+        common_registered_tool lookup; lookup.name = "lookup"; lookup.arguments_schema = R"({"type":"object"})";
+        lookup.handler = [&](const std::string &) {
+            if (earlier_question && state->native_answers().empty()) return common_agent_request_native_interaction(state,
+                R"({"title":"Initial scope","message":"Which scope?","schema":{"type":"object","properties":{"scope":{"type":"string"}}}})");
+            ++lookups; auto output = common_tool_execution_result::success("current status");
+            output.learning_signals.push_back({common_learning_signal_type::reflection_hint, {}, {}, {}, {}, "Fixture signal before input"});
+            return output;
+        };
+        assert(registry.register_tool(std::move(lookup), error));
+        common_registered_tool question; question.name = "interaction.request"; question.arguments_schema = R"({"type":"object"})";
+        question.handler = [state](const std::string & args) { return common_agent_request_native_interaction(state, args); };
+        assert(registry.register_tool(std::move(question), error));
+        test_tool_runtime_registry_adapter adapter(registry);
+        common_agent_runtime runtime(late_store, late_planner, e, late_reflector, &adapter);
+        class observing_adaptation final : public common_agent_adaptation_observer {
+        public:
+            int calls = 0;
+            bool observe(const common_agent_request &, const common_plan_state &, const common_agent_result &, std::string &) override {
+                ++calls; return true;
+            }
+        } adaptation;
+        runtime.set_adaptation_observer(&adaptation);
+        auto turn = request; turn.interaction = state; turn.turn_id = "late-question";
+        turn.max_tool_batches = 4; turn.max_iterations = 3;
+        turn.research_select_tool = [state, earlier_question](const auto &, auto &, const auto &, const auto *, const auto &,
+                auto & call, auto & message, auto & failure) {
+            failure.clear(); message = "Select a source before acquisition";
+            if (state->native_answers().size() > size_t(earlier_question)) { call.reset(); message = "User declined further acquisition"; return true; }
+            call = common_agent_tool_call{"interaction.request", R"({"title":"Choose source","message":"Continue research?","schema":{"type":"object","properties":{"source":{"type":"string"}}}})"};
+            return true;
+        };
+        if (earlier_question) {
+            const auto first = runtime.run(turn);
+            assert(first.input_required && first.error.empty() && lookups == 0 && late_reflector.calls == 0);
+            const auto pending = state->pending(); assert(pending);
+            assert(state->apply(pending->revision, {{pending->requests.begin().key(), {{"action", "accept"}, {"content", {{"scope", "local"}}}}}}, error));
+            turn.plan_id = first.plan_id; turn.carried_continuation_budget = first.remaining_continuation_budget;
+        }
+        const auto waiting = runtime.run(turn);
+        assert(waiting.input_required && waiting.error.empty() && waiting.response.empty() && lookups == 1 && late_reflector.calls == 1);
+        assert(!waiting.learning_signals.empty() && adaptation.calls == 0);
+        const auto saved = state->continuation();
+        assert(saved && saved->runtime && saved->runtime->late_escalation_used &&
+            saved->stage == common_agent_interaction_stage::research_phase && saved->runtime->last_complete_draft == "draft" &&
+            saved->runtime->policy.mode == common_agent_thinking_mode::research && saved->reviews_used == 1 &&
+            saved->runtime->executed_step_ids.count("lookup") && saved->runtime->max_reflection_rounds > turn.max_reflection_rounds);
+        const auto pending = state->pending(); assert(pending);
+        assert(state->apply(pending->revision, {{pending->requests.begin().key(), {{"action", "decline"}}}}, error));
+        turn.plan_id = waiting.plan_id; turn.carried_continuation_budget = waiting.remaining_continuation_budget;
+        assert(waiting.research_workspace_checkpoint);
+        turn.research_workspace_seed = waiting.research_workspace_checkpoint->workspace;
+        const auto completed = runtime.run(turn);
+        assert(!completed.input_required && !state->pending() && lookups == 1 && late_planner.calls == 1);
+        assert(completed.error.find("reflection could not establish a supported answer") == 0);
+        assert(completed.review_progress && !completed.review_progress->blocked_reason.empty());
+        const auto final_plan = late_store.get(*waiting.plan_id, error); assert(final_plan);
+        assert(!common_agent_input_plan_wait_turn(*final_plan));
+        assert(std::none_of(completed.events.begin(), completed.events.end(), [](const auto & event) {
+            return event.type == common_agent_event_type::thinking_escalation_allowed;
+        }));
     }
 
     {

@@ -150,6 +150,9 @@ common_agent_reflection_escalation_result handle_common_agent_reflection_escalat
         {}, plan.id});
 
     if (context.request.deliberation_policy.mode == common_agent_thinking_mode::research) {
+        // A fresh turn may have created its plan after the request was built.
+        // Research checkpoints must bind the actual enclosing plan identity.
+        context.request.plan_id = plan.id;
         if (!run_common_agent_research_phase(context)) {
             context.result.response = draft;
             outcome.stop_turn = true;
