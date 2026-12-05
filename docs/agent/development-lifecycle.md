@@ -34,7 +34,7 @@ The driver obtains generated CMake targets through File API and Cargo package ta
 
 The result schema is `development-lifecycle.v1`: build system, configuration, overall process status, ordered stages with exit status/timing/bounded output tails, optional partial target inventory and explicit limitations. Full stage logs and result.json remain in the operation writable directory; stdout is retained by the existing execution receipt/output path. This delivery does not add separate artifact retention for those local log files.
 
-## Supported first slice and follow-ups
+## Initial slice and follow-ups (historical)
 
 The first slice supports root-level, dependency-free projects and Debug/Release. The existing patch contract can create root-level project files. Nested directory creation, arbitrary templates and project generators are not introduced. A missing profile must be reported and proposed for operator configuration; runtime approval/persistence of newly discovered execution profiles is not implemented. There is no separate configure tool or cross-call build-state cache.
 
@@ -43,3 +43,21 @@ Contract/functional CTests create disposable CMake, Cargo and .NET projects and 
 ## Validation
 
 The CPU/Cozo/ccache daemon and affected test targets built successfully. All seven CTests passed without skips: tool adapters, tool catalog, bootstrap, template library, and CMake/Cargo/.NET lifecycle smokes. See `validation/development-lifecycle/ctest.txt`. Each functional smoke checks the successful chain plus dirty-state rejection, configure failure, compile failure, test failure and unavailable executable. No production service was restarted and no Luna establishment run is claimed.
+
+## Project-owned specifications (current)
+
+This slice supersedes the earlier runtime-registration and root-only limitations. It adds `development.profile.propose` for an existing source. Inputs are `source_id` and `spec` with exactly `id`, `adapter_profile`, `system`, `unit` and `configuration`. `unit` is a normalized source-relative manifest path; it may be nested. No program, command, environment or free-form argument field is accepted. `project.sources.list` exposes compatible `lifecycle_adapters` with their IDs and systems. Host adapters opt in by declaring exactly these build arguments:
+
+```json
+["/opt/llama-agent/agent-development-lifecycle.py", "--system", "cargo", "--source", "/workspace/source", "--work", "/workspace/writable/lifecycle"]
+```
+
+The host supplies the Python program, execution environment, policy and limits. Project specifications append only the validated unit and Debug/Release configuration; inherited free configuration/filter aliases and test commands are cleared. Project profile IDs cannot collide with host profiles. Existing static profiles remain supported unchanged.
+
+The proposal uses the existing host-only project-source registry and existing authenticated source approval endpoint. It returns `proposal_id`, registry `revision` and `pending_approval`. Approval replaces the source registration while preserving its source ID. It does not create another repository or another storage system. Source-list proposals show the full updated registration and typed specification for review. A model tool cannot approve it. The proposal and approval revalidate the manifest and save its whole-file hash. Ordinary reads remain available when a profile becomes stale; profile metadata reports unavailable, and execution fails. The execution snapshot must include the same reviewed manifest hash, preventing an old or substituted snapshot from bypassing the guard.
+
+Profiles are reconstructed from persisted source records and the currently configured host adapter on each source binding. Removing the source revokes all its project profiles; removing or changing the compatible host adapter makes the route unavailable. Updating a profile uses another proposal with the same profile ID. Per-profile delete UI is not added in this slice. Execution still requires the source's ordinary policy and any configured operation approval; profile approval is not an execution grant.
+
+Discovery now scans up to 2048 entries and five directory levels, excludes symlinks and common generated directories, and returns a candidate for each manifest. These are manifest candidates, not a fully resolved workspace/dependency graph. The driver accepts `--unit`, copies the complete source snapshot, and starts the chosen unit inside that copy. .NET receives the explicit project/solution path, so adjacent projects are not selected implicitly. Cargo may resolve its containing workspace according to Cargo semantics. Multi-target selection, arbitrary configuration names, dependency acquisition and complete individual-test enumeration remain open.
+
+Validation of the project-specification slice: CPU/Cozo/ccache daemon build passed. All seven CTests passed without skips: tool adapters, catalog, project sources, bootstrap, and nested CMake/Cargo/.NET lifecycle smokes. Registry contracts check pending-versus-approved authority, preserved source identity, persisted manifest guards, changed-manifest rejection, unavailable host adapters, scope isolation and snapshot-required execution. Driver tests retain the configuration/build/test failure cases for nested units. Results: `validation/development-lifecycle/project-specs-ctest.txt`. A daemon-restart/UI approval smoke and a Luna full-chain run have not been performed for this slice.

@@ -3,6 +3,7 @@
 #include "agent/tooling/adapters/families/repository-adapters.h"
 #include "agent-project-source-bindings.h"
 #include "agent-project-sources.h"
+#include "agent/sandbox/development-spec.h"
 #include "agent-code-provider-bindings.h"
 #include "hash/hash.h"
 #include <algorithm>
@@ -196,16 +197,23 @@ void agent_bind_project_sources(common_native_tool_bindings & bindings, agent_re
     bindings.project_sources = [&store, scope, diagnostics, sandbox](const std::string & operation, const std::string & input) {
         try {
             auto request = json::parse(input); request["operation"] = operation;
+            if (operation == "propose_development") common_development_spec::resolve(request.at("spec"),sandbox.development_targets);
             if (operation == "propose") agent_validate_project_source_profiles(request.at("source"), sandbox);
             auto result = agent_project_sources::instance().execute(store, scope, request, false);
             if (operation == "list") {
                 if (request.contains("expected_revision") && request["expected_revision"] != result["revision"])
                     throw std::runtime_error("Source inventory changed; restart paging from offset zero.");
+                result["lifecycle_adapters"]=json::array();
+                for (const auto & item : sandbox.development_targets) {
+                    const auto & a=item.second.build_arguments;
+                    if(a.size()==7 && a[1]=="--system" && a[3]=="--source" && a[4]=="/workspace/source" && a[5]=="--work" && a[6]=="/workspace/writable/lifecycle" && std::filesystem::path(a[0]).filename()=="agent-development-lifecycle.py")
+                        result["lifecycle_adapters"].push_back({{"id",item.first},{"system",a[2]}});
+                }
                 const auto offset = request.value("offset", size_t(0));
                 const auto limit = request.value("limit", size_t(8));
                 const auto total = std::max(result["sources"].size(), result["proposals"].size());
                 json page = {{"schema", "project-source-inventory.v1"}, {"revision", result["revision"]},
-                    {"default_source", result["default_source"]}, {"sources", json::array()}, {"proposals", json::array()},
+                    {"default_source", result["default_source"]}, {"lifecycle_adapters",result["lifecycle_adapters"]}, {"sources", json::array()}, {"proposals", json::array()},
                     {"source_count", result["sources"].size()}, {"proposal_count", result["proposals"].size()},
                     {"truncated", offset + limit < total}, {"next_offset", offset + limit < total ? json(offset + limit) : json(nullptr)}};
                 for (size_t i = offset; i < result["sources"].size() && i < offset + limit; ++i) {
@@ -221,7 +229,7 @@ void agent_bind_project_sources(common_native_tool_bindings & bindings, agent_re
                         profiles.push_back({{"id", profile["id"]}, {"server", profile.value("server", std::string("clangd"))}, {"status", status}});
                     }
                     page["sources"].push_back({{"source_id", source["source_id"]}, {"name", source["name"]},
-                        {"kind", source["kind"]}, {"writable", source["writable"]}, {"profiles", profiles}});
+                        {"kind", source["kind"]}, {"writable", source["writable"]}, {"profiles", profiles}, {"development_specs",source.value("development_specs",json::array())}});
                 }
                 for (size_t i = offset; i < result["proposals"].size() && i < offset + limit; ++i) {
                     const auto & proposal = result["proposals"][i]; const auto & source = proposal["source"];
@@ -284,7 +292,36 @@ void agent_bind_project_sources(common_native_tool_bindings & bindings, agent_re
                     it = source_sandbox.development_targets.erase(it);
                 else ++it;
             }
+            json dynamic_metadata=json::array();
+            for (const auto & spec : source.value("development_specs",json::array())) {
+                const auto target=spec.at("id").get<std::string>();
+                json metadata={{"target",target},{"unit",spec.at("unit")},{"configuration",spec.at("configuration")},{"filters",json::array()},{"source_paths",json::array({spec.at("unit")})}};
+                try {
+                    if (common_development_spec::manifest_hash(resolved.repository_root,spec.at("unit"))!=spec.at("manifest_sha256")) throw std::runtime_error("Unit manifest changed; review a new specification");
+                    source_sandbox.development_targets[target]=common_development_spec::resolve(spec,sandbox.development_targets);
+                    metadata["readiness"]="configured";
+                } catch (const std::exception & e) { metadata["readiness"]="unavailable";metadata["reason"]=e.what(); }
+                dynamic_metadata.push_back(metadata);
+            }
             resolved.sandbox_execute = make_agent_host_sandbox_assembly({source_sandbox, scope, &store, source.at("source_id").get<std::string>()}).execute;
+            const auto execute=resolved.sandbox_execute;
+            const auto specs=source.value("development_specs",json::array());
+            const auto runtime=resolved.resource_runtime;
+            resolved.sandbox_execute=[execute,specs,runtime](common_agent_sandbox_request request) {
+                for (const auto & spec : specs) {
+                    if (request.logical_target!=spec.at("id")) continue;
+                    std::string text,error;
+                    if (!runtime.store || request.source_snapshot_ref.empty() || !runtime.store->read_text(request.source_snapshot_ref,
+                            make_agent_resource_read_authority(runtime),16*1024*1024,text,error))
+                        return common_tool_execution_result::failure("development.spec.snapshot_required",common_tool_failure_class::policy,false,"Project profile requires a complete source snapshot");
+                    const auto snapshot=json::parse(text,nullptr,false);
+                    bool matched=false;
+                    if (snapshot.is_object() && snapshot.contains("files") && snapshot["files"].is_array())
+                        for (const auto & file : snapshot["files"]) if (file.value("path",std::string{})==spec.at("unit") && file.value("sha256",std::string{})==spec.at("manifest_sha256")) matched=true;
+                    if (!matched) return common_tool_execution_result::failure("development.spec.stale_manifest",common_tool_failure_class::policy,false,"Execution snapshot does not match the reviewed unit manifest");
+                }
+                return execute(std::move(request));
+            };
             resolved.development_test_metadata = json::array();
             for (const auto & id : source.at("development_profiles")) {
                 const auto it = sandbox.development_targets.find(id.get<std::string>());
@@ -292,6 +329,7 @@ void agent_bind_project_sources(common_native_tool_bindings & bindings, agent_re
                 json filters = json::array(); for (const auto & filter : it->second.test_filters) filters.push_back(filter.first);
                 resolved.development_test_metadata.push_back({{"target", id}, {"source_paths", it->second.source_paths}, {"filters", filters}});
             }
+            for (const auto & item : dynamic_metadata) resolved.development_test_metadata.push_back(item);
             error.clear(); return true;
         } catch (const std::exception & e) { error = e.what(); return false; }
     };
@@ -300,6 +338,7 @@ void agent_bind_project_sources(common_native_tool_bindings & bindings, agent_re
 void agent_stop_project_source_index(const common_agent_scope & scope, const std::string & source_id) { pool().revoke(scope, source_id); }
 
 void agent_validate_project_source_profiles(const json & source, const common_agent_sandbox_host_config & sandbox) {
+    for (const auto & spec : source.value("development_specs",json::array())) common_development_spec::resolve(spec,sandbox.development_targets);
     for (const auto & id : source.value("development_profiles", std::vector<std::string>{}))
         if (!sandbox.development_targets.count(id)) throw std::runtime_error("Source references an unknown host development profile.");
 }

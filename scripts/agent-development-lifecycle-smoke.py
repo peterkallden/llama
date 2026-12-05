@@ -29,9 +29,18 @@ else:
     framework = 'net' + sdk.split('.')[0] + '.0'
     (source / 'Fixture.csproj').write_text('<Project><Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk"/><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>' + framework + '</TargetFramework></PropertyGroup><Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk"/><Target Name="VSTest"><Exec Command="dotnet &quot;$(TargetPath)&quot;"/></Target></Project>')
     (source / 'Program.cs').write_text('class Program { static int Main() { return 2 + 2 == 4 ? 0 : 1; } }')
+# Exercise a nested unit while keeping the repository source root unchanged.
+repository_source = source
+nested = source / 'nested'
+nested.mkdir()
+for item in list(source.iterdir()):
+    if item != nested:
+        item.rename(nested / item.name)
+source = nested
+unit_manifest = {'cmake': 'CMakeLists.txt', 'cargo': 'Cargo.toml', 'dotnet': 'Fixture.csproj'}[args.system]
 driver = Path(__file__).with_name('agent-development-lifecycle.py')
 def run(work):
-    result = subprocess.run([sys.executable, str(driver), '--system', args.system, '--source', str(source), '--work', str(work)], capture_output=True, text=True, timeout=360)
+    result = subprocess.run([sys.executable, str(driver), '--system', args.system, '--source', str(repository_source), '--unit', 'nested/' + unit_manifest, '--work', str(work)], capture_output=True, text=True, timeout=360)
     report = json.loads(result.stdout)
     print(json.dumps(report))
     return result.returncode, report
@@ -68,7 +77,7 @@ code, report = run(root / 'configure-failure')
 assert code != 0 and len(report['stages']) == 1 and report['stages'][0]['status'] == 'failed', root
 # An absent executable is a distinct failure, never an empty success.
 env = dict(os.environ, PATH='')
-missing = subprocess.run([sys.executable, str(driver), '--system', args.system, '--source', str(source), '--work', str(root / 'missing-tool')], env=env, capture_output=True, text=True, timeout=30)
+missing = subprocess.run([sys.executable, str(driver), '--system', args.system, '--source', str(repository_source), '--unit', 'nested/' + unit_manifest, '--work', str(root / 'missing-tool')], env=env, capture_output=True, text=True, timeout=30)
 missing_report = json.loads(missing.stdout)
 assert missing.returncode != 0 and missing_report['stages'][0]['status'] == 'unavailable'
 print('PASS: ' + args.system + ' lifecycle; logs: ' + str(root))

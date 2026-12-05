@@ -66,3 +66,10 @@ project selection, cross-call generated-state reuse and agent-driven full-chain
 proof remain open. The earlier interaction and grouped-change items above are
 historical; see user-interactions.md and workspace-change-groups.md for their
 implemented contracts and current limits.
+
+The project-specification slice adds existing-source profile proposals, persistence
+and authenticated source approval using the same registry, with host adapter
+resolution and snapshot manifest guards. Nested manifest candidates and explicit
+unit execution are implemented. The remaining items are dependency/workspace
+resolution, individual test enumeration, per-profile deletion UI, runtime/UI
+restart smokes and a full model-driven establishment evaluation.

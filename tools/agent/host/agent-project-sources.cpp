@@ -1,5 +1,6 @@
 #include "agent-project-sources.h"
 #include "hash/hash.h"
+#include "agent/sandbox/development-spec.h"
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
@@ -95,13 +96,27 @@ json validate_source(const json & input) {
     const auto development = input.value("development_profiles", std::vector<std::string>{});
     if (development.size() > 32 || std::any_of(development.begin(), development.end(), [](const auto & id) { return id.empty() || id.size() > 128; }))
         throw std::runtime_error("Invalid development profile references.");
-    return {{"name", name}, {"root", root}, {"kind", kind}, {"writable", input.value("writable", false)},
+    json specs=input.value("development_specs",json::array());
+    if (!specs.is_array() || specs.size()>16) throw std::runtime_error("Invalid development specifications");
+    std::vector<std::string> spec_ids;
+    for (auto & spec : specs) {
+        spec=common_development_spec::validate(spec);
+        const auto id=spec.at("id").get<std::string>();
+        if (std::find(spec_ids.begin(),spec_ids.end(),id)!=spec_ids.end() || std::find(development.begin(),development.end(),id)!=development.end()) throw std::runtime_error("Duplicate development profile identity");
+        spec_ids.push_back(id);
+    }
+    return {{"development_specs", specs},{"name", name}, {"root", root}, {"kind", kind}, {"writable", input.value("writable", false)},
         {"profiles", profiles}, {"development_profiles", development}};
 }
 void validate_activation(json & source) {
     source["root"] = canonical_directory(source.at("root").get<std::string>());
     const auto root = std::filesystem::u8path(source.at("root").get<std::string>());
     if (source.at("kind") == "git" && !std::filesystem::exists(root / ".git")) throw std::runtime_error("Git source root must be a working-tree root.");
+    for (auto & spec : source["development_specs"]) {
+        const auto hash=common_development_spec::manifest_hash(source.at("root"),spec.at("unit"));
+        if (spec.contains("manifest_sha256") && spec["manifest_sha256"]!=hash) throw std::runtime_error("Unit manifest changed; submit a new profile proposal");
+        spec["manifest_sha256"]=hash;
+    }
     for (auto & profile : source["profiles"]) {
         const bool clangd = profile.value("server", std::string("clangd")) == "clangd";
         const auto field = clangd ? "compile_commands" : "project_file";
@@ -129,9 +144,28 @@ json agent_project_sources::execute(agent_resource_store & store, const common_a
     auto state = load(store, scope);
     const auto operation = request.value("operation", std::string("list"));
     if (operation == "list") return state;
+    if (operation == "propose_development") {
+        const auto id=request.at("source_id").get<std::string>();
+        for (const auto & source : state["sources"]) if (source.at("source_id")==id) {
+            auto updated=source;updated.erase("source_id");
+            auto specs=updated.value("development_specs",json::array());
+            const auto spec=common_development_spec::validate(request.at("spec"));
+            specs.erase(std::remove_if(specs.begin(),specs.end(),[&](const auto & item){return item.at("id")==spec.at("id");}),specs.end());
+            for(auto & item : specs) item.erase("manifest_sha256");
+            specs.push_back(spec);updated["development_specs"]=specs;
+            updated=validate_source(updated);validate_activation(updated);
+            if(state["proposals"].size()>=64) throw std::runtime_error("Source proposal limit reached");
+            const auto proposal="proposal-"+digest(json::array({scope.namespace_id,scope.project_id,state["revision"],updated}).dump());
+            state["proposals"].push_back({{"id",proposal},{"source",updated},{"replaces_source",id}});
+            save(store,scope,state);
+            return {{"proposal_id",proposal},{"revision",state["revision"]},{"status","pending_approval"},{"source",updated}};
+        }
+        throw std::runtime_error("Source is unavailable in this project");
+    }
     if (operation == "propose") {
         if (state["proposals"].size() >= 64) throw std::runtime_error("Source proposal limit reached.");
         auto source = validate_source(request.at("source"));
+        if (!source["development_specs"].empty()) throw std::runtime_error("Register the source before proposing development profiles");
         validate_activation(source);
         const auto material = json::array({scope.namespace_id, scope.project_id, state["revision"], source}).dump();
         const auto id = "proposal-" + digest(material);
@@ -147,13 +181,19 @@ json agent_project_sources::execute(agent_resource_store & store, const common_a
         const auto it = std::find_if(proposals.begin(), proposals.end(), [&](const auto & item) { return item.at("id") == id; });
         if (it == proposals.end()) throw std::runtime_error("Source proposal is unavailable.");
         if (operation == "approve") {
-            if (state["sources"].size() >= 64) throw std::runtime_error("Project source limit reached.");
+            if (!it->contains("replaces_source") && state["sources"].size() >= 64) throw std::runtime_error("Project source limit reached.");
             auto source = it->at("source");
             auto validated = source;
             validate_activation(validated);
             if (validated != source) throw std::runtime_error("Source location changed since proposal; submit and review a new proposal.");
-            source["source_id"] = "source-" + digest(json::array({scope.namespace_id, scope.project_id, id}).dump());
-            state["sources"].push_back(source);
+            if (it->contains("replaces_source")) {
+                auto existing=std::find_if(state["sources"].begin(),state["sources"].end(),[&](const auto & item){return item.at("source_id")==it->at("replaces_source");});
+                if(existing==state["sources"].end()) throw std::runtime_error("Source was revoked");
+                source["source_id"]=it->at("replaces_source"); *existing=source;
+            } else {
+                source["source_id"] = "source-" + digest(json::array({scope.namespace_id, scope.project_id, id}).dump());
+                state["sources"].push_back(source);
+            }
             if (state["sources"].size() == 1) state["default_source"] = source["source_id"];
         }
         proposals.erase(it);

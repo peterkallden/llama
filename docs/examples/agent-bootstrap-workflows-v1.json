@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v56",
+  "version": "v57",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -265,7 +265,7 @@
     {
       "id": "development-establishment-v1",
       "summary": "establish a project and verify it through a source-bound lifecycle",
-      "content": "Use development.discover to orient within the selected source. Treat lifecycle_candidates as proposals requiring an approved host execution profile, not executable routes. Ask the user only for unresolved project choices. Create or adapt bounded root-level project files through workspace.patch, using based_on read_ref for existing files and create_file for new files. Do not invent directory or command capabilities. Capture a complete post-change repository.snapshot. Select a host-approved lifecycle profile for the build system and bind the snapshot to development.build. The lifecycle profile must run configure, build and test in one disposable workspace; separate tool calls do not share generated state. Inspect every stage in the lifecycle report as well as the enclosing execution receipt. A successful build alone is insufficient. Report unavailable dependencies, zero/unknown test counts, failed stages and unrun work. Use deliberate analysis and existing research escalation for gaps; keep the same plan and evidence. Do not infer permission from a candidate, a method or a successful metadata lookup.",
+      "content": "Use development.discover to orient within the selected source. Treat lifecycle_candidates as proposals requiring an approved host execution profile, not executable routes. Ask the user only for unresolved project choices. Create or adapt bounded root-level project files through workspace.patch, using based_on read_ref for existing files and create_file for new files. Do not invent directory or command capabilities. Capture a complete post-change repository.snapshot. Select a host-approved lifecycle profile for the build system and bind the snapshot to development.build. The lifecycle profile must run configure, build and test in one disposable workspace; separate tool calls do not share generated state. Inspect every stage in the lifecycle report as well as the enclosing execution receipt. A successful build alone is insufficient. Report unavailable dependencies, zero/unknown test counts, failed stages and unrun work. Use deliberate analysis and existing research escalation for gaps; keep the same plan and evidence. Do not infer permission from a candidate, a method or a successful metadata lookup. When no approved project route exists, inspect lifecycle_adapters from project.sources.list. Use development.profile.propose with an existing source_id, adapter_profile, relative unit manifest and configuration. This returns a pending source-registry proposal; the existing authenticated source approval path must approve it before use. A model reply is not approval. Preserve the source identity and retry discovery after approval. Do not silently substitute another manifest, adapter or snapshot.",
       "importance": 0.9,
       "confidence": 1.0
     }
@@ -3197,7 +3197,7 @@
     },
     {
       "id": "repository-change-v5",
-      "source_revision": "agent-workflows-starter@v56",
+      "source_revision": "agent-workflows-starter@v57",
       "selection_description": "Implement a scoped feature or repository change using local evidence and targeted external knowledge when needed.",
       "purpose": "Implement the requested repository change.",
       "goal": "Implement the requested repository change.",
@@ -3281,7 +3281,7 @@
     },
     {
       "id": "regression-repair-v5",
-      "source_revision": "agent-workflows-starter@v56",
+      "source_revision": "agent-workflows-starter@v57",
       "selection_description": "Investigate and, when authorized, repair a reported regression using evidence and competing hypotheses.",
       "purpose": "Diagnose the reported regression and repair it when warranted.",
       "goal": "Diagnose the reported regression and repair it when warranted.",
@@ -3366,7 +3366,7 @@
     },
     {
       "id": "development-compile-diagnosis-v2",
-      "source_revision": "agent-workflows-starter@v56",
+      "source_revision": "agent-workflows-starter@v57",
       "selection_description": "Investigate a compiler or linker failure and repair it when requested.",
       "purpose": "Diagnose the reported build failure.",
       "goal": "Diagnose the reported build failure.",
@@ -3442,7 +3442,7 @@
     },
     {
       "id": "development-runtime-diagnosis-v2",
-      "source_revision": "agent-workflows-starter@v56",
+      "source_revision": "agent-workflows-starter@v57",
       "selection_description": "Investigate a runtime failure or unexpected behavior and repair it when requested.",
       "purpose": "Diagnose the reported runtime behavior.",
       "goal": "Diagnose the reported runtime behavior.",
@@ -3518,7 +3518,7 @@
     },
     {
       "id": "repository-investigation-v3",
-      "source_revision": "agent-workflows-starter@v56",
+      "source_revision": "agent-workflows-starter@v57",
       "selection_description": "Investigate a code or architecture question without changing files; inspect local evidence and authorized primary documentation when needed.",
       "purpose": "Establish repository evidence before proposing a change.",
       "goal": "Answer a repository investigation from inspected contracts, callers and tests.",
@@ -3654,7 +3654,7 @@
     },
     {
       "id": "repository-change-v5-with-comprehension",
-      "source_revision": "agent-workflows-starter@v56",
+      "source_revision": "agent-workflows-starter@v57",
       "selection_description": "Implement a scoped feature or repository change using local evidence and targeted external knowledge when needed. Includes explicitly requested bounded comprehension maintenance after verification.",
       "purpose": "Implement the requested repository change. Preserve reusable project understanding after verification.",
       "goal": "Implement the requested repository change.",
@@ -3779,7 +3779,7 @@
     },
     {
       "id": "regression-repair-v5-with-comprehension",
-      "source_revision": "agent-workflows-starter@v56",
+      "source_revision": "agent-workflows-starter@v57",
       "selection_description": "Investigate and, when authorized, repair a reported regression using evidence and competing hypotheses. Includes explicitly requested bounded comprehension maintenance after verification.",
       "purpose": "Diagnose the reported regression and repair it when warranted. Preserve reusable project understanding after verification.",
       "goal": "Diagnose the reported regression and repair it when warranted.",
@@ -3905,7 +3905,7 @@
     },
     {
       "id": "project-establishment-v1",
-      "source_revision": "agent-workflows-starter@v56",
+      "source_revision": "agent-workflows-starter@v57",
       "selection_description": "Create or adopt a small CMake, Cargo or .NET project and configure, build and test it through an approved lifecycle profile.",
       "purpose": "Establish a project with source-bound build and test evidence.",
       "goal": "Create or adopt, configure, build and test the requested project.",

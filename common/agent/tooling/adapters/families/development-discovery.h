@@ -16,32 +16,39 @@ inline common_tool_execution_result common_development_discover(const common_nat
         return common_adapter_execution_failure("tool.development.discover.unavailable", "Source root unavailable", "Select an authorized project source.");
     std::vector<std::pair<std::string,std::string>> files;
     size_t scanned = 0;
-    fs::directory_iterator it(root,error), end;
-    for (; !error && it != end && scanned < 256; it.increment(error)) {
+    fs::recursive_directory_iterator it(root,fs::directory_options::none,error), end;
+    for (; !error && it != end && scanned < 2048; it.increment(error)) {
         ++scanned;
-        if (it->is_symlink(error) || !it->is_regular_file(error)) continue;
-        const auto name = it->path().filename().string();
-        const auto extension = it->path().extension().string();
+        const auto name=it->path().filename().string();
+        if (it->is_symlink(error)) { it.disable_recursion_pending(); continue; }
+        if (it->is_directory(error)) {
+            if (it.depth()>=4 || name==".git" || name=="node_modules" || name=="target" || name=="build" || name=="bin" || name=="obj") it.disable_recursion_pending();
+            continue;
+        }
+        if (!it->is_regular_file(error)) continue;
+        const auto extension=it->path().extension().string();
         std::string system;
-        if (name == "CMakeLists.txt" || name == "CMakePresets.json" || name == "CMakeUserPresets.json") system = "cmake";
-        else if (name == "Cargo.toml") system = "cargo";
-        else if (extension == ".sln" || extension == ".slnx" || extension == ".csproj" || extension == ".fsproj" || extension == ".vbproj") system = "dotnet";
-        if (!system.empty()) files.emplace_back(name,system);
+        if (name=="CMakeLists.txt" || name=="CMakePresets.json" || name=="CMakeUserPresets.json") system="cmake";
+        else if(name=="Cargo.toml") system="cargo";
+        else if(extension==".sln" || extension==".slnx" || extension==".csproj" || extension==".fsproj" || extension==".vbproj") system="dotnet";
+        if(!system.empty()) files.emplace_back(fs::relative(it->path(),root).generic_string(),system);
     }
     std::sort(files.begin(),files.end());
     json manifests = json::array();
     for (const auto & file : files) manifests.push_back({{"path",file.first},{"build_system",file.second},{"status","metadata_candidate"}});
     json proposals = json::array();
-    std::set<std::string> systems;
-    for (const auto & file : files) systems.insert(file.second);
-    for (const auto & system : systems) proposals.push_back({{"build_system", system},
-        {"operation", "configure_build_test"}, {"status", "requires_host_profile"},
-        {"configuration_choices", json::array({"Debug", "Release"})},
-        {"requirements", json::array({"Complete source snapshot", "Host-approved lifecycle driver profile", "Matching toolchain in execution environment"})}});
+    for (const auto & file : files) {
+        const auto name=fs::path(file.first).filename().string();
+        if(name=="CMakePresets.json" || name=="CMakeUserPresets.json") continue;
+        proposals.push_back({{"build_system",file.second},{"unit",file.first},
+            {"operation","configure_build_test"},{"status","requires_host_profile"},
+            {"configuration_choices",json::array({"Debug","Release"})},
+            {"requirements",json::array({"Complete source snapshot","Host-approved lifecycle adapter","Reviewed development specification"})}});
+    }
     return common_adapter_success_json({{"schema","development-inventory.v1"},
         {"lifecycle_candidates",proposals},{"manifests",manifests},{"execution_profiles",bindings.development_test_metadata},
         {"complete",false},{"truncated",bool(error) || it != end},
-        {"limitations",json::array({"Root directory only; at most 256 entries. Symlinks are excluded.",
+        {"limitations",json::array({"At most 2048 entries and five directory levels. Symlinks and common generated directories are excluded.",
             "Metadata presence does not establish concrete build targets or test coverage. Read manifests with repository.read.",
             "Execution profiles are source-scoped host routes; discovery does not authorize or execute commands."})}});
 }

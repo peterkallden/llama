@@ -633,13 +633,15 @@ int main() {
             std::ofstream(discovery_root / name) << "fixture";
         auto bindings = repository_bindings; bindings.repository_root = discovery_root.string();
         bindings.development_test_metadata = nlohmann::ordered_json::array({{{"target","existing-profile"}}});
+        std::filesystem::create_directories(discovery_root / "nested");
+        std::ofstream(discovery_root / "nested/Cargo.toml") << "fixture";
         const auto found = common_development_discover(bindings);
         assert(found.ok);
         const auto inventory = nlohmann::json::parse(found.output);
-        assert(inventory["manifests"].size()==3 && inventory["complete"]==false && inventory["truncated"]==false);
+        assert(inventory["manifests"].size()==4 && inventory["complete"]==false && inventory["truncated"]==false);
         assert(inventory["execution_profiles"][0]["target"]=="existing-profile");
-        assert(inventory["lifecycle_candidates"].size() == 3);
-        assert(inventory["lifecycle_candidates"][0]["build_system"] == "cargo");
+        assert(inventory["lifecycle_candidates"].size() == 4);
+        assert(inventory["lifecycle_candidates"][0]["build_system"] == "cmake");
         for (const auto & candidate : inventory["lifecycle_candidates"]) {
             assert(candidate["status"] == "requires_host_profile");
             assert(!candidate.contains("command"));

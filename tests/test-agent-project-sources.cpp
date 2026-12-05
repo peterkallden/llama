@@ -3,6 +3,7 @@
 #include "tools/agent/resource/agent-resource-store.h"
 #include "agent/tooling/adapters/tool-adapters.h"
 #include "agent/interaction.h"
+#include "agent/sandbox/development-spec.h"
 #include "agent/tooling/contracts/schema-contract.h"
 #include "plan/plan-bindings.h"
 #include "agent/tooling/schema/tool-schema-compact.h"
@@ -254,6 +255,47 @@ int main(int argc, char ** argv) {
         denied([&] { service.resolve(*store, other, id, "rust"); });
         auto invalid = profiles; invalid[0]["server"] = "arbitrary-executable";
         denied([&] { service.execute(*store, languages, {{"operation", "propose"}, {"source", {{"name", "invalid"}, {"root", (root / "a").string()}, {"profiles", invalid}}}}, false); });
+    }
+    {
+        common_agent_scope profile_scope=scope;profile_scope.project_id="development-specs";
+        fs::create_directories(root/"a/nested");
+        std::ofstream(root/"a/nested/Cargo.toml") << "[workspace]\n";
+        auto proposed=service.execute(*store,profile_scope,{{"operation","propose"},{"source",{{"name","builds"},{"root",(root/"a").string()},{"kind","directory"}}}},false);
+        auto approved=service.execute(*store,profile_scope,{{"operation","approve"},{"proposal_id",proposed["proposal_id"]},{"expected_revision",proposed["revision"]}},true);
+        const auto id=approved["sources"][0]["source_id"];
+        json spec={{"id","nested-release"},{"adapter_profile","cargo-adapter"},{"system","cargo"},{"unit","nested/Cargo.toml"},{"configuration","Release"}};
+        common_agent_development_target_profile adapter;
+        adapter.build_program="python3";adapter.build_arguments={"/opt/agent-development-lifecycle.py","--system","cargo","--source","/workspace/source","--work","/workspace/writable/lifecycle"};
+        common_agent_sandbox_host_config host;host.development_targets["cargo-adapter"]=adapter;
+        const auto resolved=common_development_spec::resolve(spec,host.development_targets);
+        require(resolved.build_arguments.back()=="Release","spec not resolved");
+        auto bad=spec;bad["unit"]="../Cargo.toml";denied([&]{common_development_spec::validate(bad);});
+        bad=spec;bad["command"]="sh";denied([&]{common_development_spec::validate(bad);});
+        proposed=service.execute(*store,profile_scope,{{"operation","propose_development"},{"source_id",id},{"spec",spec}},false);
+        require(service.resolve(*store,profile_scope,id,"")["development_specs"].empty(),"proposal granted access");
+        denied([&]{service.execute(*store,profile_scope,{{"operation","approve"},{"proposal_id",proposed["proposal_id"]},{"expected_revision",proposed["revision"]}},false);});
+        approved=service.execute(*store,profile_scope,{{"operation","approve"},{"proposal_id",proposed["proposal_id"]},{"expected_revision",proposed["revision"]}},true);
+        const auto record=service.resolve(*store,profile_scope,id,"");
+        require(approved["sources"].size()==1 && record["development_specs"].size()==1,"profile update replaced source identity");
+        require(record["development_specs"][0].contains("manifest_sha256"),"manifest guard missing");
+        common_native_tool_bindings project_bindings;
+        project_bindings.tool_scope.namespace_id=profile_scope.namespace_id;
+        project_bindings.tool_scope.project_id=profile_scope.project_id;
+        project_bindings.resource_runtime.store=store.get();
+        agent_host_diagnostics_config config;config.semantic_backend="text";
+        agent_bind_project_sources(project_bindings,*store,config,host,"","");
+        common_native_tool_bindings selected_profile;std::string profile_error;
+        require(project_bindings.resolve_project_source(id.get<std::string>(),"",selected_profile,profile_error),"approved profile cannot be rebound");
+        common_agent_sandbox_request execution;execution.logical_target="nested-release";
+        require(selected_profile.sandbox_execute(execution).failure_code=="development.spec.snapshot_required","profile accepted execution without snapshot");
+
+        auto request=spec;request["id"]="next";
+        proposed=service.execute(*store,profile_scope,{{"operation","propose_development"},{"source_id",id},{"spec",request}},false);
+        std::ofstream(root/"a/nested/Cargo.toml") << "changed\n";
+        denied([&]{service.execute(*store,profile_scope,{{"operation","approve"},{"proposal_id",proposed["proposal_id"]},{"expected_revision",proposed["revision"]}},true);});
+        require(common_development_spec::manifest_hash((root/"a").string(),"nested/Cargo.toml")!=record["development_specs"][0]["manifest_sha256"],"stale guard unchanged");
+        denied([&]{common_development_spec::resolve(spec,{});});
+        denied([&]{service.resolve(*store,other,id,"");});
     }
     fs::remove_all(root);
 }

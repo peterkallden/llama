@@ -15,7 +15,7 @@ import sys
 import time
 
 
-def commands(system, source, work, configuration):
+def commands(system, source, work, configuration, project=None):
     if system == 'cmake':
         query = work / 'build/.cmake/api/v1/query'
         query.mkdir(parents=True, exist_ok=True)
@@ -31,9 +31,10 @@ def commands(system, source, work, configuration):
     # a separately approved profile; do not silently enable network access.
     feed = work / 'empty-feed'
     feed.mkdir(exist_ok=True)
-    return [('configure', ['dotnet', 'restore', '--source', str(feed)]),
-            ('build', ['dotnet', 'build', '--no-restore', '--configuration', configuration]),
-            ('test', ['dotnet', 'test', '--no-build', '--no-restore', '--configuration', configuration])]
+    selection = [str(project)] if project else []
+    return [('configure', ['dotnet', 'restore'] + selection + ['--source', str(feed)]),
+            ('build', ['dotnet', 'build'] + selection + ['--no-restore', '--configuration', configuration]),
+            ('test', ['dotnet', 'test'] + selection + ['--no-build', '--no-restore', '--configuration', configuration])]
 
 
 def output_tail(path):
@@ -86,12 +87,19 @@ def run(args):
     report = {'schema': 'development-lifecycle.v1', 'build_system': args.system,
               'configuration': args.configuration, 'stages': [], 'status': 'failed',
               'limitations': ['Successful test invocation does not establish test count or coverage.']}
-    for phase, argv in commands(args.system, staged, work, args.configuration):
+    unit = staged
+    manifest = None
+    if args.unit:
+        manifest = (staged / args.unit).resolve(strict=True)
+        if staged not in manifest.parents or not manifest.is_file():
+            raise ValueError('unit must be a manifest within the source')
+        unit = manifest.parent
+    for phase, argv in commands(args.system, unit, work, args.configuration, manifest):
         started = time.monotonic()
         log = work / (phase + '.log')
         try:
             with log.open('wb') as output:
-                process = subprocess.Popen(argv, cwd=staged, stdout=output, stderr=subprocess.STDOUT,
+                process = subprocess.Popen(argv, cwd=unit, stdout=output, stderr=subprocess.STDOUT,
                                            start_new_session=True)
                 try:
                     code = process.wait(timeout=args.timeout)
@@ -126,6 +134,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--system', choices=['cmake', 'cargo', 'dotnet'], required=True)
     parser.add_argument('--source', required=True)
+    parser.add_argument('--unit', help='Source-relative project manifest')
     parser.add_argument('--work', required=True)
     parser.add_argument('--configuration', choices=['Debug', 'Release'], default='Debug')
     parser.add_argument('--timeout', type=int, default=120)

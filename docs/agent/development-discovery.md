@@ -26,3 +26,7 @@ The private generation trace is retained at `/tmp/agent-interaction-followup-lun
 ## Lifecycle proposals
 
 The inventory also includes one sorted `lifecycle_candidates` entry per detected build system. A candidate describes the configure/build/test operation, configurations and prerequisites with status `requires_host_profile`. It does not confer execution authority. See [project establishment](development-lifecycle.md) for the approved-profile driver and method.
+
+## Nested units and reviewed specifications
+
+The current inventory scans up to 2048 entries and five directory levels, excluding symlinks and common generated directories. It returns one lifecycle candidate per unit manifest, with a source-relative `unit` path. This supersedes the earlier root-only limit; traversal remains bounded and is not workspace graph resolution. Existing sources can propose a typed project lifecycle profile through `development.profile.propose`, using a compatible host adapter from `project.sources.list`. Pending profiles grant no execution route. See development-lifecycle.md for approval, persistence, stale-manifest rejection and execution-snapshot binding.

@@ -191,3 +191,5 @@ Existing profiles containing `id` and `compile_commands` remain clangd profiles.
 ```
 
 The existing source proposal/approval process also approves these profiles. Project files are canonicalized and must remain inside the authorized source root. Rust requires `Cargo.toml`; C# accepts `.sln`, `.slnx` or `.csproj`. Server executable settings belong to host configuration, not the source proposal. Profiles do not grant access to other repositories or external language-server documents. No separate language registry or knowledge store is created.
+
+Project-scoped lifecycle specifications can be proposed through `development.profile.propose` and reviewed through the same source-proposal approval path. They preserve the source identity when approved and persist in the existing source registry. See [development lifecycle](development-lifecycle.md#project-owned-specifications) for adapter opt-in, manifest freshness, snapshot binding and revocation semantics.

@@ -1319,10 +1319,10 @@ bool common_register_native_tool_adapters(const common_tool_catalog & catalog, c
             result.registered.push_back(definition.name);
             continue;
         }
-        if (definition.name == "project.sources.list" || definition.name == "project.sources.propose") {
+        if (definition.name == "project.sources.list" || definition.name == "project.sources.propose" || definition.name == "development.profile.propose") {
             if (bindings.project_sources) {
                 installed = register_definition(definition, registry, [bindings, name = definition.name](const std::string & input) {
-                    return bindings.project_sources(name == "project.sources.list" ? "list" : "propose", input);
+                    return bindings.project_sources(name == "project.sources.list" ? "list" : name == "development.profile.propose" ? "propose_development" : "propose", input);
                 }, error, definition.name == "project.sources.list");
             }
             if (!error.empty()) return false;

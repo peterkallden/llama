@@ -2195,13 +2195,14 @@ bool initialize_agent_daemon_environment(
                     throw std::runtime_error("Project source administration requires an authenticated first-party write request.");
                 const auto operation = input.value("operation", std::string("list"));
                 if (operation == "propose") agent_validate_project_source_profiles(input.at("source"), call_options.sandbox);
+                std::string replaced_source;
                 if (operation == "approve") {
                     const auto current = agent_project_sources::instance().execute(*resource_store, scope, {{"operation", "list"}}, false);
                     for (const auto & proposal : current.at("proposals"))
-                        if (proposal.at("id") == input.at("proposal_id")) agent_validate_project_source_profiles(proposal.at("source"), call_options.sandbox);
+                        if (proposal.at("id") == input.at("proposal_id")) { agent_validate_project_source_profiles(proposal.at("source"), call_options.sandbox); replaced_source=proposal.value("replaces_source",std::string{}); }
                 }
                 auto output = agent_project_sources::instance().execute(*resource_store, scope, input, true);
-                if (input.value("operation", std::string{}) == "approve") {
+                if (input.value("operation", std::string{}) == "approve" && replaced_source.empty()) {
                     // Registration is committed independently of index readiness.
                     try { agent_start_project_source_index(scope, output.at("sources").back(), call_options.diagnostics); }
                     catch (const std::exception & e) { output["index_warning"] = e.what(); }
