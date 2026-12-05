@@ -40,3 +40,8 @@ The run summary is in `luna-phase-chain-summary.json`. Raw private generation lo
 The adapter saved first-party approval and the prepared-operation fingerprint in the durable change receipt, but omitted them from the `workspace.patch` tool result. The ordinary evidence projection therefore could not show that fact without a separate receipt read. After successful authorized dispatch, the tool result now includes the same approval object as the receipt. An operation without first-party approval does not get this field. The model planner also receives an explicit reminder that reasoning steps cannot execute reads, writes or verification tools.
 
 The adapter test checks both the approved and unapproved results; the plan-context test checks that the approval authority and fingerprint survive evidence rendering. The real daemon/web review-chain test, chat-routing test and adapter test passed. These checks do not prove that Luna will interpret the evidence correctly or that the change reduces inference cost; a fresh model run is needed.
+
+
+## Host-gate clarification: live Luna rerun
+
+With commit `af31c7b856`, the same isolated prompt and Python choice completed through native review, approval, patch, readback and accepted final response. The file was independently observed as `language=unset` before approval and `language=Python` afterward. Luna did not assert an approval-order gap in its final answer. The run used 9 generation calls: {'route_selection': 2, 'planner': 2, 'reasoning': 2, 'reflection': 2, 'draft': 1}. Reported usage was 32574 prompt and 1322 completion tokens; prompt tokens include cached tokens. This is one stochastic run, not proof of a general efficiency gain. The previous failure remains documented above.
