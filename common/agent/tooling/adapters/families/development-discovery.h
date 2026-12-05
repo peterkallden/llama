@@ -1,0 +1,39 @@
+#pragma once
+
+// Read-only build-system orientation. Metadata candidates do not grant an
+// execution route; source-scoped host profiles remain the execution authority.
+#include "agent/tooling/adapters/support/adapter-support.h"
+#include <filesystem>
+#include <algorithm>
+
+inline common_tool_execution_result common_development_discover(const common_native_tool_bindings & bindings) {
+    using json = common_adapter_json;
+    namespace fs = std::filesystem;
+    std::error_code error;
+    const auto root = fs::canonical(bindings.repository_root, error);
+    if (error || bindings.repository_root.empty())
+        return common_adapter_execution_failure("tool.development.discover.unavailable", "Source root unavailable", "Select an authorized project source.");
+    std::vector<std::pair<std::string,std::string>> files;
+    size_t scanned = 0;
+    fs::directory_iterator it(root,error), end;
+    for (; !error && it != end && scanned < 256; it.increment(error)) {
+        ++scanned;
+        if (it->is_symlink(error) || !it->is_regular_file(error)) continue;
+        const auto name = it->path().filename().string();
+        const auto extension = it->path().extension().string();
+        std::string system;
+        if (name == "CMakeLists.txt" || name == "CMakePresets.json" || name == "CMakeUserPresets.json") system = "cmake";
+        else if (name == "Cargo.toml") system = "cargo";
+        else if (extension == ".sln" || extension == ".slnx" || extension == ".csproj" || extension == ".fsproj" || extension == ".vbproj") system = "dotnet";
+        if (!system.empty()) files.emplace_back(name,system);
+    }
+    std::sort(files.begin(),files.end());
+    json manifests = json::array();
+    for (const auto & file : files) manifests.push_back({{"path",file.first},{"build_system",file.second},{"status","metadata_candidate"}});
+    return common_adapter_success_json({{"schema","development-inventory.v1"},
+        {"manifests",manifests},{"execution_profiles",bindings.development_test_metadata},
+        {"complete",false},{"truncated",bool(error) || it != end},
+        {"limitations",json::array({"Root directory only; at most 256 entries. Symlinks are excluded.",
+            "Metadata presence does not establish concrete build targets or test coverage. Read manifests with repository.read.",
+            "Execution profiles are source-scoped host routes; discovery does not authorize or execute commands."})}});
+}

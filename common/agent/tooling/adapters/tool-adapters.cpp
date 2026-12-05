@@ -1,4 +1,5 @@
 #include "agent/interaction.h"
+#include "agent/tooling/adapters/families/development-discovery.h"
 #include "hash/hash.h"
 #include <memory>
 #include "agent/tooling/contracts/project-source-contract.h"
@@ -1491,6 +1492,10 @@ bool common_register_native_tool_adapters(const common_tool_catalog & catalog, c
                 if (!persist_tool_resource(bindings, arguments["name"].get<std::string>(), "Exported tool artifact", mime, arguments["content"].get<std::string>(), "artifact.export", make_tool_resource_metadata("artifact", "Exported tool result", "Read as an artifact resource", "Bounded host-owned export"), resource, err)) return tool_execution_failure("tool.artifact.export.failed", std::move(err), "Artifact export failed.");
                 return tool_success_json({{"resource", resource.uri}, {"name", resource.name}, {"mime_type", resource.mime_type}});
             }, error, false, true);
+        } else if (definition.executor_id == "builtin.development.discover") {
+            installed = register_definition(definition, registry, [bindings](const std::string &) {
+                return common_development_discover(bindings);
+            }, error);
         } else if (definition.executor_id == "builtin.development.test_select") {
             installed = register_definition(definition, registry, [bindings](const std::string & input) {
                 const auto args = json::parse(input);

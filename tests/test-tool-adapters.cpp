@@ -1,3 +1,4 @@
+#include "agent/tooling/adapters/families/development-discovery.h"
 #include "agent/tooling/adapters/tool-adapters.h"
 #include "agent/interaction.h"
 #include "agent/tooling/adapters/families/code-adapters.h"
@@ -624,6 +625,24 @@ int main() {
     common_tool_registry repository_registry;
     common_native_tool_bindings repository_bindings;
     repository_bindings.repository_root = repository.string();
+    {
+        const auto discovery_root = repository / "discovery-fixture";
+        std::filesystem::create_directories(discovery_root);
+        for (const auto * name : {"CMakeLists.txt", "Cargo.toml", "Example.csproj"})
+            std::ofstream(discovery_root / name) << "fixture";
+        auto bindings = repository_bindings; bindings.repository_root = discovery_root.string();
+        bindings.development_test_metadata = nlohmann::ordered_json::array({{{"target","existing-profile"}}});
+        const auto found = common_development_discover(bindings);
+        assert(found.ok);
+        const auto inventory = nlohmann::json::parse(found.output);
+        assert(inventory["manifests"].size()==3 && inventory["complete"]==false && inventory["truncated"]==false);
+        assert(inventory["execution_profiles"][0]["target"]=="existing-profile");
+        assert(common_development_discover(bindings).output==found.output);
+        bindings.repository_root = (discovery_root / "missing").string();
+        assert(!common_development_discover(bindings).ok);
+        std::filesystem::remove_all(discovery_root);
+    }
+
     repository_bindings.web_search = [](const std::string & input) {
         if (input.find("\"query\":\"llama\"") == std::string::npos) {
             return common_tool_execution_result::failure("tool.web_search.unexpected_query", common_tool_failure_class::validation, false, "Unexpected search query.", "unexpected search query");
