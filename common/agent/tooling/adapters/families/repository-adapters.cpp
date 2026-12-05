@@ -417,6 +417,24 @@ bool common_try_register_repository_tool_adapter(
             if (max_bytes && output.dump().size() > max_bytes) return common_adapter_limit_failure(
                 "tool.repository.read.output_limit", "repository.read metadata exceeds the response byte limit",
                 "The configured response limit cannot contain this source metadata.");
+            if (bindings.resource_runtime.store) {
+                agent_resource_put_request put;
+                put.mime_type = "application/vnd.llama-agent.workspace-read+json";
+                put.text = json{{"root", std::filesystem::weakly_canonical(bindings.repository_root).generic_string()},
+                    {"path", output["path"]}, {"sha256", output["sha256"]}, {"source", bindings.project_source}}.dump();
+                put.name = "workspace-read-" + hash_sha256_hex(put.text.data(), put.text.size()) + ".json";
+                put.source_provider = "native";
+                put.source_tool = "repository.read";
+                put.scope = bindings.tool_scope.project_id.empty() ? common_runtime_resource_scope::session : common_runtime_resource_scope::project;
+                apply_agent_resource_runtime(bindings.resource_runtime, put);
+                agent_resource_descriptor descriptor;
+                if (!bindings.resource_runtime.store->put_text(put, descriptor, error)) return common_adapter_execution_failure(
+                    "tool.repository.read.receipt_failed", error, "Could not retain the read evidence.");
+                output["read_ref"] = descriptor.uri;
+                if (max_bytes && output.dump().size() > max_bytes) return common_adapter_limit_failure(
+                    "tool.repository.read.output_limit", "Read evidence exceeds the response byte limit",
+                    "Request a smaller line range so the read evidence fits.");
+            }
             return common_adapter_success_json(output);
         }, error);
     } else if (definition.executor_id == "builtin.repository.snapshot" && !bindings.repository_root.empty()) {
@@ -721,6 +739,27 @@ bool common_try_register_repository_tool_adapter(
             if (std::filesystem::exists(path)) {
                 if (!std::filesystem::is_regular_file(path) || !text_file(path)) return common_adapter_validation_failure("tool.workspace.patch.not_text", "workspace.patch target is not a text file");
             std::ifstream file(path, std::ios::binary); content.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+            }
+            if (arguments.contains("based_on")) {
+                if (!arguments["based_on"].is_string() || !bindings.resource_runtime.store) return common_adapter_validation_failure(
+                    "tool.workspace.patch.invalid_read_ref", "based_on requires a retained read_ref from repository.read or workspace.read");
+                const auto uri = arguments["based_on"].get<std::string>();
+                const auto authority = make_agent_resource_read_authority(bindings.resource_runtime);
+                agent_resource_descriptor descriptor;
+                std::string text;
+                if (!bindings.resource_runtime.store->stat(uri, authority, descriptor, error) ||
+                        descriptor.mime_type != "application/vnd.llama-agent.workspace-read+json" ||
+                        descriptor.source_provider != "native" || descriptor.source_tool != "repository.read" ||
+                        !bindings.resource_runtime.store->read_text(uri, authority, 16384, text, error))
+                    return common_adapter_validation_failure("tool.workspace.patch.invalid_read_ref", "Read evidence is unavailable or not host-issued");
+                const auto evidence = json::parse(text, nullptr, false);
+                if (!evidence.is_object() || evidence.value("root", std::string{}) != std::filesystem::weakly_canonical(bindings.repository_root).generic_string() ||
+                        evidence.value("path", std::string{}) != std::filesystem::relative(path, bindings.repository_root).generic_string() ||
+                        evidence.value("source", json()) != bindings.project_source)
+                    return common_adapter_validation_failure("tool.workspace.patch.invalid_read_ref", "Read evidence belongs to another file or source");
+                if (!std::filesystem::exists(path) || evidence.value("sha256", std::string{}) != "sha256:" + hash_sha256_hex(content.data(), content.size()))
+                    return common_adapter_failure("tool.workspace.patch.conflict", common_tool_failure_class::policy, false,
+                        "Workspace content changed since it was read. Read the file again.", "Retained read evidence is stale");
             }
             if (arguments.contains("expected_hash")) {
                 if (!arguments["expected_hash"].is_string()) return common_adapter_validation_failure("tool.workspace.patch.invalid_hash", "workspace.patch expected_hash must be a string");

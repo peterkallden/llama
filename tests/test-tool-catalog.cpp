@@ -47,6 +47,20 @@ int main() {
         return 1;
     }
     assert(!first.definitions_created.empty());
+    const auto * patch_definition = catalog.find_definition("workspace.patch");
+    assert(patch_definition);
+    const auto patch_model = nlohmann::json::parse(patch_definition->model_input_schema_json);
+    assert(patch_model["properties"].contains("based_on"));
+    assert(!patch_model["properties"].contains("expected_hash"));
+    assert(!patch_model["properties"]["changes"]["items"]["properties"].contains("expected_hash"));
+    const auto * read_definition = catalog.find_definition("repository.read");
+    assert(read_definition);
+    const auto read_model = nlohmann::json::parse(read_definition->model_result_schema_json);
+    assert(read_model["properties"].contains("read_ref"));
+    assert(read_model["properties"].contains("lines"));
+    assert(read_model["properties"].contains("has_more"));
+    assert(!read_model["properties"].contains("sha256"));
+
     assert(catalog.find_definition("memory.search"));
     assert(!catalog.find_definition("memory_search"));
     const auto * graph_link = catalog.find_definition("graph.link.propose");

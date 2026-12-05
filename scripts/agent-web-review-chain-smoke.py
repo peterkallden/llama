@@ -40,14 +40,15 @@ def main():
                 "type": "object", "properties": {"setting": {"type": "string", "enum": ["language=Python", "language=Rust"]}},
                 "required": ["setting"]}}},
         {"tool": "repository.read", "as": "read", "args": {"path": "settings.txt"}},
-        {"tool": "workspace.patch", "args": {"path": "settings.txt", "expected_hash": "$read.sha256", "operations": [
+        {"tool": "workspace.patch", "args": {"path": "settings.txt", "based_on": "$read.read_ref", "operations": [
             {"type": "replace_range", "start_line": 1, "end_line": 1, "content": "$choice.answer.content.setting"}]}},
         {"tool": "workspace.read", "args": {"path": "settings.txt"}},
     ]}
 
     if args.group:
         patch = plan["steps"][2]["args"]
-        plan["steps"][2]["args"] = {"changes": [dict(patch), {**patch, "path": "second.txt"}]}
+        plan["steps"][2]["args"] = {"changes": [dict(patch), {**patch, "path": "second.txt", "based_on": "$second_read.read_ref"}]}
+        plan["steps"].insert(2, {"tool": "workspace.read", "as": "second_read", "args": {"path": "second.txt"}})
 
     class Model(http.server.BaseHTTPRequestHandler):
         def log_message(self, *_):

@@ -29,14 +29,18 @@ common_tool_definition tool(
     if (std::string(name) == "workspace.patch") {
         using json = nlohmann::ordered_json;
         auto schema = json::parse(definition.input_schema_json);
+        schema["properties"]["based_on"] = {{"type","string"},{"x-agent-type","resource_ref"},{"description","Bind to read_ref from a prior workspace.read or repository.read. The host checks file identity and freshness; do not calculate hashes."}};
         auto file = json{{"type","object"},{"additionalProperties",false},{"required",json::array({"path","operations"})},
-            {"properties",{{"path",schema["properties"]["path"]},{"expected_hash",schema["properties"]["expected_hash"]},{"operations",schema["properties"]["operations"]}}}};
+            {"properties",{{"path",schema["properties"]["path"]},{"expected_hash",schema["properties"]["expected_hash"]},{"based_on",schema["properties"]["based_on"]},{"operations",schema["properties"]["operations"]}}}};
         file["properties"]["path"]["pattern"]="^[^\\u0000-\\u001F]+$";
         schema.erase("required");
         schema["oneOf"]=json::array({{{"required",json::array({"path","operations"})}},{{"required",json::array({"changes"})}}});
         schema["properties"]["changes"]={{"type","array"},{"minItems",1},{"maxItems",8},{"items",file},
-            {"description","One-source change group. Existing files require expected_hash; new files require create_file. One host review covers all files."}};
+            {"description","One-source change group. Existing files require based_on from the prior read_ref; new files require create_file. One host review covers all files."}};
         definition.input_schema_json=schema.dump();
+        schema["properties"].erase("expected_hash");
+        schema["properties"]["changes"]["items"]["properties"].erase("expected_hash");
+        definition.model_input_schema_json=schema.dump();
     }
     if (std::string(name) == "resource.inspect") {
         definition.model_input_schema_json = R"({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string","minLength":1,"maxLength":64}}})";
@@ -47,6 +51,20 @@ common_tool_definition tool(
     if (common_tool_accepts_project_source(name)) {
         auto schema = nlohmann::ordered_json::parse(result);
         schema["properties"]["project_source"] = {{"type", "object"}};
+        definition.result_schema_json = schema.dump();
+    }
+    if (std::string(name) == "workspace.read" || std::string(name) == "repository.read") {
+        auto schema = json::parse(definition.result_schema_json);
+        schema["properties"]["read_ref"] = {{"type","string"},{"x-agent-type","resource_ref"},
+            {"description","Host-issued file read evidence. Bind workspace.patch based_on to this field; do not construct it."}};
+        schema["properties"]["project_source"]["x-agent-role"] = "evidence";
+        schema["properties"]["path"] = {{"type","string"},{"x-agent-role","evidence"}};
+        schema["properties"]["lines"] = {{"type","array"},{"items",{{"type","object"}}},{"x-agent-role","evidence"}};
+        for (const auto * field : {"total_lines", "requested_start_line", "requested_end_line", "returned_start_line", "returned_end_line", "next_start_line"})
+            schema["properties"][field] = {{"type",json::array({"integer","null"})},{"x-agent-role","evidence"}};
+        for (const auto * field : {"has_more", "range_has_more", "complete"})
+            schema["properties"][field] = {{"type","boolean"},{"x-agent-role","evidence"}};
+        schema["properties"]["stop_reason"] = {{"type","string"},{"x-agent-role","evidence"}};
         definition.result_schema_json = schema.dump();
     }
     definition.executor_id = executor;

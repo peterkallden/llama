@@ -35,7 +35,7 @@ common_tool_execution_result common_workspace_patch_group(const common_native_to
     };
     if(common_agent_operation_review_policy(bindings.operation_reviews,"workspace.patch")==common_agent_operation_review_mode::deny)
         return fail("review_denied","Host policy denies this operation");
-    if(request.contains("path") || request.contains("operations") || request.contains("expected_hash"))
+    if(request.contains("path") || request.contains("operations") || request.contains("expected_hash") || request.contains("based_on"))
         return fail("invalid_group","Group and single-file fields cannot be mixed");
     if(!bindings.resource_runtime.store) return fail("receipt_unavailable","Grouped changes require a resource store");
     if(!request["changes"].is_array() || request["changes"].empty() || request["changes"].size()>8)
@@ -50,8 +50,8 @@ common_tool_execution_result common_workspace_patch_group(const common_native_to
         if(!unique.insert(key).second) return fail("invalid_group","Duplicate file path");
         bool exists;std::string bytes;
         if(!common_patch_group_detail::read(path,exists,bytes)) return fail("invalid_group","File is unreadable or exceeds 128 KiB");
-        if(exists && !change.contains("expected_hash")) return fail("invalid_group","Existing group files require expected_hash");
-        if(exists && change.value("expected_hash",std::string{})!="sha256:"+hash_sha256_hex(bytes.data(),bytes.size()))
+        if(exists && !change.contains("expected_hash") && !change.contains("based_on")) return fail("invalid_group","Existing group files require based_on read evidence");
+        if(exists && change.contains("expected_hash") && change.value("expected_hash",std::string{})!="sha256:"+hash_sha256_hex(bytes.data(),bytes.size()))
             return fail("conflict","Group expected_hash does not match exact file bytes");
         if(!exists && (!change.contains("operations") || change["operations"].size()!=1 || change["operations"][0].value("type",std::string{})!="create_file"))
             return fail("invalid_group","New group files require exactly one create_file operation");

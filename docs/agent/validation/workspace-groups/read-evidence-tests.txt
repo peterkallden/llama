@@ -1,0 +1,20 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start 199: test-tool-adapters
+1/4 Test #199: test-tool-adapters ...............   Passed    2.90 sec
+    Start 201: test-tool-catalog
+2/4 Test #201: test-tool-catalog ................   Passed    0.12 sec
+    Start 278: test-agent-web-review-chain
+3/4 Test #278: test-agent-web-review-chain ......   Passed   49.69 sec
+    Start 279: test-agent-web-review-group
+4/4 Test #279: test-agent-web-review-group ......   Passed   50.09 sec
+
+100% tests passed, 0 tests failed out of 4
+
+Label Time Summary:
+agent          = 102.80 sec*proc (4 tests)
+interaction    =  99.78 sec*proc (2 tests)
+model-free     =  99.78 sec*proc (2 tests)
+smoke          =  99.78 sec*proc (2 tests)
+web            =  99.78 sec*proc (2 tests)
+
+Total Test time (real) = 102.81 sec

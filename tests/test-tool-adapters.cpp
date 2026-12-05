@@ -1726,6 +1726,23 @@ int main() {
         nlohmann::json changes=nlohmann::json::array();
         for(const auto * name:{"group-a.txt","group-b.txt"}) changes.push_back({{"path",name},{"expected_hash",old_hash},
             {"operations",nlohmann::json::array({{{"type","replace_range"},{"start_line",1},{"end_line",1},{"content","new"}}})}});
+        auto referenced = changes;
+        for (auto & change : referenced) {
+            auto read = foundation_registry.execute({"repository.read", nlohmann::json{{"path", change["path"]}}.dump()});
+            assert(read.ok);
+            change.erase("expected_hash");
+            change["based_on"] = nlohmann::json::parse(read.output).at("read_ref");
+        }
+        auto wrong_file = referenced;
+        wrong_file[1]["based_on"] = referenced[0]["based_on"];
+        assert(!foundation_registry.execute({"workspace.patch", nlohmann::json{{"changes", wrong_file}}.dump()}).ok);
+        std::ofstream(repository / "group-b.txt") << "changed externally\n";
+        assert(!foundation_registry.execute({"workspace.patch", nlohmann::json{{"changes", referenced}}.dump()}).ok);
+        std::ofstream(repository / "group-b.txt") << "old\n";
+        const auto referenced_result = foundation_registry.execute({"workspace.patch", nlohmann::json{{"changes", referenced}}.dump()});
+        if (!referenced_result.ok) std::fprintf(stderr, "read reference patch failed: %s\n", referenced_result.raw_diagnostic.c_str());
+        assert(referenced_result.ok);
+        for (const auto * name : {"group-a.txt", "group-b.txt"}) std::ofstream(repository / name) << "old\n";
         auto bad=changes;bad[1]["expected_hash"]="sha256:wrong";
         auto group=foundation_registry.execute({"workspace.patch",nlohmann::json{{"changes",bad}}.dump()});
         assert(!group.ok);
