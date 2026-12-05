@@ -12,11 +12,14 @@ static void require(bool ok,const std::string & message) { if(!ok) throw std::ru
 class phase_planner final:public common_planner {
 public:
     size_t calls=0;
+    bool connected_chain=false;
     bool reject_first_continuation=false;
     bool reject_all_continuations=false;
     bool fail_continuation_transport=false;
     common_plan_proposal create_plan(const common_agent_request & request,std::string & error) override {
         error.clear();++calls;
+        if(calls==1) require(request.prompt.find("Include dependent work across later phases")!=std::string::npos,
+            "initial planner is still restricted to one phase");
         if(calls>1) require(request.prompt.find("method-phase-context.v1")!=std::string::npos,
             "continuation planner lost retained method progress");
         if ((reject_first_continuation || reject_all_continuations) && calls==3) require(request.prompt.find("Host rejected the previous continuation")!=std::string::npos &&
@@ -28,6 +31,10 @@ public:
             proposal.generation=common_agent_generated_text_result{};return proposal;
         }
         if(calls>1) {
+            require(request.prompt.find("handle records the entry point")!=std::string::npos,
+                "continuation planner is still restricted to one phase");
+            require(request.prompt.find("Omit unchanged phase verdicts")!=std::string::npos,
+                "continuation lost retained phase reuse instructions");
             require(request.method_phase_choices.size()==1,"planner did not receive the dependency-ready phase frontier");
             proposal.selected_method_phase=request.method_phase_choices.front().second;
         }
@@ -41,6 +48,12 @@ public:
         step.selected_tool=step.tool_call->name;
         if(calls>1) step.semantic_alias="source-choice";
         proposal.plan.steps={step};proposal.plan.active_step_id=step.id;
+        if(connected_chain && calls==1) {
+            auto dependent=step;dependent.id="dependent";dependent.status=common_plan_step_status::pending;
+            dependent.depends_on={step.id};dependent.selected_tool="web.fetch";
+            dependent.tool_call=common_plan_tool_call{"web.fetch",R"({"context":{"$from_step":"lookup","$json_pointer":"/content"}})"};
+            proposal.plan.steps.push_back(dependent);
+        }
         return proposal;
     }
 };
@@ -98,12 +111,13 @@ public:
     }
 };
 inline common_plan_state run(bool reject_first_continuation=false,bool reject_all_continuations=false,bool fail_continuation_transport=false,
-        size_t execution_limit=12, size_t tool_limit=2, size_t storage_limit=16, bool close_all_after_local=false) {
+        size_t execution_limit=12, size_t tool_limit=2, size_t storage_limit=16, bool close_all_after_local=false, bool connected_chain=false) {
     std::string error;
     common_plan_policy_config storage; storage.max_steps=storage_limit;
     common_plan_in_memory_store store{common_plan_policy(storage)};require(store.open("",error),error);
     phase_planner planner;phase_executor executor;phase_reviewer reviewer;phase_tools tools;
     reviewer.close_all_after_local=close_all_after_local;
+    planner.connected_chain=connected_chain;
     planner.reject_first_continuation=reject_first_continuation;
     planner.reject_all_continuations=reject_all_continuations;
     planner.fail_continuation_transport=fail_continuation_transport;
@@ -121,7 +135,7 @@ inline common_plan_state run(bool reject_first_continuation=false,bool reject_al
         require(result.error.empty() && result.response=="Inspected evidence and stated limits.",
             "accepted compact work review did not advance to a verified final answer: "+result.error);
         require(executor.drafts==1 && reviewer.work_reviews==1 && reviewer.answer_reviews==1 &&
-            planner.calls==1 && tools.executed==std::vector<std::string>{"repository.read"},
+            planner.calls==1 && tools.executed==(connected_chain ? std::vector<std::string>{"repository.read","web.fetch"} : std::vector<std::string>{"repository.read"}),
             "work-review completion skipped final review, repeated tools or replanned closed phases");
         return *store.get("method-test",error);
     }

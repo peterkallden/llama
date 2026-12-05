@@ -1071,8 +1071,8 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
                 "Use step aliases for the method phases when applicable. This is a planning template, not proof that a step ran.\n" +
                 common_plan_make_blueprint_outline(method, method.id).summary;
             if (method.phase_review_required) planning_request.prompt +=
-                "\nCreate a bounded slice for the first dependency-ready method phase only. "
-                "Later phases remain pending host review; do not claim the whole task is complete. "
+                "\nCreate a bounded executable plan starting at the first dependency-ready method phase. "
+                "Include dependent work across later phases when its inputs can be supplied by earlier steps. Use result bindings for unknown values. Operation review suspends and resumes this same plan; do not add a planning boundary just for approval. Phase completion remains subject to host-validated review. "
                 "A phase may consist of reasoning without a tool; use ordinary family selection when tools are useful.";
 
             for (const auto & constraint : method.constraints)

@@ -15,6 +15,7 @@ int main() {
     using namespace method_phase_scenario;
     std::string error;
     run(false,false,false,12,2,16,true);
+    run(false,false,false,12,2,16,true,true);
     {
         common_plan_state plan; plan.id="phased"; plan.phase_review_required=true;
         common_plan_policy_config limits; limits.max_observations=1;
@@ -130,6 +131,13 @@ int main() {
         prior_work_scenario::run(store);
     }
     const auto saved=std::optional<common_plan_state>(run());
+    {
+        json retained;
+        require(common_agent_method_review(*saved,{},retained,error),error);
+        require(retained.size()==2 && retained[saved->id+":orient"]["status"]=="satisfied" &&
+            retained[saved->id+":knowledge"]["status"]=="satisfied",
+            "omitting unchanged phase verdicts discarded completed work");
+    }
     run(false,false,false,12,2,2);
     run(true); // Rejected continuation is corrected before any side effect.
     run(false,true);

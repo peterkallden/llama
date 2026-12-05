@@ -414,3 +414,28 @@ Accepting phase work never publishes the internal work-review placeholder as a
 user-facing response. Mandatory execution, unresolved blockers and existing
 iteration budgets still apply. The native browser chain and its live Luna
 acceptance are documented in the [finalization report](validation/user-interactions/luna-finalization-2026-12-05.md).
+
+
+## Retained phase decisions and connected plans
+
+A validated phase decision persists in the existing `method_phase_review`
+observation with its reason and evidence references. Reviewers may omit
+unchanged verdicts; omission retains their previous values. Reopening a
+prerequisite invalidates dependent completion through the existing method
+review contract. Review instructions now explicitly require reuse of closed
+phase results and allow one review to close multiple phases.
+
+The selected ready phase identifies the entry point of a bounded plan. It does
+not require the planner to stop at that phase boundary. Initial and continuation
+planners may include connected inspection, change and verification operations,
+using existing result bindings for values produced by earlier steps. A trusted
+operation-review pause resumes the same saved plan. It grants no new tool or
+source authority and does not by itself require another planner invocation.
+Execution dependencies, hash checks and failure recovery remain enforced.
+
+The method-phase contract and development-method functional smoke cover a
+single connected plan with a dependent result binding and no second planner
+call. The daemon/web review-chain test covers the actual question, approval,
+patch and readback transport. These are deterministic mechanism checks; fewer
+Luna generation calls still require a fresh measured model run. Raw evidence
+projection and review frequency are not changed by this step.

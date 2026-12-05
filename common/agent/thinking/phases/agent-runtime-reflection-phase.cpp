@@ -301,7 +301,7 @@ static bool prepare_reflection_plan_repair_attempt(
         }
         if (method) request.prompt += common_agent_render_method_progress(plan)+
             "\nThis is a method continuation, not a read-only answer repair. "
-            "Plan only a bounded slice for one model-selected dependency-ready unresolved phase. "
+            "Plan a bounded chain starting at one model-selected dependency-ready unresolved phase. Include dependent work when earlier step results can supply its inputs through bindings. "
             "Use normal family/tool selection within existing authority; a phase may use reasoning without tools. "
             "Retain local/external evidence and do not replay completed writes against unchanged inputs. "
             "A supported correction to an inadequate persisted result is new work, not a replay. "
@@ -314,7 +314,7 @@ static bool prepare_reflection_plan_repair_attempt(
             for (const auto & phase:ready)
                 request.method_phase_choices.emplace_back(phase["handle"].get<std::string>(),phase["phase_id"].get<std::string>());
             request.prompt += "\n[Host-issued ready method phases]\n"+ready.dump()+
-                "\nSelect exactly one phase using its handle, and plan the concrete work that resolves its remaining need. "
+                "\nSelect exactly one starting phase using its handle. The handle records the entry point, not a requirement to stop planning at the phase boundary. Plan connected inspection, change and verification steps when dependencies are known. Host operation review pauses the existing plan; it does not require replanning. "
                 "Use tool operations when new source evidence or execution is needed; reasoning is appropriate for existing sufficient evidence. "
                 "Searching locates sources; read the relevant results before claiming their contents are inspected. "
                 "Honor pagination and incomplete-coverage markers. Do not replay completed operations against unchanged inputs.\n";

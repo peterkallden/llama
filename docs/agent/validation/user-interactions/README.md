@@ -284,3 +284,20 @@ pre-plan question; completing that run remains pending an authorized test answer
 ## Completed Luna acceptance - 2026-12-05
 
 The [finalization report](luna-finalization-2026-12-05.md) records the first complete real Luna/browser question, trusted approval, patch, readback and accepted final response in this follow-up. It includes the reproduced work-review/final-answer boundary correction, seven passing contract/smoke tests and whole-run generation usage. Earlier failed runs remain documented rather than being relabeled as passes.
+
+
+## Retained phases and connected planning
+
+Initial and continuation planner instructions no longer impose a planning stop
+at every method phase. A selected ready phase is the bounded chain's entry
+point. Existing result bindings and saved operation-review continuation carry
+execution through dependent work. Review guidance explicitly reuses saved
+phase verdicts and accepts delta verdicts without discarding omitted decisions.
+
+The method contract test verifies retained closure and a connected two-tool
+plan with a dependent result binding and exactly one planner call. The same
+scenario runs in the development-method smoke. All three targeted tests passed,
+including the real daemon/web review chain; see `phase-chain-ctest.txt`.
+The implementation changes planning guidance and tests existing durable state
+and continuation mechanisms. It adds no second phase store, new approval path
+or raw-evidence compactor. No fresh Luna efficiency measurement was performed.
