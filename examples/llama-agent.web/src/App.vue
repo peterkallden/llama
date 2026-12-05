@@ -553,7 +553,9 @@ function isArtifactEvent(event: Record<string, unknown>) {
               </section>
               <section v-if="message.reviewProgress" class="review-progress" aria-label="Review progress">
                 <strong>{{ message.reviewProgress.blocked_reason ? 'Work blocked · unfinished' : message.reviewProgress.accepted ? 'Requested outcome reviewed' : 'Review progress' }}</strong>
-                <p>Assessments apply only to the quoted text and its saved evidence. Other parts remain unreviewed.</p>
+                <p v-if="message.reviewProgress.parts.length">Assessments apply only to the quoted text and its saved evidence. Other parts remain unreviewed.</p>
+                <p v-else-if="message.reviewProgress.accepted">The requested outcome was reviewed against the saved evidence. Only the checks reported in the answer were performed.</p>
+                <p v-else>The task has not passed final review. See the remaining work and limitations below.</p>
                 <p v-if="message.reviewProgress.blocked_reason">{{ message.reviewProgress.blocked_reason }}</p>
                 <ul v-if="message.reviewProgress.parts.length">
                   <li v-for="part in message.reviewProgress.parts" :key="part.observation_id + part.excerpt">

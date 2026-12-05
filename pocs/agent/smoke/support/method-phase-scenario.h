@@ -46,8 +46,9 @@ public:
 };
 class phase_executor final:public common_action_executor {
 public:
+    size_t drafts=0;
     std::string generate_draft(const common_agent_request &,const common_plan_state &,
-        const std::vector<std::string> &,std::string & error) override {error.clear();return "Inspected evidence and stated limits.";}
+        const std::vector<std::string> &,std::string & error) override {error.clear();++drafts;return "Inspected evidence and stated limits.";}
 };
 class phase_tools final:public common_agent_tool_runtime {
 public:
@@ -63,8 +64,13 @@ public:
 };
 class phase_reviewer final:public common_reflection_engine {
 public:
+    bool close_all_after_local=false;
+    size_t work_reviews=0;
+    size_t answer_reviews=0;
     common_reflection_result evaluate(const common_agent_request &,const common_plan_state & plan,
-            const std::string &,std::string & error) override {
+            const std::string & draft,std::string & error) override {
+        const bool intermediate=draft.find("Intermediate method work review")!=std::string::npos;
+        if(intermediate) ++work_reviews; else ++answer_reviews;
         error.clear();common_reflection_result result;
         std::string local,external;
         for(const auto & observation:plan.observations) {
@@ -72,7 +78,11 @@ public:
             if(observation.source=="web.fetch") external=observation.id;
         }
         require(!local.empty(),"method review preceded local source execution");
-        if(external.empty()) {
+        if(close_all_after_local) {
+            result.decision=common_reflection_decision::accept;result.task_outcome="satisfied";
+            result.phase_reviews={{plan.id+":orient","satisfied","Local source is sufficient",{local}},
+                {plan.id+":knowledge","not_needed","No external knowledge is required",{local}}};
+        } else if(external.empty()) {
             result.decision=common_reflection_decision::revise;
             result.next_action=common_agent_reflection_next_action::revise_plan;
             result.task_outcome="remaining";
@@ -88,11 +98,12 @@ public:
     }
 };
 inline common_plan_state run(bool reject_first_continuation=false,bool reject_all_continuations=false,bool fail_continuation_transport=false,
-        size_t execution_limit=12, size_t tool_limit=2, size_t storage_limit=16) {
+        size_t execution_limit=12, size_t tool_limit=2, size_t storage_limit=16, bool close_all_after_local=false) {
     std::string error;
     common_plan_policy_config storage; storage.max_steps=storage_limit;
     common_plan_in_memory_store store{common_plan_policy(storage)};require(store.open("",error),error);
     phase_planner planner;phase_executor executor;phase_reviewer reviewer;phase_tools tools;
+    reviewer.close_all_after_local=close_all_after_local;
     planner.reject_first_continuation=reject_first_continuation;
     planner.reject_all_continuations=reject_all_continuations;
     planner.fail_continuation_transport=fail_continuation_transport;
@@ -106,6 +117,14 @@ inline common_plan_state run(bool reject_first_continuation=false,bool reject_al
     request.enable_memory=false;request.max_iterations=execution_limit;request.max_tool_batches=tool_limit;
     request.max_reflection_rounds=1; // Phase continuation must not consume the final verdict budget.
     auto result=runtime.run(request);
+    if (close_all_after_local) {
+        require(result.error.empty() && result.response=="Inspected evidence and stated limits.",
+            "accepted compact work review did not advance to a verified final answer: "+result.error);
+        require(executor.drafts==1 && reviewer.work_reviews==1 && reviewer.answer_reviews==1 &&
+            planner.calls==1 && tools.executed==std::vector<std::string>{"repository.read"},
+            "work-review completion skipped final review, repeated tools or replanned closed phases");
+        return *store.get("method-test",error);
+    }
     if (storage_limit==2) {
         require(result.plan_storage_exhausted && result.remaining_continuation_budget.has_value(),
             "capacity stop did not retain its remaining task budget");

@@ -3739,6 +3739,18 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
              reflection.next_action==common_agent_reflection_next_action::escalate_research ||
              reflection.next_action==common_agent_reflection_next_action::escalate_deliberate);
         if (method_continuation_requested && current_review_count) --current_review_count;
+        // Closing the remaining phases accepts the work, not the compact
+        // review placeholder. Generate and review the actual answer next.
+        if (method_work_review && !common_agent_method_has_remaining(plan) &&
+                !common_agent_resolve_synthesis_state(plan,request.synthesis_state).mandatory_remaining &&
+                checklist.blocking.empty() && reflection.decision == common_reflection_decision::accept &&
+                reflection.next_action == common_agent_reflection_next_action::accept &&
+                reflection.proposed_plan_operations.empty()) {
+            if (current_review_count) --current_review_count;
+            append_trace(result, common_runtime_trace_stage::reflection, common_runtime_trace_kind::decided,
+                "method work accepted; generate and review final answer", plan.id);
+            continue;
+        }
         const bool review_accepted = !method_work_review && checklist.blocking.empty() &&
             (!common_agent_resolve_synthesis_state(plan,request.synthesis_state).mandatory_remaining || budget_finalization) &&
             (!budget_finalization || reflection.task_outcome=="blocked") &&

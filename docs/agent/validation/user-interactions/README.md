@@ -279,3 +279,8 @@ goal bound, source/family projection corrections, nullable-schema rendering and
 registered real daemon/web review-chain test. The existing suite passed 25/25
 and the new chain passed all five scenarios. Live Luna reached its native
 pre-plan question; completing that run remains pending an authorized test answer.
+
+
+## Completed Luna acceptance - 2026-12-05
+
+The [finalization report](luna-finalization-2026-12-05.md) records the first complete real Luna/browser question, trusted approval, patch, readback and accepted final response in this follow-up. It includes the reproduced work-review/final-answer boundary correction, seven passing contract/smoke tests and whole-run generation usage. Earlier failed runs remain documented rather than being relabeled as passes.

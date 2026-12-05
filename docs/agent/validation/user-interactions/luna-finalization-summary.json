@@ -1,0 +1,334 @@
+{
+  "schema": "luna-interaction-evaluation.v1",
+  "status": "completed",
+  "review_accepted": true,
+  "limit_reached": false,
+  "model": "gpt-6-luna",
+  "generation_counts": {
+    "route_selection": 2,
+    "planner": 5,
+    "reasoning": 3,
+    "reflection": 5,
+    "draft": 1
+  },
+  "reported_usage": {
+    "prompt_tokens": 70400,
+    "completion_tokens": 3187,
+    "total_tokens": 73587
+  },
+  "usage_note": "Sum of returned usage across the whole fresh-chat generation log; prompt tokens include cached tokens. Not a billed-cost estimate.",
+  "planned_tool_counts": {
+    "project.sources.list": 1,
+    "workspace.read": 2,
+    "workspace.patch": 1
+  },
+  "file_before_approval": "language=unset\n",
+  "file_after_completion": "language=Python\n",
+  "terminal_response": "Updated `settings.txt` in the test project to `language=Python`. A complete read after the change confirmed that value. No tests or behavioral checks were run.",
+  "generations": [
+    {
+      "stage": "route_selection",
+      "usage": {
+        "prompt_tokens": 1171,
+        "completion_tokens": 45,
+        "total_tokens": 1216,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 1168,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "stage": "route_selection",
+      "usage": {
+        "prompt_tokens": 1196,
+        "completion_tokens": 28,
+        "total_tokens": 1224,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 1193,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "stage": "planner",
+      "usage": {
+        "prompt_tokens": 4276,
+        "completion_tokens": 91,
+        "total_tokens": 4367,
+        "prompt_tokens_details": {
+          "cached_tokens": 1516,
+          "cache_write_tokens": 2757,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "stage": "reasoning",
+      "usage": {
+        "prompt_tokens": 2315,
+        "completion_tokens": 119,
+        "total_tokens": 2434,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 2312,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "stage": "reflection",
+      "usage": {
+        "prompt_tokens": 2835,
+        "completion_tokens": 560,
+        "total_tokens": 3395,
+        "prompt_tokens_details": {
+          "cached_tokens": 1207,
+          "cache_write_tokens": 1625,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "stage": "planner",
+      "usage": {
+        "prompt_tokens": 7856,
+        "completion_tokens": 102,
+        "total_tokens": 7958,
+        "prompt_tokens_details": {
+          "cached_tokens": 1597,
+          "cache_write_tokens": 6256,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "stage": "reflection",
+      "usage": {
+        "prompt_tokens": 3425,
+        "completion_tokens": 402,
+        "total_tokens": 3827,
+        "prompt_tokens_details": {
+          "cached_tokens": 1207,
+          "cache_write_tokens": 2215,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "stage": "planner",
+      "usage": {
+        "prompt_tokens": 8176,
+        "completion_tokens": 157,
+        "total_tokens": 8333,
+        "prompt_tokens_details": {
+          "cached_tokens": 1597,
+          "cache_write_tokens": 6576,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "stage": "reflection",
+      "usage": {
+        "prompt_tokens": 3699,
+        "completion_tokens": 520,
+        "total_tokens": 4219,
+        "prompt_tokens_details": {
+          "cached_tokens": 1207,
+          "cache_write_tokens": 2489,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "stage": "planner",
+      "usage": {
+        "prompt_tokens": 8500,
+        "completion_tokens": 140,
+        "total_tokens": 8640,
+        "prompt_tokens_details": {
+          "cached_tokens": 1597,
+          "cache_write_tokens": 6900,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "stage": "reasoning",
+      "usage": {
+        "prompt_tokens": 3525,
+        "completion_tokens": 61,
+        "total_tokens": 3586,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 3522,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "stage": "reflection",
+      "usage": {
+        "prompt_tokens": 3996,
+        "completion_tokens": 434,
+        "total_tokens": 4430,
+        "prompt_tokens_details": {
+          "cached_tokens": 1207,
+          "cache_write_tokens": 2786,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "stage": "planner",
+      "usage": {
+        "prompt_tokens": 8380,
+        "completion_tokens": 82,
+        "total_tokens": 8462,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 8377,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "stage": "reasoning",
+      "usage": {
+        "prompt_tokens": 3199,
+        "completion_tokens": 45,
+        "total_tokens": 3244,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 3196,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "stage": "draft",
+      "usage": {
+        "prompt_tokens": 3891,
+        "completion_tokens": 36,
+        "total_tokens": 3927,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 3888,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "stage": "reflection",
+      "usage": {
+        "prompt_tokens": 3960,
+        "completion_tokens": 365,
+        "total_tokens": 4325,
+        "prompt_tokens_details": {
+          "cached_tokens": 1207,
+          "cache_write_tokens": 2750,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    }
+  ]
+}

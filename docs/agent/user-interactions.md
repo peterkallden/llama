@@ -406,3 +406,11 @@ The production daemon/web transport contract can be tested without a model via
 trusted approval, readback and negative/restart paths. A scripted HTTP model is
 used only to make the transport test deterministic; live model acceptance is
 reported separately in the [follow-up report](validation/user-interactions/followup-2026-12-04.md).
+
+
+When a compact intermediate method review closes all remaining phases, the
+runtime advances to actual answer generation and a separate final review.
+Accepting phase work never publishes the internal work-review placeholder as a
+user-facing response. Mandatory execution, unresolved blockers and existing
+iteration budgets still apply. The native browser chain and its live Luna
+acceptance are documented in the [finalization report](validation/user-interactions/luna-finalization-2026-12-05.md).

@@ -1,0 +1,27 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start  86: test-agent-research-driver
+1/7 Test  #86: test-agent-research-driver ........................   Passed    0.02 sec
+    Start  89: test-agent-method-phases
+2/7 Test  #89: test-agent-method-phases ..........................   Passed    0.02 sec
+    Start 101: test-agent-loop
+3/7 Test #101: test-agent-loop ...................................   Passed    0.02 sec
+    Start 266: test-agent-interaction
+4/7 Test #266: test-agent-interaction ............................   Passed    0.00 sec
+    Start 271: test-agent-assignment-operation
+5/7 Test #271: test-agent-assignment-operation ...................   Passed    0.02 sec
+    Start 278: test-agent-web-review-chain
+6/7 Test #278: test-agent-web-review-chain .......................   Passed   49.99 sec
+    Start 309: llama-agent-development-method-smoke-model-free
+7/7 Test #309: llama-agent-development-method-smoke-model-free ...   Passed    0.01 sec
+
+100% tests passed, 0 tests failed out of 7
+
+Label Time Summary:
+agent          =  50.08 sec*proc (7 tests)
+interaction    =  50.01 sec*proc (2 tests)
+mcp            =   0.00 sec*proc (1 test)
+model-free     =  50.02 sec*proc (4 tests)
+smoke          =  50.00 sec*proc (2 tests)
+web            =  49.99 sec*proc (1 test)
+
+Total Test time (real) =  50.09 sec

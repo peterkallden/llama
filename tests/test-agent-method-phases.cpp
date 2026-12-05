@@ -14,6 +14,7 @@ using json=nlohmann::ordered_json;
 int main() {
     using namespace method_phase_scenario;
     std::string error;
+    run(false,false,false,12,2,16,true);
     {
         common_plan_state plan; plan.id="phased"; plan.phase_review_required=true;
         common_plan_policy_config limits; limits.max_observations=1;
