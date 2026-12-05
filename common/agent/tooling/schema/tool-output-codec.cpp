@@ -2,6 +2,7 @@
 
 #include "agent/tooling/schema/tool-schema-compact.h"
 #include "agent/dataset-contracts.h"
+#include "plan/plan-model-limits.h"
 
 #include <nlohmann/json.hpp>
 
@@ -984,7 +985,7 @@ bool common_parse_compact_dsl_plan(
         return false;
     }
     while (header_position < header.size() && std::isspace(static_cast<unsigned char>(header[header_position]))) ++header_position;
-    if (header_position != header.size() || goal_value.get<std::string>().empty() || goal_value.get<std::string>().size() > 256) {
+    if (header_position != header.size() || goal_value.get<std::string>().empty() || goal_value.get<std::string>().size() > common_plan_model_goal_max_chars) {
         error = "compact DSL plan goal is empty, too long, or followed by extra content";
         return false;
     }

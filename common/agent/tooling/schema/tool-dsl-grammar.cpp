@@ -414,7 +414,7 @@ static std::string build_tool_dsl_grammar(
         const std::vector<std::string> & repair_handles, bool allow_reasoning) {
     error.clear();
     if ((tools.empty() && !(form == common_tool_dsl_grammar_form::plan && allow_reasoning)) || tools.size() > 256 || max_steps == 0 || max_steps > 6 ||
-            max_goal_chars == 0 || max_goal_chars > 256 ||
+            max_goal_chars == 0 || max_goal_chars > common_plan_model_goal_max_chars ||
             (form == common_tool_dsl_grammar_form::arguments && tools.size() != 1)) {
         error = "invalid DSL grammar catalog, form or plan bounds";
         return {};

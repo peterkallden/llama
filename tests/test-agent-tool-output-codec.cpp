@@ -4,6 +4,7 @@
 #include "agent/contracts/agent-request.h"
 #include "agent/dataset-contracts.h"
 #include "plan/plan-json.h"
+#include "agent/tooling/schema/tool-dsl-grammar.h"
 
 #ifdef NDEBUG
 #undef NDEBUG
@@ -557,6 +558,19 @@ void test_nested_tool_argument_schema_validation() {
 } // namespace
 
 int main() {
+    {
+        const common_chat_tool tool{"fixture.read", "Read", R"({"type":"object","properties":{}})", "{}"};
+        std::string error, proposal;
+        for (const size_t size : {size_t(300), size_t(512), size_t(513)}) {
+            const auto text = "plan goal=\"" + std::string(size, 'g') + "\"\nstep | open! fixture.read\n";
+            assert(common_parse_compact_dsl_plan(text, {tool}, proposal, error) == (size <= 512));
+        }
+        const auto grammar = common_build_tool_dsl_grammar({tool}, common_tool_dsl_grammar_form::plan, error);
+        assert(!grammar.empty() && grammar.find("char{1,512}") != std::string::npos);
+        const auto schema = nlohmann::json::parse(common_plan_model_facing_json_schema());
+        assert(schema["properties"]["goal"]["maxLength"] == 512);
+        assert(nlohmann::json::parse(common_plan_proposal_json_schema())["properties"]["goal"]["maxLength"] == 512);
+    }
     test_formats();
     test_request_default_is_dsl();
     test_compact_variants_normalize_identically();

@@ -1271,4 +1271,10 @@ if (LLAMA_AGENT_RUNTIME)
         COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/scripts/agent-web-interactions-smoke.py
             --web $<TARGET_FILE:llama-agent-web>)
     set_tests_properties(test-agent-web-interactions PROPERTIES LABELS "agent;web;model-free;smoke" TIMEOUT 30)
+    if (LLAMA_MEMORY_COZO AND LLAMA_PLAN_COZO)
+        add_test(NAME test-agent-web-review-chain
+            COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/scripts/agent-web-review-chain-smoke.py
+                --daemon $<TARGET_FILE:llama-agent-daemon> --web $<TARGET_FILE:llama-agent-web>)
+        set_tests_properties(test-agent-web-review-chain PROPERTIES LABELS "agent;web;model-free;smoke;interaction" TIMEOUT 240)
+    endif()
 endif()

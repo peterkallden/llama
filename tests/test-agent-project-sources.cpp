@@ -3,6 +3,9 @@
 #include "tools/agent/resource/agent-resource-store.h"
 #include "agent/tooling/adapters/tool-adapters.h"
 #include "agent/interaction.h"
+#include "agent/tooling/contracts/schema-contract.h"
+#include "plan/plan-bindings.h"
+#include "agent/tooling/schema/tool-schema-compact.h"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -23,6 +26,15 @@ static std::string cache_fixture(const std::filesystem::path & root) {
 }
 int main(int argc, char ** argv) {
     if (argc == 4 && std::string(argv[1]) == "--cache-check") return cache_fixture(argv[2]) == argv[3] ? 0 : 1;
+    {
+        std::string error;
+        const auto contract = common_project_model_tool_contract(
+            "fixture.sources", "Source inventory", R"({"type":"object"})",
+            R"({"type":"object","properties":{"next_offset":{"type":["integer","null"],"x-agent-role":"evidence"}}})", error);
+        require(error.empty() && contract.outputs.size() == 1 &&
+            contract.outputs[0].display_type == "integer|null",
+            "nullable inventory output cannot be rendered for the model");
+    }
     agent_project_source_index_lifetime source_index_lifetime;
     namespace fs = std::filesystem;
     const auto root = fs::temp_directory_path() / ("llama-project-sources-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
@@ -124,6 +136,41 @@ int main(int argc, char ** argv) {
     };
     common_tool_catalog catalog; common_tool_bootstrap_result boot;
     require(catalog.bootstrap("developer-read", boot, error), "catalog bootstrap");
+    {
+        common_native_tool_bindings inventory;
+        inventory.tool_scope = scope;
+        agent_bind_project_sources(inventory, *store, {}, {}, "legacy", "legacy");
+        const auto page = inventory.project_sources("list", "{}");
+        require(page.ok, "source inventory fixture failed");
+        const auto * producer = catalog.find_definition("project.sources.list");
+        const auto * consumer = catalog.find_definition("repository.read");
+        require(producer && consumer, "source contracts are missing");
+        const auto model_result = json::parse(common_tool_model_result_schema(*producer));
+        for (const auto * field : {"default_source", "sources", "revision", "truncated", "next_offset"})
+            require(model_result["properties"].contains(field), "model projection dropped inventory or paging evidence");
+        std::string normalized;
+        require(producer && consumer && common_schema_normalize_and_validate_object(page.output,
+            producer->result_schema_json, normalized, error), "inventory output disagrees with its published schema");
+        common_plan_state plan;
+        common_plan_step source{"inventory", "Sources", "List sources"};
+        source.status = common_plan_step_status::completed;
+        source.tool_call = common_plan_tool_call{"project.sources.list", "{}"};
+        plan.steps.push_back(source);
+        plan.observations.push_back({"tool:inventory:1", "project.sources.list", page.output, 1.0f, {}, {}, 0});
+        common_plan_step read{"read", "Read", "Read a source file"};
+        read.tool_call = common_plan_tool_call{"repository.read", R"({"path":"file.txt","source_id":{"$from_step":"inventory","$json_pointer":"/default_source"}})"};
+        const auto resolver = [&](const std::string & name, auto & contract, std::string & e) {
+            const auto * definition = catalog.find_definition(name);
+            return definition && common_plan_dataflow_contract_from_schemas(name, definition->input_schema_json,
+                definition->result_schema_json, contract, e);
+        };
+        require(common_plan_materialize_tool_arguments(plan, read, read.tool_call->arguments_json,
+            normalized, error, resolver), "typed inventory default-source binding failed");
+        require(json::parse(normalized)["source_id"] == json::parse(page.output)["default_source"], "source identity changed in binding");
+        read.tool_call->arguments_json = R"({"source_id":{"$from_step":"inventory","$json_pointer":"/result"}})";
+        require(!common_plan_materialize_tool_arguments(plan, read, read.tool_call->arguments_json, normalized, error, resolver),
+            "nonexistent inventory field was guessed or accepted");
+    }
     common_tool_profile profile = *catalog.find_profile("developer-read");
     profile.id = "source-tests";
     profile.members.push_back({"workspace.patch"});

@@ -1,0 +1,50 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start 204: test-agent-tool-output-codec
+1/3 Test #204: test-agent-tool-output-codec .....   Passed    0.01 sec
+    Start 210: test-agent-project-sources
+2/3 Test #210: test-agent-project-sources .......Subprocess aborted***Exception:   1.87 sec
+⚠️ warning: The current terminal doesn't support styling.  Styled output might not appear as expected.
+
+This GDB supports auto-downloading debuginfo from the following URLs:
+  <https://debuginfod.ubuntu.com>
+Enable debuginfod for this session? (y or [n]) [answered N; input not from terminal]
+Debuginfod has been disabled.
+To make this setting permanent, add 'set debuginfod enabled off' to .gdbinit.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/usr/lib/x86_64-linux-gnu/libthread_db.so.1".
+__internal_syscall_cancel (a1=310499, a2=0, a3=0, a4=0, a5=0, a6=0, nr=61) at ./nptl/cancellation.c:40
+⚠️ warning: 40	./nptl/cancellation.c: No such file or directory
+#0  __internal_syscall_cancel (a1=310499, a2=0, a3=0, a4=0, a5=0, a6=0, nr=61) at ./nptl/cancellation.c:40
+40	in ./nptl/cancellation.c
+#1  __syscall_cancel (a1=310499, a2=0, a3=0, a4=0, a5=a5@entry=0, a6=a6@entry=0, nr=61) at ./nptl/cancellation.c:75
+75	in ./nptl/cancellation.c
+#2  0x000074952791ca8f in __GI___wait4 (pid=<optimized out>, stat_loc=<optimized out>, options=<optimized out>, usage=<optimized out>) at ../sysdeps/unix/sysv/linux/wait4.c:30
+⚠️ warning: 30	../sysdeps/unix/sysv/linux/wait4.c: No such file or directory
+#3  0x00007495220d5623 in ggml_print_backtrace () from /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/bin/libggml-base.so.1
+#4  0x00007495220ea89f in ggml_uncaught_exception() () from /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/bin/libggml-base.so.1
+#5  0x0000749527cc364a in ?? () from /usr/lib/x86_64-linux-gnu/libstdc++.so.6
+#6  0x0000749527cabc6c in std::terminate() () from /usr/lib/x86_64-linux-gnu/libstdc++.so.6
+#7  0x0000749527cc3901 in __cxa_throw () from /usr/lib/x86_64-linux-gnu/libstdc++.so.6
+#8  0x00005ff448222dbc in (anonymous namespace)::require(bool, char const*) [clone .cold] ()
+#9  0x00005ff44822b27f in main ()
+[Inferior 1 (process 310498) detached]
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  nullable inventory output cannot be rendered for the model
+
+    Start 278: test-agent-web-review-chain
+3/3 Test #278: test-agent-web-review-chain ......   Passed   49.43 sec
+
+67% tests passed, 1 tests failed out of 3
+
+Label Time Summary:
+agent          =  51.31 sec*proc (3 tests)
+interaction    =  49.43 sec*proc (1 test)
+model-free     =  49.43 sec*proc (1 test)
+smoke          =  49.43 sec*proc (1 test)
+web            =  49.43 sec*proc (1 test)
+
+Total Test time (real) =  51.32 sec
+
+The following tests FAILED:
+	210 - test-agent-project-sources (Subprocess aborted)   agent
+Errors while running CTest

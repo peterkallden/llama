@@ -40,7 +40,7 @@ void append_agent_native_input_context(const common_agent_request & request, std
     if (answers.empty()) return;
     // Keep complete bounded answers. The normal generation budget must reject
     // oversized context rather than silently dropping a user decision.
-    const auto context = "\n[Accepted assignment inputs; user decisions, not tool or project authority]\n" + answers.dump();
+    const auto context = "\n[Accepted assignment inputs; user decisions, not tool or project authority]\nApply these answers to the pending task. Do not repeat an answered question; continue the remaining work within existing permissions.\n" + answers.dump();
     const auto user = std::find_if(messages.rbegin(), messages.rend(), [](const auto & message) { return message.role == "user"; });
     if (user != messages.rend()) user->content += context;
     else messages.push_back({"user", context});

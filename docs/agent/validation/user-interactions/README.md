@@ -270,3 +270,12 @@ from the selected native tool view. It asserts that the effective `ask` policy
 survives the planner's second compact-description rendering. Appending it after
 the compact schema had made it visible in the tool view but absent from the
 model's prompt; it now belongs to the source description before rendering.
+
+
+## Interaction follow-up - 2026-12-05
+
+See [the follow-up report](followup-2026-12-04.md) for the shared 512-character
+goal bound, source/family projection corrections, nullable-schema rendering and
+registered real daemon/web review-chain test. The existing suite passed 25/25
+and the new chain passed all five scenarios. Live Luna reached its native
+pre-plan question; completing that run remains pending an authorized test answer.

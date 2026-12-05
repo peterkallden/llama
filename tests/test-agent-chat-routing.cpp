@@ -6,6 +6,9 @@
 #include "tools/agent/runtime/agent-planning-selection.h"
 #include "tools/agent/cli/agent-cli-runtime.h"
 #include "agent/structured-regeneration.h"
+#include "agent/interaction-native.h"
+#include "agent/interaction.h"
+#include "tools/agent/runtime/agent-http-inference.h"
 #include "plan/plan-json.h"
 #include "agent/tooling/catalog/tool-catalog.h"
 #include "agent/tooling/contracts/schema-contract.h"
@@ -752,7 +755,76 @@ static void check_blocked_reflection_contract() {
         "later schema failure hid the original semantic rejection: "+error);
 }
 
+static void check_http_planner_bounds() {
+    common_agent_model_selection profile;
+    profile.endpoint = "https://fixture.invalid";
+    profile.model_id = "fixture";
+    profile.supports_json_schema = true;
+    profile.context_size_tokens = 8192;
+    const common_chat_tool tool{"math.calculate", "Calculate", R"({"type":"object","required":["expression"],"properties":{"expression":{"type":"string"}}})", "{}"};
+    for (int scenario = 0; scenario < 4; ++scenario) {
+        int calls = 0;
+        auto backend = make_agent_http_inference(profile, [&](const auto &, const std::string & body,
+                auto, auto, int & status, std::string & response, std::string &) {
+            ++calls;
+            const auto sent = nlohmann::json::parse(body);
+            require(sent["response_format"]["json_schema"]["schema"]["properties"]["goal"]["maxLength"] == 512,
+                "HTTP planner did not receive the shared goal limit");
+            if (calls == 2) require(sent["messages"].back()["content"].get<std::string>().find("too long") != std::string::npos,
+                "schema repair lost the backend validation cause");
+            status = scenario == 3 ? 403 : 200;
+            const size_t length = scenario == 0 ? 300 : (calls == 1 || scenario == 2 ? 513 : 40);
+            const auto candidate = nlohmann::json{{"goal", std::string(length, 'g')}, {"steps", nlohmann::json::array({
+                {{"tool", "math.calculate"}, {"args", {{"expression", "1+1"}}}}})}}.dump();
+            response = nlohmann::json{{"choices", nlohmann::json::array({{{"message", {{"role", "assistant"}, {"content", candidate}}},
+                {"finish_reason", "stop"}}})}}.dump();
+            return true;
+        });
+        common_agent_generation_config config;
+        auto planner = make_llama_cli_planner(*backend, config, {tool});
+        common_agent_request request;
+        request.tool_output_format = common_agent_tool_output_format::native;
+        request.require_tool_execution = true;
+        request.prompt = "Calculate using the registered tool.";
+        std::string error;
+        const auto result = planner->create_plan(request, error);
+        require(calls == (scenario == 0 || scenario == 3 ? 1 : 2), "HTTP repair escaped its existing budget");
+        require(error.empty() == (scenario < 2), "schema failure accepted, or valid repair rejected: " + error);
+        if (error.empty()) require(!result.operations.empty(), "valid HTTP plan lost its operations");
+    }
+}
+
+static void check_native_answer_routing_context() {
+    auto state = std::make_shared<common_agent_interaction_state>();
+    state->bind_operation("routing-answer");
+    const auto question = common_agent_request_native_interaction(state,
+        R"({"title":"Language","message":"Python or Rust?","schema":{"type":"object","properties":{"language":{"type":"string","enum":["Python","Rust"]}},"required":["language"]}})");
+    require(question.ok && state->pending().has_value(), "native routing fixture did not ask");
+    std::string error;
+    const auto pending = *state->pending();
+    require(state->apply(pending.revision, {{pending.requests.begin().key(),
+        {{"action", "accept"}, {"content", {{"language", "Python"}}}}}}, error), error);
+    common_agent_request request;
+    request.prompt = "Ask which language, then update the workspace setting.";
+    request.tool_output_format = common_agent_tool_output_format::native;
+    request.interaction = state;
+    common_agent_generation_options options;
+    routing_inference inference;
+    inference.selection = "TOOLS: workspace";
+    const auto families = common_generate_tool_family_index({{"workspace.patch", "Prepare reviewed file edits", "{}", "{}"}});
+    common_tool_family_selection selected;
+    require(common_agent_select_tool_families(inference, request, options, families, false, selected, error), error);
+    const auto & messages = inference.requests.back().messages;
+    std::string input;
+    for (const auto & message : messages) input += message.content;
+    require(input.find("Python") != std::string::npos && input.find("Do not repeat an answered question") != std::string::npos,
+        "family selection lost the accepted answer or its continuation meaning");
+    require(input.find("guarded file edits") != std::string::npos, "workspace family lacks a useful capability description");
+}
+
 int main() {
+    check_http_planner_bounds();
+    check_native_answer_routing_context();
     check_blocked_reflection_contract();
     check_nonretryable_argument_repair();
     check_deferred_plan_arguments();
@@ -1276,7 +1348,7 @@ int main() {
         profile.id = "patch-exposure";
         profile.allow_policy_gated_writes = true;
         profile.operation_reviews = {{"workspace.patch", "ask"}};
-        profile.members = {{"workspace.patch", 1, true, "{}"},
+        profile.members = {{"interaction.request", 1, true, "{}"}, {"workspace.patch", 1, true, "{}"},
             {"development.build", 1, true, "{}"}, {"development.test", 1, true, "{}"}};
         request.tool_profiles[profile.id] = profile;
         common_agent_cli_tool_selection selected;
@@ -1287,6 +1359,14 @@ int main() {
             return std::any_of(selected.tooling.tools.begin(), selected.tooling.tools.end(),
                 [&](const auto & tool) { return tool.name == name; });
         };
+        require(!exposed("interaction.request"), "question tool escaped an assignment-free tool view");
+        request.tool_context.execution_control.interaction = std::make_shared<common_agent_interaction_state>();
+        common_agent_cli_tool_selection interactive;
+        require(resolve_agent_host_tool_selection(memories, &plans, nullptr, nullptr,
+            profile.id, request, query, nullptr, interactive, error), error);
+        require(std::any_of(interactive.tooling.tools.begin(), interactive.tooling.tools.end(),
+            [](const auto & tool) { return tool.name == "interaction.request"; }),
+            "native question is hidden from the real resumable tool view");
         require(exposed("workspace.patch") && !exposed("development.build") && !exposed("development.test"),
             "container availability incorrectly gates a native reviewed file patch");
         require(selected.tooling.tool_view && selected.tooling.tool_view->is_policy_gated("workspace.patch"),

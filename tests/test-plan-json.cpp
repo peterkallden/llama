@@ -168,8 +168,11 @@ int main() {
     assert(literal_args.value("table", std::string()) == "table");
 
     const auto missing_reference_prefix = R"({"goal":"aggregate a table","steps":[{"tool":"document.table","args":{"resource":"r1","table":"Budget"},"as":"table"},{"tool":"data.aggregate","args":{"dataset":"table.dataset","measures":[{"function":"sum","column":"amount"}]}}]})";
-    assert(!common_plan_parse_proposal_json(missing_reference_prefix, plan, operations, error));
-    assert(error.find("plan.binding.alias_used_as_literal") != std::string::npos);
+    assert(common_plan_parse_proposal_json(missing_reference_prefix, plan, operations, error));
+    assert(nlohmann::json::parse(operations[1].step->tool_call->arguments_json)["dataset"] == "table.dataset");
+    const auto filename_alias = R"({"goal":"read settings","steps":[{"tool":"repository.read","args":{"path":"settings.txt"},"as":"settings"},{"tool":"workspace.read","args":{"path":"settings.txt"}}]})";
+    assert(common_plan_parse_proposal_json(filename_alias, plan, operations, error));
+    assert(nlohmann::json::parse(operations[1].step->tool_call->arguments_json)["path"] == "settings.txt");
 
     // The prior full proposal format remains accepted for persisted or older callers.
     const auto legacy = R"({"goal":"answer","success_criteria":"clear","next_action":"draft","operations":[{"kind":"add_step","reason_summary":"tool use","evidence_ids":[],"step":{"id":"s1","title":"Calc","objective":"compute","depends_on":[],"required_evidence":[],"tool":{"name":"math.calculate","arguments_json":"{\"expression\":\"17 * 23\"}"}}}]})";

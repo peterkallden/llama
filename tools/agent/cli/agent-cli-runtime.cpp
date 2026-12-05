@@ -1627,7 +1627,7 @@ public:
                 ? std::max<size_t>(1, std::min<size_t>(5,
                     *request.method_remaining_new_steps + request.plan_repair_targets.size()))
                 : 5;
-        const size_t model_max_goal_length = singleton_host_bound_tool ? 96 : 256;
+        const size_t model_max_goal_length = singleton_host_bound_tool ? 96 : common_plan_model_goal_max_chars;
         std::vector<std::string> repair_handles;
         for (const auto & target:request.plan_repair_targets) repair_handles.push_back(target.first);
         auto planner_schema=json::parse(common_plan_model_facing_json_schema(

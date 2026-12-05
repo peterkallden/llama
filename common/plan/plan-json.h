@@ -1,6 +1,7 @@
 #pragma once
 
 #include "plan/plan-types.h"
+#include "plan/plan-model-limits.h"
 
 #include <nlohmann/json.hpp>
 
@@ -20,7 +21,7 @@ std::string common_plan_model_facing_json_schema(
         const std::vector<std::string> & allowed_tools = {},
         bool require_tool_execution = false,
         size_t max_steps = 5,
-        size_t max_goal_length = 256,
+        size_t max_goal_length = common_plan_model_goal_max_chars,
         const std::vector<std::string> & repair_handles = {});
 // Bounded model-facing projection of the strict planner schema. The model
 // still returns JSON; this only removes schema/protocol noise from the prompt.

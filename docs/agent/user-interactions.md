@@ -378,3 +378,31 @@ requiring the model to infer an undocumented object format.
 configured, including before the first plan. An empty binding returns an
 unavailable result. Creating the plan must not add a tool to a paused route and
 invalidate its execution-envelope identity on resume.
+
+
+## Planner and source context after a reply
+
+General model-facing plan goals allow 512 characters through the shared
+`common_plan_model_goal_max_chars` bound (JSON, compact DSL and normal planner).
+The single host-bound-tool optimization retains its 96-character bound.
+Bindings require explicit dollar syntax; a literal filename such as
+`settings.txt` does not become a reference because `settings` is a step alias.
+
+`project.sources.list` exposes its actual paged result contract. The default
+source is `default_source`; individual identifiers are `sources[index].source_id`.
+Inventory and paging evidence survive the existing compact model projection,
+including nullable offsets. These descriptions do not grant source authority.
+Workspace, project and development families describe their registered abilities
+so family selection can use capability evidence without hard-coded task routing.
+
+The native question tool has the local-read classification matching its
+read-only registration. It is exposed only when the assignment supplies an
+interaction state. Answers are user decisions, not operation approvals. The
+continuation projection explicitly says to apply accepted answers and continue
+the pending task without asking the same question again.
+
+The production daemon/web transport contract can be tested without a model via
+`test-agent-web-review-chain`. It covers structured answers, the prepared patch,
+trusted approval, readback and negative/restart paths. A scripted HTTP model is
+used only to make the transport test deterministic; live model acceptance is
+reported separately in the [follow-up report](validation/user-interactions/followup-2026-12-04.md).

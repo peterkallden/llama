@@ -113,17 +113,8 @@ bool normalize_model_output_bindings(
                     "' is not a valid model reference; expected '$alias', '$previous.field', '$alias.field' or '$alias.field[index]'";
                 return false;
             }
-            if (parsed == model_binding_parse_result::literal && strict_model_references && aliases != nullptr) {
-                for (const auto & alias : *aliases) {
-                    const std::string prefix = alias.first + ".";
-                    if (shorthand.rfind(prefix, 0) == 0 && shorthand.size() > prefix.size()) {
-                        error = "plan.binding.alias_used_as_literal: '" + shorthand +
-                            "' looks like a reference to alias '" + alias.first +
-                            "'; use '$" + shorthand + "'";
-                        return false;
-                    }
-                }
-            }
+            // Only explicit '$' syntax denotes a binding. A literal may be a
+            // filename or identifier that happens to start with an alias.
             if (parsed == model_binding_parse_result::binding) {
                 if (aliases != nullptr) {
                     const auto from_step = binding.value("$from_step", std::string());
@@ -530,7 +521,7 @@ std::string common_plan_proposal_json_schema() {
     const json schema = {
         {"type", "object"}, {"additionalProperties", false}, {"required", {"goal", "steps"}},
         {"properties", {
-            {"purpose", {{"type", "string"}, {"maxLength", 256}}}, {"goal", {{"type", "string"}, {"maxLength", 256}}},
+            {"purpose", {{"type", "string"}, {"maxLength", 256}}}, {"goal", {{"type", "string"}, {"maxLength", common_plan_model_goal_max_chars}}},
             {"success_criteria", {{"type", "string"}, {"maxLength", 256}}}, {"next_action", {{"type", "string"}, {"maxLength", 256}}},
             {"steps", {{"type", "array"}, {"minItems", 1}, {"maxItems", 5}, {"items", {{"type", "object"}, {"additionalProperties", false}, {"properties", {
                 {"id", {{"type", "string"}, {"maxLength", 64}}}, {"as", {{"type", "string"}, {"maxLength", 64}}}, {"title", {{"type", "string"}, {"maxLength", 128}}}, {"objective", {{"type", "string"}, {"maxLength", 256}}}, {"contribution", {{"type", "string"}, {"maxLength", 256}}},
@@ -551,7 +542,7 @@ std::string common_plan_model_facing_json_schema(
         size_t max_goal_length,
         const std::vector<std::string> & repair_handles) {
     max_steps = std::max<size_t>(1, std::min<size_t>(max_steps, 5));
-    max_goal_length = std::max<size_t>(1, std::min<size_t>(max_goal_length, 256));
+    max_goal_length = std::max<size_t>(1, std::min<size_t>(max_goal_length, common_plan_model_goal_max_chars));
     json tool_schema = { {"type", "string"}, {"maxLength", 256} };
     if (!allowed_tools.empty()) tool_schema["enum"] = allowed_tools;
     // A compact planner step must name executable work.  Leaving every field

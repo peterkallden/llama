@@ -74,11 +74,11 @@ std::string flat_directive_contract(const json & schema) {
 std::string flat_field_type(const json & schema) {
     // Nested structures are described once in the indexed-field definitions.
     if (schema.is_object() && !schema.contains("x-agent-flat")) {
-        const auto type = schema.value("type", std::string{});
+        const auto type = schema.value("type", json());
         if (type == "object" || schema.contains("properties")) return "object";
         if (type == "array" && schema.contains("items")) {
             const auto & item = schema["items"];
-            if (item.is_object() && (item.value("type", std::string{}) == "object" ||
+            if (item.is_object() && (item.value("type", json()) == "object" ||
                     item.contains("properties") || item.contains("oneOf") || item.contains("anyOf") || item.contains("allOf"))) {
                 return "object[]";
             }
@@ -160,10 +160,10 @@ bool append_flat_schema_paths(
         const auto & field = property.value();
         if (field.contains("x-agent-flat")) continue;
         const std::string path = prefix.empty() ? property.key() : prefix + "." + property.key();
-        const auto type = field.value("type", std::string{});
+        const auto type = field.value("type", json());
         if (type == "array") {
             const auto item = field.value("items", json::object());
-            if (item.value("type", std::string{}) == "object" || item.contains("properties") ||
+            if (item.value("type", json()) == "object" || item.contains("properties") ||
                     item.contains("oneOf") || item.contains("anyOf") || item.contains("allOf")) {
                 if (!append_flat_schema_paths(item, path + "[0]", paths, error, depth + 1)) return false;
             }
@@ -238,7 +238,7 @@ void flatten_example_fields(
             }
         } else if (field.is_object()) {
             flatten_example_fields(field_schema, field, path, lines, literal_result);
-        } else if (field.is_array() && field_schema.value("type", std::string{}) == "array") {
+        } else if (field.is_array() && field_schema.value("type", json()) == "array") {
             for (size_t index = 0; index < field.size(); ++index) {
                 if (field[index].is_object()) {
                     flatten_example_fields(field_schema.value("items", json::object()), field[index],
@@ -301,13 +301,27 @@ std::string scalar_type(const json & schema, size_t depth) {
     if (schema.contains("x-agent-type") && schema["x-agent-type"].is_string()) {
         return schema["x-agent-type"].get<std::string>();
     }
+    // JSON Schema permits a type union, notably nullable result fields.
+    // Preserve every alternative in the model contract rather than casting
+    // the array to a string or silently dropping nullability.
+    if (schema.contains("type") && schema["type"].is_array()) {
+        std::string result;
+        for (const auto & alternative : schema["type"]) {
+            if (!alternative.is_string()) continue;
+            auto branch = schema;
+            branch["type"] = alternative;
+            if (!result.empty()) result += '|';
+            result += scalar_type(branch, depth);
+        }
+        return result.empty() ? "value" : result;
+    }
     const auto type = schema.value("type", std::string("value"));
     if (type == "array") {
         if (schema.contains("x-agent-flat") && schema["x-agent-flat"].is_object()) {
             return "directive(" + schema["x-agent-flat"].value("directive", std::string("item")) + ")[]";
         }
         if (schema.contains("items") && schema["items"].is_object() &&
-                schema["items"].value("type", std::string{}) == "object") {
+                schema["items"].value("type", json()) == "object") {
             return "object[]";
         }
         return scalar_type(schema.value("items", json::object()), depth + 1) + "[]";
@@ -350,7 +364,7 @@ std::string scalar_type(const json & schema, size_t depth) {
 }
 
 std::string render_object(const json & schema, std::string & error) {
-    if (!schema.is_object() || schema.value("type", std::string()) != "object") {
+    if (!schema.is_object() || schema.value("type", json()) != "object") {
         error = "compact tool schema requires a JSON object schema";
         return {};
     }
@@ -405,7 +419,7 @@ std::vector<common_model_tool_field> project_fields(
     // be top-level arrays or scalars (for example a collection operation).  A
     // model-facing compact contract needs one stable field for those values;
     // the host-facing result schema and actual payload stay unchanged.
-    if (schema.value("type", std::string()) != "object") {
+    if (schema.value("type", json()) != "object") {
         common_model_tool_field field;
         field.name = "value";
         field.description = schema.value("description", std::string());
@@ -576,7 +590,7 @@ std::string common_project_model_input_schema_parameter_requirements(
     error.clear();
     auto schema = json::parse(schema_json, nullptr, false);
     if (schema.is_discarded() || !schema.is_object() ||
-            schema.value("type", std::string()) != "object") {
+            schema.value("type", json()) != "object") {
         error = "model input schema must be a JSON object schema";
         return {};
     }

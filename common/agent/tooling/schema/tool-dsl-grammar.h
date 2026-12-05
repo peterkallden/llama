@@ -1,6 +1,7 @@
 #pragma once
 
 #include "chat.h"
+#include "plan/plan-model-limits.h"
 #include <cstddef>
 #include <string>
 #include <vector>
@@ -20,6 +21,6 @@ std::string common_build_tool_dsl_grammar(
     common_tool_dsl_grammar_form form,
     std::string & error,
     size_t max_steps = 5,
-    size_t max_goal_chars = 256,
+    size_t max_goal_chars = common_plan_model_goal_max_chars,
     const std::vector<std::string> & repair_handles = {},
     bool allow_reasoning = false);
