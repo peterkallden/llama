@@ -858,6 +858,7 @@ bool common_try_register_repository_tool_adapter(
                 {"content_hash", after_hash}, {"before_sha256", before_hash}, {"after_sha256", after_hash},
                 {"sha256", after_hash}, {"changed", changed}, {"status", changed ? "applied" : "unchanged"},
                 {"receipt_uri", receipt_ref.uri}, {"source_snapshot_ref", source_snapshot_ref.empty() ? json(nullptr) : json(source_snapshot_ref)}};
+            if (review.user_approved) output["approval"] = patch_receipt["approval"];
             auto result = common_adapter_success_json(output);
             if (!receipt_ref.uri.empty()) result.resource_refs.push_back(receipt_ref);
             return result;

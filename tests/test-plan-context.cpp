@@ -104,6 +104,14 @@ int main() {
     CHECK_CONTRACT(generic.find("results[1].url: \"https://example.test/a\"") != std::string::npos);
     CHECK_CONTRACT(generic.find("\"results\":[") == std::string::npos);
 
+    common_plan_state approval_plan;
+    approval_plan.observations.push_back({"tool:edit:workspace.patch", "workspace.patch",
+        R"({"ok":true,"result":{"path":"settings.txt","status":"applied","approval":{"authority":"first_party_user","fingerprint":"sha256:example"}}})",
+        1.0f, {}, {}, 0});
+    const auto approval_evidence = common_plan_render_tool_observations(approval_plan, evidence_cfg);
+    CHECK_CONTRACT(approval_evidence.find("first_party_user") != std::string::npos);
+    CHECK_CONTRACT(approval_evidence.find("sha256:example") != std::string::npos);
+
     common_plan_state multi_record_plan;
     nlohmann::ordered_json records = nlohmann::ordered_json::array();
     for (int index = 0; index < 5; ++index) {

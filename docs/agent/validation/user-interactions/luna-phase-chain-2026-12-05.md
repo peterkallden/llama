@@ -33,3 +33,10 @@ After patch and readback, the model repeatedly treated review-before-edit as an 
 The next investigation should trace the approved-operation receipt through saved observations and the planner/reflection projections. Establish whether the host decision and its order are absent, omitted by projection, or present but misunderstood. Supply factual host evidence if missing; do not make a model assertion substitute for approval. A second issue is the model's use of reasoning steps as placeholders for reads or writes; existing step-mode descriptions should make their execution semantics clearer. No keyword router or automatic grant is justified by this result.
 
 The run summary is in `luna-phase-chain-summary.json`. Raw private generation logs and terminal status remain under `/tmp/agent-interaction-followup-luna-bvvvl1k3/`; the prior run was retained with the `baseline-finalization-` prefix. Credentials and local authorization data were not copied into Git. No push or production restart occurred.
+
+
+## Follow-up correction
+
+The adapter saved first-party approval and the prepared-operation fingerprint in the durable change receipt, but omitted them from the `workspace.patch` tool result. The ordinary evidence projection therefore could not show that fact without a separate receipt read. After successful authorized dispatch, the tool result now includes the same approval object as the receipt. An operation without first-party approval does not get this field. The model planner also receives an explicit reminder that reasoning steps cannot execute reads, writes or verification tools.
+
+The adapter test checks both the approved and unapproved results; the plan-context test checks that the approval authority and fingerprint survive evidence rendering. The real daemon/web review-chain test, chat-routing test and adapter test passed. These checks do not prove that Luna will interpret the evidence correctly or that the change reduces inference cost; a fresh model run is needed.

@@ -1687,6 +1687,7 @@ public:
                     : "Each step is a tool call; omit reasoning and final-answer steps.\n");
         } else {
             system.content += "Return one JSON object matching this schema: " + compact_plan_schema + "\n";
+            system.content += "A reasoning step cannot call tools or inspect files. Use concrete tool steps for every required read, write and verification; bind later steps to earlier results.\n";
             system.content += "For a reasoning step put one short action in 'objective' (aim below 160 characters; the schema limit is 256). "
                 "Keep explanations and evidence out of the objective. "
                 "The optional 'as' field is a short binding identifier of at most 64 characters, not an instruction or explanation. "

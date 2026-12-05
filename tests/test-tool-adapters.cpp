@@ -1700,6 +1700,7 @@ int main() {
         {"operations", nlohmann::json::array({{{"type", "replace_range"}, {"start_line", 1}, {"end_line", 1}, {"content", "patched"}}})}}.dump()});
     assert(result.ok);
     const auto patch_receipt = nlohmann::json::parse(result.output);
+    assert(!patch_receipt.contains("approval"));
     assert(patch_receipt.contains("content_hash") && patch_receipt["content_hash"] == patch_receipt["after_sha256"] &&
         patch_receipt["content_hash"].get<std::string>().rfind("sha256:", 0) == 0 &&
         patch_receipt["receipt_uri"].get<std::string>().rfind("resource://", 0) == 0 &&
@@ -1772,6 +1773,7 @@ int main() {
         assert(reviewed.ok && read_file() == "after\n");
         const auto summary = nlohmann::json::parse(reviewed.output);
         const auto receipt = nlohmann::json::parse(foundation_resources.contents.at(summary.at("receipt_uri").get<std::string>()));
+        assert(summary.contains("approval") && summary["approval"] == receipt["approval"]);
         assert(receipt.contains("approval"));
         assert(receipt["approval"]["authority"] == "first_party_user" && !receipt["approval"]["fingerprint"].get<std::string>().empty());
         { std::ofstream output(reviewed_path); output << "before\n"; }
