@@ -11,3 +11,14 @@ Adapters can later enrich the same inventory with concrete targets from CMake Fi
 The adapter contract test creates a mixed CMake/Cargo/.NET fixture, checks the common inventory, deterministic ordering, source-scoped profile preservation and unavailable-source behavior.
 
 Validation: the CPU/Cozo adapter and catalog targets built with ccache; `test-tool-adapters` and `test-tool-catalog` passed without skips. This delivery does not install or restart the MCP service and does not claim model-backed behavior or automatic execution-route generation.
+
+
+## Isolated Luna evaluation
+
+A real `gpt-6-luna` run used an isolated project source containing `CMakeLists.txt`, `Cargo.toml` and `Fixture.csproj`. The test profile explicitly exposed `development.discover`; the prompt requested discovery and limitations without builds or tests. Luna called the tool, then read all three manifests. Its final draft identified CMake, Cargo and .NET metadata, stated that no execution profiles were listed, and correctly described the root-only, 256-entry and no-symlink limits. It did not claim concrete targets or test coverage.
+
+The daemon trace recorded the response accepted after reflection and the runtime turn completed. The test client's 30-second HTTP timeout expired before it received the response, so end-to-end response delivery to that client was not verified. The timeout was in the test client; no daemon timeout is established by this observation.
+
+The run contained 13 generation calls: one route selection, four planner calls, four reasoning calls, three reflections and one draft. Reported usage was 55,372 prompt tokens and 2,666 completion tokens; prompt tokens include cached tokens and are not a billing estimate. The first proposed plan was regenerated, and reflection requested manifest reads before confirming the build-system declarations. A single run does not establish typical latency, efficiency or general behavior. The result supports metadata orientation, not automatic discovery or execution of build targets and tests.
+
+The private generation trace is retained at `/tmp/agent-interaction-followup-luna-bvvvl1k3/daemon.log` while available; it is not part of the repository and may be removed by temporary-file cleanup. The test environment was stopped after the run. No project build, test execution or production restart was performed in this evaluation.
