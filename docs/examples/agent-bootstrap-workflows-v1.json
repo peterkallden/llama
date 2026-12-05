@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v55",
+  "version": "v56",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -27,7 +27,7 @@
     {
       "id": "development-source-evidence-v1",
       "summary": "source identity and verification evidence",
-      "content": "Before a code change, capture the current repository revision and bounded workspace snapshot with repository.snapshot when available. Use repository.read SHA-256 values as freshness guards and pass source_snapshot_ref to workspace.patch so the host verifies the changed file against that baseline. After applying the complete change, capture a new complete repository.snapshot and pass that post-change source_snapshot_ref to development.build or development.test; retain the pre-change snapshot for baseline comparison; incomplete snapshots cannot be staged. After changes, inspect repository.diff and retain the patch receipt, configured execution receipt and output resources. A successful build is evidence only for its source snapshot and target; test outcomes and acceptance criteria remain separate. Keep compiler-resolved relations, text matches, model proposals and runtime observations distinct.",
+      "content": "Before a code change, capture the current repository revision and bounded workspace snapshot with repository.snapshot when available. Bind workspace.patch based_on to the prior repository.read or workspace.read read_ref; the host resolves hashes and checks freshness and pass source_snapshot_ref to workspace.patch so the host verifies the changed file against that baseline. After applying the complete change, capture a new complete repository.snapshot and pass that post-change source_snapshot_ref to development.build or development.test; retain the pre-change snapshot for baseline comparison; incomplete snapshots cannot be staged. After changes, inspect repository.diff and retain the patch receipt, configured execution receipt and output resources. A successful build is evidence only for its source snapshot and target; test outcomes and acceptance criteria remain separate. Keep compiler-resolved relations, text matches, model proposals and runtime observations distinct.",
       "importance": 0.95,
       "confidence": 1.0
     },
@@ -237,7 +237,7 @@
     {
       "id": "development-source-evidence-v2",
       "summary": "source identity and verification evidence",
-      "content": "Before a code change, capture the current repository revision and bounded workspace snapshot with repository.snapshot when available. Use repository.read SHA-256 values as freshness guards and pass source_snapshot_ref to workspace.patch so the host verifies the changed file against that baseline. After applying the complete change, capture a new complete repository.snapshot and pass that post-change source_snapshot_ref to development.build or development.test; retain the pre-change snapshot for baseline comparison; incomplete snapshots cannot be staged. After changes, inspect repository.diff and retain the patch receipt, configured execution receipt and output resources. A successful build is evidence only for its source snapshot and target; test outcomes and acceptance criteria remain separate. Keep compiler-resolved relations, text matches, model proposals and runtime observations distinct. Preserve these guards through every plan slice and research escalation. Reuse actual host tool receipts and source identities rather than reconstructing IDs. Optional external evidence does not replace local freshness or verification requirements.",
+      "content": "Before a code change, capture the current repository revision and bounded workspace snapshot with repository.snapshot when available. Bind workspace.patch based_on to the prior repository.read or workspace.read read_ref; the host resolves hashes and checks freshness and pass source_snapshot_ref to workspace.patch so the host verifies the changed file against that baseline. After applying the complete change, capture a new complete repository.snapshot and pass that post-change source_snapshot_ref to development.build or development.test; retain the pre-change snapshot for baseline comparison; incomplete snapshots cannot be staged. After changes, inspect repository.diff and retain the patch receipt, configured execution receipt and output resources. A successful build is evidence only for its source snapshot and target; test outcomes and acceptance criteria remain separate. Keep compiler-resolved relations, text matches, model proposals and runtime observations distinct. Preserve these guards through every plan slice and research escalation. Reuse actual host tool receipts and source identities rather than reconstructing IDs. Optional external evidence does not replace local freshness or verification requirements.",
       "importance": 0.95,
       "confidence": 1.0
     },
@@ -259,6 +259,13 @@
       "id": "comprehension-refresh-v1",
       "summary": "bounded reusable understanding",
       "content": "Inspect at most 10 candidate entities from the requested area and at most one-hop neighbors. Select at most 3 useful subjects. Read current evidence and existing graph descriptions. Propose a compact note with Purpose, Invariant, Dependencies and Change hazard; state unknown where unsupported. Code, research, documents and investigations may supply evidence. Preserve source revision and evidence references. Semantic misses do not prove absence. Reuse research artifacts rather than copying investigations. Use graph.describe.propose with an existing id or a standalone node descriptor; never invent relations to create nodes. Reuse adequate notes; reconsider notes whose evidence changed. Stay within authorized scope and budget. Conflicts require rereading current graph revision before retry. Keep intermediate hypotheses in task evidence. Only propose reusable knowledge when useful and authorized, preserving its actual evidence status. Context resolution never writes graph or memory; passing a test does not verify an entire architecture claim.",
+      "importance": 0.9,
+      "confidence": 1.0
+    },
+    {
+      "id": "development-establishment-v1",
+      "summary": "establish a project and verify it through a source-bound lifecycle",
+      "content": "Use development.discover to orient within the selected source. Treat lifecycle_candidates as proposals requiring an approved host execution profile, not executable routes. Ask the user only for unresolved project choices. Create or adapt bounded root-level project files through workspace.patch, using based_on read_ref for existing files and create_file for new files. Do not invent directory or command capabilities. Capture a complete post-change repository.snapshot. Select a host-approved lifecycle profile for the build system and bind the snapshot to development.build. The lifecycle profile must run configure, build and test in one disposable workspace; separate tool calls do not share generated state. Inspect every stage in the lifecycle report as well as the enclosing execution receipt. A successful build alone is insufficient. Report unavailable dependencies, zero/unknown test counts, failed stages and unrun work. Use deliberate analysis and existing research escalation for gaps; keep the same plan and evidence. Do not infer permission from a candidate, a method or a successful metadata lookup.",
       "importance": 0.9,
       "confidence": 1.0
     }
@@ -3190,7 +3197,7 @@
     },
     {
       "id": "repository-change-v5",
-      "source_revision": "agent-workflows-starter@v55",
+      "source_revision": "agent-workflows-starter@v56",
       "selection_description": "Implement a scoped feature or repository change using local evidence and targeted external knowledge when needed.",
       "purpose": "Implement the requested repository change.",
       "goal": "Implement the requested repository change.",
@@ -3274,7 +3281,7 @@
     },
     {
       "id": "regression-repair-v5",
-      "source_revision": "agent-workflows-starter@v55",
+      "source_revision": "agent-workflows-starter@v56",
       "selection_description": "Investigate and, when authorized, repair a reported regression using evidence and competing hypotheses.",
       "purpose": "Diagnose the reported regression and repair it when warranted.",
       "goal": "Diagnose the reported regression and repair it when warranted.",
@@ -3359,7 +3366,7 @@
     },
     {
       "id": "development-compile-diagnosis-v2",
-      "source_revision": "agent-workflows-starter@v55",
+      "source_revision": "agent-workflows-starter@v56",
       "selection_description": "Investigate a compiler or linker failure and repair it when requested.",
       "purpose": "Diagnose the reported build failure.",
       "goal": "Diagnose the reported build failure.",
@@ -3435,7 +3442,7 @@
     },
     {
       "id": "development-runtime-diagnosis-v2",
-      "source_revision": "agent-workflows-starter@v55",
+      "source_revision": "agent-workflows-starter@v56",
       "selection_description": "Investigate a runtime failure or unexpected behavior and repair it when requested.",
       "purpose": "Diagnose the reported runtime behavior.",
       "goal": "Diagnose the reported runtime behavior.",
@@ -3511,7 +3518,7 @@
     },
     {
       "id": "repository-investigation-v3",
-      "source_revision": "agent-workflows-starter@v55",
+      "source_revision": "agent-workflows-starter@v56",
       "selection_description": "Investigate a code or architecture question without changing files; inspect local evidence and authorized primary documentation when needed.",
       "purpose": "Establish repository evidence before proposing a change.",
       "goal": "Answer a repository investigation from inspected contracts, callers and tests.",
@@ -3647,7 +3654,7 @@
     },
     {
       "id": "repository-change-v5-with-comprehension",
-      "source_revision": "agent-workflows-starter@v55",
+      "source_revision": "agent-workflows-starter@v56",
       "selection_description": "Implement a scoped feature or repository change using local evidence and targeted external knowledge when needed. Includes explicitly requested bounded comprehension maintenance after verification.",
       "purpose": "Implement the requested repository change. Preserve reusable project understanding after verification.",
       "goal": "Implement the requested repository change.",
@@ -3772,7 +3779,7 @@
     },
     {
       "id": "regression-repair-v5-with-comprehension",
-      "source_revision": "agent-workflows-starter@v55",
+      "source_revision": "agent-workflows-starter@v56",
       "selection_description": "Investigate and, when authorized, repair a reported regression using evidence and competing hypotheses. Includes explicitly requested bounded comprehension maintenance after verification.",
       "purpose": "Diagnose the reported regression and repair it when warranted. Preserve reusable project understanding after verification.",
       "goal": "Diagnose the reported regression and repair it when warranted.",
@@ -3891,6 +3898,75 @@
           "objective": "Use only retained post-change source identity and actual verification receipts. If verification is blocked or failed, report maintenance as blocked. Report actual publication receipts, reused notes, uncertainty, incomplete coverage and unrun verification. Preserve unfinished work in the existing plan for resume.",
           "depends_on": [
             "comprehension-propose"
+          ]
+        }
+      ],
+      "phase_review_required": true
+    },
+    {
+      "id": "project-establishment-v1",
+      "source_revision": "agent-workflows-starter@v56",
+      "selection_description": "Create or adopt a small CMake, Cargo or .NET project and configure, build and test it through an approved lifecycle profile.",
+      "purpose": "Establish a project with source-bound build and test evidence.",
+      "goal": "Create or adopt, configure, build and test the requested project.",
+      "success_criteria": "Project files are created or adapted and the configured lifecycle passes, or the exact unavailable route, dependency or failed stage is reported. Build success alone is not test proof.",
+      "required_capabilities": [
+        "tool.repository"
+      ],
+      "workflow_policy": "preferred",
+      "procedure_refs": [
+        "code-orientation-v1",
+        "development-source-evidence-v2",
+        "development-knowledge-gap-v1",
+        "development-verification-authority-v1",
+        "verification-ladder-v1",
+        "code-phase-handoff-v1",
+        "development-phase-progress-v1",
+        "development-diagnosis-v1",
+        "user-clarification-v1",
+        "development-establishment-v1"
+      ],
+      "next_action": "orient",
+      "constraints": [
+        {
+          "id": "authority",
+          "description": "Stay within the user request and the current host tool and execution policy.",
+          "hard": true
+        },
+        {
+          "id": "evidence",
+          "description": "Distinguish observed evidence, model inference and unverified or unrun work.",
+          "hard": true
+        }
+      ],
+      "steps": [
+        {
+          "id": "orient",
+          "title": "Orient and choose",
+          "objective": "Inspect approved source, manifests, lifecycle candidates and actual execution routes; clarify material project choices."
+        },
+        {
+          "id": "create",
+          "title": "Create or adopt",
+          "objective": "Prepare and apply the scoped project files with read evidence and existing host review; retain the post-change source snapshot.",
+          "depends_on": [
+            "orient"
+          ]
+        },
+        {
+          "id": "verify",
+          "title": "Configure, build and test",
+          "objective": "Run the approved lifecycle profile against that snapshot. Inspect configure/build/test stage outcomes and diagnostics; repair through the existing method when authorized.",
+          "depends_on": [
+            "create"
+          ]
+        },
+        {
+          "id": "review",
+          "title": "Report verification",
+          "objective": "Report actual source, configuration, each stage and test evidence, including missing routes, counts or unrun work.",
+          "depends_on": [
+            "verify"
           ]
         }
       ],

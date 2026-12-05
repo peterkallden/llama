@@ -22,3 +22,7 @@ The daemon trace recorded the response accepted after reflection and the runtime
 The run contained 13 generation calls: one route selection, four planner calls, four reasoning calls, three reflections and one draft. Reported usage was 55,372 prompt tokens and 2,666 completion tokens; prompt tokens include cached tokens and are not a billing estimate. The first proposed plan was regenerated, and reflection requested manifest reads before confirming the build-system declarations. A single run does not establish typical latency, efficiency or general behavior. The result supports metadata orientation, not automatic discovery or execution of build targets and tests.
 
 The private generation trace is retained at `/tmp/agent-interaction-followup-luna-bvvvl1k3/daemon.log` while available; it is not part of the repository and may be removed by temporary-file cleanup. The test environment was stopped after the run. No project build, test execution or production restart was performed in this evaluation.
+
+## Lifecycle proposals
+
+The inventory also includes one sorted `lifecycle_candidates` entry per detected build system. A candidate describes the configure/build/test operation, configurations and prerequisites with status `requires_host_profile`. It does not confer execution authority. See [project establishment](development-lifecycle.md) for the approved-profile driver and method.

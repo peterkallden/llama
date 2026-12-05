@@ -638,6 +638,12 @@ int main() {
         const auto inventory = nlohmann::json::parse(found.output);
         assert(inventory["manifests"].size()==3 && inventory["complete"]==false && inventory["truncated"]==false);
         assert(inventory["execution_profiles"][0]["target"]=="existing-profile");
+        assert(inventory["lifecycle_candidates"].size() == 3);
+        assert(inventory["lifecycle_candidates"][0]["build_system"] == "cargo");
+        for (const auto & candidate : inventory["lifecycle_candidates"]) {
+            assert(candidate["status"] == "requires_host_profile");
+            assert(!candidate.contains("command"));
+        }
         assert(common_development_discover(bindings).output==found.output);
         bindings.repository_root = (discovery_root / "missing").string();
         assert(!common_development_discover(bindings).ok);

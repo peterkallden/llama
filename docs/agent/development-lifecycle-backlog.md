@@ -53,3 +53,16 @@ interaction endpoint/UI are not yet provided by that adapter delivery.
   policy, cancellation, single execution, human-wait accounting and client
   disconnect. Current interrupted-on-daemon-restart behavior must remain explicit
   unless restart recovery is separately implemented and verified.
+
+## Implementation update: project establishment first slice
+
+See [development lifecycle](development-lifecycle.md). Starter v56 now includes
+`project-establishment-v1`, read-evidence instructions and a host-profile driver
+for one configure/build/test operation. Discovery supplies non-executable
+lifecycle candidates. CMake File API and Cargo metadata provide partial targets;
+.NET test enumeration is still limited. Functional fixtures cover all three
+systems. Runtime registration of new profiles, dependency acquisition, nested
+project selection, cross-call generated-state reuse and agent-driven full-chain
+proof remain open. The earlier interaction and grouped-change items above are
+historical; see user-interactions.md and workspace-change-groups.md for their
+implemented contracts and current limits.

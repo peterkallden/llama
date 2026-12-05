@@ -5,6 +5,7 @@
 #include "agent/tooling/adapters/support/adapter-support.h"
 #include <filesystem>
 #include <algorithm>
+#include <set>
 
 inline common_tool_execution_result common_development_discover(const common_native_tool_bindings & bindings) {
     using json = common_adapter_json;
@@ -30,8 +31,15 @@ inline common_tool_execution_result common_development_discover(const common_nat
     std::sort(files.begin(),files.end());
     json manifests = json::array();
     for (const auto & file : files) manifests.push_back({{"path",file.first},{"build_system",file.second},{"status","metadata_candidate"}});
+    json proposals = json::array();
+    std::set<std::string> systems;
+    for (const auto & file : files) systems.insert(file.second);
+    for (const auto & system : systems) proposals.push_back({{"build_system", system},
+        {"operation", "configure_build_test"}, {"status", "requires_host_profile"},
+        {"configuration_choices", json::array({"Debug", "Release"})},
+        {"requirements", json::array({"Complete source snapshot", "Host-approved lifecycle driver profile", "Matching toolchain in execution environment"})}});
     return common_adapter_success_json({{"schema","development-inventory.v1"},
-        {"manifests",manifests},{"execution_profiles",bindings.development_test_metadata},
+        {"lifecycle_candidates",proposals},{"manifests",manifests},{"execution_profiles",bindings.development_test_metadata},
         {"complete",false},{"truncated",bool(error) || it != end},
         {"limitations",json::array({"Root directory only; at most 256 entries. Symlinks are excluded.",
             "Metadata presence does not establish concrete build targets or test coverage. Read manifests with repository.read.",

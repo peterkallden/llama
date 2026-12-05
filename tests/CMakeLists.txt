@@ -1282,3 +1282,12 @@ if (LLAMA_AGENT_RUNTIME)
         set_tests_properties(test-agent-web-review-chain PROPERTIES LABELS "agent;web;model-free;smoke;interaction" TIMEOUT 240)
     endif()
 endif()
+
+if (Python3_EXECUTABLE)
+    foreach(lifecycle_system cmake cargo dotnet)
+        add_test(NAME test-agent-development-lifecycle-${lifecycle_system}
+            COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/scripts/agent-development-lifecycle-smoke.py --system ${lifecycle_system})
+        set_tests_properties(test-agent-development-lifecycle-${lifecycle_system} PROPERTIES
+            LABELS "agent;development;smoke;model-free" TIMEOUT 420 SKIP_RETURN_CODE 77)
+    endforeach()
+endif()

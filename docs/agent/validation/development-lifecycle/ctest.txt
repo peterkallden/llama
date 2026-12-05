@@ -1,0 +1,26 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start 199: test-tool-adapters
+1/7 Test #199: test-tool-adapters ........................   Passed    2.90 sec
+    Start 201: test-tool-catalog
+2/7 Test #201: test-tool-catalog .........................   Passed    0.12 sec
+    Start 221: test-agent-bootstrap
+3/7 Test #221: test-agent-bootstrap ......................   Passed    0.06 sec
+    Start 232: test-agent-template-library
+4/7 Test #232: test-agent-template-library ...............   Passed    0.02 sec
+    Start 280: test-agent-development-lifecycle-cmake
+5/7 Test #280: test-agent-development-lifecycle-cmake ....   Passed    1.48 sec
+    Start 281: test-agent-development-lifecycle-cargo
+6/7 Test #281: test-agent-development-lifecycle-cargo ....   Passed    1.33 sec
+    Start 282: test-agent-development-lifecycle-dotnet
+7/7 Test #282: test-agent-development-lifecycle-dotnet ...   Passed    8.51 sec
+
+100% tests passed, 0 tests failed out of 7
+
+Label Time Summary:
+agent               =  14.41 sec*proc (7 tests)
+development         =  11.32 sec*proc (3 tests)
+model-free          =  11.33 sec*proc (4 tests)
+smoke               =  11.32 sec*proc (3 tests)
+template-library    =   0.02 sec*proc (1 test)
+
+Total Test time (real) =  14.45 sec

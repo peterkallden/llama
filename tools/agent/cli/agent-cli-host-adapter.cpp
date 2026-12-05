@@ -880,7 +880,7 @@ bool resolve_agent_host_tool_selection(
 #endif
         std::shared_ptr<common_agent_workspace_manager> workspace_manager;
         for (const auto & entry : sandbox_config.development_targets) {
-            if (entry.second.test_program.empty()) continue;
+            if (entry.second.test_program.empty() && entry.second.build_program.empty()) continue;
             nlohmann::ordered_json filters = nlohmann::ordered_json::array();
             for (const auto & filter : entry.second.test_filters) filters.push_back(filter.first);
             bindings.development_test_metadata.push_back({{"target", entry.first},
