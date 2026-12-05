@@ -1275,6 +1275,10 @@ if (LLAMA_AGENT_RUNTIME)
         add_test(NAME test-agent-web-review-chain
             COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/scripts/agent-web-review-chain-smoke.py
                 --daemon $<TARGET_FILE:llama-agent-daemon> --web $<TARGET_FILE:llama-agent-web>)
+        add_test(NAME test-agent-web-review-group
+            COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/scripts/agent-web-review-chain-smoke.py
+                --daemon $<TARGET_FILE:llama-agent-daemon> --web $<TARGET_FILE:llama-agent-web> --group)
+        set_tests_properties(test-agent-web-review-group PROPERTIES LABELS "agent;web;model-free;smoke;interaction" TIMEOUT 240)
         set_tests_properties(test-agent-web-review-chain PROPERTIES LABELS "agent;web;model-free;smoke;interaction" TIMEOUT 240)
     endif()
 endif()

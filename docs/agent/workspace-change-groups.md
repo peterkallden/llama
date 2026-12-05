@@ -1,0 +1,22 @@
+# Workspace change groups
+
+`workspace.patch` accepts either the existing `path` plus `operations` shape or a `changes` array of one to eight file changes. Each change contains a relative `path`, `operations` and, for an existing file, the exact `sha256:` value returned by a read. A new file must still be absent and use exactly one `create_file` operation. Mixed single-file/group requests and duplicate resolved paths are rejected. Only one authorized project source is involved. Optional group `source_snapshot_ref` is checked for each file through the existing snapshot validator.
+
+Each original and prepared file is limited to 128 KiB. Preparation reuses the ordinary line-operation engine and newline handling. No file is written until all changes are valid. The existing per-source write mutex serializes host patch calls in this process.
+
+A single prepared operation binds the source, root, arguments, file contents, content hashes and effective policy. The existing trusted review UI shows complete before/after texts with a filename separator for every member. Its existing 24 KiB presentation budget applies to the whole group; oversized ask proposals fail rather than hiding changes. No paging is implemented in this version. All inputs are revalidated on resume, before dispatch and again before each publication. `allow`, `ask` and `deny` remain the host's policy.
+
+Publication uses the existing per-file atomic writer sequentially. This is not a filesystem-wide atomic swap. A retained preparation journal holds before/after images; subsequent immutable journal resources record published members. If a normal publication failure occurs, earlier writes are restored in reverse order only after their current bytes still match the host's prepared after-image. Restoration of created files removes only a matching published file. A detected external change is preserved and produces `partial`. A completed rollback produces `rolled_back`; `applied` and `unchanged` are successful outcomes. A preflight conflict or denial is a structured failure before writes. Journals and final receipts use existing authorized resource storage.
+
+The group receipt records the group fingerprint, planned file hashes, observed final states, recovery outcomes, publication error, journal references and any first-party approval. Large before/after images remain in the retained receipt and journal; the immediate result returns compact file records and the receipt URI. If final receipt persistence fails after publication, the failure explicitly says publication finished; it must not be interpreted as no change.
+
+Guarantees are limited to this host's controlled flow. Uncooperative external writers can race between a comparison and a filesystem write. Process/machine crashes, resource-store failures and filesystem failures can leave a partially published group; the journal provides evidence for manual recovery, not an automatic crash-replay mechanism. No automatic replay is introduced. Rename, file deletion, binary files and cross-repository groups are not supported. New parent directories are not created by this contract.
+
+After `applied`, subsequent build/test verification should use a new repository snapshot. A change receipt is execution evidence, not proof of correct code or passing tests. Model reflection does not independently reapprove host gate decisions.
+
+
+## Verification
+
+The CPU/Cozo adapter, catalog, daemon and web targets built with ccache. Adapter and catalog contracts plus the existing single-file and new group daemon/web smokes passed (4/4). After final group validation and provenance changes, adapter and group web checks passed again (2/2). Logs are retained under `validation/workspace-groups/`.
+
+The adapter checks a two-file application, a conflict in the second file before any publication, duplicate paths, injected publication failure with rollback, and preservation of an external edit with a partial result. The group web smoke runs the production daemon, source authorization, interaction store, native patch and resource store. Only model generation is scripted. It verifies two-file review material, approval, rejection, cancellation, changed input, reattachment, duplicate approval and Cozo restart. The existing single-file chain also remains passing. No live Luna group evaluation, cross-process atomicity or automatic crash recovery is claimed.

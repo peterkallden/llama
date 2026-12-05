@@ -1,3 +1,4 @@
+#include "agent/tooling/adapters/families/workspace-patch-group.h"
 #include "agent/tooling/adapters/families/repository-adapters.h"
 
 #include "agent/tooling/adapters/support/adapter-support.h"
@@ -704,13 +705,16 @@ bool common_try_register_repository_tool_adapter(
         }, error);
     } else if (definition.executor_id == "builtin.workspace.patch" && !bindings.repository_root.empty()) {
         installed = common_adapter_register_definition(definition, registry, [bindings](const std::string & input) {
-            std::string error; json arguments;
-            if (!common_adapter_parse_object(input, arguments, error) || !arguments.contains("path") || !arguments["path"].is_string() || !arguments.contains("operations") || !arguments["operations"].is_array()) return common_adapter_validation_failure("tool.workspace.patch.invalid_arguments", "workspace.patch requires path and operations");
+            std::string parse_error; json request;
+            if (!common_adapter_parse_object(input,request,parse_error)) return common_adapter_validation_failure("tool.workspace.patch.invalid_arguments",parse_error);
+            auto & write_mutex = workspace_write_mutex(bindings.repository_root);
+            std::lock_guard<std::mutex> write_guard(write_mutex);
+            const auto execute_one = [&](const json & arguments, bool prepare_only) -> common_tool_execution_result {
+            std::string error;
+            if ( !arguments.contains("path") || !arguments["path"].is_string() || !arguments.contains("operations") || !arguments["operations"].is_array()) return common_adapter_validation_failure("tool.workspace.patch.invalid_arguments", "workspace.patch requires path and operations");
             if (common_agent_operation_review_policy(bindings.operation_reviews, "workspace.patch") == common_agent_operation_review_mode::deny)
                 return common_adapter_failure("tool.workspace.patch.review_denied", common_tool_failure_class::policy, false,
                     "Host policy denies this operation", "Host policy denies this operation");
-            auto & write_mutex = workspace_write_mutex(bindings.repository_root);
-            std::lock_guard<std::mutex> write_guard(write_mutex);
             std::filesystem::path path;
             if (!repository_path(bindings.repository_root, arguments["path"].get<std::string>(), path, error)) return common_adapter_validation_failure("tool.workspace.patch.invalid_path", std::move(error));
             std::string content;
@@ -786,6 +790,9 @@ bool common_try_register_repository_tool_adapter(
             const auto before_hash = "sha256:" + hash_sha256_hex(content.data(), content.size());
             const auto after_hash = "sha256:" + hash_sha256_hex(updated_content.data(), updated_content.size());
             const bool changed = content != updated_content;
+            if (prepare_only) return common_adapter_success_json({{"path",std::filesystem::relative(path, bindings.repository_root).generic_string()},
+                {"before",content},{"after",updated_content},{"before_sha256",before_hash},{"after_sha256",after_hash},
+                {"existed",std::filesystem::exists(path)},{"changed",changed}});
             common_agent_operation_review_result review;
             if (changed) {
                 const auto mode = common_agent_operation_review_policy(bindings.operation_reviews, "workspace.patch");
@@ -862,6 +869,12 @@ bool common_try_register_repository_tool_adapter(
             auto result = common_adapter_success_json(output);
             if (!receipt_ref.uri.empty()) result.resource_refs.push_back(receipt_ref);
             return result;
+            };
+            if (!request.contains("changes")) return execute_one(request,false);
+            return common_workspace_patch_group(bindings,request,execute_one,
+                [&](const std::string & relative,std::filesystem::path & path,std::string & error) {
+                    return repository_path(bindings.repository_root,relative,path,error);
+                },write_file_atomically);
         }, error, false, true);
     } else if (definition.executor_id == "builtin.repository.diff" && !bindings.repository_root.empty()) {
         installed = common_adapter_register_definition(definition, registry, [bindings](const std::string & input) {

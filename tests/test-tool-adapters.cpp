@@ -1,3 +1,4 @@
+#include "agent/tooling/adapters/families/workspace-patch-group.h"
 #include "agent/tooling/adapters/families/development-discovery.h"
 #include "agent/tooling/adapters/tool-adapters.h"
 #include "agent/interaction.h"
@@ -1718,6 +1719,48 @@ int main() {
         {"path", "src/sample.txt"}, {"expected_hash", expected_hash}, {"source_snapshot_ref", manifest_uri},
         {"operations", nlohmann::json::array({{{"type", "replace_range"}, {"start_line", 1}, {"end_line", 1}, {"content", "patched"}}})}}.dump()});
     assert(result.ok);
+    {
+        const auto saved_result=result;
+        for(const auto * name:{"group-a.txt","group-b.txt"}) std::ofstream(repository / name) << "old\n";
+        const auto old_hash="sha256:"+hash_sha256_hex("old\n",4);
+        nlohmann::json changes=nlohmann::json::array();
+        for(const auto * name:{"group-a.txt","group-b.txt"}) changes.push_back({{"path",name},{"expected_hash",old_hash},
+            {"operations",nlohmann::json::array({{{"type","replace_range"},{"start_line",1},{"end_line",1},{"content","new"}}})}});
+        auto bad=changes;bad[1]["expected_hash"]="sha256:wrong";
+        auto group=foundation_registry.execute({"workspace.patch",nlohmann::json{{"changes",bad}}.dump()});
+        assert(!group.ok);
+        std::string bytes;{std::ifstream f(repository / "group-a.txt");std::getline(f,bytes);}assert(bytes=="old");
+        auto duplicate=changes;duplicate[1]=duplicate[0];
+        assert(!foundation_registry.execute({"workspace.patch",nlohmann::json{{"changes",duplicate}}.dump()}).ok);
+        group=foundation_registry.execute({"workspace.patch",nlohmann::json{{"changes",changes}}.dump()});
+        assert(group.ok);const auto output=nlohmann::json::parse(group.output);
+        assert(output["status"]=="applied" && output["files"].size()==2 && output["journal_refs"].size()==3);
+        for(const auto * name:{"group-a.txt","group-b.txt"}) {std::ifstream f(repository / name);std::getline(f,bytes);assert(bytes=="new");}
+        const auto group_root=repository;
+        auto bindings=foundation_bindings;
+        const auto prepare=[&](const nlohmann::ordered_json & change,bool) {
+            const auto path=change["path"].get<std::string>();
+            return common_tool_execution_result::success(nlohmann::ordered_json{{"path",path},{"before","old\n"},{"after","new\n"},
+                {"existed",true},{"changed",true}}.dump());
+        };
+        const auto resolve=[&](const std::string & path,std::filesystem::path & resolved,std::string &) {resolved=group_root/path;return true;};
+        for(bool external:{false,true}) {
+            for(const auto * name:{"group-a.txt","group-b.txt"}) std::ofstream(repository / name) << "old\n";
+            const auto write=[&](const std::filesystem::path & path,const std::string & content,std::string & error) {
+                if(path.filename()=="group-b.txt") {
+                    if(external) std::ofstream(repository / "group-a.txt") << "external\n";
+                    error="injected publication failure";return false;
+                }
+                std::ofstream f(path);f<<content;return bool(f);
+            };
+            const auto failed=common_workspace_patch_group(bindings,nlohmann::ordered_json{{"changes",changes}},prepare,resolve,write);
+            assert(!failed.ok);
+            const auto failed_output=nlohmann::json::parse(failed.output);
+            assert(failed_output["status"]==(external?"partial":"rolled_back"));
+            std::ifstream f(repository / "group-a.txt");std::getline(f,bytes);assert(bytes==(external?"external":"old"));
+        }
+        result=saved_result;
+    }
     const auto patch_receipt = nlohmann::json::parse(result.output);
     assert(!patch_receipt.contains("approval"));
     assert(patch_receipt.contains("content_hash") && patch_receipt["content_hash"] == patch_receipt["after_sha256"] &&

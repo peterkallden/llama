@@ -455,3 +455,10 @@ audit record, not another model approval decision.
 The real reflection-generation test checks this responsibility boundary in the
 prompt reaching inference. The daemon/web chain retains negative approval,
 changed-input and duplicate-dispatch tests; no host gate is bypassed.
+
+
+`workspace.patch` also accepts a bounded `changes` group. One review binds all
+file before/after images; the same preflight is rerun on resume. Group journals,
+conditional rollback and partial outcomes are described in
+[Workspace change groups](workspace-change-groups.md). The existing single-file format
+remains supported.

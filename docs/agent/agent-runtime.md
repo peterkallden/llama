@@ -742,7 +742,7 @@ do not select implementations or host paths.
 | `workspace.list` | Host-native | Bounded directory listing inside the controlled repository root | Foundation | Ignore rules, richer entry metadata and pagination |
 | `workspace.read` | Host-native | Bounded text-file line reads | Foundation | Binary/resource reads, encoding metadata and larger resource references |
 | `workspace.search` | Host-native | Bounded text search over readable files | Foundation | Index-backed search, better language awareness and stable pagination |
-| `workspace.patch` | Host-native mutation | Hash-token checked line operations; confirmation-gated | Limited | Atomic multi-file patches, rollback and structured diff artifacts |
+| `workspace.patch` | Host-native mutation | Hash-token checked line operations; confirmation-gated | Limited | Bounded change groups with conditional rollback; crash-atomic publication and paged diff artifacts remain unsupported |
 | `repository.diff` | Host-native | Bounded Git working-tree diff summary | Limited | Explicit base/head/range selection and larger patch artifacts |
 | `development.build` | Sandbox-backed | Declarative target request through the configured sandbox backend | Contract-level | Full backend execution, diagnostics parsing and artifact import per tool |
 | `development.test` | Sandbox-backed | Declarative test request through the configured sandbox backend | Contract-level | CTest/JUnit result parsing, cancellation and persistent test history |

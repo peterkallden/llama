@@ -26,6 +26,18 @@ common_tool_definition tool(
         schema["properties"]["analysis_profile"] = {{"type", "string"}, {"minLength", 1}, {"maxLength", 64}};
         definition.input_schema_json = schema.dump();
     }
+    if (std::string(name) == "workspace.patch") {
+        using json = nlohmann::ordered_json;
+        auto schema = json::parse(definition.input_schema_json);
+        auto file = json{{"type","object"},{"additionalProperties",false},{"required",json::array({"path","operations"})},
+            {"properties",{{"path",schema["properties"]["path"]},{"expected_hash",schema["properties"]["expected_hash"]},{"operations",schema["properties"]["operations"]}}}};
+        file["properties"]["path"]["pattern"]="^[^\\u0000-\\u001F]+$";
+        schema.erase("required");
+        schema["oneOf"]=json::array({{{"required",json::array({"path","operations"})}},{{"required",json::array({"changes"})}}});
+        schema["properties"]["changes"]={{"type","array"},{"minItems",1},{"maxItems",8},{"items",file},
+            {"description","One-source change group. Existing files require expected_hash; new files require create_file. One host review covers all files."}};
+        definition.input_schema_json=schema.dump();
+    }
     if (std::string(name) == "resource.inspect") {
         definition.model_input_schema_json = R"({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string","minLength":1,"maxLength":64}}})";
     } else if (std::string(name) == "resource.read") {

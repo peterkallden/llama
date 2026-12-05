@@ -29,6 +29,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--daemon", required=True)
     parser.add_argument("--web", required=True)
+    parser.add_argument("--group", action="store_true")
     args = parser.parse_args()
     root = Path(tempfile.mkdtemp(prefix="llama-review-chain-"))
     processes, logs, generations, errors = [], [], [], []
@@ -43,6 +44,10 @@ def main():
             {"type": "replace_range", "start_line": 1, "end_line": 1, "content": "$choice.answer.content.setting"}]}},
         {"tool": "workspace.read", "args": {"path": "settings.txt"}},
     ]}
+
+    if args.group:
+        patch = plan["steps"][2]["args"]
+        plan["steps"][2]["args"] = {"changes": [dict(patch), {**patch, "path": "second.txt"}]}
 
     class Model(http.server.BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -172,6 +177,8 @@ def main():
             fixture.mkdir()
             target = fixture / "settings.txt"
             target.write_text("language=unset\n")
+            if args.group:
+                (fixture / "second.txt").write_text("language=unset\n")
             project = ok("/api/v1/projects", {"name": scenario})["project"]["id"]
             sources = "/api/v1/projects/" + project + "/sources"
             proposal = ok(sources, {"operation": "propose", "source": {"name": scenario, "kind": "directory", "root": str(fixture), "writable": True}})
@@ -190,7 +197,11 @@ def main():
             assert ok(endpoint, {"project_id": project, "operation": "get"})["task_id"] == admitted["task_id"]
             presentation = next(iter(waiting["input_requests"].values()))["params"]["_meta"]["io.llama-agent/interaction"]
             fingerprint = presentation["fingerprint"]
-            assert presentation["operation"]["before"] == "language=unset\n" and presentation["operation"]["after"] == "language=Rust\n"
+            assert (args.group or presentation["operation"]["before"] == "language=unset\n" and presentation["operation"]["after"] == "language=Rust\n")
+            if args.group:
+                assert "settings.txt" in presentation["operation"]["before"] and "second.txt" in presentation["operation"]["before"]
+                assert presentation["operation"]["before"].count("language=unset") == 2
+                assert presentation["operation"]["after"].count("language=Rust") == 2
             if scenario == "restart":
                 count = len(generations)
                 daemon.terminate()
@@ -214,6 +225,8 @@ def main():
             finished = poll(endpoint, project, {"completed", "failed", "cancelled"})
             expected = "language=Rust\n" if scenario == "approve" else ("language=externally-changed\n" if scenario == "changed-source" else "language=unset\n")
             assert target.read_text() == expected, (scenario, finished)
+            if args.group:
+                assert (fixture / "second.txt").read_text() == ("language=Rust\n" if scenario == "approve" else "language=unset\n")
             if scenario == "approve":
                 assert finished["status"] == "completed", {"status": finished["status"], "error": finished.get("result", {}).get("error")}
                 before = target.stat().st_mtime_ns
