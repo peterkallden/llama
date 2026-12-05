@@ -301,3 +301,6 @@ including the real daemon/web review chain; see `phase-chain-ctest.txt`.
 The implementation changes planning guidance and tests existing durable state
 and continuation mechanisms. It adds no second phase store, new approval path
 or raw-evidence compactor. No fresh Luna efficiency measurement was performed.
+
+
+The [real Luna connected-planning check](luna-phase-chain-2026-12-05.md) completed the reviewed file change but used 28 generation calls versus the earlier 16. The model repeatedly questioned evidence of review-before-edit despite actual browser approval. No overall efficiency improvement is established; the report records the misleading final qualification and the next receipt-projection investigation.
