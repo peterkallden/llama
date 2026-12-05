@@ -2743,6 +2743,10 @@ public:
             "Describe remaining needs in phase reasons and revision_guidance. "
             "The ordinary planner chooses the next ready phase and its concrete operations. ";
         system.content +=
+            " Host-recorded successful tool execution establishes that the host's required authorization, approval and dispatch-order gates were satisfied for that operation. "
+            "Do not independently reconstruct those gates or require a separate user-approval record after successful execution. "
+            "Only an explicit host failure establishes a failed host gate. Tool success does not establish output correctness: assess the resulting content and required verification. "
+            "Do not replay a successful side effect merely to obtain additional proof of host approval. "
             " Compare the complete requested outcome with inspected evidence, not just completion of scheduled steps. "
             "Report task_outcome (DSL line: task_outcome VALUE) satisfied only when the requested outcome is established; remaining when authorized "
             "work or source inspection is still possible; blocked when policy, missing capability, unavailable inputs "

@@ -472,6 +472,12 @@ static void check_method_recovery_contracts() {
         reviewing.requests[0].messages.back().content.find(evidence_id)==std::string::npos &&
         reviewing.requests[0].messages.back().content.find("e1")!=std::string::npos && plan.observations[0].id==evidence_id,
         "review did not project and restore evidence through the real engine: "+error);
+    std::string host_review_prompt;
+    for (const auto & message : reviewing.requests.front().messages) host_review_prompt += message.content;
+    require(host_review_prompt.find("required authorization, approval and dispatch-order gates were satisfied")!=std::string::npos &&
+        host_review_prompt.find("Tool success does not establish output correctness")!=std::string::npos &&
+        host_review_prompt.find("Do not replay a successful side effect")!=std::string::npos,
+        "reflection lost the host gate versus outcome review responsibility boundary");
     auto protected_request=request;
     protected_request.prompt="The original identifier is "+evidence_id+" and the literal is e1.";
     const auto protected_draft="Keep exactly "+evidence_id+" and e1.";

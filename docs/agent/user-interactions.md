@@ -439,3 +439,19 @@ call. The daemon/web review-chain test covers the actual question, approval,
 patch and readback transport. These are deterministic mechanism checks; fewer
 Luna generation calls still require a fresh measured model run. Raw evidence
 projection and review frequency are not changed by this step.
+
+
+## Host gates and model outcome review
+
+Successful host-recorded tool execution establishes that the host's required
+permission, approval and dispatch-order gates were satisfied for that concrete
+operation. Later reflection assesses output correctness and requested
+verification. It must not reconstruct host authorization from file contents,
+require a separate approval proof after successful execution, or replay a
+successful side effect to recreate that proof. Explicit host failures retain
+their normal repair and bounded-stop behavior. Approval metadata remains an
+audit record, not another model approval decision.
+
+The real reflection-generation test checks this responsibility boundary in the
+prompt reaching inference. The daemon/web chain retains negative approval,
+changed-input and duplicate-dispatch tests; no host gate is bypassed.
