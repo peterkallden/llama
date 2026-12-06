@@ -35,10 +35,14 @@ int main() {
     roundtrip = agent_host_config{};
     json source_config = json::object();
     source_config["sandbox"]["development_targets"]["contracts"] = {
-        {"build_program", "cmake"}, {"test_program", "ctest"}, {"source_paths", {"common/agent", "tools/agent"}}};
+        {"lifecycle_system", "cmake"}, {"build_program", "cmake"}, {"test_program", "ctest"}, {"source_paths", {"common/agent", "tools/agent"}}};
     if (!parse_agent_host_config_json(source_config, config, error) ||
             !parse_agent_host_config_json(agent_host_config_to_json(config), roundtrip, error) ||
-            roundtrip.sandbox.development_targets.at("contracts").source_paths.size() != 2) { std::cerr << "source metadata roundtrip: " << error << "\n"; return 7; }
+            roundtrip.sandbox.development_targets.at("contracts").source_paths.size() != 2 ||
+            roundtrip.sandbox.development_targets.at("contracts").lifecycle_system != "cmake") { std::cerr << "source metadata roundtrip: " << error << "\n"; return 7; }
+    source_config["sandbox"]["development_targets"]["contracts"]["lifecycle_system"] = "unsupported";
+    if (parse_agent_host_config_json(source_config, config, error)) return 9;
+    source_config["sandbox"]["development_targets"]["contracts"]["lifecycle_system"] = "cmake";
     source_config["sandbox"]["development_targets"]["contracts"]["source_paths"] = {"../outside"};
     if (parse_agent_host_config_json(source_config, config, error)) return 8;
     agent_host_config authority_config;

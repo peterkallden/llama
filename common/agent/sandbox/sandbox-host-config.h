@@ -7,12 +7,14 @@
 #include <algorithm>
 #include <cstdint>
 #include <map>
+#include <filesystem>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 struct common_agent_development_target_profile {
+    std::string lifecycle_system;
     std::string build_program;
     std::vector<std::string> build_arguments;
     std::string test_program;
@@ -23,6 +25,17 @@ struct common_agent_development_target_profile {
     std::map<std::string, std::vector<std::string>> test_filters;
     uint32_t max_timeout_ms = 1200000;
 };
+
+// Older host configurations identify the driver by its original argument shape.
+// Keep that conversion at this boundary while new configurations declare a type.
+inline std::string common_agent_development_adapter_system(const common_agent_development_target_profile & profile) {
+    if (!profile.lifecycle_system.empty()) return profile.lifecycle_system;
+    const auto & args = profile.build_arguments;
+    if (args.size() == 7 && args[1] == "--system" && args[3] == "--source" && args[4] == "/workspace/source" &&
+            args[5] == "--work" && args[6] == "/workspace/writable/lifecycle" &&
+            std::filesystem::path(args[0]).filename() == "agent-development-lifecycle.py") return args[2];
+    return {};
+}
 
 inline bool common_agent_sandbox_resolve_development_target(
         common_agent_sandbox_request & request,
@@ -66,6 +79,11 @@ inline bool common_agent_sandbox_resolve_development_target(
             error = "development request contains an unsupported argument";
             return false;
         }
+    }
+    if (is_build && !common_agent_development_adapter_system(profile).empty()) request.result_schema="development-lifecycle.v1";
+    if (is_build && !profile.lifecycle_system.empty()) {
+        arguments.insert(arguments.end(), {"--system", profile.lifecycle_system,
+            "--source", "/workspace/source", "--work", "/workspace/writable/lifecycle"});
     }
     request.command.program = program;
     request.command.arguments = std::move(arguments);

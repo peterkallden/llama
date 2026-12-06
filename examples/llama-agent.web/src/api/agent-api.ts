@@ -245,9 +245,10 @@ export class AgentApi {
 export type ProjectSource = {
   source_id?: string; name: string; root: string; kind: "git" | "directory"; writable: boolean;
   profiles: { id: string; compile_commands: string }[]; development_profiles: string[];
+  development_specs?: { id: string; adapter_profile: string; system: string; unit: string; configuration: string; manifest_sha256?: string }[];
   index_status?: { profile: string; status: Record<string, unknown> }[];
 };
 export type ProjectSourcesState = {
   revision: number; default_source: string; sources: ProjectSource[];
-  proposals: { id: string; source: ProjectSource }[];
+  proposals: { id: string; source: ProjectSource; replaces_source?: string }[];
 };

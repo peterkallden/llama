@@ -49,11 +49,15 @@ function manage(operation: string, fields: Record<string, unknown>) {
       <details><summary>Analysis profiles and status</summary><pre>{{ source.index_status ?? source.profiles }}</pre></details>
     </section>
     <section v-for="proposal in state?.proposals" :key="`${state?.revision}:${proposal.id}`">
-      <h4>Review source proposal: {{ proposal.source.name }}</h4>
+      <h4>{{ proposal.replaces_source ? 'Review project execution profiles' : 'Review source proposal' }}: {{ proposal.source.name }}</h4>
       <p><code>{{ proposal.source.root }}</code> — {{ proposal.source.kind }}, {{ proposal.source.writable ? 'read and write' : 'read only' }}</p>
       <pre>{{ proposal.source.profiles }}</pre><p>Development profiles: {{ proposal.source.development_profiles.join(', ') || 'none' }}</p>
-      <label><input v-model="reviewed[proposal.id]" type="checkbox" />I approve this location and these permissions.</label>
-      <button :disabled="busy || !reviewed[proposal.id]" @click="manage('approve', { proposal_id: proposal.id })">Approve and start indexing</button>
+      <div v-for="spec in proposal.source.development_specs ?? []" :key="spec.id">
+        <p><strong>{{ spec.id }}</strong> · {{ spec.system }} · {{ spec.configuration }}</p>
+        <p>Unit <code>{{ spec.unit }}</code> using adapter <code>{{ spec.adapter_profile }}</code></p>
+      </div>
+      <label><input v-model="reviewed[proposal.id]" type="checkbox" />I approve the displayed source permissions and execution specifications.</label>
+      <button :disabled="busy || !reviewed[proposal.id]" @click="manage('approve', { proposal_id: proposal.id })">{{ proposal.replaces_source ? 'Approve profile update' : 'Approve and start indexing' }}</button>
       <button :disabled="busy" @click="manage('reject', { proposal_id: proposal.id })">Reject</button>
     </section>
     <form @submit.prevent="propose">

@@ -503,18 +503,14 @@ std::string failed_tool_argument_repair_schema(
 }
 
 std::string reflection_json_schema(
-        const std::string & decision_enum,
+        bool allow_accept,
         const common_plan_state & plan,
         const std::vector<common_chat_tool> & tools,
         const std::string & implicit_replace_step_id,
         bool review_only) {
     using json = nlohmann::ordered_json;
-    const std::string base = R"({"type":"object","additionalProperties":false,"required":["decision"],"properties":{"decision":{"enum":[]},"assurance_action":{"enum":["accept","revise_response","revise_plan","escalate_deliberate","escalate_research","fail_bounded"]},"ready_to_answer":{"type":"boolean"},"confidence":{"type":"number","minimum":0,"maximum":1},"revision_guidance":{"type":"array","maxItems":4,"items":{"type":"string","maxLength":512}},"learning_hint":{"type":"object","additionalProperties":false,"required":["category","statement","expected_reuse"],"properties":{"category":{"type":"string","maxLength":64},"statement":{"type":"string","minLength":1,"maxLength":512},"expected_reuse":{"type":"number","minimum":0,"maximum":1}}},"complete":{"type":"array","maxItems":2,"items":{"type":"string","maxLength":64}},"activate":{"type":"array","maxItems":2,"items":{"type":"string","maxLength":64}},"reset":{"type":"array","maxItems":2,"items":{"type":"string","maxLength":64}},"retry":{"type":"array","maxItems":2,"items":{"type":"string","maxLength":64}},"add_steps":{"type":"array","maxItems":2,"items":{"type":"object"}},"replace_steps":{"type":"array","maxItems":2,"items":{"type":"object"}}}})";
+    const std::string base = R"({"type":"object","additionalProperties":false,"required":["assurance_action"],"properties":{"assurance_action":{"enum":["accept","revise_response","revise_plan","escalate_deliberate","escalate_research","fail_bounded"]},"confidence":{"type":"number","minimum":0,"maximum":1},"revision_guidance":{"type":"array","maxItems":4,"items":{"type":"string","maxLength":512}},"learning_hint":{"type":"object","additionalProperties":false,"required":["category","statement","expected_reuse"],"properties":{"category":{"type":"string","maxLength":64},"statement":{"type":"string","minLength":1,"maxLength":512},"expected_reuse":{"type":"number","minimum":0,"maximum":1}}},"complete":{"type":"array","maxItems":2,"items":{"type":"string","maxLength":64}},"activate":{"type":"array","maxItems":2,"items":{"type":"string","maxLength":64}},"reset":{"type":"array","maxItems":2,"items":{"type":"string","maxLength":64}},"retry":{"type":"array","maxItems":2,"items":{"type":"string","maxLength":64}},"add_steps":{"type":"array","maxItems":2,"items":{"type":"object"}},"replace_steps":{"type":"array","maxItems":2,"items":{"type":"object"}}}})";
     json schema = json::parse(base);
-    schema["properties"]["decision"]["enum"] = json::parse(decision_enum);
-    schema["properties"].erase("decision");
-    schema["properties"].erase("ready_to_answer");
-    schema["required"]=json::array({"assurance_action"});
     schema["properties"]["assurance_action"]["description"]="Select one governing action. The host derives legacy decision and answer readiness. Accept a correct answer when the user request is answered, including an inspection finding that a capability is unavailable. Evaluate task_outcome against the user request independently of method execution capability.";
     schema["properties"]["next_action"] = {
         {"type", "string"}, {"maxLength", common_reflection_next_action_max_chars},
@@ -651,7 +647,7 @@ std::string reflection_json_schema(
     stopped_schema["required"].push_back("task_outcome");
     schema["properties"]["assurance_action"]["enum"] = json::array({"accept", "revise_response", "revise_plan",
         "escalate_deliberate", "escalate_research"});
-    if (decision_enum.find("\"accept\"")==std::string::npos) {
+    if (!allow_accept) {
         auto & actions=schema["properties"]["assurance_action"]["enum"];
         actions.erase(std::remove(actions.begin(),actions.end(),json("accept")),actions.end());
     }
@@ -2666,12 +2662,9 @@ public:
             "DSL checklist: issue description=\"blocking defect\" correction=\"specific correction\" previous_issue_id=\"prior ID\" "
             "(omit previous_issue_id for new defects; optional evidence_ids=[\"host evidence ID\"]); "
             "resolved \"prior ID\"; advisory \"nonblocking suggestion\".\n";
-        const std::string decision_enum = restricted_failure_review
-            ? R"(["revise","abort"])"
-            : R"(["accept","revise","abort"])";
         const std::string reflection_schema = argument_repair_required
             ? failed_tool_argument_repair_schema(retry_target, scoped_tools)
-            : reflection_json_schema(decision_enum, plan, scoped_tools, inferred_replace_step_id,
+            : reflection_json_schema(!restricted_failure_review, plan, scoped_tools, inferred_replace_step_id,
                 !restricted_failure_review);
         std::vector<std::string> reflection_authorized_step_ids;
         reflection_authorized_step_ids.reserve(plan.steps.size());
@@ -2705,12 +2698,12 @@ public:
             } else {
                 system.content =
                     "Compare the draft with the request and verified evidence. "
-                    "Return `reflect accept` when the draft directly satisfies the request using that evidence; "
-                    "Otherwise return three lines: `reflect revise`, `assurance_action revise_response` "
-                    "or `assurance_action revise_plan`, and `guidance \"specific correction\"`. "
+                    "Return `reflect action accept` when the draft directly satisfies the request using that evidence; "
+                    "Otherwise return `reflect action revise_response` "
+                    "or `reflect action revise_plan`, followed by `guidance \"specific correction\"`. "
                     "Use revise_response for wording or synthesis with sufficient evidence; use revise_plan "
                     "when sources, operations or evidence need further work. Use assurance_action fail_bounded "
-                    "when no supported correction is available. Return `reflect abort` to stop.\n";
+                    "when no supported correction is available. Return `reflect action fail_bounded` to stop.\n";
             }
         } else {
             system.content = "Return only JSON matching the supplied schema. Compare the draft with the user request "

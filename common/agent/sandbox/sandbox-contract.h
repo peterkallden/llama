@@ -119,6 +119,7 @@ struct common_agent_sandbox_artifact_policy {
 struct common_agent_sandbox_request {
     std::string operation_id;
     std::string logical_target;
+    std::string result_schema;
     std::string requested_configuration;
     std::string requested_test_filter;
     std::string source_snapshot_ref;

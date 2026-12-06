@@ -205,9 +205,8 @@ void agent_bind_project_sources(common_native_tool_bindings & bindings, agent_re
                     throw std::runtime_error("Source inventory changed; restart paging from offset zero.");
                 result["lifecycle_adapters"]=json::array();
                 for (const auto & item : sandbox.development_targets) {
-                    const auto & a=item.second.build_arguments;
-                    if(a.size()==7 && a[1]=="--system" && a[3]=="--source" && a[4]=="/workspace/source" && a[5]=="--work" && a[6]=="/workspace/writable/lifecycle" && std::filesystem::path(a[0]).filename()=="agent-development-lifecycle.py")
-                        result["lifecycle_adapters"].push_back({{"id",item.first},{"system",a[2]}});
+                    const auto system=common_agent_development_adapter_system(item.second);
+                    if (!system.empty()) result["lifecycle_adapters"].push_back({{"id",item.first},{"system",system}});
                 }
                 const auto offset = request.value("offset", size_t(0));
                 const auto limit = request.value("limit", size_t(8));
@@ -319,9 +318,7 @@ void agent_bind_project_sources(common_native_tool_bindings & bindings, agent_re
                             make_agent_resource_read_authority(runtime),16*1024*1024,text,error))
                         return common_tool_execution_result::failure("development.spec.snapshot_required",common_tool_failure_class::policy,false,"Project profile requires a complete source snapshot");
                     const auto snapshot=json::parse(text,nullptr,false);
-                    bool matched=false;
-                    if (snapshot.is_object() && snapshot.contains("files") && snapshot["files"].is_array())
-                        for (const auto & file : snapshot["files"]) if (file.value("path",std::string{})==spec.at("unit") && file.value("sha256",std::string{})==spec.at("manifest_sha256")) matched=true;
+                    const bool matched=common_development_spec::snapshot_matches(snapshot,spec);
                     if (!matched) return common_tool_execution_result::failure("development.spec.stale_manifest",common_tool_failure_class::policy,false,"Execution snapshot does not match the reviewed unit manifest");
                 }
                 return execute(std::move(request));

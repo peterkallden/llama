@@ -1341,6 +1341,18 @@ int main() {
             receipt.at("source_snapshot").at("resource_uri") == manifest_uri &&
             receipt.at("output_resources").size() == 1);
         {
+            auto lifecycle_request=sandbox_request;
+            lifecycle_request.result_schema="development-lifecycle.v1";
+            const auto prior_output=sandbox_runtime.next_result.stdout_excerpt;
+            sandbox_runtime.next_result.stdout_excerpt=R"({"schema":"development-lifecycle.v1","status":"passed","stages":[{"phase":"configure","status":"passed"}]})";
+            const auto lifecycle=sandbox_helper.run_for_workspace(workspace_context,"lifecycle-result-test",lifecycle_request);
+            assert(lifecycle.ok && nlohmann::json::parse(lifecycle.output)["lifecycle"]["stages"].size()==1);
+            sandbox_runtime.next_result.stdout_excerpt=R"({"schema":5})";
+            const auto malformed=sandbox_helper.run_for_workspace(workspace_context,"lifecycle-malformed-test",lifecycle_request);
+            assert(malformed.ok && nlohmann::json::parse(malformed.output).contains("lifecycle_error"));
+            sandbox_runtime.next_result.stdout_excerpt=prior_output;
+        }
+        {
             auto reviewed_request = sandbox_request;
             reviewed_request.review_mode = common_agent_operation_review_mode::ask;
             auto state = std::make_shared<common_agent_interaction_state>(common_agent_interaction_host_surface::trusted_review);

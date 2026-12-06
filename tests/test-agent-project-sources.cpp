@@ -270,6 +270,17 @@ int main(int argc, char ** argv) {
         common_agent_development_target_profile adapter;
         adapter.build_program="python3";adapter.build_arguments={"/opt/agent-development-lifecycle.py","--system","cargo","--source","/workspace/source","--work","/workspace/writable/lifecycle"};
         common_agent_sandbox_host_config host;host.development_targets["cargo-adapter"]=adapter;
+        auto explicit_adapter=adapter;
+        explicit_adapter.lifecycle_system="cargo";
+        explicit_adapter.build_arguments={"/opt/custom-driver.py"};
+        const auto explicit_profile=common_development_spec::resolve(spec,{{"cargo-adapter",explicit_adapter}});
+        require(explicit_profile.build_arguments[1]=="--unit" && explicit_profile.build_arguments.back()=="Release","explicit adapter resolution failed");
+        common_agent_sandbox_request typed_request;
+        typed_request.command.program="agent.development.build";
+        typed_request.command.arguments={"nested-release"};
+        std::string typed_error;
+        require(common_agent_sandbox_resolve_development_target(typed_request,{{"nested-release",explicit_profile}},typed_error),"typed execution resolution failed");
+        require(typed_request.result_schema=="development-lifecycle.v1" && typed_request.command.arguments.back()=="/workspace/writable/lifecycle","typed driver arguments or report contract missing");
         const auto resolved=common_development_spec::resolve(spec,host.development_targets);
         require(resolved.build_arguments.back()=="Release","spec not resolved");
         auto bad=spec;bad["unit"]="../Cargo.toml";denied([&]{common_development_spec::validate(bad);});

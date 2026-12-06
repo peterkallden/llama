@@ -599,6 +599,11 @@ bool common_reflection_parse_compact_dsl(
         if (!line.empty() && line.back() == '\r') line.pop_back();
         line = trim_reflection_text(line);
         if (line.empty()) continue;
+        if (!have_decision && line.rfind("reflect action ",0)==0) {
+            normalized["assurance_action"]=trim_reflection_text(line.substr(15));
+            have_decision=true;
+            continue;
+        }
         if (!have_decision) {
             std::string decision;
             if (line.rfind("reflect decision=", 0) == 0) {
@@ -879,8 +884,8 @@ bool common_reflection_parse_compact_dsl(
 }
 
 std::string common_reflection_review_grammar() {
-    return R"gbnf(root ::= ("reflect accept" | "reflect abort" | revision) followup{0,24}
-revision ::= "reflect revise" "\nassurance_action " action ("\nguidance " text | issue)
+    return R"gbnf(root ::= ("reflect action accept" | "reflect action fail_bounded" | revision) followup{0,24}
+revision ::= "reflect action " action ("\nguidance " text | issue)
 followup ::= "\nresolved " text | "\nadvisory " text | "\ntask_outcome " ("satisfied" | "remaining" | "blocked") | issue | phase | part
 part ::= "\npart observation_id=" text " excerpt=" text " status=" part_status " reason=" text " evidence_ids=[" (text (", " text){0,7})? "]"
 part_status ::= "\"reviewed\"" | "\"requires_work\"" | "\"unreviewed\""

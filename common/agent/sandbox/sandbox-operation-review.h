@@ -15,7 +15,7 @@ inline common_agent_prepared_operation common_agent_prepare_sandbox_operation(
     for (const auto & resource : request.workspace.input_resources) resources.push_back(resource.uri);
     common_agent_prepared_operation prepared;
     prepared.identity = {{"host", request.review_context}, {"operation_id", request.operation_id}, {"logical_target", request.logical_target},
-        {"configuration", request.requested_configuration}, {"test_filter", request.requested_test_filter},
+        {"result_schema",request.result_schema}, {"configuration", request.requested_configuration}, {"test_filter", request.requested_test_filter},
         {"execution_class", request.execution_class}, {"image", (request.image.empty() ? policy.image : request.image)}, {"program", request.command.program},
         {"arguments", request.command.arguments}, {"working_directory", request.command.working_directory},
         {"source_path", request.workspace.source_path}, {"writable_path", request.workspace.writable_path}, {"artifact_path", request.workspace.artifact_path},

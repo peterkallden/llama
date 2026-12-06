@@ -47,6 +47,9 @@ int main() {
         return 1;
     }
     assert(!first.definitions_created.empty());
+    const auto build_model=nlohmann::json::parse(catalog.find_definition("development.build")->model_result_schema_json);
+    assert(build_model["properties"].contains("status") && build_model["properties"].contains("receipt_uri") &&
+        build_model["properties"].contains("lifecycle") && build_model["properties"].contains("lifecycle_error"));
     const auto * patch_definition = catalog.find_definition("workspace.patch");
     assert(patch_definition);
     const auto patch_model = nlohmann::json::parse(patch_definition->model_input_schema_json);

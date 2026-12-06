@@ -269,6 +269,10 @@ int main() {
     const auto require = [](bool condition, const char * message) {
         if (!condition) { std::cerr << message << '\n'; std::exit(1); }
     };
+    require(common_reflection_parse_compact_dsl("reflect action accept",result,error) && result.ready_to_answer,
+        "single-action DSL acceptance failed");
+    require(common_reflection_parse_compact_dsl("reflect action revise_response\nguidance \"Clarify the limitation\"",result,error) &&
+        result.next_action==common_agent_reflection_next_action::revise_response,"single-action DSL revision failed");
     const std::string review_dsl = "reflect revise\nassurance_action revise_plan\nguidance \"Fetch the missing evidence.\"";
     common_reflection_result dsl_review, json_review;
     require(common_reflection_parse_compact_dsl(review_dsl, dsl_review, error), "compact evidence repair review was rejected");

@@ -191,6 +191,16 @@ public:
             {"artifacts", nlohmann::ordered_json::array()},
         };
         if (review.user_approved) receipt["approval"] = {{"fingerprint", review.fingerprint}, {"authority", "first_party_user"}};
+        if (request.result_schema=="development-lifecycle.v1") {
+            auto report=nlohmann::ordered_json::parse(sandbox_result.stdout_excerpt,nullptr,false);
+            if (report.is_object() && report.contains("schema") && report["schema"]==request.result_schema &&
+                    sandbox_result.stdout_excerpt.size()<=16384 &&
+                    report.contains("stages") && report["stages"].is_array() && report["stages"].size()<=3) {
+                receipt["lifecycle"]=std::move(report);
+            } else {
+                receipt["lifecycle_error"]="Lifecycle output is missing, truncated or malformed";
+            }
+        }
         for (const auto & output_ref : retained_outputs) {
             receipt["output_resources"].push_back({{"uri", output_ref.uri}, {"name", output_ref.name},
                 {"size_bytes", output_ref.size_bytes}, {"content_hash", output_ref.metadata.content_hash}});
@@ -215,6 +225,7 @@ public:
                 result_resources.push_back(receipt_ref);
             }
             else if (receipt_error.size()) failure.raw_diagnostic += (failure.raw_diagnostic.empty() ? "" : "; ") + std::string("receipt retention failed: ") + receipt_error;
+            if (request.result_schema=="development-lifecycle.v1") failure.output=receipt.dump();
             failure.resource_refs = std::move(result_resources);
             return failure;
         }

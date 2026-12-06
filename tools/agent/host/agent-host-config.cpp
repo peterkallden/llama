@@ -1197,6 +1197,8 @@ bool parse_agent_host_config_json(
                 if (!it.value().is_object()) { error = "sandbox.development_targets entries must be objects"; return false; }
                 const auto & value = it.value();
                 common_agent_development_target_profile profile;
+                read_optional(value, "lifecycle_system", profile.lifecycle_system);
+                if (!profile.lifecycle_system.empty() && profile.lifecycle_system!="cmake" && profile.lifecycle_system!="cargo" && profile.lifecycle_system!="dotnet") { error="Unsupported lifecycle_system"; return false; }
                 read_optional(value, "build_program", profile.build_program);
                 read_optional(value, "test_program", profile.test_program);
                 read_optional(value, "working_directory", profile.working_directory);
@@ -1779,6 +1781,7 @@ nlohmann::ordered_json agent_host_config_to_json(
         json test_filters = json::object();
         for (const auto & item : entry.second.test_filters) test_filters[item.first] = item.second;
         development_targets[entry.first] = {
+            {"lifecycle_system", entry.second.lifecycle_system},
             {"build_program", entry.second.build_program},
             {"build_arguments", entry.second.build_arguments},
             {"test_program", entry.second.test_program},
@@ -2688,7 +2691,8 @@ bool validate_agent_host_config(
     }
     for (const auto & entry : config.sandbox.development_targets) {
         const auto & profile = entry.second;
-        if (entry.first.empty() || profile.build_program.empty() || profile.max_timeout_ms < 1000 ||
+        if ((!profile.lifecycle_system.empty() && profile.lifecycle_system!="cmake" && profile.lifecycle_system!="cargo" && profile.lifecycle_system!="dotnet") ||
+                entry.first.empty() || profile.build_program.empty() || profile.max_timeout_ms < 1000 ||
                 profile.max_timeout_ms > 1800000 ||
                 (profile.working_directory != "/workspace/source" &&
                     profile.working_directory != "/workspace/writable" &&
