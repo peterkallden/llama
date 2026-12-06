@@ -488,9 +488,9 @@ std::string failed_tool_argument_repair_schema(
     json schema = {
         {"type", "object"},
         {"additionalProperties", false},
-        {"required", json::array({"decision", "replace_steps"})},
+        {"required", json::array({"assurance_action", "replace_steps"})},
         {"properties", {
-            {"decision", { {"enum", json::array({"revise"})} }},
+            {"assurance_action", { {"enum", json::array({"revise_plan"})} }},
             {"replace_steps", {
                 {"type", "array"},
                 {"minItems", 1},
@@ -512,6 +512,10 @@ std::string reflection_json_schema(
     const std::string base = R"({"type":"object","additionalProperties":false,"required":["decision"],"properties":{"decision":{"enum":[]},"assurance_action":{"enum":["accept","revise_response","revise_plan","escalate_deliberate","escalate_research","fail_bounded"]},"ready_to_answer":{"type":"boolean"},"confidence":{"type":"number","minimum":0,"maximum":1},"revision_guidance":{"type":"array","maxItems":4,"items":{"type":"string","maxLength":512}},"learning_hint":{"type":"object","additionalProperties":false,"required":["category","statement","expected_reuse"],"properties":{"category":{"type":"string","maxLength":64},"statement":{"type":"string","minLength":1,"maxLength":512},"expected_reuse":{"type":"number","minimum":0,"maximum":1}}},"complete":{"type":"array","maxItems":2,"items":{"type":"string","maxLength":64}},"activate":{"type":"array","maxItems":2,"items":{"type":"string","maxLength":64}},"reset":{"type":"array","maxItems":2,"items":{"type":"string","maxLength":64}},"retry":{"type":"array","maxItems":2,"items":{"type":"string","maxLength":64}},"add_steps":{"type":"array","maxItems":2,"items":{"type":"object"}},"replace_steps":{"type":"array","maxItems":2,"items":{"type":"object"}}}})";
     json schema = json::parse(base);
     schema["properties"]["decision"]["enum"] = json::parse(decision_enum);
+    schema["properties"].erase("decision");
+    schema["properties"].erase("ready_to_answer");
+    schema["required"]=json::array({"assurance_action"});
+    schema["properties"]["assurance_action"]["description"]="Select one governing action. The host derives legacy decision and answer readiness. Accept a correct answer when the user request is answered, including an inspection finding that a capability is unavailable. Evaluate task_outcome against the user request independently of method execution capability.";
     schema["properties"]["next_action"] = {
         {"type", "string"}, {"maxLength", common_reflection_next_action_max_chars},
         {"description", "Optional single unfinished work need, at most 1024 characters. "
@@ -644,10 +648,13 @@ std::string reflection_json_schema(
     auto stopped_schema = schema;
     for (const auto & constraint : stopped_properties.items())
         stopped_schema["properties"][constraint.key()].update(constraint.value());
-    stopped_schema["required"].push_back("assurance_action");
     stopped_schema["required"].push_back("task_outcome");
     schema["properties"]["assurance_action"]["enum"] = json::array({"accept", "revise_response", "revise_plan",
         "escalate_deliberate", "escalate_research"});
+    if (decision_enum.find("\"accept\"")==std::string::npos) {
+        auto & actions=schema["properties"]["assurance_action"]["enum"];
+        actions.erase(std::remove(actions.begin(),actions.end(),json("accept")),actions.end());
+    }
     return json{{"type", "object"}, {"oneOf", json::array({stopped_schema, schema})}}.dump();
 }
 
@@ -2714,7 +2721,7 @@ public:
                 "draft, leave next_action empty and do not repeat the final response as a next step. Use next_action "
                 "only for one explicit unfinished work need, at most 1024 characters. "
                 "Use revision_guidance for detailed corrections and issues for blockers; do not repeat them in next_action. "
-                "When no supported recovery is available, use decision abort or assurance_action fail_bounded "
+                "When no supported recovery is available, use assurance_action fail_bounded "
                 "with task_outcome blocked. Explain the limitation in revision_guidance or issues and leave next_action empty. "
                 "A blocked stop must not request activation, retry, reset, new steps or replacements. "
                 "The host already records completed steps; omit completion bookkeeping. ";
@@ -2774,7 +2781,7 @@ public:
                     : " A mandatory tool step is failed. The decision must be revise or abort, never accept. "
                       "For a repair, use reset or retry with the failed step id, or replace_steps with a corrected "
                       "registered tool call and exact arguments. Do not add an unrelated pending step. "
-                      "If no supported correction exists, return decision abort or assurance_action fail_bounded with "
+                      "If no supported correction exists, return assurance_action fail_bounded with "
                       "task_outcome blocked and explain why; this requires no retry or replacement.";
         }
         if (argument_repair_required) {

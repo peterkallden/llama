@@ -292,7 +292,7 @@ static void check_schema_rejection_recovery() {
             requests.push_back(request);
             result = {};
             if (requests.size() == 1 || fail_every_time || transport_failure || cancel) {
-                result.content = R"({"decision":"accept","revision_guidance":["a","b","c","d","e"]})";
+                result.content = R"({"assurance_action":"accept","revision_guidance":["a","b","c","d","e"]})";
                 result.output_schema_rejected = !transport_failure && !cancel;
                 result.error_message = transport_failure ? "HTTP inference timeout" :
                     "contract field 'revision_guidance' has too many items";
@@ -301,7 +301,7 @@ static void check_schema_rejection_recovery() {
                     result.stop_reason = common_agent_generation_stop_reason::cancelled;
                 }
             } else {
-                result.content = R"({"decision":"accept","ready_to_answer":true})";
+                result.content = R"({"assurance_action":"accept"})";
                 result.status = common_agent_generation_status::completed;
                 result.stop_reason = common_agent_generation_stop_reason::json_schema;
             }
@@ -447,7 +447,7 @@ static void check_method_recovery_contracts() {
 
     planner_prompt_inference bounded_review;
     bounded_review.capacity = 32768;
-    bounded_review.replies = {"invalid JSON", R"({"decision":"accept","ready_to_answer":true})"};
+    bounded_review.replies = {"invalid JSON", R"({"assurance_action":"accept"})"};
     make_llama_cli_reflection_engine(bounded_review,config)->evaluate_result(
         bounded_reasoning_request,growing_plan,"Complete answer under review",error);
     require(error.empty() && bounded_review.requests.size()==2,
@@ -465,7 +465,7 @@ static void check_method_recovery_contracts() {
     step.mode=common_plan_step_mode::tool;step.tool_call=common_plan_tool_call{"repository.read","{}"};plan.steps={step};
     const auto evidence_id="tool:"+step.id+":repository.read";
     plan.observations={{evidence_id,"repository.read",R"({"content":"inspected source"})",1.0f}};
-    const std::string review=R"({"decision":"revise","assurance_action":"revise_response","task_outcome":"satisfied","issues":[{"description":"Missing source qualification","correction":"Qualify the result","evidence_ids":["e1"]}]})";
+    const std::string review=R"({"assurance_action":"revise_response","task_outcome":"satisfied","issues":[{"description":"Missing source qualification","correction":"Qualify the result","evidence_ids":["e1"]}]})";
     planner_prompt_inference reviewing;reviewing.replies={review};
     const auto verdict=make_llama_cli_reflection_engine(reviewing,config)->evaluate_result(request,plan,"draft",error);
     require(error.empty() && verdict.issues.size()==1 && verdict.issues[0].evidence_ids==std::vector<std::string>{evidence_id} &&
@@ -533,7 +533,7 @@ static void check_nonretryable_argument_repair() {
     common_chat_tool tool{"investigate.case.items","Read retained items",
         R"({"type":"object","additionalProperties":false,"required":["case_id","case_revision","type"],"properties":{"case_id":{"type":"string"},"case_revision":{"type":"integer"},"type":{"type":"string"},"cursor":{"type":"string"}}})"};
     planner_prompt_inference model;
-    model.replies={R"({"decision":"revise","replace_steps":[{"tool":"investigate.case.items","args":{"type":"relations"}}]})"};
+    model.replies={R"({"assurance_action":"revise_plan","replace_steps":[{"tool":"investigate.case.items","args":{"type":"relations"}}]})"};
     common_agent_generation_config config;std::string error;
     const auto repair=make_llama_cli_reflection_engine(model,config,{tool})->evaluate_result(request,plan,"",error);
     require(error.empty() && repair.proposed_plan_operations.size()==1,
@@ -542,8 +542,8 @@ static void check_nonretryable_argument_repair() {
     require(arguments["case_id"]=="case" && arguments["case_revision"]==2 && !arguments.contains("cursor"),
         "reflection failed to restore its verified baseline or retained an invalid cursor");
     std::string normalized;
-    require(common_schema_normalize_and_validate_object(model.replies.front(),model.requests.front().json_schema,normalized,error),
-        "repair transport demanded host-bound case fields: "+error);
+    const bool transport_valid=common_schema_normalize_and_validate_object(model.replies.front(),model.requests.front().json_schema,normalized,error);
+    require(transport_valid,"repair transport demanded host-bound case fields: "+error);
     request.investigation_context.reset();
     request.prompt = "Continue using the configured source logs";
     failed.id = "create";
@@ -554,7 +554,7 @@ static void check_nonretryable_argument_repair() {
     common_chat_tool create{"investigate.case.create", "Create",
         R"({"type":"object","additionalProperties":false,"required":["title","question","source_id"],"properties":{"title":{"type":"string"},"question":{"type":"string"},"source_id":{"type":"string","enum":["logs"]}}})"};
     planner_prompt_inference source_model;
-    source_model.replies = {R"({"decision":"revise","replace_steps":[{"tool":"investigate.case.create","args":{"title":"Case","question":"Inspect","source_id":"logs"}}]})"};
+    source_model.replies = {R"({"assurance_action":"revise_plan","replace_steps":[{"tool":"investigate.case.create","args":{"title":"Case","question":"Inspect","source_id":"logs"}}]})"};
     const auto corrected = make_llama_cli_reflection_engine(source_model, config, {create})->evaluate_result(request, plan, "", error);
     require(error.empty() && corrected.proposed_plan_operations.size() == 1 &&
         nlohmann::ordered_json::parse(corrected.proposed_plan_operations.front().step->tool_call->arguments_json)["source_id"] == "logs",
@@ -687,7 +687,7 @@ static void check_method_handoff_contracts() {
             phase["next_work_kind"]="inspect_source";phase["next_work_goal"]="Inspect relevant evidence";
         }
         if(shape==2) {phases[1]["next_work_kind"]=nullptr;phases[1]["next_work_goal"]="";}
-        const auto reply=nlohmann::ordered_json{{"decision","revise"},{"assurance_action","revise_plan"},
+        const auto reply=nlohmann::ordered_json{{"assurance_action","revise_plan"},
             {"task_outcome","remaining"},{"revision_guidance",{"Read relevant source and primary documentation"}},
             {"phase_reviews",phases}}.dump();
         planner_prompt_inference model;model.replies={reply};
@@ -713,7 +713,7 @@ static void check_blocked_reflection_contract() {
         R"({"ok":false,"failure":{"code":"source.unavailable","class":"execution","retryable":false,"safe_summary":"Source unavailable"}})",1.0f});
     common_chat_tool tool{"web.fetch","Fetch selected source",R"({"type":"object","properties":{},"additionalProperties":false})"};
     common_agent_generation_config config;std::string error,normalized;
-    const std::string blocked=R"({"decision":"revise","assurance_action":"fail_bounded","task_outcome":"blocked","revision_guidance":["The source is unavailable; retain the case and unfinished inspection."],"next_action":""})";
+    const std::string blocked=R"({"assurance_action":"fail_bounded","task_outcome":"blocked","revision_guidance":["The source is unavailable; retain the case and unfinished inspection."],"next_action":""})";
     planner_prompt_inference model;model.replies={blocked};
     const auto review=make_llama_cli_reflection_engine(model,config,{tool})->evaluate_result(request,plan,"",error);
     require(error.empty() && model.requests.size()==1 && review.task_outcome=="blocked" &&
@@ -747,7 +747,7 @@ static void check_blocked_reflection_contract() {
     require(!common_schema_normalize_and_validate_object(bookkeeping.dump(),repeated.requests.front().json_schema,normalized,error),
         "blocked transport allowed simultaneous execution");
     planner_prompt_inference repair;
-    repair.replies={R"({"decision":"revise","assurance_action":"revise_plan","task_outcome":"blocked","next_action":"Look for recovery"})",blocked};
+    repair.replies={R"({"assurance_action":"revise_plan","task_outcome":"blocked","next_action":"Look for recovery"})",blocked};
     const auto recovered=make_llama_cli_reflection_engine(repair,config,{tool})->evaluate_result(request,plan,"",error);
     require(error.empty() && repair.requests.size()==2 &&
         recovered.next_action==common_agent_reflection_next_action::fail_bounded &&
@@ -755,7 +755,7 @@ static void check_blocked_reflection_contract() {
         "semantic repair failure did not explain the bounded stop alternative: "+error);
     planner_prompt_inference invalid;
     invalid.replies={repair.replies.front(),
-        R"({"decision":"revise","assurance_action":"fail_bounded","task_outcome":"blocked","next_action":42})"};
+        R"({"assurance_action":"fail_bounded","task_outcome":"blocked","next_action":42})"};
     make_llama_cli_reflection_engine(invalid,config,{tool})->evaluate_result(request,plan,"",error);
     require(error.find("eligible retry")!=std::string::npos && error.find("next_action must be a string")!=std::string::npos,
         "later schema failure hid the original semantic rejection: "+error);

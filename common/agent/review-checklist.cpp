@@ -112,8 +112,8 @@ bool common_agent_advance_review_checklist(const common_agent_review_checklist &
         projected.observations.push_back({"projected-phase-review","method_phase_review",
             nlohmann::ordered_json{{"schema","method-phase-review.v1"},{"phases",phase_progress}}.dump(),0.0f});
         if (common_agent_method_has_remaining(projected) && !(budget_finalization && review.task_outcome=="blocked")) return deny("method phases remain unresolved; continue the existing plan or record a bounded limitation for each phase");
-        const bool blocked=std::any_of(phase_progress.begin(),phase_progress.end(),[](const auto & phase){return phase.value("status",std::string{})=="blocked";});
-        if (blocked && review.task_outcome!="blocked") return deny("blocked method phases cannot establish a satisfied user outcome");
+        // A terminal blocked method phase can answer an availability question.
+        // User outcome is assessed separately; unresolved work is checked above.
     }
     if (review.task_outcome == "remaining" &&
             (review.decision == common_reflection_decision::accept ||

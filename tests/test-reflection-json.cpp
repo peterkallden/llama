@@ -283,6 +283,10 @@ int main() {
         "legacy bare revision became implicit acceptance");
     require(!common_reflection_parse_json(R"({"decision":"revise","ready_to_answer":true})", result, error),
         "negative review contradicted readiness without a controlled error");
+    require(common_reflection_parse_json(R"({"assurance_action":"accept","task_outcome":"satisfied"})",result,error) &&
+        result.decision==common_reflection_decision::accept && result.ready_to_answer,"action-only acceptance failed");
+    require(common_reflection_parse_json(R"({"assurance_action":"revise_response","revision_guidance":["Clarify the limitation"]})",result,error) &&
+        result.decision==common_reflection_decision::revise && !result.ready_to_answer,"action-only revision failed");
     require(!common_reflection_parse_json(R"({"decision":"accept","assurance_action":"revise_plan"})", result, error),
         "acceptance allowed a contradictory plan-repair verdict");
     require(common_reflection_review_grammar().find("revise_plan") != std::string::npos &&

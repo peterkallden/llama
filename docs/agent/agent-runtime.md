@@ -6872,3 +6872,9 @@ Directories should be introduced when a responsibility has several cohesive
   files. A new directory should not be used merely to hide one unrelated
   implementation file, and a tool family should not acquire a separate
   adapter until the shared adapter file has a real maintenance boundary.
+
+### Reflection action and user outcome
+
+JSON model reflection selects `assurance_action` as its governing control field. The model-facing schema omits `decision` and `ready_to_answer`; the parser derives those fields for existing runtime consumers. Canonical and persisted legacy replies with explicit decisions still undergo consistency validation. The existing compact reflection DSL remains supported. `accept` permits answer delivery, `revise_response` requests wording/evidence presentation repair, and plan/evidence actions continue the current assignment. User interaction continues through the existing planned interaction mechanism.
+
+`task_outcome` is assessed against the user request. A terminal blocked method phase can supply the answer to an availability question. Unresolved method work and an explicit remaining user outcome continue to prevent ordinary acceptance. Execution failures and permissions remain represented by their existing evidence and host gates. A request to establish a missing capability can continue through prerequisite-establishment methodology; accepting a correct limitation report does not establish that capability.

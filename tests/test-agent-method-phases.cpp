@@ -226,8 +226,11 @@ int main() {
     premature.task_outcome="blocked";
     require(common_agent_advance_review_checklist(checklist,premature,pending,"bounded report",next,error),error);
     premature.task_outcome="satisfied";
-    require(!common_agent_advance_review_checklist(checklist,premature,pending,"false success",next,error),
-        "blocked phase became a satisfied user outcome");
+    require(common_agent_advance_review_checklist(checklist,premature,pending,"availability question answered",next,error),
+        "terminal blocked phase prevented an answered availability question");
+    premature.task_outcome="remaining";
+    require(!common_agent_advance_review_checklist(checklist,premature,pending,"unfinished work",next,error),
+        "remaining user work was accepted");
     common_plan_state repair=*saved;
     common_plan_step failed{"build","Build","Verify changed source"};
     failed.status=common_plan_step_status::failed;

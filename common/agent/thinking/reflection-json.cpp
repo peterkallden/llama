@@ -283,6 +283,13 @@ bool common_reflection_parse_json(
         auto generation = std::move(result.generation);
         result = {};
         result.generation = std::move(generation);
+        // Modern model replies select one action. Persisted legacy replies keep
+        // their explicit decision and the existing consistency checks.
+        if (!j.contains("decision") && j.contains("assurance_action") && j["assurance_action"].is_string()) {
+            const auto action=j["assurance_action"].get<std::string>();
+            j["decision"]=action=="accept"?"accept":action=="fail_bounded"?"abort":"revise";
+            if (!j.contains("ready_to_answer")) j["ready_to_answer"]=action=="accept";
+        }
         std::string d;
         if (!common_json_contract_required_string(j, "decision", 32, d, error)) return false;
         if (d == "accept") result.decision = common_reflection_decision::accept;
