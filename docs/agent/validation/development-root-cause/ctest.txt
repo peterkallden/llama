@@ -1,0 +1,19 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start  89: test-agent-method-phases
+1/4 Test  #89: test-agent-method-phases .........   Passed    0.02 sec
+    Start  94: test-agent-chat-routing
+2/4 Test  #94: test-agent-chat-routing ..........   Passed    0.16 sec
+    Start 193: test-plan-context
+3/4 Test #193: test-plan-context ................   Passed    0.01 sec
+    Start 221: test-agent-bootstrap
+4/4 Test #221: test-agent-bootstrap .............   Passed    0.08 sec
+
+100% tests passed, 0 tests failed out of 4
+
+Label Time Summary:
+agent            =   0.27 sec*proc (4 tests)
+investigation    =   0.16 sec*proc (1 test)
+model-free       =   0.16 sec*proc (1 test)
+orchestration    =   0.16 sec*proc (1 test)
+
+Total Test time (real) =   0.28 sec

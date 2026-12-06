@@ -26,3 +26,8 @@ common_plan_observation common_plan_make_blueprint_outline(
 // the caller-observed plan version by plan.get, never to a copied context store.
 bool common_plan_read_projection(const common_plan_state & plan, size_t budget_chars,
     size_t step_offset, size_t observation_offset, nlohmann::ordered_json & output, std::string & error);
+
+// Retained model work products, explicitly separate from verified tool evidence.
+// Only completed reasoning steps qualify; omissions are disclosed.
+std::string common_plan_render_reasoning_observations(
+    const common_plan_state & plan, size_t char_budget = 8192);

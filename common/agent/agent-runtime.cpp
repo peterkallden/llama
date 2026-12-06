@@ -3590,6 +3590,7 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
                 method_continuation_limit > method_continuations ? method_continuation_limit - method_continuations :
                 (revision_limit > plan_revision_count ? revision_limit - plan_revision_count : 0)),
             common_plan_remaining_capacity(plan, store.policy_limits()).steps};
+        request.reflection_method_work_review = method_work_review;
         if (!evaluate_common_agent_reflection_phase(
                 turn, plan, draft, executed_step_ids, reflection)) {
             const auto reason = "reflection failed safely: " + error;

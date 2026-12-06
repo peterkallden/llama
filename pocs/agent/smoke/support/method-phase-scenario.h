@@ -80,9 +80,11 @@ public:
     bool close_all_after_local=false;
     size_t work_reviews=0;
     size_t answer_reviews=0;
-    common_reflection_result evaluate(const common_agent_request &,const common_plan_state & plan,
+    common_reflection_result evaluate(const common_agent_request & request,const common_plan_state & plan,
             const std::string & draft,std::string & error) override {
-        const bool intermediate=draft.find("Intermediate method work review")!=std::string::npos;
+        const bool intermediate=request.reflection_method_work_review;
+        require(intermediate == (draft.find("Intermediate method work review")!=std::string::npos),
+            "host review scope disagrees with method-work draft deferral");
         if(intermediate) ++work_reviews; else ++answer_reviews;
         error.clear();common_reflection_result result;
         std::string local,external;

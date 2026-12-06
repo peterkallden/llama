@@ -169,6 +169,26 @@ typed step-review event for each completed plan step during the deliberate
 reflection pass, plus a typed answer-review event. Plan revisions remain
 bounded by the resolved deliberate policy.
 
+Intermediate method reviews carry the host-only
+`reflection_method_work_review` flag. They assess retained observations and
+reasoning work products against individual phase objectives. Their draft is a
+host control notice, not a candidate final answer. Earlier phases can complete
+without satisfying later execution or reporting objectives. Final review clears
+this flag and assesses the actual response against the full request.
+Reasoning steps must record their requested analysis, options or concrete
+proposal in the existing summary observation; `next_action` describes only work
+that remains. Neither a proposal nor completed analysis proves execution.
+Reflection and final synthesis receive a separate bounded
+`reasoning_work_products` projection of completed reasoning observations; it is
+explicitly model-authored and is not included in verified tool evidence.
+
+When user-interaction tools are available, planning must gather prerequisite
+evidence before scheduling a question whose need depends on that evidence.
+The ordinary scheduler executes sequential steps; a hypothetical question is
+not an implicit conditional branch. Preparing a proposal does not itself need
+approval to execute it. A question should present concrete options and explain
+which next action depends on the answer.
+
 Deliberate alternatives and working decisions use the existing plan contract:
 constraints and assumptions are proposed through typed plan operations and
 remain attached to the plan history. This keeps them inspectable and

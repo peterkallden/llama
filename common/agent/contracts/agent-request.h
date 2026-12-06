@@ -185,6 +185,8 @@ struct common_agent_request {
     // Host-only, turn-local clarification of an ambiguous reflection. This is
     // separate from the original user request and is never persisted as it.
     std::string reflection_followup_context;
+    // Host-only review scope: assess retained phase work, not a final answer.
+    bool reflection_method_work_review = false;
     // Host-scoped graph data, never instructions or proof of a relationship.
     std::string project_graph_context;
     std::vector<common_agent_input_resource> input_resources;
