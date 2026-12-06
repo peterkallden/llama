@@ -73,8 +73,9 @@ from the same target. Results identify `project_source`, including source ID,
 registry revision, permissions and selected analysis profile ID. Roots and profile
 configuration remain available through the approved source inventory.
 
-Read-only sources reject file patches. Development targets must be among the
-source's approved host profile references. Sandbox workspaces include the source
+Read-only sources reject file patches. Legacy development targets must be among the
+source's approved host profile references. Host lifecycle adapters are shared
+capabilities and accept per-run project choices bound to a source snapshot. Sandbox workspaces include the source
 ID in addition to project identity, while resource authorization retains the
 original project scope. No atomic change or automatic build across repos is
 provided. Source snapshots record their source identity; patch/build/test reject

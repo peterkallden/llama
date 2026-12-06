@@ -57,9 +57,32 @@ inline bool common_agent_sandbox_resolve_development_target(
         const auto & option = request.command.arguments[index];
         constexpr std::string_view configuration_prefix = "--configuration=";
         constexpr std::string_view filter_prefix = "--filter=";
-        if (option.rfind(configuration_prefix.data(), 0) == 0) {
+        if (option.rfind("--preset=",0)==0) {
+            const auto preset=option.substr(9);
+            if (!is_build || common_agent_development_adapter_system(profile)!="cmake" || preset.empty() || preset.size()>128 || preset[0]=='-' || preset.find_first_of("\r\n")!=std::string::npos || preset.find('\0')!=std::string::npos) { error="Invalid CMake preset"; return false; }
+            arguments.insert(arguments.end(), {"--preset",preset});
+        } else if (option.rfind("--unit=", 0) == 0) {
+            const auto unit = option.substr(7);
+            const auto path = std::filesystem::path(unit);
+            const auto system = common_agent_development_adapter_system(profile);
+            const auto name = path.filename().string();
+            if (!is_build || system.empty() || unit.empty() || unit.size()>512 || path.is_absolute() ||
+                path.lexically_normal().generic_string()!=unit || *path.begin()==".." ||
+                unit.find_first_of("\r\n")!=std::string::npos || unit.find('\0')!=std::string::npos ||
+                (system=="cmake" && name!="CMakeLists.txt") || (system=="cargo" && name!="Cargo.toml") ||
+                (system=="dotnet" && path.extension()!=".sln" && path.extension()!=".slnx" && path.extension()!=".csproj" && path.extension()!=".fsproj" && path.extension()!=".vbproj")) {
+                error="Invalid source-relative lifecycle unit"; return false;
+            }
+            arguments.insert(arguments.end(), {"--unit",unit});
+        } else if (option.rfind(configuration_prefix.data(), 0) == 0) {
             const auto name = option.substr(configuration_prefix.size());
             const auto found = profile.configurations.find(name);
+            if (is_build && !common_agent_development_adapter_system(profile).empty() && profile.configurations.empty()) {
+                if (saw_configuration || name.empty() || name.size()>128 || name[0]=='-' || name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.")!=std::string::npos) {
+                    error="Invalid lifecycle configuration"; return false;
+                }
+                saw_configuration=true; arguments.insert(arguments.end(), {"--configuration",name}); continue;
+            }
             if (saw_configuration || found == profile.configurations.end()) {
                 error = "development configuration is not enabled for this target";
                 return false;

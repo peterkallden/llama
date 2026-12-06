@@ -646,7 +646,7 @@ int main() {
         assert(inventory["lifecycle_candidates"].size() == 4);
         assert(inventory["lifecycle_candidates"][0]["build_system"] == "cmake");
         for (const auto & candidate : inventory["lifecycle_candidates"]) {
-            assert(candidate["status"] == "requires_host_profile");
+            assert(candidate["status"] == "requires_execution_environment");
             assert(!candidate.contains("command"));
         }
         assert(common_development_discover(bindings).output==found.output);

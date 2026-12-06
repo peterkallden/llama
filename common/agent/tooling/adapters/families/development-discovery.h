@@ -1,7 +1,7 @@
 #pragma once
 
 // Read-only build-system orientation. Metadata candidates do not grant an
-// execution route; source-scoped host profiles remain the execution authority.
+// execution route; host adapters and operation policy remain execution authority.
 #include "agent/tooling/adapters/support/adapter-support.h"
 #include <filesystem>
 #include <algorithm>
@@ -41,9 +41,16 @@ inline common_tool_execution_result common_development_discover(const common_nat
         const auto name=fs::path(file.first).filename().string();
         if(name=="CMakePresets.json" || name=="CMakeUserPresets.json") continue;
         proposals.push_back({{"build_system",file.second},{"unit",file.first},
-            {"operation","configure_build_test"},{"status","requires_host_profile"},
-            {"configuration_choices",json::array({"Debug","Release"})},
-            {"requirements",json::array({"Complete source snapshot","Host-approved lifecycle adapter","Reviewed development specification"})}});
+            {"operation","configure_build_test"},{"status","requires_execution_environment"},
+            {"configuration_choices",json::array({"Debug","Release"})},{"configuration_choices_complete",false},{"configuration_source","project_definition"},
+            {"requirements",json::array({"Source snapshot","Compatible host lifecycle adapter","Per-run unit and configuration or project preset"})}});
+    }
+    for (auto & candidate : proposals) {
+        candidate["available_adapters"]=json::array();
+        for (const auto & route : bindings.development_test_metadata)
+            if (route.value("kind",std::string{})=="host_lifecycle_adapter" && route.value("build_system",std::string{})==candidate["build_system"])
+                candidate["available_adapters"].push_back(route.at("target"));
+        if (!candidate["available_adapters"].empty()) candidate["status"]="adapter_available";
     }
     return common_adapter_success_json({{"schema","development-inventory.v1"},
         {"lifecycle_candidates",proposals},{"manifests",manifests},{"execution_profiles",bindings.development_test_metadata},

@@ -39,15 +39,35 @@ for item in list(source.iterdir()):
 source = nested
 unit_manifest = {'cmake': 'CMakeLists.txt', 'cargo': 'Cargo.toml', 'dotnet': 'Fixture.csproj'}[args.system]
 driver = Path(__file__).with_name('agent-development-lifecycle.py')
-def run(work):
-    result = subprocess.run([sys.executable, str(driver), '--system', args.system, '--source', str(repository_source), '--unit', 'nested/' + unit_manifest, '--work', str(work)], capture_output=True, text=True, timeout=360)
+def run(work, extra=()):
+    result = subprocess.run([sys.executable, str(driver), '--system', args.system, '--source', str(repository_source), '--unit', 'nested/' + unit_manifest, '--work', str(work)] + list(extra), capture_output=True, text=True, timeout=360)
     report = json.loads(result.stdout)
     print(json.dumps(report))
     return result.returncode, report
 code, report = run(root / 'success')
 assert code == 0 and [x['status'] for x in report['stages']] == ['passed'] * 3, root
 assert (root / 'success/result.json').is_file()
+if args.system == 'cmake':
+    manifest_path = source / 'CMakeLists.txt'
+    original_manifest = manifest_path.read_text()
+    manifest_path.write_text(original_manifest + '\nif(NOT PRESET_PROOF)\nmessage(FATAL_ERROR "preset not applied")\nendif()\n')
+    (source / 'CMakePresets.json').write_text(json.dumps({'version': 3, 'configurePresets': [
+        {'name': 'project-choice', 'generator': 'Unix Makefiles', 'binaryDir': '${sourceDir}/ignored',
+         'cacheVariables': {'PRESET_PROOF': 'ON', 'CMAKE_BUILD_TYPE': 'Release'}}]}))
+    code, report = run(root / 'preset', ('--preset', 'project-choice'))
+    assert code == 0 and report['preset'] == 'project-choice' and report['configuration'] is None
+    assert all(stage['status'] == 'passed' for stage in report['stages'])
+    manifest_path.write_text(original_manifest)
+    (source / 'CMakePresets.json').unlink()
+
 assert not (source / 'Cargo.lock').exists() and not (source / 'obj').exists()
+if args.system == 'cargo':
+    with (source / 'Cargo.toml').open('a') as manifest:
+        manifest.write('\n[profile.poc]\ninherits="dev"\n')
+    code, report = run(root / 'custom-profile', ('--configuration', 'poc'))
+    assert code == 0 and all(stage['status'] == 'passed' for stage in report['stages'])
+    assert '--profile' in report['stages'][1]['command']
+
 # Dirty generated state cannot be silently reused.
 code, report = run(root / 'success')
 assert code != 0 and report['stages'] == []

@@ -331,6 +331,16 @@ bool make_sandbox_request(
     request.execution_class = "developer-build";
     request.command.program = is_test ? "agent.development.test" : "agent.development.build";
     request.command.arguments.push_back(target);
+    if (arguments.contains("unit")) {
+        if (is_test || !arguments["unit"].is_string() || !arguments.contains("source_snapshot_ref")) {
+            error = "A lifecycle unit requires development.build and a source snapshot"; return false;
+        }
+        request.command.arguments.push_back("--unit=" + arguments["unit"].get<std::string>());
+    }
+    if (arguments.contains("preset")) {
+        if (is_test || !arguments.contains("unit") || !arguments["preset"].is_string()) { error="A preset requires a lifecycle unit"; return false; }
+        request.command.arguments.push_back("--preset=" + arguments["preset"].get<std::string>());
+    }
     if (arguments.contains("configuration")) {
         if (!arguments["configuration"].is_string()) { error = tool_name + " configuration must be a string"; return false; }
         request.requested_configuration = arguments["configuration"].get<std::string>();
@@ -1365,7 +1375,11 @@ bool common_register_native_tool_adapters(const common_tool_catalog & catalog, c
                         if ((name == "development.build" || name == "development.test") && arguments.contains("target")) {
                             bool allowed = false;
                             for (const auto & target : resolved.development_test_metadata)
-                                if (target.value("target", std::string{}) == arguments.at("target")) allowed = true;
+                                if (target.value("target", std::string{}) == arguments.at("target")) {
+                                    allowed = target.value("kind",std::string{})!="host_lifecycle_adapter" ||
+                                        (name=="development.build" && arguments.contains("unit") && arguments.contains("source_snapshot_ref"));
+                                    break;
+                                }
                             if (!allowed) return common_tool_execution_result::failure("tool.project.development_profile_denied", common_tool_failure_class::policy, false, "Development target is not approved for this source.");
                         }
                         if (arguments.contains("source_snapshot_ref")) {

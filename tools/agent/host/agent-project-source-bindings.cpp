@@ -291,7 +291,7 @@ void agent_bind_project_sources(common_native_tool_bindings & bindings, agent_re
             };
             resolve_path(source_sandbox.workspace.workspace_root); resolve_path(source_sandbox.workspace.artifact_root);
             for (auto it = source_sandbox.development_targets.begin(); it != source_sandbox.development_targets.end();) {
-                if (std::find(source.at("development_profiles").begin(), source.at("development_profiles").end(), it->first) == source.at("development_profiles").end())
+                if (common_agent_development_adapter_system(it->second).empty() && std::find(source.at("development_profiles").begin(), source.at("development_profiles").end(), it->first) == source.at("development_profiles").end())
                     it = source_sandbox.development_targets.erase(it);
                 else ++it;
             }
@@ -329,6 +329,10 @@ void agent_bind_project_sources(common_native_tool_bindings & bindings, agent_re
                 if (it == sandbox.development_targets.end()) throw std::runtime_error("Approved development profile is no longer configured.");
                 json filters = json::array(); for (const auto & filter : it->second.test_filters) filters.push_back(filter.first);
                 resolved.development_test_metadata.push_back({{"target", id}, {"source_paths", it->second.source_paths}, {"filters", filters}});
+            }
+            for (const auto & adapter : sandbox.development_targets) {
+                const auto system=common_agent_development_adapter_system(adapter.second);
+                if (!system.empty()) resolved.development_test_metadata.push_back({{"target",adapter.first},{"build_system",system},{"kind","host_lifecycle_adapter"},{"unit_required",true},{"source_paths",json::array()},{"filters",json::array()}});
             }
             for (const auto & item : dynamic_metadata) resolved.development_test_metadata.push_back(item);
             error.clear(); return true;

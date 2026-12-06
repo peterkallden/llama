@@ -1,3 +1,14 @@
+# Current execution model
+
+Host lifecycle adapters are shared capabilities across authorized project sources.
+Use development.build with a host adapter target, a source-relative unit, and a
+source_snapshot_ref. Configuration and optional CMake configure preset are run
+choices, not source-registration changes. Existing source authorization and
+operation policy still apply. Legacy saved project specifications remain usable.
+See [responsibility corrections](configuration-responsibility-review.md) for the
+corrected analysis, compatibility and current limits. Historical implementation
+slices below describe their original contracts, not prerequisites for this path.
+
 # Source-bound project establishment
 
 The `project-establishment-v1` blueprint in the existing starter library composes orientation, creation/adoption, verification and reporting. It uses existing source authorization, interaction, workspace.patch, snapshots, development.build, deliberate/research and phase review. It does not create a new workflow engine or execution grant.

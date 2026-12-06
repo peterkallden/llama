@@ -15,18 +15,18 @@ import sys
 import time
 
 
-def commands(system, source, work, configuration, project=None):
+def commands(system, source, work, configuration, project=None, preset=None):
     if system == 'cmake':
         query = work / 'build/.cmake/api/v1/query'
         query.mkdir(parents=True, exist_ok=True)
         (query / 'codemodel-v2').touch()
-        return [('configure', ['cmake', '-S', str(source), '-B', str(work / 'build'), '-DCMAKE_BUILD_TYPE=' + configuration]),
-                ('build', ['cmake', '--build', str(work / 'build'), '--config', configuration]),
-                ('test', ['ctest', '--test-dir', str(work / 'build'), '-C', configuration, '--output-on-failure', '--no-tests=error'])]
+        return [('configure', ['cmake'] + (['--preset', preset] if preset else []) + ['-S', str(source), '-B', str(work / 'build')] + (['-DCMAKE_BUILD_TYPE=' + configuration] if configuration else [])),
+                ('build', ['cmake', '--build', str(work / 'build')] + (['--config', configuration] if configuration else [])),
+                ('test', ['ctest', '--test-dir', str(work / 'build')] + (['-C', configuration] if configuration else []) + ['--output-on-failure', '--no-tests=error'])]
     if system == 'cargo':
         return [('configure', ['cargo', 'metadata', '--format-version', '1', '--no-deps', '--offline']),
-                ('build', ['cargo', 'build', '--offline', '--target-dir', str(work / 'target')] + (['--release'] if configuration == 'Release' else [])),
-                ('test', ['cargo', 'test', '--offline', '--target-dir', str(work / 'target')] + (['--release'] if configuration == 'Release' else []))]
+                ('build', ['cargo', 'build', '--offline', '--target-dir', str(work / 'target')] + (['--release'] if configuration == 'Release' else ([] if configuration == 'Debug' else ['--profile', configuration]))),
+                ('test', ['cargo', 'test', '--offline', '--target-dir', str(work / 'target')] + (['--release'] if configuration == 'Release' else ([] if configuration == 'Debug' else ['--profile', configuration])))]
     # Restore uses an empty local feed by default. Dependency acquisition needs
     # a separately approved profile; do not silently enable network access.
     feed = work / 'empty-feed'
@@ -72,6 +72,10 @@ def inventory(system, work, configure_output):
 
 
 def run(args):
+    if args.preset and args.system != 'cmake':
+        raise ValueError('configure presets require CMake')
+    if args.configuration is None and not args.preset:
+        args.configuration = 'Debug'
     source = Path(args.source).resolve(strict=True)
     work = Path(args.work).resolve()
     if not source.is_dir() or work == source or source in work.parents or work in source.parents:
@@ -85,7 +89,7 @@ def run(args):
         raise ValueError('source symlinks are not supported')
     shutil.copytree(source, staged)
     report = {'schema': 'development-lifecycle.v1', 'build_system': args.system,
-              'configuration': args.configuration, 'stages': [], 'status': 'failed',
+              'configuration': args.configuration, 'preset': args.preset, 'stages': [], 'status': 'failed',
               'limitations': ['Successful test invocation does not establish test count or coverage.']}
     unit = staged
     manifest = None
@@ -94,7 +98,7 @@ def run(args):
         if staged not in manifest.parents or not manifest.is_file():
             raise ValueError('unit must be a manifest within the source')
         unit = manifest.parent
-    for phase, argv in commands(args.system, unit, work, args.configuration, manifest):
+    for phase, argv in commands(args.system, unit, work, args.configuration, manifest, args.preset):
         started = time.monotonic()
         log = work / (phase + '.log')
         try:
@@ -134,9 +138,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--system', choices=['cmake', 'cargo', 'dotnet'], required=True)
     parser.add_argument('--source', required=True)
+    parser.add_argument('--preset', help='Project-defined CMake configure preset')
     parser.add_argument('--unit', help='Source-relative project manifest')
     parser.add_argument('--work', required=True)
-    parser.add_argument('--configuration', choices=['Debug', 'Release'], default='Debug')
+    parser.add_argument('--configuration')
     parser.add_argument('--timeout', type=int, default=120)
     args = parser.parse_args()
     if not 1 <= args.timeout <= 1200:

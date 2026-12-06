@@ -367,3 +367,7 @@ CI-compatible commands.
 - [Host verification and bounded repair](agent-host-verification-and-repair.md):
   declared operation results, typed evidence anchors and bounded reflection
   repair; source implementation currently awaits compilation and verification.
+
+## Configuration responsibility review
+
+[Configuration responsibility corrections](configuration-responsibility-review.md) records the confirmed development execution correction, the preserved controls, and findings that require further investigation before implementation.

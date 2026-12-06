@@ -272,6 +272,17 @@ int main(int argc, char ** argv) {
         common_agent_sandbox_host_config host;host.development_targets["cargo-adapter"]=adapter;
         auto explicit_adapter=adapter;
         explicit_adapter.lifecycle_system="cargo";
+        {
+            common_agent_sandbox_request run;
+            run.command.program="agent.development.build";
+            run.command.arguments={"host-cargo","--unit=nested/Cargo.toml","--configuration=bench"};
+            std::string error;
+            require(common_agent_sandbox_resolve_development_target(run,{{"host-cargo",explicit_adapter}},error),"per-run lifecycle choice rejected");
+            require(std::find(run.command.arguments.begin(),run.command.arguments.end(),"nested/Cargo.toml")!=run.command.arguments.end(),"unit lost");
+            run.command.program="agent.development.build";run.command.arguments={"host-cargo","--unit=../Cargo.toml"};
+            require(!common_agent_sandbox_resolve_development_target(run,{{"host-cargo",explicit_adapter}},error),"unit escaped source");
+        }
+
         explicit_adapter.build_arguments={"/opt/custom-driver.py"};
         const auto explicit_profile=common_development_spec::resolve(spec,{{"cargo-adapter",explicit_adapter}});
         require(explicit_profile.build_arguments[1]=="--unit" && explicit_profile.build_arguments.back()=="Release","explicit adapter resolution failed");
@@ -298,6 +309,18 @@ int main(int argc, char ** argv) {
         project_bindings.resource_runtime.store=store.get();
         agent_host_diagnostics_config config;config.semantic_backend="text";
         agent_bind_project_sources(project_bindings,*store,config,host,"","");
+        {
+            auto generic=project_bindings;
+            auto generic_scope=profile_scope;generic_scope.project_id="generic-lifecycle";
+            const auto proposal=service.execute(*store,generic_scope,{{"operation","propose"},{"source",{{"name","generic"},{"root",(root/"a").string()},{"kind","directory"}}}},false);
+            service.execute(*store,generic_scope,{{"operation","approve"},{"proposal_id",proposal["proposal_id"]},{"expected_revision",proposal["revision"]}},true);
+            generic.tool_scope.project_id=generic_scope.project_id;
+            agent_bind_project_sources(generic,*store,config,host,"","");
+            common_native_tool_bindings bound;std::string error;
+            require(generic.resolve_project_source("","",bound,error),"generic lifecycle source binding failed");
+            require(std::any_of(bound.development_test_metadata.begin(),bound.development_test_metadata.end(),[](const auto & item){return item.value("kind",std::string{})=="host_lifecycle_adapter";}),"host capability hidden without project profile");
+        }
+
         common_native_tool_bindings selected_profile;std::string profile_error;
         require(project_bindings.resolve_project_source(id.get<std::string>(),"",selected_profile,profile_error),"approved profile cannot be rebound");
         common_agent_sandbox_request execution;execution.logical_target="nested-release";
