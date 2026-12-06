@@ -395,7 +395,7 @@ int main() {
         data = nlohmann::json::parse(resolved.content_json)["result"];
         assert(data.dump().size() <= 512 && data["truncated"] == true);
         assert(data["requested_sources"] == 1);
-        assert(data["omitted_sections"] == 1 || data["sections"][0]["status"] == "omitted");
+        assert(data["omitted_sections"] == 1);
         assert(!view->call({"context-recursive", "context.resolve", R"({"query":"source","sources":[{"tool":"context.resolve","arguments":{"query":"source"}}]})"}, error).ok);
         resolved = view->call({"context-invalid", "context.resolve", R"({"query":"source","sources":[{"tool":"graph.get","arguments":{}}]})"}, error);
         assert(resolved.ok);

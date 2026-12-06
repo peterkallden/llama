@@ -890,11 +890,12 @@ private:
                     execution.resource_refs.insert(execution.resource_refs.end(), resource_refs.begin(), resource_refs.end());
                     execution.dataset_refs.insert(execution.dataset_refs.end(), dataset_refs.begin(), dataset_refs.end());
                 }
+                if (section.value("status",std::string{})=="omitted") data["omitted_sections"] = data["omitted_sections"].get<size_t>() + 1;
                 data["sections"].push_back(std::move(section));
             }
             while (data.dump().size() > budget && !data["edges"].empty()) { data["edges"].erase(data["edges"].end() - 1); data["truncated"] = true; }
             while (data.dump().size() > budget && !data["nodes"].empty()) { data["nodes"].erase(data["nodes"].end() - 1); data["truncated"] = true; }
-            while (data.dump().size() > budget && !data["sections"].empty()) { data["sections"].erase(data["sections"].end() - 1); data["truncated"] = true; data["omitted_sections"] = data["omitted_sections"].get<size_t>() + 1; }
+            while (data.dump().size() > budget && !data["sections"].empty()) { const bool counted=data["sections"].back().value("status",std::string{})=="omitted"; data["sections"].erase(data["sections"].end() - 1); data["truncated"] = true; if (!counted) data["omitted_sections"] = data["omitted_sections"].get<size_t>() + 1; }
             if (data.dump().size() > budget) {
                 return make_failure_result(call, "tool.context.output_budget", common_tool_failure_class::limit,
                     false, "Context metadata exceeds budget_chars; increase the budget.",
