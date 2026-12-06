@@ -216,6 +216,10 @@ void agent_bind_project_sources(common_native_tool_bindings & bindings, agent_re
                     {"default_source", result["default_source"]}, {"lifecycle_adapters",result["lifecycle_adapters"]}, {"sources", json::array()}, {"proposals", json::array()},
                     {"source_count", result["sources"].size()}, {"proposal_count", result["proposals"].size()},
                     {"truncated", offset + limit < total}, {"next_offset", offset + limit < total ? json(offset + limit) : json(nullptr)}};
+                page["coverage"]={{"sources",{{"complete",offset==0 && offset+limit>=result["sources"].size()},{"scope","authorized_project_sources"}}},
+                    {"lifecycle_adapters",{{"complete",true},{"scope","compatible_configured_host_adapters_for_caller"}}},
+                    {"execution_environment",{{"complete",false},{"status","not_checked"},{"reason","Listing configuration does not probe runtime readiness"}}}};
+                page["limitations"]=json::array({"An empty complete adapter inventory means no compatible adapter is available to this caller; it does not prove that the machine has no build environment."});
                 for (size_t i = offset; i < result["sources"].size() && i < offset + limit; ++i) {
                     const auto & source = result["sources"][i];
                     json profiles = json::array();
@@ -229,7 +233,7 @@ void agent_bind_project_sources(common_native_tool_bindings & bindings, agent_re
                         profiles.push_back({{"id", profile["id"]}, {"server", profile.value("server", std::string("clangd"))}, {"status", status}});
                     }
                     page["sources"].push_back({{"source_id", source["source_id"]}, {"name", source["name"]},
-                        {"kind", source["kind"]}, {"writable", source["writable"]}, {"profiles", profiles}, {"development_specs",source.value("development_specs",json::array())}});
+                        {"kind", source["kind"]}, {"writable", source["writable"]}, {"profiles", profiles}, {"development_specs",source.value("development_specs",json::array())},{"development_profiles",source.value("development_profiles",json::array())}});
                 }
                 for (size_t i = offset; i < result["proposals"].size() && i < offset + limit; ++i) {
                     const auto & proposal = result["proposals"][i]; const auto & source = proposal["source"];

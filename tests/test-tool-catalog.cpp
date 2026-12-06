@@ -61,6 +61,24 @@ int main() {
     assert(read_model["properties"].contains("has_more"));
     assert(!read_model["properties"].contains("sha256"));
 
+    for (const auto * name : {"project.sources.list", "development.discover"}) {
+        const auto * definition=catalog.find_definition(name);
+        assert(definition);
+        const auto model=nlohmann::json::parse(definition->model_result_schema_json);
+        assert(model["properties"].contains("coverage"));
+        const auto field=std::string(name)=="project.sources.list"?"lifecycle_adapters":"execution_profiles";
+        assert(model["properties"].contains(field));
+        for (bool populated : {false,true}) {
+            nlohmann::json value={{field,populated?nlohmann::json::array({{{"id","adapter-1"}}}):nlohmann::json::array()},
+                {"coverage",{{field,{{"complete",true},{"scope","authorized"}}}}}};
+            if(std::string(name)=="project.sources.list") value["sources"]=nlohmann::json::array({{{"source_id","source-1"},{"development_specs",nlohmann::json::array({{{"id","project-profile"}}})}}});
+            std::string error;
+            const auto compact=common_render_flat_tool_result(name,definition->model_result_schema_json,value.dump(),error);
+            assert(error.empty() && compact.find(field)!=std::string::npos && compact.find("complete")!=std::string::npos);
+            if(populated) assert(compact.find("adapter-1")!=std::string::npos);
+            if(std::string(name)=="project.sources.list") assert(compact.find("project-profile")!=std::string::npos);
+        }
+    }
     assert(catalog.find_definition("memory.search"));
     assert(!catalog.find_definition("memory_search"));
     const auto * graph_link = catalog.find_definition("graph.link.propose");

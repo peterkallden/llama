@@ -640,6 +640,9 @@ int main() {
         const auto inventory = nlohmann::json::parse(found.output);
         assert(inventory["manifests"].size()==4 && inventory["complete"]==false && inventory["truncated"]==false);
         assert(inventory["execution_profiles"][0]["target"]=="existing-profile");
+        assert(inventory["coverage"]["execution_profiles"]["complete"] == true);
+        assert(inventory["coverage"]["manifests"]["complete"] == false);
+        assert(inventory["coverage"]["execution_environment"]["status"] == "not_checked");
         assert(inventory["lifecycle_candidates"].size() == 4);
         assert(inventory["lifecycle_candidates"][0]["build_system"] == "cmake");
         for (const auto & candidate : inventory["lifecycle_candidates"]) {

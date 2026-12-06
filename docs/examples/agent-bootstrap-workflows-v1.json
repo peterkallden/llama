@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v57",
+  "version": "v58",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -266,6 +266,13 @@
       "id": "development-establishment-v1",
       "summary": "establish a project and verify it through a source-bound lifecycle",
       "content": "Use development.discover to orient within the selected source. Treat lifecycle_candidates as proposals requiring an approved host execution profile, not executable routes. Ask the user only for unresolved project choices. Create or adapt bounded root-level project files through workspace.patch, using based_on read_ref for existing files and create_file for new files. Do not invent directory or command capabilities. Capture a complete post-change repository.snapshot. Select a host-approved lifecycle profile for the build system and bind the snapshot to development.build. The lifecycle profile must run configure, build and test in one disposable workspace; separate tool calls do not share generated state. Inspect every stage in the lifecycle report as well as the enclosing execution receipt. A successful build alone is insufficient. Report unavailable dependencies, zero/unknown test counts, failed stages and unrun work. Use deliberate analysis and existing research escalation for gaps; keep the same plan and evidence. Do not infer permission from a candidate, a method or a successful metadata lookup. When no approved project route exists, inspect lifecycle_adapters from project.sources.list. Use development.profile.propose with an existing source_id, adapter_profile, relative unit manifest and configuration. This returns a pending source-registry proposal; the existing authenticated source approval path must approve it before use. A model reply is not approval. Preserve the source identity and retry discovery after approval. Do not silently substitute another manifest, adapter or snapshot.",
+      "importance": 0.9,
+      "confidence": 1.0
+    },
+    {
+      "id": "prerequisite-establishment-v1",
+      "summary": "resolve or prepare missing prerequisites within the current assignment",
+      "content": "Interpret each inventory section within its stated scope and coverage. A complete empty authorized inventory establishes no available item in that scope; it does not establish that no physical environment exists. Missing fields are unknown, not empty lists. Preserve this distinction in plan evidence. When a prerequisite is missing, inspect already available authorized alternatives first and reuse unchanged evidence. If a compatible adapter exists, propose a project profile using development.profile.propose and retain the pending proposal for authenticated host approval. If the adapter or environment itself is missing, use deliberate analysis and existing research escalation to investigate feasible establishment options. Do not prescribe a particular backend from absence alone. Prepare a concrete establishment proposal in the current plan or existing document/artifact tools: missing capability and evidence, alternatives considered, selected environment, required installation/configuration changes, dependency/network/access needs, effects, verification and recovery steps, and the exact missing decision or authority. Ask for material user choices through interaction.request; execution approval remains host-owned and must bind a concrete supported operation. Never treat a form response as a new execution grant. Execute only through available authorized tools; when installation/configuration execution is unavailable, deliver the prepared proposal and explicitly identify the unavailable operation. A prepared proposal is useful partial progress, not an installed environment. Resume the same assignment and plan after a decision; preserve completed inspection and receipts. If no feasible authorized establishment path exists, report that scoped limitation and unrun work.",
       "importance": 0.9,
       "confidence": 1.0
     }
@@ -3197,7 +3204,7 @@
     },
     {
       "id": "repository-change-v5",
-      "source_revision": "agent-workflows-starter@v57",
+      "source_revision": "agent-workflows-starter@v58",
       "selection_description": "Implement a scoped feature or repository change using local evidence and targeted external knowledge when needed.",
       "purpose": "Implement the requested repository change.",
       "goal": "Implement the requested repository change.",
@@ -3281,7 +3288,7 @@
     },
     {
       "id": "regression-repair-v5",
-      "source_revision": "agent-workflows-starter@v57",
+      "source_revision": "agent-workflows-starter@v58",
       "selection_description": "Investigate and, when authorized, repair a reported regression using evidence and competing hypotheses.",
       "purpose": "Diagnose the reported regression and repair it when warranted.",
       "goal": "Diagnose the reported regression and repair it when warranted.",
@@ -3366,7 +3373,7 @@
     },
     {
       "id": "development-compile-diagnosis-v2",
-      "source_revision": "agent-workflows-starter@v57",
+      "source_revision": "agent-workflows-starter@v58",
       "selection_description": "Investigate a compiler or linker failure and repair it when requested.",
       "purpose": "Diagnose the reported build failure.",
       "goal": "Diagnose the reported build failure.",
@@ -3442,7 +3449,7 @@
     },
     {
       "id": "development-runtime-diagnosis-v2",
-      "source_revision": "agent-workflows-starter@v57",
+      "source_revision": "agent-workflows-starter@v58",
       "selection_description": "Investigate a runtime failure or unexpected behavior and repair it when requested.",
       "purpose": "Diagnose the reported runtime behavior.",
       "goal": "Diagnose the reported runtime behavior.",
@@ -3518,7 +3525,7 @@
     },
     {
       "id": "repository-investigation-v3",
-      "source_revision": "agent-workflows-starter@v57",
+      "source_revision": "agent-workflows-starter@v58",
       "selection_description": "Investigate a code or architecture question without changing files; inspect local evidence and authorized primary documentation when needed.",
       "purpose": "Establish repository evidence before proposing a change.",
       "goal": "Answer a repository investigation from inspected contracts, callers and tests.",
@@ -3654,7 +3661,7 @@
     },
     {
       "id": "repository-change-v5-with-comprehension",
-      "source_revision": "agent-workflows-starter@v57",
+      "source_revision": "agent-workflows-starter@v58",
       "selection_description": "Implement a scoped feature or repository change using local evidence and targeted external knowledge when needed. Includes explicitly requested bounded comprehension maintenance after verification.",
       "purpose": "Implement the requested repository change. Preserve reusable project understanding after verification.",
       "goal": "Implement the requested repository change.",
@@ -3779,7 +3786,7 @@
     },
     {
       "id": "regression-repair-v5-with-comprehension",
-      "source_revision": "agent-workflows-starter@v57",
+      "source_revision": "agent-workflows-starter@v58",
       "selection_description": "Investigate and, when authorized, repair a reported regression using evidence and competing hypotheses. Includes explicitly requested bounded comprehension maintenance after verification.",
       "purpose": "Diagnose the reported regression and repair it when warranted. Preserve reusable project understanding after verification.",
       "goal": "Diagnose the reported regression and repair it when warranted.",
@@ -3905,7 +3912,7 @@
     },
     {
       "id": "project-establishment-v1",
-      "source_revision": "agent-workflows-starter@v57",
+      "source_revision": "agent-workflows-starter@v58",
       "selection_description": "Create or adopt a small CMake, Cargo or .NET project and configure, build and test it through an approved lifecycle profile.",
       "purpose": "Establish a project with source-bound build and test evidence.",
       "goal": "Create or adopt, configure, build and test the requested project.",
@@ -3924,7 +3931,8 @@
         "development-phase-progress-v1",
         "development-diagnosis-v1",
         "user-clarification-v1",
-        "development-establishment-v1"
+        "development-establishment-v1",
+        "prerequisite-establishment-v1"
       ],
       "next_action": "orient",
       "constraints": [
@@ -3943,7 +3951,7 @@
         {
           "id": "orient",
           "title": "Orient and choose",
-          "objective": "Inspect approved source, manifests, lifecycle candidates and actual execution routes; clarify material project choices."
+          "objective": "Inspect approved source, manifests, lifecycle candidates and actual execution routes; clarify material project choices. Interpret per-section coverage. If a prerequisite is missing, investigate authorized alternatives and prepare its establishment in the same assignment before declaring the task blocked."
         },
         {
           "id": "create",
@@ -3967,6 +3975,66 @@
           "objective": "Report actual source, configuration, each stage and test evidence, including missing routes, counts or unrun work.",
           "depends_on": [
             "verify"
+          ]
+        }
+      ],
+      "phase_review_required": true
+    },
+    {
+      "id": "prerequisite-establishment-v1",
+      "source_revision": "agent-workflows-starter@v58",
+      "selection_description": "Investigate and prepare establishment of a missing toolchain, adapter, execution environment or other task prerequisite.",
+      "purpose": "Establish a missing prerequisite or deliver a concrete reviewable establishment proposal.",
+      "goal": "Resolve the missing prerequisite within the authorized assignment.",
+      "success_criteria": "The prerequisite is established and verified through authorized operations, or a concrete establishment proposal identifies the remaining decision, permission or unavailable operation; no installation or readiness is claimed without evidence.",
+      "required_capabilities": [],
+      "workflow_policy": "preferred",
+      "procedure_refs": [
+        "prerequisite-establishment-v1",
+        "user-clarification-v1",
+        "verification-ladder-v1"
+      ],
+      "next_action": "orient",
+      "constraints": [
+        {
+          "id": "authority",
+          "description": "Stay within the user request and the current host tool and execution policy.",
+          "hard": true
+        },
+        {
+          "id": "evidence",
+          "description": "Distinguish observed evidence, model inference and unverified or unrun work.",
+          "hard": true
+        }
+      ],
+      "steps": [
+        {
+          "id": "orient",
+          "title": "Locate the missing prerequisite",
+          "objective": "Inspect scoped coverage and available alternatives. Preserve what is established and what remains unknown."
+        },
+        {
+          "id": "prepare",
+          "title": "Prepare establishment",
+          "objective": "Compare feasible options using deliberate/research when useful. Prepare concrete changes, effects, dependencies, required authority, verification and recovery. Ask for unresolved user choices through existing interaction.",
+          "depends_on": [
+            "orient"
+          ]
+        },
+        {
+          "id": "establish",
+          "title": "Establish when authorized",
+          "objective": "Use only available authorized operations with existing host review. If no execution path exists, retain a reviewable proposal and identify the exact limitation.",
+          "depends_on": [
+            "prepare"
+          ]
+        },
+        {
+          "id": "review",
+          "title": "Verify and continue",
+          "objective": "Verify actual readiness if executed, distinguish proposal from execution, and resume the original task with retained evidence.",
+          "depends_on": [
+            "establish"
           ]
         }
       ],

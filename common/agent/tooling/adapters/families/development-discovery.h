@@ -48,6 +48,9 @@ inline common_tool_execution_result common_development_discover(const common_nat
     return common_adapter_success_json({{"schema","development-inventory.v1"},
         {"lifecycle_candidates",proposals},{"manifests",manifests},{"execution_profiles",bindings.development_test_metadata},
         {"complete",false},{"truncated",bool(error) || it != end},
+        {"coverage",{{"manifests",{{"complete",false},{"scope","bounded_source_scan"}}},
+            {"execution_profiles",{{"complete",true},{"scope","configured_routes_for_selected_source_and_caller"}}},
+            {"execution_environment",{{"complete",false},{"status","not_checked"},{"reason","Read-only discovery does not execute or probe toolchains"}}}}},
         {"limitations",json::array({"At most 2048 entries and five directory levels. Symlinks and common generated directories are excluded.",
             "Metadata presence does not establish concrete build targets or test coverage. Read manifests with repository.read.",
             "Execution profiles are source-scoped host routes; discovery does not authorize or execute commands."})}});

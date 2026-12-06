@@ -143,11 +143,14 @@ int main(int argc, char ** argv) {
         agent_bind_project_sources(inventory, *store, {}, {}, "legacy", "legacy");
         const auto page = inventory.project_sources("list", "{}");
         require(page.ok, "source inventory fixture failed");
+        const auto evidence=json::parse(page.output);
+        require(evidence["coverage"]["lifecycle_adapters"]["complete"]==true && evidence["lifecycle_adapters"].empty(),"empty adapter coverage missing");
+        require(evidence["coverage"]["execution_environment"]["status"]=="not_checked","inventory incorrectly probed runtime");
         const auto * producer = catalog.find_definition("project.sources.list");
         const auto * consumer = catalog.find_definition("repository.read");
         require(producer && consumer, "source contracts are missing");
         const auto model_result = json::parse(common_tool_model_result_schema(*producer));
-        for (const auto * field : {"default_source", "sources", "revision", "truncated", "next_offset"})
+        for (const auto * field : {"default_source", "sources", "revision", "truncated", "next_offset", "lifecycle_adapters", "coverage", "limitations"})
             require(model_result["properties"].contains(field), "model projection dropped inventory or paging evidence");
         std::string normalized;
         require(producer && consumer && common_schema_normalize_and_validate_object(page.output,

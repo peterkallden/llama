@@ -67,6 +67,22 @@ common_tool_definition tool(
         schema["properties"]["stop_reason"] = {{"type","string"},{"x-agent-role","evidence"}};
         definition.result_schema_json = schema.dump();
     }
+    if (std::string(name) == "project.sources.list" || std::string(name) == "development.discover") {
+        auto schema=json::parse(definition.result_schema_json);
+        for (const auto * field : {"coverage", "limitations"})
+            schema["properties"][field]={{"type",std::string(field)=="coverage"?"object":"array"},{"x-agent-role","evidence"}};
+        if (std::string(name)=="project.sources.list") {
+            schema["properties"]["lifecycle_adapters"]={{"type","array"},{"items",{{"type","object"}}},{"x-agent-role","evidence"}};
+            schema["properties"]["sources"]["items"]["properties"]["development_specs"]={{"type","array"},{"items",{{"type","object"}}}};
+            schema["properties"]["sources"]["items"]["properties"]["development_profiles"]={{"type","array"},{"items",{{"type","string"}}}};
+        } else {
+            for (const auto * field : {"manifests", "lifecycle_candidates", "execution_profiles"})
+                schema["properties"][field]={{"type","array"},{"items",{{"type","object"}}},{"x-agent-role","evidence"}};
+            for (const auto * field : {"complete", "truncated"})
+                schema["properties"][field]={{"type","boolean"},{"x-agent-role","evidence"}};
+        }
+        definition.result_schema_json=schema.dump();
+    }
     definition.executor_id = executor;
     definition.risk_class = risk;
     definition.requires_confirmation = confirmation;
