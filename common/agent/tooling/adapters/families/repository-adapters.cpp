@@ -90,6 +90,12 @@ std::string legacy_workspace_content_token(const std::string & content) {
 
 bool write_file_atomically(const std::filesystem::path & path, const std::string & content,
         std::string & error) {
+    std::error_code directory_error;
+    std::filesystem::create_directories(path.parent_path(), directory_error);
+    if (directory_error) {
+        error = "parent directory could not be created: " + directory_error.message();
+        return false;
+    }
     static std::atomic<uint64_t> temp_sequence{0};
     auto temporary = path;
     temporary += ".agent-tmp-" + std::to_string(temp_sequence.fetch_add(1, std::memory_order_relaxed));

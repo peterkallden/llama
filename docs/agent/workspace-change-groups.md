@@ -37,3 +37,12 @@ Reads retain a small immutable receipt in the existing authorized resource store
 The canonical API retains `expected_hash` for older callers. The model input schema exposes `based_on` instead. A deployment without a resource store can still use the legacy canonical API but cannot issue read references.
 
 Validation of read evidence: CPU/ccache build passed; `test-tool-adapters`, `test-tool-catalog`, `test-agent-web-review-chain` and `test-agent-web-review-group` passed (4/4). Contracts cover stale evidence, wrong-file evidence and successful per-file references. Catalog tests preserve visible lines/paging and hide hash fields from the model projection. Both web smokes use read references, including separate references for the two group members. These smokes use scripted inference; the real Luna evaluation has not been rerun after this change.
+
+## Creating project directory trees
+
+Publication creates missing parent directories through the shared atomic file
+writer, after validation and any required host approval. This supports a new
+manifest and nested source files in one group, such as Cargo.toml and src/lib.rs.
+Preparation does not create directories. Rollback restores/removes published
+files conditionally; empty newly created directories can remain after a failed
+publication. Directory metadata is not part of the file rollback contract.

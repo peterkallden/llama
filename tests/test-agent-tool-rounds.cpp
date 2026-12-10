@@ -308,6 +308,20 @@ public:
 int main() {
     {
         using json = nlohmann::ordered_json;
+        json receipt = json::object();
+        for (int i = 0; i < 30; ++i) receipt["metadata_" + std::to_string(i)] = "nonessential";
+        receipt["receipt_uri"] = "agent-resource://resource/receipt";
+        receipt["output_resources"] = json::array({{{"uri", "agent-resource://resource/stdout"}}});
+        const auto projected = common_agent_project_observation_json(
+            json{{"ok", true}, {"result", receipt}}, 0, 3, 8, 2, 192);
+        assert(projected["result"]["receipt_uri"] == receipt["receipt_uri"]);
+        assert(projected["result"]["output_resources"][0]["uri"] == "agent-resource://resource/stdout");
+        const auto minimal = common_agent_project_observation_json(
+            json{{"ok", true}, {"result", receipt}}, 0, 2, 8, 1, 96);
+        assert(minimal["result"]["receipt_uri"] == receipt["receipt_uri"]);
+    }
+    {
+        using json = nlohmann::ordered_json;
         const json source = {{"candidates", json::array({{
             {"execution_availability", {{"status", "denied"}, {"review_policy", "deny"}, {"detail", {{"nested", true}}}}},
             {"available_adapters", json::array({"cmake", std::string(100, 'x'), "omitted"})},

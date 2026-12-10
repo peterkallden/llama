@@ -1776,6 +1776,17 @@ int main() {
     assert(result.ok);
     {
         const auto saved_result=result;
+        const auto new_project = repository / "created-project";
+        assert(!std::filesystem::exists(new_project));
+        const auto created = foundation_registry.execute({"workspace.patch", nlohmann::json{
+            {"changes", nlohmann::json::array({
+                {{"path", "created-project/Cargo.toml"}, {"operations", nlohmann::json::array({{{"type", "create_file"}, {"content", "manifest"}}})}},
+                {{"path", "created-project/src/lib.rs"}, {"operations", nlohmann::json::array({{{"type", "create_file"}, {"content", "source"}}})}}
+            })}}.dump()});
+        assert(created.ok && nlohmann::json::parse(created.output)["status"] == "applied");
+        const auto created_read = foundation_registry.execute({"repository.read", R"({"path":"created-project/src/lib.rs"})"});
+        assert(created_read.ok && created_read.output.find("source") != std::string::npos);
+        std::filesystem::remove_all(new_project);
         for(const auto * name:{"group-a.txt","group-b.txt"}) std::ofstream(repository / name) << "old\n";
         const auto old_hash="sha256:"+hash_sha256_hex("old\n",4);
         nlohmann::json changes=nlohmann::json::array();
