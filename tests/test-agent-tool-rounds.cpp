@@ -310,11 +310,13 @@ int main() {
         using json = nlohmann::ordered_json;
         json receipt = json::object();
         for (int i = 0; i < 30; ++i) receipt["metadata_" + std::to_string(i)] = "nonessential";
+        receipt["source_snapshot"] = {{"resource_uri", "agent-resource://resource/snapshot"}, {"manifest_sha256", "sha256:test"}};
         receipt["receipt_uri"] = "agent-resource://resource/receipt";
         receipt["output_resources"] = json::array({{{"uri", "agent-resource://resource/stdout"}}});
         const auto projected = common_agent_project_observation_json(
             json{{"ok", true}, {"result", receipt}}, 0, 3, 8, 2, 192);
         assert(projected["result"]["receipt_uri"] == receipt["receipt_uri"]);
+        assert(projected["result"]["source_snapshot"] == receipt["source_snapshot"]);
         assert(projected["result"]["output_resources"][0]["uri"] == "agent-resource://resource/stdout");
         const auto minimal = common_agent_project_observation_json(
             json{{"ok", true}, {"result", receipt}}, 0, 2, 8, 1, 96);

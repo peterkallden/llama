@@ -98,6 +98,7 @@ def run(args):
         if staged not in manifest.parents or not manifest.is_file():
             raise ValueError('unit must be a manifest within the source')
         unit = manifest.parent
+    report['unit'] = manifest.relative_to(staged).as_posix() if manifest else '.'
     for phase, argv in commands(args.system, unit, work, args.configuration, manifest, args.preset):
         started = time.monotonic()
         log = work / (phase + '.log')

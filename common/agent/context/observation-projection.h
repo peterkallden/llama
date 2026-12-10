@@ -32,8 +32,8 @@ inline common_agent_projection_json common_agent_project_observation_json(
     common_agent_projection_json out = common_agent_projection_json::object();
     // Result status, references, and bounded summaries are more useful for
     // continuation than arbitrary early fields in a large provider payload.
-    static const std::array<const char *, 17> priority = {"status", "error", "failure_code", "retryable",
-        "receipt_uri", "output_resources", "resources", "resource_ref", "resource_refs", "resource_uri", "dataset_ref", "dataset_refs", "dataset_uri",
+    static const std::array<const char *, 19> priority = {"status", "error", "failure_code", "retryable",
+        "receipt_uri", "source_snapshot", "unit", "output_resources", "resources", "resource_ref", "resource_refs", "resource_uri", "dataset_ref", "dataset_refs", "dataset_uri",
         "summary", "result_summary", "content_summary", "result_truncated"};
     for (const auto * key : priority) if (value.contains(key) && out.size() < max_object_fields &&
             (!leaf_only || value.at(key).is_primitive()))

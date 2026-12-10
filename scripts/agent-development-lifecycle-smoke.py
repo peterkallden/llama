@@ -45,6 +45,7 @@ def run(work, extra=()):
     print(json.dumps(report))
     return result.returncode, report
 code, report = run(root / 'success')
+assert report['unit'] == 'nested/' + unit_manifest, report
 assert code == 0 and [x['status'] for x in report['stages']] == ['passed'] * 3, root
 assert (root / 'success/result.json').is_file()
 if args.system == 'cmake':
