@@ -106,6 +106,9 @@ agent_host_sandbox_assembly make_agent_host_sandbox_assembly(
             const auto it = policies.find(sandbox_request.execution_class);
             if (it != policies.end()) policy = it->second;
             policy.execution_class = sandbox_request.execution_class;
+            // Unspecified resource limits use the host's bounded defaults.
+            if (sandbox_request.limits.memory_bytes==0) sandbox_request.limits.memory_bytes=policy.limits.memory_bytes;
+            if (sandbox_request.limits.process_count==0) sandbox_request.limits.process_count=policy.limits.process_count;
             common_agent_sandbox_runtime & runtime = backend == "docker"
                 ? static_cast<common_agent_sandbox_runtime &>(*docker_runtime)
                 : (backend == "kubernetes"
@@ -123,9 +126,10 @@ agent_host_sandbox_assembly make_agent_host_sandbox_assembly(
             });
             auto context = make_workspace_context(scope, sandbox_request);
             if (!source_id.empty()) context.workspace_id += ":source:" + source_id;
+            const auto operation_id=sandbox_request.operation_id;
             return helper.run_for_workspace(
                 context,
-                sandbox_request.operation_id,
+                operation_id,
                 std::move(sandbox_request));
         };
         return result;

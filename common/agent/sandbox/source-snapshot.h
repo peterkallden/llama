@@ -27,6 +27,11 @@ struct common_agent_source_snapshot {
     std::vector<common_agent_source_snapshot_file> files;
 };
 
+inline bool common_agent_source_snapshot_resource_uri(const std::string & uri) {
+    return (uri.rfind("resource://",0)==0 && uri.size()>11) ||
+        (uri.rfind("agent-resource://resource/",0)==0 && uri.size()>26);
+}
+
 inline bool common_agent_parse_source_snapshot(
         const std::string & serialized, common_agent_source_snapshot & output, std::string & error) {
     output = {};
@@ -66,7 +71,7 @@ inline bool common_agent_parse_source_snapshot(
         for (const auto & component : relative) {
             if (component == "." || component == "..") return fail("source snapshot path escapes the staged source root");
         }
-        if (file.resource_uri.rfind("resource://", 0) != 0 || file.sha256.size() != 71 ||
+        if (!common_agent_source_snapshot_resource_uri(file.resource_uri) || file.sha256.size() != 71 ||
                 file.sha256.rfind("sha256:", 0) != 0 ||
                 file.sha256.find_first_not_of("0123456789abcdef", 7) != std::string::npos || mode > 0777u ||
                 file.bytes > common_agent_source_snapshot::max_file_bytes ||

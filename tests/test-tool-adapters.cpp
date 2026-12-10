@@ -1379,6 +1379,12 @@ int main() {
         // Shared parser rejects malformed contracts without JSON conversion exceptions.
         common_agent_source_snapshot parsed_snapshot;
         assert(common_agent_parse_source_snapshot(manifest_payload.dump(), parsed_snapshot, error));
+        auto native_manifest=manifest_payload;
+        native_manifest["files"][0]["resource_uri"]="agent-resource://resource/native-file";
+        assert(common_agent_parse_source_snapshot(native_manifest.dump(),parsed_snapshot,error));
+        native_manifest["files"][0]["resource_uri"]="https://invalid/file";
+        assert(!common_agent_parse_source_snapshot(native_manifest.dump(),parsed_snapshot,error));
+
         for (const auto & field : {"schema", "complete", "files", "file_count", "total_bytes"}) {
             auto malformed = manifest_payload;
             malformed[field] = nlohmann::json::object();
@@ -2814,6 +2820,9 @@ int main() {
     assert(execution_registry.is_policy_gated("development.build"));
     result = execution_registry.execute({"development.build", R"({"target":"llama-agent","configuration":"Debug"})"});
     assert(result.ok && captured_request.command.program == "agent.development.build" && captured_request.command.arguments[0] == "llama-agent");
+    const auto first_operation_id = captured_request.operation_id;
+    result = execution_registry.execute({"development.build", R"({"target":"llama-agent","configuration":"Debug"})"});
+    assert(result.ok && !captured_request.operation_id.empty() && captured_request.operation_id != first_operation_id);
     result = execution_registry.execute({"development.test", R"({"target":"agent-smoke","filter":"workspace"})"});
     assert(result.ok && captured_request.command.program == "agent.development.test" &&
         captured_request.command.arguments[1] == "--filter=workspace");
@@ -2824,6 +2833,10 @@ int main() {
     assert(result.ok && !captured_request.source_snapshot_ref.empty() &&
         captured_request.workspace.input_resources.size() == 1 &&
         captured_request.workspace.input_resources[0].uri == "resource://snapshot/code.json");
+    result = execution_registry.execute({"development.build", R"({"target":"llama-agent","source_snapshot_ref":"agent-resource://resource/snapshot-issued"})"});
+    assert(result.ok && captured_request.source_snapshot_ref=="agent-resource://resource/snapshot-issued");
+    result = execution_registry.execute({"development.build", R"({"target":"llama-agent","source_snapshot_ref":"https://invalid/snapshot"})"});
+    assert(!result.ok);
     result = execution_registry.execute({"development.build", R"({"target":"llama-agent","source_snapshot_ref":"resource://snapshot/code.json","resource_refs":["resource://snapshot/code.json"]})"});
     assert(result.ok && captured_request.workspace.input_resources.size() == 1);
     result = execution_registry.execute({"development.test", R"({"target":"agent-smoke","timeout_ms":"invalid"})"});

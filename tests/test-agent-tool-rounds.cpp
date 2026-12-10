@@ -618,7 +618,8 @@ int main() {
     auto closed_plan = closed_store.get("two-rounds", error);
     assert(closed_plan && closed_plan->status == common_plan_status::active);
     assert(!common_plan_tool_execution_closed(*closed_plan));
-    assert(closed_result.error == "continuation tool budget is insufficient for the proposed slice");
+    assert(closed_result.limit_reached);
+    assert(closed_result.error == "budget-limited partial answer did not pass final review");
     // The exhausted turn cannot admit a newly proposed tool call. Keep the
     // original plan resumable rather than persisting over-budget work.
     assert(closed_plan->steps.size() == 3);
@@ -642,6 +643,14 @@ int main() {
             answer.mode = common_plan_step_mode::final_response;
             answer.depends_on = {"repair"};
             proposal.plan.steps = {step, answer};
+            if (args.find("$from_step")!=std::string::npos) {
+                common_plan_step seed{"seed","Saved result","Completed predecessor result"};
+                seed.status=common_plan_step_status::completed;
+                seed.tool_call=common_plan_tool_call{"lookup",R"({"id":"status"})"};
+                proposal.plan.steps.insert(proposal.plan.steps.begin(),seed);
+                proposal.plan.observations.push_back({"tool:seed:lookup","lookup",R"({"ok":true,"result":{"id":"status"}})",1.0f});
+                proposal.plan.steps[1].depends_on={"seed"};
+            }
             proposal.plan.active_step_id = step.id;
             proposal.plan.status = common_plan_status::active;
             error.clear();
@@ -686,7 +695,9 @@ int main() {
         repair_request.max_iterations = 1;
         repair_request.max_reflection_rounds = 1;
         repair_request.max_tool_batches = 1;
+        const size_t calls_before_repair=lookup_calls;
         const auto repair_result = repair_runtime.run(repair_request);
+        if (id=="repair-binding") assert(lookup_calls==calls_before_repair);
         // An accepting reflector without a repair operation must not allow a
         // final response to hide the failed tool-backed step.
         assert(!repair_result.error.empty());
@@ -707,6 +718,9 @@ int main() {
         assert(blocked_final_response);
         if (args.find("secret") != std::string::npos) assert(repair_arguments_trace);
     };
+
+    run_repair_case(common_agent_thinking_mode::reflective, "repair-binding", "lookup",
+        R"({"id":{"$from_step":"seed","$json_pointer":"/missing"}})", "available fields");
 
     // The same runtime repair path is available to every thinking mode.
     run_repair_case(common_agent_thinking_mode::reflective, "repair-reflective", "lookup", R"({"wrong":true})", "\"id\":\"\"");

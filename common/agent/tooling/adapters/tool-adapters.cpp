@@ -1,3 +1,4 @@
+#include "agent/sandbox/source-snapshot.h"
 #include "agent/interaction.h"
 #include "agent/tooling/adapters/families/development-discovery.h"
 #include "hash/hash.h"
@@ -38,6 +39,7 @@
 #include <iomanip>
 #include <nlohmann/json.hpp>
 #include <regex>
+#include <random>
 #include <set>
 #include <sstream>
 
@@ -325,8 +327,15 @@ bool make_sandbox_request(
     request = {};
     const bool is_test = tool_name == "development.test";
     request.logical_target = target;
+    // Workspaces survive daemon restarts; a process-local counter alone can
+    // reuse an earlier operation directory and its staged source files.
+    static const std::string execution_epoch = [] {
+        std::random_device random;
+        return std::to_string(std::chrono::system_clock::now().time_since_epoch().count()) +
+            "-" + std::to_string(random());
+    }();
     static std::atomic<uint64_t> execution_sequence{0};
-    request.operation_id = tool_name + "/" + target + "/" +
+    request.operation_id = tool_name + "/" + target + "/" + execution_epoch + "/" +
         std::to_string(execution_sequence.fetch_add(1, std::memory_order_relaxed));
     request.execution_class = "developer-build";
     request.command.program = is_test ? "agent.development.test" : "agent.development.build";
@@ -384,7 +393,7 @@ bool make_sandbox_request(
     }
     if (arguments.contains("source_snapshot_ref")) {
         if (!arguments["source_snapshot_ref"].is_string() ||
-                arguments["source_snapshot_ref"].get<std::string>().rfind("resource://", 0) != 0) {
+                !common_agent_source_snapshot_resource_uri(arguments["source_snapshot_ref"].get<std::string>())) {
             error = tool_name + " source_snapshot_ref must be an opaque resource URI";
             return false;
         }

@@ -1,0 +1,96 @@
+{
+  "scenario": "Explicit nested CMake unit through isolated web adapter, Luna and Podman",
+  "ok": true,
+  "limit_reached": false,
+  "plan_id": "agent-blueprint:5e9b8b17b9934849a8d659d0d50e58e7c21ce386e2830bed9e9e7ee126021c27",
+  "source_snapshot_uri": "agent-resource://resource/resource-419",
+  "source_snapshot_sha256": "0eb2974d5739db6fe8f84e3b4da65702378614837dc24477ac9c08e62a5c6df7",
+  "operation_id": "development.build/cmake-lifecycle/1796895008856498296-4278102421/1",
+  "receipt_uri": "agent-resource://resource/resource-423",
+  "stdout_uri": "agent-resource://resource/resource-422",
+  "stdout_sha256": "36e65ffab726a0a7caa8c59b9d6a0f94d9f2b8c19510df8178daedafba8a1eb8",
+  "lifecycle": {
+    "schema": "development-lifecycle.v1",
+    "build_system": "cmake",
+    "configuration": "Debug",
+    "preset": null,
+    "stages": [
+      {
+        "phase": "configure",
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_ms": 215,
+        "command": [
+          "cmake",
+          "-S",
+          "/workspace/writable/lifecycle/source/nested-luna",
+          "-B",
+          "/workspace/writable/lifecycle/build",
+          "-DCMAKE_BUILD_TYPE=Debug"
+        ],
+        "output_tail": "-- The C compiler identification is GNU 13.3.0\n-- Detecting C compiler ABI info\n-- Detecting C compiler ABI info - done\n-- Check for working C compiler: /usr/bin/cc - skipped\n-- Detecting C compile features\n-- Detecting C compile features - done\n-- Configuring done (0.2s)\n-- Generating done (0.0s)\n-- Build files have been written to: /workspace/writable/lifecycle/build\n"
+      },
+      {
+        "phase": "build",
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_ms": 165,
+        "command": [
+          "cmake",
+          "--build",
+          "/workspace/writable/lifecycle/build",
+          "--config",
+          "Debug"
+        ],
+        "output_tail": "[ 50%] Building C object CMakeFiles/luna.dir/main.c.o\n[100%] Linking C executable luna\n[100%] Built target luna\n"
+      },
+      {
+        "phase": "test",
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_ms": 16,
+        "command": [
+          "ctest",
+          "--test-dir",
+          "/workspace/writable/lifecycle/build",
+          "-C",
+          "Debug",
+          "--output-on-failure",
+          "--no-tests=error"
+        ],
+        "output_tail": "Internal ctest changing into directory: /workspace/writable/lifecycle/build\nTest project /workspace/writable/lifecycle/build\n    Start 1: luna\n1/1 Test #1: luna .............................   Passed    0.00 sec\n\n100% tests passed, 0 tests failed out of 1\n\nTotal Test time (real) =   0.00 sec\n"
+      }
+    ],
+    "status": "passed",
+    "limitations": [
+      "Successful test invocation does not establish test count or coverage."
+    ],
+    "inventory": {
+      "targets": [
+        {
+          "name": "luna",
+          "configuration": "Debug"
+        }
+      ],
+      "tests": [],
+      "complete": false,
+      "limitations": [
+        "CMake codemodel excludes some utility targets; test execution is reported separately."
+      ]
+    }
+  },
+  "response": "**The `nested-luna` lifecycle passed** using the available `cmake-lifecycle` adapter, in **Debug** configuration, against the captured immutable source snapshot. Project source was not modified, and no dependencies were installed.\n\n- **Configure:** Passed (exit code 0).\n- **Build:** Passed (exit code 0); built target `luna`.\n- **Test:** Passed (exit code 0); CTest reported **1/1 test passed** (`luna`).\n\nThe snapshot was complete (8 files), with SHA-256 `0eb2974d5739db6fe8f84e3b4da65702378614837dc24477ac9c08e62a5c6df7`. The result confirms the reported test passed; broader test coverage is not established.",
+  "tool_starts": {
+    "project.sources.list": 1,
+    "repository.list": 1,
+    "development.discover": 1,
+    "repository.snapshot": 1,
+    "repository.read": 2,
+    "development.build": 1,
+    "resource.read": 2
+  },
+  "limitations": [
+    "Explicit unit supplied in prompt; autonomous nested-unit selection was not established.",
+    "Cross-plan snapshot retention has contract coverage; this run is not proof of all session/restart reuse paths."
+  ]
+}

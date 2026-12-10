@@ -1094,7 +1094,19 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
             common_plan_state evidence_identity;
             evidence_identity.namespace_id=request.namespace_id; evidence_identity.session_id=request.session_id;
             evidence_identity.project_id=request.project_id;
-            planning_request.prompt += common_plan_render_tool_observations(request.prior_evidence_view(evidence_identity), {4096});
+            const auto prior_view=request.prior_evidence_view(evidence_identity);
+            planning_request.prompt += "\n[Retained immutable resources; frozen inputs, not current-source assertions]\n";
+            size_t retained_resources=0;
+            for (auto item=prior_view.observations.rbegin();item!=prior_view.observations.rend() && retained_resources<8;++item) {
+                if (item->source!="repository.snapshot") continue;
+                const auto saved=json::parse(item->summary,nullptr,false);
+                if (!saved.is_object() || !saved.value("ok",false) || !saved.contains("result")) continue;
+                const auto & resource=saved["result"];
+                if (!resource.is_object() || !resource.contains("resource_uri")) continue;
+                planning_request.prompt += json{{"observation",item->id},{"resource_uri",resource["resource_uri"]},{"source_revision",resource.value("source_revision",std::string{})},{"sha256",resource.value("sha256",std::string{})}}.dump()+"\n";
+                ++retained_resources;
+            }
+            planning_request.prompt += common_plan_render_tool_observations(prior_view, {4096});
         }
         auto proposal = planner.create_plan_result(planning_request, error);
         if (!error.empty()) { result.error = error; return result; }
@@ -2080,6 +2092,7 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
             bool advanced_non_tool_step = false;
             std::optional<common_agent_tool_call> tool_call;
             std::string tool_step_id = "request";
+            std::string binding_error;
             if (plan.active_step_id) for (const auto & step : plan.steps) if (step.id == *plan.active_step_id && step.status == common_plan_step_status::active &&
                     (common_plan_step_effective_mode(step) == common_plan_step_mode::reasoning ||
                      common_plan_step_effective_mode(step) == common_plan_step_mode::artifact_compose) && !executed_step_ids.count(step.id)) {
@@ -2385,7 +2398,10 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
                     } : common_plan_tool_dataflow_contract_resolver{};
                 if (!common_plan_materialize_tool_arguments(
                         plan, step, tool_call->arguments_json, tool_call->arguments_json,
-                        error, dataflow_resolver)) { append_event(result, request, {common_agent_event_type::tool_rejected, error, {}, plan.id}); result.error = "tool argument binding failed: " + error; return result; }
+                        error, dataflow_resolver)) {
+                    binding_error = "Tool argument binding failed before dispatch: " + error;
+                    error.clear();
+                }
                 tool_step_id = step.id;
                 break;
             }
@@ -2491,7 +2507,8 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
             }
             const std::string model_arguments_json = tool_call->arguments_json;
             std::string normalization_error;
-            const bool defaults_applied = common_agent_runtime_apply_safe_tool_defaults(request, *tool_call, &normalization_error);
+            const bool defaults_applied = binding_error.empty() && common_agent_runtime_apply_safe_tool_defaults(request, *tool_call, &normalization_error);
+            if (!binding_error.empty()) normalization_error = binding_error;
             append_trace(result, common_runtime_trace_stage::tool, common_runtime_trace_kind::started,
                 "tool call prepared args=" + tool_argument_keys(tool_call->arguments_json) +
                     tool_argument_resource_ref(tool_call->arguments_json) +

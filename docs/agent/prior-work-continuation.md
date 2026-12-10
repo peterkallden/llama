@@ -102,3 +102,23 @@ journal cannot hide the model's most recent unresolved work. Quoted values in
 tool projections are literal stored values; explicit truncation markers describe
 omitted coverage. An inadequate saved proposal can require a new sourced
 correction rather than repeated reads of the same unchanged result.
+
+## Immutable snapshots and binding repair
+
+Authorized complete repository.snapshot manifests can be retained as frozen
+inputs. The host checks resource access, manifest digest, source identity and
+current source registration. This does not certify that the current working tree
+still matches the snapshot. Continuation planning lists retained snapshot URIs
+separately before bounded source observations. Aliases remain plan-local; a later
+plan selects the issued literal resource URI and normal execution validates it.
+
+Argument materialization failures enter the existing validation-repair path
+before tool dispatch. They do not execute the failed operation or consume a
+permission grant. The existing bounded reviewer/planner correction applies.
+
+Snapshot selections also use the existing model-resource resolver. Planner and
+repair views derive resource candidates from retained snapshot observations;
+known short IDs or sN handles become their issued canonical URI. Unknown names
+are rejected, canonical URIs keep their identity, and execution still checks
+resource access and source identity. This is a read projection of the existing
+journal, not a second resource registry or a permission grant.

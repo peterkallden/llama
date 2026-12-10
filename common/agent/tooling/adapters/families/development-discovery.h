@@ -42,7 +42,7 @@ inline common_tool_execution_result common_development_discover(const common_nat
         if(name=="CMakePresets.json" || name=="CMakeUserPresets.json") continue;
         proposals.push_back({{"build_system",file.second},{"unit",file.first},
             {"operation","configure_build_test"},{"status","requires_execution_environment"},
-            {"configuration_choices",json::array({"Debug","Release"})},{"configuration_choices_complete",false},{"configuration_source","project_definition"},
+            {"configuration_choices",json::array({"Debug","Release"})},{"configuration_choices_complete",false},{"configuration_source","project_definition"},{"binding_guidance","Use unit for the project manifest and select target from available_adapters; candidates do not have a target field"},
             {"requirements",json::array({"Source snapshot","Compatible host lifecycle adapter","Per-run unit and configuration or project preset"})}});
     }
     for (auto & candidate : proposals) {

@@ -671,6 +671,25 @@ int main() {
     TEST_ASSERT(normalized_document_tool.value("resource", "") == "agent-resource://turn/t/document.json");
     TEST_ASSERT(!normalized_document_tool.contains("uri"));
 
+    {
+        common_agent_request snapshots;
+        common_agent_input_resource retained;
+        retained.resource.uri="resource://snapshot-issued";
+        retained.resource.name="snapshot-issued";
+        snapshots.available_resources.push_back(retained);
+        nlohmann::ordered_json normalized;bool changed=false;
+        TEST_ASSERT(common_agent_runtime_apply_host_tool_arguments_to_json(snapshots,"development.build",
+            {{"source_snapshot_ref","snapshot-issued"}},normalized,changed,error));
+        TEST_ASSERT(changed && normalized["source_snapshot_ref"]==retained.resource.uri);
+        TEST_ASSERT(common_agent_runtime_apply_host_tool_arguments_to_json(snapshots,"development.build",
+            {{"source_snapshot_ref","s1"}},normalized,changed,error));
+        TEST_ASSERT(normalized["source_snapshot_ref"]==retained.resource.uri);
+        TEST_ASSERT(!common_agent_runtime_apply_host_tool_arguments_to_json(snapshots,"development.build",
+            {{"source_snapshot_ref","unknown-snapshot"}},normalized,changed,error));
+        snapshots.available_resources.clear();
+        TEST_ASSERT(!common_agent_runtime_apply_host_tool_arguments_to_json(snapshots,"development.build",
+            {{"source_snapshot_ref","snapshot-issued"}},normalized,changed,error));
+    }
     return 0;
 }
 

@@ -416,11 +416,28 @@ bool resolve_agent_host_tool_selection(
             ? resolved_tool_context.repository_root : request.repository_root;
         resolved_tool_context.repository_root = repository_root;
         selection.tooling.prior_evidence_is_current = [repository_root, resource_store, scope = resolved_tool_context.scope](const common_plan_observation & observation) {
-            if (observation.source != "repository.read" && observation.source != "workspace.read") return false;
+            if (observation.source != "repository.read" && observation.source != "workspace.read" && observation.source != "repository.snapshot") return false;
             const auto payload = nlohmann::ordered_json::parse(observation.summary, nullptr, false);
             if (!payload.is_object() || payload.value("ok", nlohmann::ordered_json(false)) != true ||
                     payload.value("result_truncated", nlohmann::ordered_json(false)) != false) return false;
             const auto body = payload.value("result", nlohmann::ordered_json::object());
+            if (observation.source == "repository.snapshot") {
+                if (!resource_store || !body.is_object() || body.value("complete",false)!=true || !body.contains("resource_uri") || !body["resource_uri"].is_string() || !body.contains("sha256") || !body["sha256"].is_string()) return false;
+                agent_resource_runtime runtime;runtime.store=resource_store;runtime.namespace_id=scope.namespace_id;
+                runtime.project_id=scope.project_id;runtime.session_id=scope.session_id;
+                std::string text, read_error;
+                if (!resource_store->read_text(body.at("resource_uri").get<std::string>(),make_agent_resource_read_authority(runtime),16*1024*1024,text,read_error)) return false;
+                const auto digest=hash_sha256_hex(text.data(),text.size());
+                const auto expected=body.at("sha256").get<std::string>();
+                if (expected!=digest && expected!="sha256:"+digest) return false;
+                const auto snapshot=nlohmann::ordered_json::parse(text,nullptr,false);
+                if (!snapshot.is_object() || snapshot.value("schema",std::string{})!="code-source-snapshot.v1" || !snapshot.value("complete",false)) return false;
+                try {
+                    const auto id=snapshot.at("project_source").at("source_id").get<std::string>();
+                    const auto source=agent_project_sources::instance().resolve(*resource_store,scope,id,"");
+                    return body.at("project_source").at("source_id")==source.at("source_id");
+                } catch (const std::exception &) { return false; }
+            }
             if (!body.is_object() || !body.contains("path") || !body["path"].is_string() ||
                     !body.contains("sha256") || !body["sha256"].is_string()) return false;
             std::error_code ec;

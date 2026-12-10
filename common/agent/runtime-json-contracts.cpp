@@ -241,6 +241,11 @@ bool common_agent_runtime_apply_host_tool_arguments_to_json(
         return false;
     }
     normalized_arguments = arguments;
+    if (arguments.contains("source_snapshot_ref") && arguments["source_snapshot_ref"].is_string()) {
+        std::string uri;
+        if (!resolve_model_resource_value(request,arguments["source_snapshot_ref"].get<std::string>(),uri,error)) return false;
+        normalized_arguments["source_snapshot_ref"]=uri;
+    }
     const bool resource_tool = tool_name == "resource.read" || tool_name == "resource.inspect";
     if (resource_tool && !resolve_model_resource_handle(request, arguments, normalized_arguments, error)) return false;
     changed = normalized_arguments != arguments;

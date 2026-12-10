@@ -772,7 +772,7 @@ bool common_try_register_repository_tool_adapter(
                 if (!arguments["source_snapshot_ref"].is_string()) return common_adapter_validation_failure(
                     "tool.workspace.patch.invalid_snapshot_ref", "source_snapshot_ref must be a resource URI");
                 source_snapshot_ref = arguments["source_snapshot_ref"].get<std::string>();
-                if (source_snapshot_ref.rfind("resource://", 0) != 0 || bindings.resource_runtime.store == nullptr) {
+                if (!common_agent_source_snapshot_resource_uri(source_snapshot_ref) || bindings.resource_runtime.store == nullptr) {
                     return common_adapter_validation_failure("tool.workspace.patch.invalid_snapshot_ref",
                         "source_snapshot_ref must resolve through the host resource store");
                 }

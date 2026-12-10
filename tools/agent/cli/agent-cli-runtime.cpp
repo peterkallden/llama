@@ -216,6 +216,23 @@ bool apply_planner_host_argument_bindings(
         common_plan_state & plan,
         std::string & error) {
     error.clear();
+    auto scoped_request=request;
+    auto evidence=plan;
+    evidence.namespace_id=request.namespace_id;evidence.project_id=request.project_id;evidence.session_id=request.session_id;
+    if (request.prior_evidence_view) evidence=request.prior_evidence_view(evidence);
+    for (const auto & observation:evidence.observations) {
+        if (observation.source!="repository.snapshot") continue;
+        const auto saved=json::parse(observation.summary,nullptr,false);
+        if (!saved.is_object() || !saved.value("ok",false) || !saved.contains("result")) continue;
+        const auto & body=saved["result"];
+        if (!body.is_object() || !body.contains("resource_uri") || !body["resource_uri"].is_string()) continue;
+        const auto uri=body["resource_uri"].get<std::string>();
+        if (uri.empty() || uri.size()>1024 || scoped_request.available_resources.size()>=64) continue;
+        if (std::any_of(scoped_request.available_resources.begin(),scoped_request.available_resources.end(),[&](const auto & item){return item.resource.uri==uri;})) continue;
+        common_agent_input_resource resource;resource.resource.uri=uri;
+        resource.resource.name=uri.substr(uri.find_last_of('/')+1);
+        scoped_request.available_resources.push_back(std::move(resource));
+    }
     for (auto & operation : operations) {
         if (!operation.step || !operation.step->tool_call) continue;
         const auto arguments = json::parse(operation.step->tool_call->arguments_json, nullptr, false);
@@ -226,7 +243,7 @@ bool apply_planner_host_argument_bindings(
         json normalized;
         bool changed = false;
         if (!common_agent_runtime_apply_host_tool_arguments_to_json(
-                request, operation.step->tool_call->name, arguments,
+                scoped_request, operation.step->tool_call->name, arguments,
                 normalized, changed, error)) {
             return false;
         }
@@ -1688,6 +1705,7 @@ public:
             "Preparing an analysis or proposal does not itself require an execution approval or the identity of a future approver. "
                 "\n";
         }
+        if (allowed_tools.size()>1) system.content += "Reasoning outputs contain summary and optional next_action only; do not bind invented fields such as target or unit from a reasoning step. Aliases are local to the current plan. Reuse a prior immutable resource only by its issued literal resource URI visible in retained evidence; never reference an undeclared predecessor alias. Discovery candidates are metadata: choose an adapter from available_adapters, not an invented candidate target field.\n";
         if (!repair_handles.empty()) system.content +=
             "Use optional repair (DSL: repair=HANDLE after as=alias) only to replace the failed operation bound to that host handle. "
             "Keep its tool and provide corrected arguments. Omit repair for new work, even when it uses the same tool.\n";
@@ -2644,7 +2662,7 @@ public:
         // planning turn. Keep it small; an evidence-repair decision delegates
         // contract-heavy planning to the existing planner on demand.
         if (restricted_failure_review || argument_repair_required) {
-            user.content = evidence_references.project_context(render_reflection_plan_context(plan, 1400, 1200)) +
+            user.content = evidence_references.project_context(render_reflection_plan_context(plan, 1400, 8192)) +
                 render_reflection_failed_tool_observations(plan, 1200);
         }
         user.content += common_agent_render_result_requirements(plan);

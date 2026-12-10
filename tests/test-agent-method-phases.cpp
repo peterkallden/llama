@@ -125,6 +125,22 @@ int main() {
             "stale source leaked into current evidence projection");
         require(common_plan_render_tool_observations(view,{4096}).find("source")!=std::string::npos,
             "inherited evidence could not be projected through normal context rendering");
+        auto snapshot_parent=parent;
+        snapshot_parent.steps.front().tool_call=common_plan_tool_call{"repository.snapshot","{}"};
+        snapshot_parent.observations.front()={"tool:prior-read:repository.snapshot","repository.snapshot",
+            R"({"ok":true,"result":{"complete":true,"resource_uri":"resource://snapshot-issued","sha256":"sha256:frozen"}})",1.0f};
+        const auto permitted=[](const common_plan_observation & item){return item.source=="repository.snapshot";};
+        const auto snapshot_view=common_agent_prior_evidence_view(child,snapshot_parent,permitted);
+        require(child.steps.empty() && snapshot_view.observations.size()==1 &&
+            snapshot_view.observations.front().id==snapshot_parent.observations.front().id,
+            "snapshot inheritance changed provenance or executable successor");
+        auto next=child;next.id="second-successor";
+        const auto chained=common_agent_prior_evidence_view(next,snapshot_view,permitted);
+        require(chained.observations.size()==1 && chained.observations.front().summary==snapshot_parent.observations.front().summary,
+            "immutable snapshot identity was lost across successive plan views");
+        require(common_agent_prior_evidence_view(next,snapshot_view,[](const auto &){return false;}).observations.empty(),
+            "snapshot survived revoked host eligibility");
+
     }
     {
         common_plan_in_memory_store store;require(store.open("",error),error);

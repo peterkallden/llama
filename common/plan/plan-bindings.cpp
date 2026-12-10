@@ -221,6 +221,15 @@ bool resolve_value(
             value = source.at(nlohmann::ordered_json::json_pointer(pointer));
         } catch (const nlohmann::ordered_json::exception &) {
             error = "tool argument binding JSON pointer was not found: step=" + step_id + " pointer=" + pointer;
+            try {
+                const auto parent=pointer.substr(0,pointer.find_last_of('/'));
+                const auto & container=source.at(nlohmann::ordered_json::json_pointer(parent));
+                if (container.is_object()) {
+                    error += "; available fields:";
+                    size_t count=0;
+                    for (auto item=container.begin();item!=container.end() && count<16;++item,++count) error += " " + item.key();
+                }
+            } catch (const nlohmann::ordered_json::exception &) {}
             return false;
         }
         return true;
