@@ -1,0 +1,72 @@
+{
+  "schema": "development-lifecycle.v1",
+  "build_system": "cargo",
+  "configuration": "Debug",
+  "preset": null,
+  "stages": [
+    {
+      "phase": "configure",
+      "status": "passed",
+      "exit_code": 0,
+      "elapsed_ms": 66,
+      "command": [
+        "cargo",
+        "metadata",
+        "--format-version",
+        "1",
+        "--no-deps",
+        "--offline"
+      ],
+      "output_tail": "{\"packages\":[{\"name\":\"sdk_probe\",\"version\":\"0.1.0\",\"id\":\"sdk_probe 0.1.0 (path+file:///workspace/writable/lifecycle/source)\",\"license\":null,\"license_file\":null,\"description\":null,\"source\":null,\"dependencies\":[],\"targets\":[{\"kind\":[\"lib\"],\"crate_types\":[\"lib\"],\"name\":\"sdk_probe\",\"src_path\":\"/workspace/writable/lifecycle/source/lib.rs\",\"edition\":\"2021\",\"doc\":true,\"doctest\":true,\"test\":true}],\"features\":{},\"manifest_path\":\"/workspace/writable/lifecycle/source/Cargo.toml\",\"metadata\":null,\"publish\":null,\"authors\":[],\"categories\":[],\"keywords\":[],\"readme\":null,\"repository\":null,\"homepage\":null,\"documentation\":null,\"edition\":\"2021\",\"links\":null,\"default_run\":null,\"rust_version\":null}],\"workspace_members\":[\"sdk_probe 0.1.0 (path+file:///workspace/writable/lifecycle/source)\"],\"workspace_default_members\":[\"sdk_probe 0.1.0 (path+file:///workspace/writable/lifecycle/source)\"],\"resolve\":null,\"target_directory\":\"/workspace/writable/lifecycle/source/target\",\"version\":1,\"workspace_root\":\"/workspace/writable/lifecycle/source\",\"metadata\":null}\n"
+    },
+    {
+      "phase": "build",
+      "status": "passed",
+      "exit_code": 0,
+      "elapsed_ms": 215,
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--target-dir",
+        "/workspace/writable/lifecycle/target"
+      ],
+      "output_tail": "   Compiling sdk_probe v0.1.0 (/workspace/writable/lifecycle/source)\n    Finished dev [unoptimized + debuginfo] target(s) in 0.16s\n"
+    },
+    {
+      "phase": "test",
+      "status": "passed",
+      "exit_code": 0,
+      "elapsed_ms": 666,
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--target-dir",
+        "/workspace/writable/lifecycle/target"
+      ],
+      "output_tail": "   Compiling sdk_probe v0.1.0 (/workspace/writable/lifecycle/source)\n    Finished test [unoptimized + debuginfo] target(s) in 0.59s\n     Running unittests lib.rs (/workspace/writable/lifecycle/target/debug/deps/sdk_probe-22ab1c76481de153)\n\nrunning 2 tests\ntest tests::negative ... ok\ntest tests::positive ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests sdk_probe\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n"
+    }
+  ],
+  "status": "passed",
+  "limitations": [
+    "Successful test invocation does not establish test count or coverage."
+  ],
+  "unit": "Cargo.toml",
+  "inventory": {
+    "targets": [
+      {
+        "package": "sdk_probe",
+        "name": "sdk_probe",
+        "kinds": [
+          "lib"
+        ]
+      }
+    ],
+    "tests": [],
+    "complete": false,
+    "limitations": [
+      "Cargo metadata targets do not enumerate individual tests."
+    ]
+  }
+}

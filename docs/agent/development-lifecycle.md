@@ -122,3 +122,46 @@ array prefixes at its depth limit, without traversing deeper containers. This
 keeps execution availability visible to planning while preserving field, item and
 string limits. Mixed arrays stop before a nested container so positions do not
 shift. See [policy and local sandbox validation](validation/local-policy-sandbox/README.md).
+
+
+## Offline Rust and .NET SDK image
+
+`docker/agent/local-lifecycle.Dockerfile` extends a local Ubuntu development
+image with Cargo/Rust and .NET 8. Build it from the repository root:
+
+```sh
+podman build -f docker/agent/local-lifecycle.Dockerfile \
+  -t localhost/llama-agent-dev:lifecycle-rust-dotnet .
+python3 scripts/agent-sandbox-sdk-smoke.py --output /tmp/agent-sdk-smoke
+```
+
+The default parent is `localhost/llama-agent-dev:lifecycle-local`; override
+`BASE_IMAGE` with a compatible Ubuntu image containing Python and the existing
+development utilities. Package acquisition occurs during image construction.
+The SDK's MSTest template is restored into the image's read-only NuGet cache;
+its generated project file is available at
+`/opt/llama-agent/lifecycle-examples/Cached.Tests.csproj`. Treat that file as the
+source of compatible cached package versions. New dependencies require separate
+image preparation; project execution remains offline.
+
+The image sets both the environment home and root's passwd home to a temporary
+writable directory. .NET native named mutexes resolve the latter; changing only
+`HOME` or `DOTNET_CLI_HOME` is insufficient with a read-only root filesystem.
+This does not require making the root filesystem writable or enabling execution
+on `/tmp`.
+
+Select this image in the existing sandbox execution class and declare shared
+`cargo` and `dotnet` lifecycle adapters, using the same trusted driver prefix
+as the CMake adapter. Projects supply their source snapshot, manifest unit and
+configuration; SDK installation is an operator capability, not a per-project
+command configuration.
+
+The standalone smoke uses network isolation, read-only source/root mounts,
+noexec temporary storage and bounded CPU/memory/process resources. It runs real
+Rust unit tests and MSTest discovery: two passing tests per language, followed
+by an intentionally faulty implementation whose test stage must fail. This
+checks SDK readiness and failure propagation. Luna source creation, host review,
+snapshot binding and final evidence consumption are separate integration checks.
+
+Local SDK, failure-propagation and Luna integration results are recorded in
+[the Rust/.NET validation report](validation/rust-dotnet-lifecycle/README.md).

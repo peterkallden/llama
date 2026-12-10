@@ -1,0 +1,66 @@
+{
+  "schema": "development-lifecycle.v1",
+  "build_system": "dotnet",
+  "configuration": "Debug",
+  "preset": null,
+  "stages": [
+    {
+      "phase": "configure",
+      "status": "passed",
+      "exit_code": 0,
+      "elapsed_ms": 3024,
+      "command": [
+        "dotnet",
+        "restore",
+        "/workspace/writable/lifecycle/source/Tests.csproj",
+        "--source",
+        "/workspace/writable/lifecycle/empty-feed"
+      ],
+      "output_tail": "\nWelcome to .NET 8.0!\n---------------------\nSDK Version: 8.0.134\n\n----------------\nInstalled an ASP.NET Core HTTPS development certificate.\nTo trust the certificate, view the instructions: https://aka.ms/dotnet-https-linux\n\n----------------\nWrite your first app: https://aka.ms/dotnet-hello-world\nFind out what's new: https://aka.ms/dotnet-whats-new\nExplore documentation: https://aka.ms/dotnet-docs\nReport issues and find source on GitHub: https://github.com/dotnet/core\nUse 'dotnet --help' to see available commands or visit: https://aka.ms/dotnet-cli\n--------------------------------------------------------------------------------------\n  Determining projects to restore...\n  Restored /workspace/writable/lifecycle/source/Tests.csproj (in 384 ms).\n"
+    },
+    {
+      "phase": "build",
+      "status": "passed",
+      "exit_code": 0,
+      "elapsed_ms": 5933,
+      "command": [
+        "dotnet",
+        "build",
+        "/workspace/writable/lifecycle/source/Tests.csproj",
+        "--no-restore",
+        "--configuration",
+        "Debug"
+      ],
+      "output_tail": "MSBuild version 17.8.64+8859a167a for .NET\n  Tests -> /workspace/writable/lifecycle/source/bin/Debug/net8.0/Tests.dll\n\nBuild succeeded.\n    0 Warning(s)\n    0 Error(s)\n\nTime Elapsed 00:00:05.52\n"
+    },
+    {
+      "phase": "test",
+      "status": "failed",
+      "exit_code": 1,
+      "elapsed_ms": 3201,
+      "command": [
+        "dotnet",
+        "test",
+        "/workspace/writable/lifecycle/source/Tests.csproj",
+        "--no-build",
+        "--no-restore",
+        "--configuration",
+        "Debug"
+      ],
+      "output_tail": "Test run for /workspace/writable/lifecycle/source/bin/Debug/net8.0/Tests.dll (.NETCoreApp,Version=v8.0)\nMicrosoft (R) Test Execution Command Line Tool Version 17.8.1 (x64)\nCopyright (c) Microsoft Corporation.  All rights reserved.\n\nStarting test execution, please wait...\nA total of 1 test files matched the specified pattern.\n  Failed Positive [35 ms]\n  Error Message:\n   Assert.AreEqual failed. Expected:<5>. Actual:<-1>. \n  Stack Trace:\n     at ArithmeticTests.Positive() in /workspace/writable/lifecycle/source/Tests.cs:line 2\n   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)\n   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)\n\n  Failed Negative [1 ms]\n  Error Message:\n   Assert.AreEqual failed. Expected:<-1>. Actual:<-3>. \n  Stack Trace:\n     at ArithmeticTests.Negative() in /workspace/writable/lifecycle/source/Tests.cs:line 2\n   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)\n   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)\n\n\nFailed!  - Failed:     2, Passed:     0, Skipped:     0, Total:     2, Duration: 86 ms - Tests.dll (net8.0)\nVSTEST_ARTIFACTS_DIRECTORY environment variable was not found, falling back to a user-private temporary directory. This is most likely caused by an outdated Microsoft.NET.Test.Sdk package reference in the test project.\n"
+    }
+  ],
+  "status": "failed",
+  "limitations": [
+    "Successful test invocation does not establish test count or coverage."
+  ],
+  "unit": "Tests.csproj",
+  "inventory": {
+    "targets": [],
+    "tests": [],
+    "complete": false,
+    "limitations": [
+      ".NET test enumeration requires a test adapter; a successful invocation alone is insufficient."
+    ]
+  }
+}

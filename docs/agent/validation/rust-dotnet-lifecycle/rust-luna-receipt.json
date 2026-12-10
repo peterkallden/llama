@@ -1,0 +1,110 @@
+{
+  "schema": "development-execution-receipt.v1",
+  "operation_id": "development.build/cargo-lifecycle/1796929843978009117-3185947324/0",
+  "workspace_id": "project:project-1796929787704947289-1:source:source-25df65f9f200192eba3de0ab3f2a7e0abac7d97f805d12032947fdcd551e9b4e",
+  "project_id": "project-1796929787704947289-1",
+  "execution_class": "developer-build",
+  "logical_target": "cargo-lifecycle",
+  "configuration": "Debug",
+  "test_filter": "",
+  "program": "python3",
+  "started_at": 1796929843,
+  "completed_at": 1796929845,
+  "status": "completed",
+  "exit_code": 0,
+  "backend_execution_id": "docker/development.build/cargo-lifecycle/1796929843978009117-3185947324/0",
+  "source_snapshot": {
+    "resource_uri": "agent-resource://resource/resource-60",
+    "manifest_sha256": "sha256:2f4505cc6503ebfc2220c6e4c96c2ce32bcdaa5c756051d4a4f919606e1ee204",
+    "materialized": true
+  },
+  "stdout_sha256": "sha256:925b5a9d66c76a67666b0d4113c9c0f60467a5dd6023bbad2b1f364b55a74dc6",
+  "stderr_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "output_resources": [
+    {
+      "uri": "agent-resource://resource/resource-61",
+      "name": "development-stdout-925b5a9d66c76a67666b.log",
+      "size_bytes": 2906,
+      "content_hash": "sha256:925b5a9d66c76a67666b0d4113c9c0f60467a5dd6023bbad2b1f364b55a74dc6"
+    }
+  ],
+  "output_retention_errors": [],
+  "usage": {
+    "wall_time_ms": 1083,
+    "cpu_time_ms": 0,
+    "peak_memory_bytes": 0,
+    "output_bytes": 2906
+  },
+  "artifacts": [],
+  "lifecycle": {
+    "schema": "development-lifecycle.v1",
+    "build_system": "cargo",
+    "configuration": "Debug",
+    "preset": null,
+    "stages": [
+      {
+        "phase": "configure",
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_ms": 65,
+        "command": [
+          "cargo",
+          "metadata",
+          "--format-version",
+          "1",
+          "--no-deps",
+          "--offline"
+        ],
+        "output_tail": "{\"packages\":[{\"name\":\"integer_add\",\"version\":\"0.1.0\",\"id\":\"integer_add 0.1.0 (path+file:///workspace/writable/lifecycle/source)\",\"license\":null,\"license_file\":null,\"description\":null,\"source\":null,\"dependencies\":[],\"targets\":[{\"kind\":[\"lib\"],\"crate_types\":[\"lib\"],\"name\":\"integer_add\",\"src_path\":\"/workspace/writable/lifecycle/source/src/lib.rs\",\"edition\":\"2021\",\"doc\":true,\"doctest\":true,\"test\":true}],\"features\":{},\"manifest_path\":\"/workspace/writable/lifecycle/source/Cargo.toml\",\"metadata\":null,\"publish\":null,\"authors\":[],\"categories\":[],\"keywords\":[],\"readme\":\"README.md\",\"repository\":null,\"homepage\":null,\"documentation\":null,\"edition\":\"2021\",\"links\":null,\"default_run\":null,\"rust_version\":null}],\"workspace_members\":[\"integer_add 0.1.0 (path+file:///workspace/writable/lifecycle/source)\"],\"workspace_default_members\":[\"integer_add 0.1.0 (path+file:///workspace/writable/lifecycle/source)\"],\"resolve\":null,\"target_directory\":\"/workspace/writable/lifecycle/source/target\",\"version\":1,\"workspace_root\":\"/workspace/writable/lifecycle/source\",\"metadata\":null}\n"
+      },
+      {
+        "phase": "build",
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_ms": 165,
+        "command": [
+          "cargo",
+          "build",
+          "--offline",
+          "--target-dir",
+          "/workspace/writable/lifecycle/target"
+        ],
+        "output_tail": "   Compiling integer_add v0.1.0 (/workspace/writable/lifecycle/source)\n    Finished dev [unoptimized + debuginfo] target(s) in 0.14s\n"
+      },
+      {
+        "phase": "test",
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_ms": 618,
+        "command": [
+          "cargo",
+          "test",
+          "--offline",
+          "--target-dir",
+          "/workspace/writable/lifecycle/target"
+        ],
+        "output_tail": "   Compiling integer_add v0.1.0 (/workspace/writable/lifecycle/source)\n    Finished test [unoptimized + debuginfo] target(s) in 0.55s\n     Running unittests src/lib.rs (/workspace/writable/lifecycle/target/debug/deps/integer_add-4bee931ed534c44d)\n\nrunning 2 tests\ntest tests::adds_negative_inputs ... ok\ntest tests::adds_positive_inputs ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests integer_add\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n"
+      }
+    ],
+    "status": "passed",
+    "limitations": [
+      "Successful test invocation does not establish test count or coverage."
+    ],
+    "inventory": {
+      "targets": [
+        {
+          "package": "integer_add",
+          "name": "integer_add",
+          "kinds": [
+            "lib"
+          ]
+        }
+      ],
+      "tests": [],
+      "complete": false,
+      "limitations": [
+        "Cargo metadata targets do not enumerate individual tests."
+      ]
+    }
+  }
+}

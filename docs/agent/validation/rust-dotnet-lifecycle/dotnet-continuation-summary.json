@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "cancelled": false,
+  "limit_reached": false,
+  "failure_class": "execution",
+  "response": "",
+  "response_generation_status": "errored"
+}

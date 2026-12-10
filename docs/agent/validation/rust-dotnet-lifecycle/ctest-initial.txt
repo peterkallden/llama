@@ -1,0 +1,32 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start  94: test-agent-chat-routing
+1/7 Test  #94: test-agent-chat-routing ...............   Passed    0.15 sec
+    Start 103: test-agent-tool-rounds
+2/7 Test #103: test-agent-tool-rounds ................   Passed    0.03 sec
+    Start 199: test-tool-adapters
+3/7 Test #199: test-tool-adapters ....................   Passed    3.67 sec
+    Start 201: test-tool-catalog
+4/7 Test #201: test-tool-catalog .....................   Passed    0.13 sec
+    Start 224: test-agent-route-compiler
+5/7 Test #224: test-agent-route-compiler .............   Passed    0.04 sec
+    Start 284: llama-agent-tool-provider-ctest
+6/7 Test #284: llama-agent-tool-provider-ctest .......   Passed    0.67 sec
+    Start 339: llama-agent-daemon-mcp-config-ctest
+7/7 Test #339: llama-agent-daemon-mcp-config-ctest ...***Failed    0.45 sec
+agent template libraries: revisions=0 candidates=0
+daemon code tool selection failed: daemon tool provider resolution failed: tool provider resolution failed: Cannot protect the source index cache.
+
+
+86% tests passed, 1 tests failed out of 7
+
+Label Time Summary:
+agent            =   5.16 sec*proc (7 tests)
+investigation    =   0.15 sec*proc (1 test)
+model-free       =   0.15 sec*proc (1 test)
+orchestration    =   0.15 sec*proc (1 test)
+
+Total Test time (real) =   5.17 sec
+
+The following tests FAILED:
+	339 - llama-agent-daemon-mcp-config-ctest (Failed)      agent
+Errors while running CTest

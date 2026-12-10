@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "cancelled": false,
+  "limit_reached": false,
+  "failure_class": "execution",
+  "response": "Verification is complete for the current C# project. I inspected `IntegerAdd.csproj`, `IntegerAdd.cs`, and `IntegerAdd.Tests.cs`; the source contains the integer-add implementation and exactly two MSTest methods covering positive and negative inputs. No source changes were needed.\n\nThe Debug lifecycle ran for **`IntegerAdd.csproj`** against a fresh, complete four-file snapshot. The execution receipt\u2019s snapshot URI and manifest SHA-256 match that snapshot.\n\n- Configure/restore: **passed**\n- Build: **passed** (0 warnings, 0 errors)\n- Test: **passed**\n- MSTest result: **2 passed, 0 failed, 0 skipped \u2014 2 total**",
+  "response_generation_status": "completed",
+  "total_decoded_tokens": 300
+}

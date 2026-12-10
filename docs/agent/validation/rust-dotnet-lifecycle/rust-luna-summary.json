@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "cancelled": false,
+  "limit_reached": false,
+  "failure_class": "execution",
+  "response": "Created the Rust 2021 Cargo library `integer_add`, with an `add(i32, i32) -> i32` function and exactly two unit tests for positive and negative inputs. No external dependencies were added.\n\nCaptured a complete source snapshot containing 3 files (920 bytes), SHA-256 `2f4505cc6503ebfc2220c6e4c96c2ce32bcdaa5c756051d4a4f919606e1ee204`.\n\n**Debug Cargo lifecycle:** configure passed; build passed; test passed. The test output reports **2 unit tests passed, 0 failed**; doc-tests ran 0 tests.",
+  "response_generation_status": "completed",
+  "total_decoded_tokens": 276
+}
