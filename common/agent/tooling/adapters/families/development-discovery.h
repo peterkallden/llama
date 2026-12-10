@@ -3,6 +3,7 @@
 // Read-only build-system orientation. Metadata candidates do not grant an
 // execution route; host adapters and operation policy remain execution authority.
 #include "agent/tooling/adapters/support/adapter-support.h"
+#include "agent/tooling/adapters/support/development-availability.h"
 #include <filesystem>
 #include <algorithm>
 #include <set>
@@ -45,15 +46,33 @@ inline common_tool_execution_result common_development_discover(const common_nat
             {"configuration_choices",json::array({"Debug","Release"})},{"configuration_choices_complete",false},{"configuration_source","project_definition"},{"binding_guidance","Use unit for the project manifest and select target from available_adapters; candidates do not have a target field"},
             {"requirements",json::array({"Source snapshot","Compatible host lifecycle adapter","Per-run unit and configuration or project preset"})}});
     }
+    const auto build_availability = common_development_execution_availability(bindings, "development.build");
+    const auto build_status = build_availability.at("status").get<std::string>();
+    auto profiles = bindings.development_test_metadata;
+    for (auto & profile : profiles) {
+        profile["build_availability"] = build_availability;
+        if (profile.value("kind", std::string{}) == "host_lifecycle_adapter") {
+            profile["invocation"] = "development.build with unit and source_snapshot_ref runs configure, build and test";
+            profile["test_availability"] = {{"tool", "development.test"}, {"status", "unsupported_for_lifecycle_adapter"}};
+        } else profile["test_availability"] = common_development_execution_availability(bindings, "development.test");
+    }
     for (auto & candidate : proposals) {
         candidate["available_adapters"]=json::array();
+        candidate["configured_adapters"]=json::array();
+        candidate["execution_availability"] = build_availability;
         for (const auto & route : bindings.development_test_metadata)
             if (route.value("kind",std::string{})=="host_lifecycle_adapter" && route.value("build_system",std::string{})==candidate["build_system"])
-                candidate["available_adapters"].push_back(route.at("target"));
+                candidate["configured_adapters"].push_back(route.at("target"));
+        if (build_status == "allowed" || build_status == "approval_required")
+            candidate["available_adapters"] = candidate["configured_adapters"];
         if (!candidate["available_adapters"].empty()) candidate["status"]="adapter_available";
+        else if (!candidate["configured_adapters"].empty()) candidate["status"]="adapter_unavailable";
+        candidate["summary"] = candidate["configured_adapters"].empty()
+            ? "No compatible lifecycle adapter is configured."
+            : "Lifecycle execution: " + build_status + ". Use development.build with the manifest unit and source snapshot.";
     }
     return common_adapter_success_json({{"schema","development-inventory.v1"},
-        {"lifecycle_candidates",proposals},{"manifests",manifests},{"execution_profiles",bindings.development_test_metadata},
+        {"lifecycle_candidates",proposals},{"manifests",manifests},{"execution_profiles",profiles},
         {"complete",false},{"truncated",bool(error) || it != end},
         {"coverage",{{"manifests",{{"complete",false},{"scope","bounded_source_scan"}}},
             {"execution_profiles",{{"complete",true},{"scope","configured_routes_for_selected_source_and_caller"}}},

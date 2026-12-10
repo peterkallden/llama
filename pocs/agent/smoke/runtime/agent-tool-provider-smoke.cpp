@@ -6,11 +6,13 @@
 
 #include "agent/tooling/catalog/tool-catalog.h"
 #include "memory/memory-in-memory.h"
+#include "agent/interaction.h"
 
 #include <cstdio>
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <thread>
@@ -88,6 +90,55 @@ int main() {
         [](const agent_tool_context &, common_native_tool_bindings &, std::string &) {
             return true;
         });
+
+    {
+        const auto root = std::filesystem::temp_directory_path() / ("agent-provider-policy-" +
+            std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        std::filesystem::create_directories(root);
+        std::ofstream(root / "CMakeLists.txt") << "project(policy-fixture)";
+        for (const auto & policy : {std::string("read-only"), std::string("allow"), std::string("ask"), std::string("deny")}) {
+            native_agent_tool_provider provider(catalog, [root, policy](const agent_tool_context &, common_native_tool_bindings & bindings, std::string &) {
+                bindings.repository_root = root.string();
+                bindings.sandbox_backend_available = true;
+                if (policy != "read-only") bindings.operation_reviews["development.build"] = policy;
+                bindings.development_test_metadata = nlohmann::ordered_json::array({{{"target", "cmake-lifecycle"}, {"kind", "host_lifecycle_adapter"}, {"build_system", "cmake"}}});
+                bindings.sandbox_execute = [](common_agent_sandbox_request) { return common_tool_execution_result::success("{}"); };
+                bindings.project_sources = [](const std::string &, const std::string &) {
+                    return common_tool_execution_result::success(R"({"lifecycle_adapters":[{"id":"cmake-lifecycle","system":"cmake"}]})");
+                };
+                const auto source_bindings = bindings;
+                bindings.resolve_project_source = [source_bindings](const std::string &, const std::string &, common_native_tool_bindings & resolved, std::string &) {
+                    resolved = source_bindings;
+                    resolved.operation_reviews.clear(); // A source cannot weaken the caller's review policy.
+                    resolved.project_source = {{"source_id", "policy-source"}};
+                    return true;
+                };
+                return true;
+            });
+            agent_tool_context context;
+            context.profile_id = "all-configured";
+            context.scope.namespace_id = "policy-fixture"; context.scope.session_id = "session";
+            context.max_calls = 4;
+            agent_tool_context_apply_policy_gated_writes(context, policy != "read-only");
+            context.execution_control.interaction = std::make_shared<common_agent_interaction_state>(common_agent_interaction_host_surface::trusted_review);
+            auto view = provider.resolve_tools(context, error);
+            if (!view) { std::fprintf(stderr, "policy view failed: %s\n", error.c_str()); return 1; }
+            const bool expected_visible = policy == "allow" || policy == "ask";
+            if (has_tool(view->chat_tools(), "development.build") != expected_visible) {
+                std::fprintf(stderr, "build exposure disagrees with effective policy %s\n", policy.c_str()); return 1;
+            }
+            const auto expected_status = policy == "read-only" ? "tool_unavailable" :
+                policy == "ask" ? "approval_required" : policy == "deny" ? "denied" : "allowed";
+            for (const auto * tool : {"development.discover", "project.sources.list"}) {
+                const auto result = view->call({"policy-discovery", tool,
+                    std::string(tool) == "development.discover" ? R"({"source_id":"policy-source"})" : "{}"}, error);
+                if (!result.ok || result.content_json.find(expected_status) == std::string::npos) {
+                    std::fprintf(stderr, "%s does not describe policy %s: %s\n", tool, policy.c_str(), result.content_json.c_str()); return 1;
+                }
+            }
+        }
+        std::filesystem::remove_all(root);
+    }
 
     agent_tool_context minimal_context;
     minimal_context.request_id = "provider-smoke";

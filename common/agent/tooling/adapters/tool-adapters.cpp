@@ -1341,7 +1341,17 @@ bool common_register_native_tool_adapters(const common_tool_catalog & catalog, c
         if (definition.name == "project.sources.list" || definition.name == "project.sources.propose" || definition.name == "development.profile.propose") {
             if (bindings.project_sources) {
                 installed = register_definition(definition, registry, [bindings, name = definition.name](const std::string & input) {
-                    return bindings.project_sources(name == "project.sources.list" ? "list" : name == "development.profile.propose" ? "propose_development" : "propose", input);
+                    auto result = bindings.project_sources(name == "project.sources.list" ? "list" : name == "development.profile.propose" ? "propose_development" : "propose", input);
+                    if (result.ok && name == "project.sources.list") {
+                        auto inventory = json::parse(result.output, nullptr, false);
+                        if (inventory.is_object() && inventory.contains("lifecycle_adapters") && inventory["lifecycle_adapters"].is_array()) {
+                            for (auto & adapter : inventory["lifecycle_adapters"])
+                                adapter["execution_availability"] = common_development_execution_availability(bindings, "development.build");
+                            inventory["coverage"]["lifecycle_adapters"]["scope"] = "configured_host_adapters_with_caller_execution_availability";
+                            result.output = inventory.dump();
+                        }
+                    }
+                    return result;
                 }, error, definition.name == "project.sources.list");
             }
             if (!error.empty()) return false;
@@ -1385,8 +1395,11 @@ bool common_register_native_tool_adapters(const common_tool_catalog & catalog, c
                             bool allowed = false;
                             for (const auto & target : resolved.development_test_metadata)
                                 if (target.value("target", std::string{}) == arguments.at("target")) {
-                                    allowed = target.value("kind",std::string{})!="host_lifecycle_adapter" ||
-                                        (name=="development.build" && arguments.contains("unit") && arguments.contains("source_snapshot_ref"));
+                                    if (target.value("kind",std::string{})=="host_lifecycle_adapter" &&
+                                            (name!="development.build" || !arguments.contains("unit") || !arguments.contains("source_snapshot_ref")))
+                                        return common_tool_execution_result::failure("tool.development.lifecycle_arguments", common_tool_failure_class::validation, true,
+                                            "A lifecycle adapter runs configure, build and test through development.build. Supply its target, unit and source_snapshot_ref; do not call development.test for this adapter.");
+                                    allowed = true;
                                     break;
                                 }
                             if (!allowed) return common_tool_execution_result::failure("tool.project.development_profile_denied", common_tool_failure_class::policy, false, "Development target is not approved for this source.");

@@ -1,4 +1,5 @@
 #include "agent/agent-runtime.h"
+#include "agent/context/observation-projection.h"
 #include "agent/tooling/registry/tool-registry.h"
 #include "plan/plan-in-memory.h"
 #include "plan/plan-workflow-state.h"
@@ -305,6 +306,25 @@ public:
 };
 
 int main() {
+    {
+        using json = nlohmann::ordered_json;
+        const json source = {{"candidates", json::array({{
+            {"execution_availability", {{"status", "denied"}, {"review_policy", "deny"}, {"detail", {{"nested", true}}}}},
+            {"available_adapters", json::array({"cmake", std::string(100, 'x'), "omitted"})},
+            {"deep", json::array({{{"nested", true}}})},
+            {"mixed", json::array({"first", {{"nested", true}}, "not-shifted"})}
+        }})}};
+        const auto projected = common_agent_project_observation_json(source, 0, 3, 8, 2, 24);
+        const auto & candidate = projected["candidates"][0];
+        assert(candidate["execution_availability"]["status"] == "denied");
+        assert(candidate["execution_availability"]["review_policy"] == "deny");
+        assert(!candidate["execution_availability"].contains("detail"));
+        assert(candidate["execution_availability"]["omitted_field_count"] == 1);
+        assert(candidate["available_adapters"].size() == 2);
+        assert(candidate["available_adapters"][1].get<std::string>().size() == 24);
+        assert(candidate["deep"].empty());
+        assert(candidate["mixed"] == json::array({"first"}));
+    }
     common_plan_in_memory_store store;
     std::string error;
     assert(store.open("", error));

@@ -122,8 +122,18 @@ ceiling:
 ```
 
 Supported modes are `allow`, `ask`, and `deny`; absence preserves existing
-behavior. Hidden tools, read-only callers and unavailable runtimes remain denied.
+behavior (`allow` for an unspecified operation). Interactive deployments should
+set these entries explicitly. The local web test profile asks for workspace
+patches and allows build/test inside its configured Podman sandbox; other profiles
+retain their existing defaults. Tools with explicit `deny` are omitted from the
+model's active tool view, while direct adapter calls still enforce the denial.
+Hidden tools, read-only callers and unavailable runtimes remain denied.
 Source rebinding retains the stricter parent review policy and cancellation gate.
+An explicit authenticated read-only write ceiling also narrows the daemon's
+per-call profile before resolution. A profile default cannot overwrite it, and
+an authenticated write ceiling cannot grant operations excluded by the profile.
+The configured profile is not mutated for subsequent callers.
+
 A changed policy/configuration cannot silently reuse a pending approval.
 
 `workspace.patch` presents the complete before/after text and binds root/source,

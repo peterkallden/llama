@@ -9,6 +9,7 @@
 #include "resource/resource-contract.h"
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -39,6 +40,9 @@ struct common_native_tool_bindings {
     std::function<common_tool_execution_result(const std::string &, const std::string &)> project_sources;
 
     nlohmann::ordered_json development_test_metadata = nlohmann::ordered_json::array();
+    // Read-only projection of the final caller tool view, not an execution grant.
+    std::function<bool(const std::string &)> tool_available;
+    std::optional<bool> sandbox_backend_available;
     std::function<common_tool_execution_result(const std::string &)> web_search;
     std::function<common_tool_execution_result(const std::string &)> web_fetch;
     std::function<common_tool_execution_result(const std::string &)> openapi_connect;

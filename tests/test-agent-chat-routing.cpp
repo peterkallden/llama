@@ -14,6 +14,7 @@
 #include "agent/tooling/contracts/schema-contract.h"
 #include "json-schema-to-grammar.h"
 #include "tools/agent/cli/agent-cli-host-adapter.h"
+#include "tools/agent/host/agent-sandbox-assembly.h"
 #include "agent/tooling/contracts/tool-budget.h"
 #include "memory/memory-in-memory.h"
 #include "plan/plan-in-memory.h"
@@ -1343,6 +1344,31 @@ int main() {
     // and the driver's already-completed preflight trace.
     common_memory_in_memory_store memories;
     common_plan_in_memory_store plans;
+#if LLAMA_AGENT_SANDBOX
+    {
+        agent_host_sandbox_assembly_request host;
+        host.config.backend = "docker";
+        common_agent_development_target_profile target;
+        target.lifecycle_system = "cmake"; target.build_program = "python3";
+        host.config.development_targets["cmake-lifecycle"] = target;
+        auto assembly = make_agent_host_sandbox_assembly(host);
+        common_agent_sandbox_request call;
+        call.command.program = "agent.development.build";
+        call.command.arguments = {"cmake-lifecycle", "--unit=../escape/CMakeLists.txt"};
+        const auto invalid = assembly.execute(call);
+        require(!invalid.ok && invalid.failure_class == common_tool_failure_class::validation && invalid.retryable,
+            "invalid unit was classified as a policy denial");
+        call.command.arguments = {"unknown-target"};
+        const auto unknown = assembly.execute(call);
+        require(!unknown.ok && unknown.failure_class == common_tool_failure_class::policy && !unknown.retryable,
+            "unconfigured target lost its policy denial");
+        call.command.program = "agent.development.test";
+        call.command.arguments = {"cmake-lifecycle"};
+        const auto unsupported = assembly.execute(call);
+        require(!unsupported.ok && unsupported.failure_class == common_tool_failure_class::policy && !unsupported.retryable,
+            "an unconfigured operation became an argument-repair route");
+    }
+#endif
     {
         // File patching needs write policy and review, not a container runner.
         // Build/test execution still requires the configured sandbox backend.

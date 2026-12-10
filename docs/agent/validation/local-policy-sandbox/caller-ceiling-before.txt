@@ -1,0 +1,17 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start 339: llama-agent-daemon-mcp-config-ctest
+1/1 Test #339: llama-agent-daemon-mcp-config-ctest ...***Failed    0.09 sec
+agent template libraries: revisions=0 candidates=0
+caller/profile write ceiling was not preserved (mode=0 read=1 patch=1)
+
+
+0% tests passed, 1 tests failed out of 1
+
+Label Time Summary:
+agent    =   0.09 sec*proc (1 test)
+
+Total Test time (real) =   0.10 sec
+
+The following tests FAILED:
+	339 - llama-agent-daemon-mcp-config-ctest (Failed)      agent
+Errors while running CTest

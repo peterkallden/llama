@@ -1,0 +1,116 @@
+{
+  "scenario": "Explicit nested unit, isolated web adapter, Luna and Podman with local web all-configured policy",
+  "ok": true,
+  "limit_reached": false,
+  "receipt": {
+    "operation_id": "development.build/cmake-lifecycle/1796909215229493652-3322358385/1",
+    "logical_target": "cmake-lifecycle",
+    "source_snapshot.resource_uri": "agent-resource://resource/resource-43",
+    "source_snapshot.manifest_sha256": "sha256:bc881a8ce2deadf25037b498128d4e3199727ab5658368aabc4d8b086184ef1c",
+    "stdout_sha256": "sha256:36e65ffab726a0a7caa8c59b9d6a0f94d9f2b8c19510df8178daedafba8a1eb8",
+    "receipt_uri": "agent-resource://resource/resource-45"
+  },
+  "lifecycle": {
+    "schema": "development-lifecycle.v1",
+    "build_system": "cmake",
+    "configuration": "Debug",
+    "preset": null,
+    "stages": [
+      {
+        "phase": "configure",
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_ms": 215,
+        "command": [
+          "cmake",
+          "-S",
+          "/workspace/writable/lifecycle/source/nested-luna",
+          "-B",
+          "/workspace/writable/lifecycle/build",
+          "-DCMAKE_BUILD_TYPE=Debug"
+        ],
+        "output_tail": "-- The C compiler identification is GNU 13.3.0\n-- Detecting C compiler ABI info\n-- Detecting C compiler ABI info - done\n-- Check for working C compiler: /usr/bin/cc - skipped\n-- Detecting C compile features\n-- Detecting C compile features - done\n-- Configuring done (0.2s)\n-- Generating done (0.0s)\n-- Build files have been written to: /workspace/writable/lifecycle/build\n"
+      },
+      {
+        "phase": "build",
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_ms": 165,
+        "command": [
+          "cmake",
+          "--build",
+          "/workspace/writable/lifecycle/build",
+          "--config",
+          "Debug"
+        ],
+        "output_tail": "[ 50%] Building C object CMakeFiles/luna.dir/main.c.o\n[100%] Linking C executable luna\n[100%] Built target luna\n"
+      },
+      {
+        "phase": "test",
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_ms": 16,
+        "command": [
+          "ctest",
+          "--test-dir",
+          "/workspace/writable/lifecycle/build",
+          "-C",
+          "Debug",
+          "--output-on-failure",
+          "--no-tests=error"
+        ],
+        "output_tail": "Internal ctest changing into directory: /workspace/writable/lifecycle/build\nTest project /workspace/writable/lifecycle/build\n    Start 1: luna\n1/1 Test #1: luna .............................   Passed    0.00 sec\n\n100% tests passed, 0 tests failed out of 1\n\nTotal Test time (real) =   0.00 sec\n"
+      }
+    ],
+    "status": "passed",
+    "limitations": [
+      "Successful test invocation does not establish test count or coverage."
+    ],
+    "inventory": {
+      "targets": [
+        {
+          "name": "luna",
+          "configuration": "Debug"
+        }
+      ],
+      "tests": [],
+      "complete": false,
+      "limitations": [
+        "CMake codemodel excludes some utility targets; test execution is reported separately."
+      ]
+    }
+  },
+  "tool_starts": {
+    "project.sources.list": 1,
+    "development.discover": 2,
+    "repository.read": 1,
+    "repository.snapshot": 1,
+    "development.build": 3
+  },
+  "tool_failures": [
+    {
+      "stage": "tool",
+      "kind": "failed",
+      "detail": "validation_error=Tool argument binding failed before dispatch: tool argument binding JSON pointer was not found: step=step_4 pointer=/source_snapshot_ref; available fields: schema source_revision complete file_count total_bytes resource_uri sha256 project_source args=target,unit,source_id,source_snapshot_ref",
+      "plan_id": "agent-blueprint:e60c67d549e1450386a1f864c0b4d4fed747dfdaaf2da1312455c1994dbd7183",
+      "step_id": "step_5",
+      "tool_name": "development.build",
+      "observation_id": "tool:step_5:development.build"
+    },
+    {
+      "stage": "tool",
+      "kind": "failed",
+      "detail": "failure_code=sandbox.development_target_rejected The development request does not match a host-approved target profile. diagnostic=Invalid source-relative lifecycle unit",
+      "plan_id": "agent-blueprint:e60c67d549e1450386a1f864c0b4d4fed747dfdaaf2da1312455c1994dbd7183",
+      "step_id": "step_5",
+      "tool_name": "development.build",
+      "observation_id": "tool:step_5:development.build:attempt:2"
+    }
+  ],
+  "response": "**The nested CMake lifecycle passed** using the existing source; no dependencies were installed and no project source was modified.\n\n- **Project:** `nested-luna/CMakeLists.txt`; the manifest was read in full. It defines the `luna` executable and a CTest test named `luna`.\n- **Snapshot:** Complete source snapshot captured (8 files; SHA-256 `bc881a8ce2deadf25037b498128d4e3199727ab5658368aabc4d8b086184ef1c`).\n- **Configuration:** CMake **Debug** \u2014 passed, exit code 0.\n- **Build:** Passed, exit code 0; target `luna` built.\n- **Test:** Passed, exit code 0; CTest reports **1/1 test passed**.\n\nThe reported test run establishes that this one test passed; it does not establish broader test coverage.",
+  "limitations": [
+    "Explicit nested unit supplied; autonomous unit selection not tested.",
+    "No interactive approval was needed; allow/ask/deny and source rebinding are covered by model-free tests.",
+    "Toolchain discovery does not prove broad project compatibility or test coverage."
+  ]
+}

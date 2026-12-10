@@ -19,15 +19,14 @@ inline common_agent_projection_json common_agent_project_observation_json(
         return text;
     }
     if (value.is_primitive() || value.is_null()) return value;
-    if (depth >= max_depth) {
-        return value.is_array()
-            ? common_agent_projection_json::array()
-            : common_agent_projection_json{{"omitted_field_count", value.size()}};
-    }
+    const bool leaf_only = depth >= max_depth;
     if (value.is_array()) {
         common_agent_projection_json out = common_agent_projection_json::array();
-        for (size_t i = 0; i < std::min(value.size(), max_array_items); ++i)
+        for (size_t i = 0; i < std::min(value.size(), max_array_items); ++i) {
+            // Keep a scalar prefix without expanding containers or shifting indexes.
+            if (leaf_only && !value[i].is_primitive()) break;
             out.push_back(common_agent_project_observation_json(value[i], depth + 1, max_depth, max_object_fields, max_array_items, max_string_chars));
+        }
         return out;
     }
     common_agent_projection_json out = common_agent_projection_json::object();
@@ -36,11 +35,13 @@ inline common_agent_projection_json common_agent_project_observation_json(
     static const std::array<const char *, 14> priority = {"status", "error", "failure_code", "retryable",
         "resource_ref", "resource_refs", "resource_uri", "dataset_ref", "dataset_refs", "dataset_uri",
         "summary", "result_summary", "content_summary", "result_truncated"};
-    for (const auto * key : priority) if (value.contains(key) && out.size() < max_object_fields)
+    for (const auto * key : priority) if (value.contains(key) && out.size() < max_object_fields &&
+            (!leaf_only || value.at(key).is_primitive()))
         out[key] = common_agent_project_observation_json(value.at(key), depth + 1, max_depth, max_object_fields, max_array_items, max_string_chars);
     for (const auto & item : value.items()) {
         if (out.size() >= max_object_fields) break;
         if (out.contains(item.key())) continue;
+        if (leaf_only && !item.value().is_primitive()) continue;
         out[item.key()] = common_agent_project_observation_json(item.value(), depth + 1, max_depth, max_object_fields, max_array_items, max_string_chars);
     }
     const size_t omitted = value.size() > out.size() ? value.size() - out.size() : 0;

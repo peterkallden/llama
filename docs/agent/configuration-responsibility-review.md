@@ -46,4 +46,7 @@ permission expansion is introduced.
 The CPU/Cozo/ccache daemon build and seven CTests passed. The functional fixtures
 exercise CMake configure-preset use, Cargo custom-profile use, .NET, and failure
 reporting. See [validation](validation/lifecycle-run-spec/README.md). Live Luna
-and Podman integration have not been evaluated for this change.
+and Podman integration were not part of that initial check. Subsequent
+[reference repair](validation/plan-binding-repair/README.md) and
+[policy/sandbox validation](validation/local-policy-sandbox/README.md) record
+source-bound Luna/web/Podman tests and their limits.

@@ -1,0 +1,42 @@
+{
+  "tool_profile": "all-configured",
+  "profile_policy": {
+    "allow_network": true,
+    "allow_policy_gated_writes": true,
+    "operation_reviews": {
+      "workspace.patch": "ask",
+      "development.build": "allow",
+      "development.test": "allow"
+    }
+  },
+  "backend": "docker",
+  "docker": {
+    "executable": "/usr/bin/podman",
+    "default_image": "localhost/llama-agent-dev:lifecycle-local"
+  },
+  "classes": {
+    "developer-build": {
+      "image": "localhost/llama-agent-dev:lifecycle-local",
+      "timeout_ms": 600000,
+      "cpu_count": 2,
+      "memory_bytes": 2147483648,
+      "process_count": 256,
+      "max_output_bytes": 65536,
+      "network": "none",
+      "filesystem": "workspace_write",
+      "allow_artifacts": true
+    }
+  },
+  "development_targets": {
+    "cmake-lifecycle": {
+      "lifecycle_system": "cmake",
+      "build_program": "python3",
+      "build_arguments": [
+        "/opt/llama-agent/agent-development-lifecycle.py"
+      ],
+      "working_directory": "/workspace/source",
+      "max_timeout_ms": 600000
+    }
+  },
+  "driver_sha256": "f6731e68fc7395ce98cb2c4799b6619d7e7993e4b43e8b2c896a9294608a4c94"
+}

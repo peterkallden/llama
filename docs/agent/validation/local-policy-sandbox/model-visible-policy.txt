@@ -1,0 +1,5 @@
+lifecycle_adapters[1].execution_availability.backend_configured: true
+lifecycle_adapters[1].execution_availability.review_policy: "allow"
+lifecycle_adapters[1].execution_availability.status: "allowed"
+lifecycle_adapters[1].execution_availability.tool: "development.build"
+lifecycle_adapters[1].execution_availability.tool_exposed: true

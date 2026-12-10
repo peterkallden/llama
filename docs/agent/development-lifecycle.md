@@ -88,3 +88,37 @@ New host profiles declare `lifecycle_system` as `cmake`, `cargo` or `dotnet`, an
 Lifecycle build requests carry a host-owned result schema identifier into operation review and execution. The retained development receipt and model result include the bounded parsed `lifecycle` report. Missing, truncated or malformed reports produce `lifecycle_error`; process completion alone does not establish lifecycle stage verification. Failed lifecycle executions retain the structured receipt in their immediate failure output as well as existing resource evidence.
 
 The existing source approval view now displays the proposed unit, adapter and configuration, and labels replacement proposals as project execution-profile updates. Approval still binds the registry revision and reviewed proposal. No additional storage or approval endpoint is introduced.
+
+## Effective execution availability
+
+`development.discover` separates `configured_adapters` from `available_adapters`.
+The latter contains only routes whose build tool is exposed by the caller's final
+native tool view, whose sandbox backend is configured, and whose operation policy
+is `allow` or can request trusted host review. `execution_availability.status`
+is one of `allowed`, `approval_required`, `denied`, `backend_unavailable`,
+`tool_unavailable`, `approval_unavailable`, or `unknown`. A missing host projection
+is unknown, not an execution grant. Configured backend availability does not prove
+that the image, executable or toolchain can run; environment readiness remains
+unprobed. `project.sources.list` annotates configured adapters with the same view.
+
+A host lifecycle adapter is invoked through `development.build` with `unit` and
+`source_snapshot_ref`; it already runs configure, build and test. Calling it
+through `development.test`, or omitting those required lifecycle arguments, is a
+validation failure. Invalid options for a configured operation, including an
+invalid source-relative manifest path, are repairable validation failures. Unknown
+targets and operations absent from the host configuration remain policy failures. Source selection cannot weaken a parent operation review or caller
+ceiling. Discovery and questions never authorize execution.
+
+For local web tests, configure the Docker backend with a Docker-compatible Podman
+executable and a prebuilt development image containing the trusted lifecycle driver.
+Use a network-disabled, bounded `developer-build` class with workspace-write mounts
+and a read-only container root. The local launcher template now selects that
+backend, retains project-scoped stores, asks before workspace patches, and allows
+sandboxed build/test. Only toolchains verified in the image should be advertised.
+No automatic dependency installation or host-command execution is introduced.
+
+The common observation compactor retains bounded scalar status fields and scalar
+array prefixes at its depth limit, without traversing deeper containers. This
+keeps execution availability visible to planning while preserving field, item and
+string limits. Mixed arrays stop before a nested container so positions do not
+shift. See [policy and local sandbox validation](validation/local-policy-sandbox/README.md).

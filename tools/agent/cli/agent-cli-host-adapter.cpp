@@ -262,6 +262,12 @@ bool resolve_agent_host_tool_selection(
         ? request.data_store : selection.owned_data_store.get();
 
     common_tool_catalog tool_catalog;
+#if LLAMA_AGENT_SANDBOX
+    const bool sandbox_backend_available = request.sandbox.backend == "docker" ||
+        request.sandbox.backend == "kubernetes" || request.sandbox.backend == "lxc";
+#else
+    const bool sandbox_backend_available = false;
+#endif
     std::unique_ptr<native_agent_tool_provider> native_provider;
     agent_tool_context resolved_tool_context = request.tool_context;
     // The caller supplies the profile as the resolver argument. Keep the
@@ -287,8 +293,7 @@ bool resolve_agent_host_tool_selection(
         // execution backend. Keep the profile itself intact for diagnostics,
         // but resolve an effective snapshot that cannot advertise tools which
         // would only fail later with sandbox.backend_unavailable.
-        if (request.sandbox.backend != "docker" && request.sandbox.backend != "kubernetes" &&
-                request.sandbox.backend != "lxc") {
+        if (!sandbox_backend_available) {
             std::vector<common_tool_definition> available_tools;
             for (auto & definition : profile_snapshot->tools) {
                 if (definition.risk_class != common_tool_risk_class::sandbox_execution) {
@@ -868,6 +873,7 @@ bool resolve_agent_host_tool_selection(
         // root once here so subprocess adapters do not reinterpret relative
         // roots from inside that operation directory (for example, mutool).
         auto sandbox_config = request.sandbox;
+        bindings.sandbox_backend_available = sandbox_backend_available;
         const auto sandbox_path_base = repository_root.empty()
             ? std::filesystem::current_path()
             : std::filesystem::absolute(repository_root).lexically_normal();

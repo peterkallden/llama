@@ -1,0 +1,4 @@
+lifecycle_candidates[1].status: "adapter_available"
+lifecycle_candidates[1].unit: "CMakeLists.txt"
+lifecycle_candidates[2].status: "requires_execution_environment"
+lifecycle_candidates[2].unit: "Cargo.toml"

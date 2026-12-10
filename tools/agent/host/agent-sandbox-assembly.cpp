@@ -97,9 +97,17 @@ agent_host_sandbox_assembly make_agent_host_sandbox_assembly(
             std::string resolution_error;
             if (!common_agent_sandbox_resolve_development_target(
                     sandbox_request, development_targets, resolution_error)) {
+                const auto target = sandbox_request.command.arguments.empty() ? development_targets.end() :
+                    development_targets.find(sandbox_request.command.arguments.front());
+                const bool configured_operation = target != development_targets.end() &&
+                    ((sandbox_request.command.program == "agent.development.build" && !target->second.build_program.empty()) ||
+                     (sandbox_request.command.program == "agent.development.test" && !target->second.test_program.empty()));
                 return common_tool_execution_result::failure(
-                    "sandbox.development_target_rejected", common_tool_failure_class::policy,
-                    false, "The development request does not match a host-approved target profile.",
+                    configured_operation ? "sandbox.development_arguments_invalid" : "sandbox.development_target_rejected",
+                    configured_operation ? common_tool_failure_class::validation : common_tool_failure_class::policy,
+                    configured_operation,
+                    configured_operation ? "Development arguments do not satisfy the configured target contract." :
+                        "The development request does not match a host-approved target profile.",
                     std::move(resolution_error));
             }
             auto policy = defaults;

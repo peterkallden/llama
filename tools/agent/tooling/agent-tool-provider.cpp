@@ -1688,9 +1688,13 @@ std::unique_ptr<agent_tool_view> native_agent_tool_provider::resolve_tools(
     auto effective_profile = *context.profile_snapshot;
     effective_profile.operation_reviews = bindings.operation_reviews;
     context.profile_snapshot = std::make_shared<const common_tool_profile_snapshot>(std::move(effective_profile));
+    auto available_tools = std::make_shared<std::set<std::string>>();
+    bindings.tool_available = [available_tools](const std::string & name) { return available_tools->count(name) != 0; };
     const auto bind_review = [policy = bindings.operation_reviews, profile_id = context.profile_id,
             writes = context.allow_policy_gated_writes, state = context.execution_control.interaction,
+            tool_available = bindings.tool_available,
             control = context.execution_control](common_native_tool_bindings & resolved) {
+        resolved.tool_available = tool_available;
         for (const auto & review : policy) {
             if (int(common_agent_operation_review_policy(policy, review.first)) >
                     int(common_agent_operation_review_policy(resolved.operation_reviews, review.first)))
@@ -1748,6 +1752,7 @@ std::unique_ptr<agent_tool_view> native_agent_tool_provider::resolve_tools(
             continue;
         }
         const auto review = common_agent_operation_review_policy(bindings.operation_reviews, definition.name);
+        if (review == common_agent_operation_review_mode::deny) continue;
         const auto review_description = review == common_agent_operation_review_mode::ask
             ? " Host review policy: ask. Invoke this tool with the concrete operation to prepare its review. "
               "The host pauses for trusted approval before publishing the change or executing the command; "
@@ -1790,6 +1795,7 @@ std::unique_ptr<agent_tool_view> native_agent_tool_provider::resolve_tools(
 #endif
         }
         resolved_definitions.emplace(definition.name, definition);
+        available_tools->insert(definition.name);
     }
 
     // The privileged adapter is unreachable through ordinary call()/async
