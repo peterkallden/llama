@@ -1013,6 +1013,34 @@ int main(int argc, char ** argv) {
         return 1;
     }
     {
+        auto ceiling_options = options;
+        ceiling_options.mcp_providers.clear(); ceiling_options.mcp_tool_command.clear();
+        ceiling_options.tool_profile = "all-configured";
+        ceiling_options.repository_root = config_root.string();
+        common_agent_runtime_session_host_turn_request caller;
+        caller.namespace_id = "namespace-a"; caller.session_id = "caller-ceiling"; caller.turn_id = "ceiling-test";
+        for (const int mode : {0, 1, 2, 3}) {
+            caller.allow_policy_gated_writes = mode != 0;
+            if (mode == 3) {
+                common_tool_profile read_profile;
+                read_profile.id = "all-configured"; read_profile.allow_policy_gated_writes = false;
+                ceiling_options.tool_profiles[read_profile.id] = read_profile;
+            }
+            common_agent_runtime_tooling caller_tools;
+            const std::optional<bool> override_writes = mode == 1 ? std::optional<bool>(false) : std::nullopt;
+            if (!resolve_agent_daemon_tooling(ceiling_options, nullptr, caller,
+                    *runtime.memory_store, *runtime.plan_store, runtime.resource_store.get(),
+                    caller_tools, error, runtime.data_store.get(), override_writes)) {
+                std::fprintf(stderr, "caller ceiling resolution failed: %s\n", error.c_str()); return 1;
+            }
+            if (!has_tool(caller_tools.tools, "repository.read") ||
+                    has_tool(caller_tools.tools, "workspace.patch") != (mode == 2)) {
+                std::fprintf(stderr, "caller/profile write ceiling was not preserved (mode=%d read=%d patch=%d)\n", mode,
+                    has_tool(caller_tools.tools, "repository.read"), has_tool(caller_tools.tools, "workspace.patch")); return 1;
+            }
+        }
+    }
+    {
         // Exercise the actual daemon callback, not a test-supplied tool handler:
         // host options -> native provider -> service -> evaluation store.
         if (!runtime.semi_oracle_store) return __LINE__;

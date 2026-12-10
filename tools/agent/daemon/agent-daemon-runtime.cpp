@@ -374,7 +374,9 @@ common_memory_query make_daemon_memory_query(
 agent_host_tool_selection_request make_daemon_tool_request(
         const daemon_options & options,
         const common_agent_runtime_session_host_turn_request & request,
-        std::optional<bool> allow_policy_gated_writes) {
+        std::optional<bool> allow_policy_gated_writes,
+        std::string & error) {
+    error.clear();
     agent_host_tool_selection_request tool_request;
     tool_request.tool_context.request_id = "daemon";
     tool_request.tool_context.turn_id = request.turn_id;
@@ -424,6 +426,22 @@ agent_host_tool_selection_request make_daemon_tool_request(
     tool_request.tool_capabilities = options.tool_capabilities;
     tool_request.tool_family_descriptions = options.tool_family_descriptions;
     tool_request.tool_profiles = options.tool_profiles;
+    const auto write_ceiling = allow_policy_gated_writes.has_value()
+        ? allow_policy_gated_writes : request.allow_policy_gated_writes;
+    if (write_ceiling == false && !options.tool_profile.empty()) {
+        // The resolver applies profile defaults later. Narrow a per-call copy
+        // so those defaults cannot overwrite an authenticated read-only ceiling.
+        auto configured = tool_request.tool_profiles.find(options.tool_profile);
+        if (configured == tool_request.tool_profiles.end()) {
+            common_tool_catalog catalog;
+            common_tool_bootstrap_result bootstrap;
+            if (!catalog.bootstrap(options.tool_profile, bootstrap, error)) return tool_request;
+            const auto * profile = catalog.find_profile(options.tool_profile);
+            if (!profile) { error = "Caller tool profile is unavailable"; return tool_request; }
+            configured = tool_request.tool_profiles.emplace(profile->id, *profile).first;
+        }
+        configured->second.allow_policy_gated_writes = false;
+    }
     tool_request.sandbox = options.sandbox;
     tool_request.resource_processor_policies = options.resource_processor_policies;
     append_configured_stdio_mcp_providers(options.mcp_providers, tool_request.mcp_providers);
@@ -1200,7 +1218,8 @@ bool resolve_agent_daemon_tooling(
     tooling = {};
     common_memory_query query = make_daemon_memory_query(request);
     auto tool_request = make_daemon_tool_request(
-        options, request, allow_policy_gated_writes);
+        options, request, allow_policy_gated_writes, error);
+    if (!error.empty()) return false;
     tool_request.data_store = data_store;
     if (semi_oracle_store != nullptr && !request.session_id.empty()) {
         tool_request.semi_oracle_tool_call = [semi_oracle_store,
