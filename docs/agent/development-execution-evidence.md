@@ -107,3 +107,35 @@ separate and rebuild their retained source rather than inspecting original
 postmortem bytes.
 
 [Validation and repeatable commands](validation/execution-failure-evidence/README.md).
+
+## Lifecycle failure recovery
+
+Lifecycle adapters run configure, build and test through `development.build`,
+with a discovered `unit` and an immutable `source_snapshot_ref`.
+`development.test` is for test-only targets. Calling it with a lifecycle target
+returns `tool.development.lifecycle_tool_conflict` (non-retryable `conflict`):
+reflection must replan the operation rather than repair arguments for the same
+tool. Missing unit/snapshot arguments on `development.build` remain validation
+failures and use the existing bounded argument-repair path.
+
+This distinction matters because argument repair intentionally binds the tool
+identity. It cannot resolve an operation mismatch. The continuation guard still
+rejects unchanged failed calls; no extra retries or execution permissions are
+introduced by the recovery classification.
+
+For non-validation operation failures, the bounded reflection replacement schema
+pairs each registered tool choice with that tool's argument schema. The repair
+must still replace a failed step, and an unchanged call is not a correction.
+This preserves the same authorization and execution checks on the replacement.
+
+Failed lifecycle executions retain a `receipt_uri` in their structured output.
+Runtime records that output under `result` beside the authoritative `failure`
+envelope, so diagnosis can read retained evidence even though the mandatory
+execution step remains failed. Provider output cannot overwrite that envelope.
+A red test is diagnostic evidence; it does not establish a successful repair.
+
+The shared continuation context projects at most 1536 bytes of structured failed
+result evidence per operation. Truncation/omission is explicit. This makes receipt
+references available to planning and reflection while full log bytes remain in
+the resource store. Neither receipt presence nor tool configuration establishes
+that a test passed or a debugger session ran.

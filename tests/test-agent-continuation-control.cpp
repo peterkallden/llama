@@ -241,6 +241,15 @@ int main() {
         "missing source lost investigation semantics");
     require(common_agent_render_continuation_context(plan,budget).find("same_call_allowed")!=std::string::npos,
         "model context omitted retry constraints");
+    auto failed_evidence=nlohmann::ordered_json::parse(plan.observations.back().summary);
+    failed_evidence["result"]={{"receipt_uri","agent-resource://resource/failed-receipt"},{"status","failed"},
+        {"large_log",std::string(4096,'x')}};
+    plan.observations.back().summary=failed_evidence.dump();
+    const auto evidence_context=common_agent_render_continuation_context(plan,budget);
+    require(evidence_context.find("agent-resource://resource/failed-receipt")!=std::string::npos &&
+        evidence_context.find("result_truncated")!=std::string::npos &&
+        evidence_context.find(std::string(512,'x'))==std::string::npos,
+        "continuation omitted failed receipt or expanded full diagnostic output");
     plan.steps.front().tool_call->arguments_json = "{";
     require(common_agent_render_continuation_context(plan,budget).find("arguments_omitted")!=std::string::npos,
         "invalid saved arguments broke continuation context rendering");

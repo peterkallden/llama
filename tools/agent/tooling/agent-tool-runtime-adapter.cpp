@@ -152,6 +152,10 @@ public:
             result.retryable,
             result.safe_summary.empty() ? "The tool failed." : result.safe_summary,
             result.raw_diagnostic);
+        const auto payload = json::parse(result.content_json, nullptr, false);
+        if (payload.is_object() && payload.contains("result")) execution.output = payload["result"].dump();
+        execution.resource_refs = result.resource_refs;
+        execution.dataset_refs = result.dataset_refs;
         execution.http = result.http;
         return execution;
     }
@@ -199,6 +203,10 @@ public:
                 result.retryable,
                 result.safe_summary.empty() ? "The tool failed." : result.safe_summary,
                 result.raw_diagnostic);
+            const auto payload = json::parse(result.content_json, nullptr, false);
+            if (payload.is_object() && payload.contains("result")) output.output = payload["result"].dump();
+            output.resource_refs = result.resource_refs;
+            output.dataset_refs = result.dataset_refs;
             output.http = result.http;
         }
         error.clear();

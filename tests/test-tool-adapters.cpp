@@ -1392,6 +1392,14 @@ int main() {
             sandbox_runtime.next_result.stdout_excerpt=R"({"schema":5})";
             const auto malformed=sandbox_helper.run_for_workspace(workspace_context,"lifecycle-malformed-test",lifecycle_request);
             assert(malformed.ok && nlohmann::json::parse(malformed.output).contains("lifecycle_error"));
+            sandbox_runtime.next_result.status=common_agent_sandbox_status::failed;
+            const auto failed_lifecycle=sandbox_helper.run_for_workspace(workspace_context,"lifecycle-failed-receipt",lifecycle_request);
+            const auto failed_output=nlohmann::json::parse(failed_lifecycle.output);
+            assert(!failed_lifecycle.ok && failed_output.contains("receipt_uri"));
+            const auto failed_receipt=failed_output.at("receipt_uri").get<std::string>();
+            assert(foundation_resources.contents.count(failed_receipt)==1 &&
+                nlohmann::json::parse(foundation_resources.contents.at(failed_receipt))["status"]=="failed");
+            sandbox_runtime.next_result.status=common_agent_sandbox_status::completed;
             sandbox_runtime.next_result.stdout_excerpt=prior_output;
         }
         {
@@ -2982,7 +2990,8 @@ int main() {
         common_tool_registry scoped_registry;
         assert(common_register_native_tool_adapters(execution_catalog, "developer-execution", scoped_bindings, scoped_registry, adapters, error));
         const auto wrong_tool = scoped_registry.execute({"development.test", R"({"source_id":"fixture-source","target":"cmake-lifecycle"})"});
-        assert(!wrong_tool.ok && wrong_tool.failure_class == common_tool_failure_class::validation && wrong_tool.retryable);
+        assert(!wrong_tool.ok && wrong_tool.failure_class == common_tool_failure_class::conflict && !wrong_tool.retryable);
+        assert(wrong_tool.failure_code == "tool.development.lifecycle_tool_conflict");
         const auto missing_unit = scoped_registry.execute({"development.build", R"({"source_id":"fixture-source","target":"cmake-lifecycle"})"});
         assert(!missing_unit.ok && missing_unit.failure_code == "tool.development.lifecycle_arguments");
         const auto unknown_target = scoped_registry.execute({"development.build", R"({"source_id":"fixture-source","target":"not-authorized"})"});

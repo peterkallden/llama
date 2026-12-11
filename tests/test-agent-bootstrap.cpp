@@ -294,7 +294,7 @@ int main() {
     assert(common_agent_package_parse_json(starter_file_text.str(), checked_in_starter, error));
     assert(error.empty());
     assert(checked_in_starter.name == "agent-workflows-starter" &&
-        checked_in_starter.version == "v62");
+        checked_in_starter.version == "v65");
     const auto has_workflow = [&](const std::string & ref) {
         return std::any_of(checked_in_starter.workflows.begin(), checked_in_starter.workflows.end(),
             [&](const auto & workflow) { return workflow.definition.workflow_ref == ref; });
@@ -307,6 +307,9 @@ int main() {
     assert(debug->definition.transitions.back().tool_name == "debug.control");
     assert(debug->definition.transitions.back().arguments_template_json == "{\"action\":\"terminate\"}");
     for (const auto & transition : debug->definition.transitions) {
+        if (transition.id=="inspect" || transition.id=="breakpoints") assert(transition.to_state=="decide");
+        if (transition.id=="continue" || transition.id=="next" || transition.id=="step-in" || transition.id=="step-out")
+            assert(transition.to_state=="observe");
         for (const auto & choice : transition.choices) assert(choice.max_uses > 0);
         if (transition.tool_name.rfind("debug.", 0) != 0 || transition.tool_name == "debug.start") continue;
         assert(transition.argument_bindings.size() == 1);

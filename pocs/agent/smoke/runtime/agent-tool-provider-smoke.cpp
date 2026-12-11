@@ -534,6 +534,8 @@ int main() {
     }, error);
     if (!resource_inspect_result.ok ||
             resource_inspect_result.content_json.find("available_representations") == std::string::npos ||
+            resource_inspect_result.content_json.find("content_included") == std::string::npos ||
+            resource_inspect_result.content_json.find("resource.read") == std::string::npos ||
             resource_inspect_result.content_json.find("\"text\"") == std::string::npos) {
         std::fprintf(stderr, "resource_inspect did not return the expected representation metadata: %s\n", resource_inspect_result.content_json.c_str());
         return 1;

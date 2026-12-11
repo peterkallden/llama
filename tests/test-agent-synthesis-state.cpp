@@ -127,8 +127,9 @@ int main() {
         loaded_progress.parts.front().content_fingerprint==progress.parts.front().content_fingerprint,
         "partial review lost its content binding after round trip");
     auto fabricated=partial;fabricated.parts.front().excerpt="No such claim was read";
-    require(!common_agent_advance_review_checklist({},fabricated,report_plan,"saved report",next,error),
-        "unread text received a reviewed verdict");
+    require(!common_agent_advance_review_checklist({},fabricated,report_plan,"saved report",next,error) &&
+        error.find("not an exact substring")!=std::string::npos && error.find("omit optional parts")!=std::string::npos,
+        "unread text was accepted or its repair did not identify the exact-match problem");
     fabricated=partial;fabricated.parts.front().evidence_ids={"invented"};
     require(!common_agent_advance_review_checklist({},fabricated,report_plan,"saved report",next,error),
         "invented evidence approved a report excerpt");

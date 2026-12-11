@@ -1,6 +1,7 @@
 #include "agent-dap-session.h"
 #include "../code/agent-lsp-protocol.h"
 #include "hash/hash.h"
+#include "utf8-bounds.h"
 #include <sheredom/subprocess.h>
 #include <algorithm>
 #include <chrono>
@@ -28,7 +29,7 @@ struct session {
     int64_t stop_generation = 0;
     int64_t thread_hint = 0;
     bool stopped = false, terminated = false;
-    json capabilities = json::object(), events = json::array();
+    json capabilities = json::object(), events = json::array(), stop = json::object();
     std::map<int64_t, json> responses;
     agent_lsp_message_decoder decoder{1024 * 1024};
     std::string stderr_tail;
@@ -97,9 +98,18 @@ struct session {
                             {"command", value.value("command", "")}, {"success", false}, {"message", "Reverse requests are unsupported"}}, error)) return false;
                 } else if (type == "event") {
                     const auto name=value.value("event", "");
-                    if (name=="stopped") { thread_hint=value.value("body",json::object()).value("threadId",int64_t(0)); stopped=true; ++stop_generation; threads.clear(); frames.clear(); variables.clear(); }
-                    if (name=="continued") { stopped=false; threads.clear(); frames.clear(); variables.clear(); }
-                    if (name=="terminated" || name=="exited") { terminated=true; stopped=false; }
+                    if (name=="stopped") {
+                        const auto body=value.value("body",json::object());
+                        stop=json::object();
+                        for(const auto * key:{"reason","description","text","threadId","allThreadsStopped"}) if(body.contains(key)) {
+                            const auto & field=body[key];
+                            if(field.is_string()) { const auto & text=field.get_ref<const std::string &>(); stop[key]=text.substr(0,common_utf8_prefix_bytes(text,512)); }
+                            else if(field.is_primitive()) stop[key]=field;
+                        }
+                        thread_hint=body.value("threadId",int64_t(0)); stopped=true; ++stop_generation; threads.clear(); frames.clear(); variables.clear();
+                    }
+                    if (name=="continued") { stopped=false; stop=json::object(); threads.clear(); frames.clear(); variables.clear(); }
+                    if (name=="terminated" || name=="exited") { terminated=true; stopped=false; stop=json::object(); }
                     if (name=="capabilities" && value.contains("body")) capabilities.update(value["body"].value("capabilities",json::object()));
                     if (value.dump().size()>16384) value={{"type","event"},{"event",name},{"truncated",true}};
                     while(!events.empty() && (events.size()>=16 || events.dump().size()+value.dump().size()>32768)) events.erase(events.begin());
@@ -134,7 +144,7 @@ struct session {
     }
     json view() {
         return {{"session_id",id},{"state",terminated?"terminated":stopped?"stopped":"running"},
-            {"stop_generation",stop_generation},{"capabilities",capabilities},{"events",events},
+            {"stop_generation",stop_generation},{"stop",stop},{"capabilities",capabilities},{"events",events},
             {"limitations",json::array({"Variable rendering is adapter-defined and may invoke runtime inspection. No expression evaluation, assignment, attach or reverse execution is exposed."})}};
     }
 };
@@ -259,7 +269,7 @@ bool agent_dap_service::command(const std::string & scope,const std::string & me
         const auto found=actions.find(action);if(found==actions.end()) { error="Unsupported debug control";return false; }
         const auto before=entry.stop_generation;
         if(!entry.call(found->second,{{"threadId",id}},response,error)) return false;
-        if(entry.stop_generation==before) { entry.stopped=false;entry.threads.clear();entry.frames.clear();entry.variables.clear(); }
+        if(entry.stop_generation==before) { entry.stopped=false;entry.stop=json::object();entry.threads.clear();entry.frames.clear();entry.variables.clear(); }
     } else { error="Unsupported debug operation";return false; }
     output=entry.view();output["response"]=response.value("body",json::object());entry.events=json::array();
     if(output.dump().size()>60000) { output.erase("response");output["result_truncated"]=true; }

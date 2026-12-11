@@ -28,8 +28,12 @@ bool validate_review_part(const common_plan_state & plan,common_agent_review_par
         error="excerpt parts require resource content with a host resource identity; omit parts for repository/workspace reads and assess them through phase_reviews or revision_guidance";
         return false;
     }
+    if (content.is_string() && !part.excerpt.empty() &&
+            content.get_ref<const std::string &>().find(part.excerpt)==std::string::npos) {
+        error="excerpt is not an exact substring of the saved resource.read content; copy a short literal segment with unchanged punctuation and whitespace, or omit optional parts and use phase_reviews/revision_guidance";
+        return false;
+    }
     if(!content.is_string() || part.excerpt.empty() || part.excerpt.size()>512 ||
-        content.get_ref<const std::string &>().find(part.excerpt)==std::string::npos ||
         part.reason.empty() || part.reason.size()>512 || part.evidence_ids.size()>8 ||
         (part.status!="reviewed" && part.status!="requires_work" && part.status!="unreviewed")) {
         error="excerpt review must identify exact inspected text and a bounded verdict";return false;

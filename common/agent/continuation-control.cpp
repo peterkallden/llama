@@ -1,5 +1,6 @@
 #include "continuation-control.h"
 #include "continuation-budget.h"
+#include "context/observation-projection.h"
 #include "plan/plan-context.h"
 #include "plan/plan-workflow-state.h"
 #include <nlohmann/json.hpp>
@@ -117,6 +118,18 @@ std::string common_agent_render_continuation_context(const common_plan_state & p
                 if (saved.contains(field)) failure[field] = saved[field];
             json entry = {{"step_id", step.id}, {"tool", step.tool_call->name},
                 {"failure", failure}, {"same_call_allowed", common_agent_continuation_allows_same_call(plan, step.id)}};
+            if (value.contains("result")) {
+                // Failed tools may retain diagnostic receipts. Share a bounded
+                // view through the same continuation context used by planning
+                // and reflection, without changing failure/retry eligibility.
+                auto evidence = common_agent_project_observation_json(value["result"], 0, 2, 8, 2, 128);
+                if (evidence.dump().size() > 1536)
+                    evidence = common_agent_project_observation_json(value["result"], 0, 1, 6, 0, 128);
+                if (evidence.dump().size() <= 1536) {
+                    entry["result"] = evidence;
+                    if (evidence != value["result"]) entry["result_truncated"] = true;
+                } else entry["result_omitted"] = true;
+            }
             if (step.tool_call->arguments_json.size() <= 2048) {
                 const auto arguments = json::parse(step.tool_call->arguments_json, nullptr, false);
                 if (!arguments.is_discarded()) entry["arguments"] = arguments;
@@ -133,7 +146,7 @@ std::string common_agent_render_continuation_context(const common_plan_state & p
             {"failed_operations", failures}}.dump() +
         "\nChoose bounded work within these limits. Use returned paging positions for partial reads. "
         "Correct invalid arguments or inspect available sources before replacing missing inputs. "
-        "An unchanged retry requires same_call_allowed. Preserve unresolved mandatory work when blocked.\n";
+        "Failed execution can still have retained diagnostic evidence in result; inspect its receipt rather than retrying to obtain evidence. An unchanged retry requires same_call_allowed. Preserve unresolved mandatory work when blocked.\n";
 }
 
 bool common_agent_workflow_storage_available(const common_plan_state & plan,

@@ -99,3 +99,38 @@ python3 scripts/agent-debug-web-smoke.py --daemon build-agent-cpu-luna/bin/llama
 ```
 
 [Validation results and limits](validation/development-debug/README.md) distinguish parser contracts, real adapter mechanics, authenticated repair integration and model behavior.
+
+### Inspection classification and paused sessions
+
+`debug.inspect` is registered consistently as a local read, without an operation
+review gate. Session scope, issued references and stop-generation checks still
+apply in the debug service. Start, breakpoint mutation and execution control
+retain their existing review gates. Adapter-defined variable renderers remain a
+limitation; inspection is not arbitrary expression evaluation or host attach.
+
+DAP state `stopped` means execution is paused for inspection, not that the
+session has terminated. Inspect issued threads/frames/scopes before variables,
+and end an active session with `debug.control` action `terminate`.
+
+Inspection requires the current `stop_generation` except for `status`.
+For `stack`, `reference` is the thread ID returned by `threads`; for `scopes`,
+it is the frame ID returned by `stack`; for `variables`, it is a
+`variablesReference` returned by `scopes`. Continue/step control uses an issued
+thread ID and current generation. Missing conditional fields are argument
+validation failures, not backend execution failures. Issued-reference and
+staleness validation still occurs in the debug service.
+
+The current pause metadata is exposed as `stop` independently of the consumable
+DAP event list. Status reads retain the bounded stop reason/description until
+resume or termination. An initial launch can stop in the loader before source
+entry; this is not evidence that the requested source breakpoint was reached.
+Starter v65 makes this distinction explicit and asks the model to reuse
+same-generation inspections, continue to the requested bound breakpoint where
+appropriate, or terminate with a concrete limitation.
+
+The v65 debug graph reuses the current state/generation returned by inspection
+and breakpoint updates directly at the next model decision. Continue/pause/step
+operations still pass through status observation because execution can advance
+asynchronously. This removes redundant reads without increasing storage or
+execution budgets, bypassing generation checks, or inferring that inspection
+advanced the program.

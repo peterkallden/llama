@@ -2717,10 +2717,18 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
                 observed.plan_id = plan.id;
                 observed.expected_version = plan.version;
                 observed.reason_summary = "registered tool failure";
+                auto failure_payload = common_agent_runtime_failure_observation_to_json(failure);
+                // A failed execution may still produce durable diagnostic
+                // evidence. Preserve it without turning the failed step into
+                // success or allowing output fields to overwrite the failure.
+                if (!execution.output.empty()) {
+                    const auto output = json::parse(bounded_tool_observation_payload(execution.output, 4096), nullptr, false);
+                    if (!output.is_discarded()) failure_payload["result"] = output;
+                }
                 observed.observation = common_plan_observation{
                     failure_observation_id,
                     tool_call->name,
-                    common_agent_runtime_failure_observation_json(failure),
+                    failure_payload.dump(),
                     0.0f,
                     {},
                     execution.resource_refs,

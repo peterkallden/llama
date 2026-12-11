@@ -1,0 +1,133 @@
+# Luna lifecycle and debugger recovery validation
+
+Date: 2026-12-11. Isolated authenticated daemon/web instance, Cozo storage,
+CPU host build with ccache and eight build threads. The disposable CMake project
+contains `left=2`, `right=3`, and an incorrect subtraction; its test expects 5.
+The model is asked to configure/build/test, inspect retained failure evidence,
+inspect execution/variables with the native debugger, and terminate the session.
+Source edits are prohibited in this scenario.
+
+## Observed failures and corrections
+
+1. A lifecycle target was called through `development.test`. The host classified
+   the operation mismatch as argument validation, so reflection was explicitly
+   bound to the same wrong tool. The unchanged-call guard correctly rejected the
+   repeated call. Wrong operation is now a non-retryable conflict; missing
+   arguments on the correct lifecycle tool remain argument validation.
+2. Restricted non-validation reflection also constrained replacements to the
+   original tool in both its schema and acceptance check. Registered replacement
+   tools now retain their own argument schemas. Unchanged failed calls and
+   unrelated step replacement remain invalid.
+3. In the first corrected Luna run, configure/build passed and CTest failed as
+   intended (`addition` printed -1). The durable receipt and logs existed, but
+   the failure result omitted its receipt URI and runtime discarded structured
+   failed-tool output. Luna consequently used the snapshot as a receipt, then
+   repeatedly inspected source metadata until the step limit. Failed lifecycle
+   output now includes the retained receipt URI; runtime records structured
+   output under `result` beside the authoritative `failure` envelope.
+
+These are integration/recovery corrections, not extra retries or a claim that
+a red verification is successful. Debug read exposure was corrected to match
+its existing backend checks; mutation reviews remain in place.
+
+4. A second rerun confirmed that storing the failed output was insufficient:
+   successful-output views intentionally excluded failed steps, and the shared
+   continuation context retained only failure metadata/arguments. It now uses
+   the existing observation projector to expose at most 1536 bytes of failed
+   result evidence per operation, with explicit truncation/omission markers.
+   Planner and reflection share this view; full logs remain resource reads.
+
+5. The production provider/adapter chain independently discarded failed output
+   and resource references before runtime could record them. The native provider
+   now preserves bounded structured failure evidence and resource/dataset links;
+   both synchronous and asynchronous runtime conversions preserve them. A
+   provider-to-runtime regression fixture covers the previously bypassed seam.
+
+6. After provider repair, Luna used the real execution receipt and called
+   `diagnostics.failure_summary`. It then repeatedly inspected resource metadata
+   instead of log bytes, exhausting plan storage before debugging. Resource
+   inspection now explicitly states `content_included: false` and points to
+   `resource.read`; its registered description makes this distinction explicit.
+
+The continuation fixture also exposed stale budget assumptions: a method adds
+its continuation allowance to `max_iterations`. The one-round fixture now uses
+the host's carried absolute budget, and accepts a bounded evidence answer while
+still asserting no extra execution and preservation of unfinished method work.
+No production budget was enlarged.
+
+7. With metadata guidance, Luna read complete lifecycle/test logs and correctly
+   identified configure/build success and `addition` failure with printed -1.
+   Reflection then supplied inexact excerpts (including a missing percent sign).
+   Exact-match validation remains mandatory; its error now identifies the
+   substring mismatch and directs the model to copy a short literal segment or
+   omit optional excerpt assessments rather than fabricate an exact quote.
+
+8. Luna reached `debug.start` against the real retained lifecycle receipt.
+   The next `debug.inspect` was rejected before dispatch: its catalog risk was
+   session-state while its adapter marked it policy-gated. Native-provider
+   exposure and runtime batch admission consequently disagreed. It is now
+   consistently a local read with backend session/reference checks intact.
+   Mutating debug operations keep their reviews. A provider-to-runtime test
+   covers exposure, read-only classification and execution. Descriptions also
+   clarify that DAP `stopped` means paused and still needs termination.
+
+9. A separate guided Luna run reached real debugger threads/stack inspection.
+   Its stack call omitted `reference`, which was incorrectly reported as a
+   backend execution failure. Missing action-dependent generation/reference
+   arguments are now classified as validation failures with concrete guidance.
+   Descriptions identify the issued thread/frame/variable reference chain.
+   Breakpoint mutation also had an incompatible session-state risk classification;
+   it now matches its existing sandbox/review gate. No gate was removed.
+
+10. The DAP adapter's initial loader stop was indistinguishable from a source
+    breakpoint after its event had been consumed. The session now retains the
+    bounded stop reason across repeated status reads and clears it on resume
+    or termination. This prevents a loader `SIGSTOP` from being mistaken for
+    the requested breakpoint.
+
+11. The debug workflow performed a fresh status read after every inspection
+    and breakpoint update, even though these replies already carry the current
+    state and stop generation. Starter v65 routes those responses directly to
+    the decision phase. Continue and stepping still observe status because
+    execution may have changed asynchronously. The workflow retains its
+    existing tool, plan, and policy budgets.
+
+12. With the shortened graph, Luna reached the requested source breakpoint but
+    then issued another continue using a thread reference from the preceding
+    stop generation. DAP correctly refused that stale reference. Starter v65
+    distinguishes the initial loader stop from the requested source breakpoint,
+    requires inspection at the latter, and requires fresh issued thread
+    references after every resume or step.
+
+## Verification
+
+The adapter, catalog, reflection routing/schema, failed-tool output, DAP,
+and workflow graph contracts are checked separately from model behavior.
+Ten focused CTests passed after starter v65. The real DAP smoke passed for
+CMake/C++, Cargo/Rust, and dotnet/C# with breakpoints, variables, stepping,
+reference checks, and cleanup. A direct same-session inspection of a Luna
+debug session also reached threads, stack, scopes, and variables and then
+terminated the session. Variables observed at the entry breakpoint precede
+initialization and cannot be interpreted as the program's calculated result.
+
+The earlier Luna web runs did not meet the end-to-end acceptance condition:
+their outer HTTP task was marked complete while the nested turn reported
+`limit_reached` or `response_generation_status: errored`. They demonstrate
+the individual successful tool transitions above, not a completed model-led
+debugging task.
+
+The starter-v64 guided run reached the source breakpoint, then incorrectly
+continued again with a thread reference from the preceding stop generation.
+The backend rejected the stale reference. The starter-v65 guided run used a
+fresh thread reference after the source stop and terminated the session. It
+still did not inspect stack, scopes, or variables at that stop. Reflection
+correctly rejected the draft as incomplete and requested more evidence, but
+the graph was already terminal after termination and has no declared
+evidence-review continuation. The turn therefore failed rather than reporting
+a successful inspection. This is a remaining workflow/lifecycle gap, not a
+DAP or CTest pass failure. The generic debug workflow currently permits early
+close; a correct repair must preserve early close for unavailable or bounded
+cases while making task-required inspection completion reviewable before
+termination. Repeated wording changes alone do not provide that contract.
+
+No production daemon was restarted and no branch was pushed for this sweep.

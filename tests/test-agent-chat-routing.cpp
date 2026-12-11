@@ -1,3 +1,4 @@
+#include "tools/agent/tooling/agent-tool-runtime-adapter.h"
 #include "agent/tooling/schema/tool-schema-compact.h"
 #include "tools/agent/runtime/agent-runtime-chat-driver.h"
 #include "tools/agent/runtime/agent-runtime-host.h"
@@ -562,6 +563,69 @@ static void check_nonretryable_argument_repair() {
         "invalid source identity did not enter the existing argument repair path: " + error);
 }
 
+static void check_failed_provider_evidence() {
+    common_tool_catalog catalog; common_tool_bootstrap_result bootstrap;
+    common_tool_profile profile; profile.id="failed-evidence";
+    profile.members={{"development.build",1,true,"{}"},{"debug.inspect",1,true,"{}"},{"debug.breakpoints",1,true,"{}"}}; profile.allow_policy_gated_writes=true;
+    std::map<std::string,common_tool_profile> profiles{{profile.id,profile}};
+    std::string error;
+    require(catalog.bootstrap(profile.id,bootstrap,error,{},profiles),error);
+    native_agent_tool_provider provider(catalog,[](const agent_tool_context &,common_native_tool_bindings & bindings,std::string &) {
+        bindings.debug_command=[](const std::string &,const std::string &) {
+            return common_tool_execution_result::success(R"({"state":"stopped","stop_generation":1})");
+        };
+        bindings.sandbox_execute=[](common_agent_sandbox_request) {
+            auto failed=common_tool_execution_result::failure("sandbox.execution_failed",common_tool_failure_class::execution,false,"Test failed");
+            failed.output=R"({"receipt_uri":"agent-resource://resource/failed-receipt","status":"failed"})";
+            common_runtime_resource_ref receipt; receipt.uri="agent-resource://resource/failed-receipt";
+            failed.resource_refs={receipt}; return failed;
+        };
+        return true;
+    });
+    agent_tool_context context; context.profile_id=profile.id; context.allow_policy_gated_writes=true;
+    auto view=provider.resolve_tools(context,error); require(bool(view),error);
+    auto runtime=make_provider_agent_tool_runtime(*view);
+    require(view->exposes_tool("debug.inspect") && runtime->is_read_only("debug.inspect") &&
+        !runtime->is_policy_gated("debug.inspect") &&
+        runtime->execute({"debug.inspect",R"({"session_id":"fixture","action":"status"})"}).ok,
+        "debug inspection was exposed with incompatible runtime read/policy flags");
+    require(view->exposes_tool("debug.breakpoints") && runtime->is_policy_gated("debug.breakpoints") &&
+        !runtime->is_read_only("debug.breakpoints"),"breakpoint mutation has incompatible exposure/review classification");
+    const auto missing_reference=runtime->execute({"debug.inspect",R"({"session_id":"fixture","action":"stack","stop_generation":1})"});
+    require(!missing_reference.ok && missing_reference.failure_class==common_tool_failure_class::validation &&
+        missing_reference.failure_code=="debug.missing_stop_reference","missing debug reference bypassed argument repair");
+    require(runtime->execute({"debug.inspect",R"({"session_id":"fixture","action":"stack","stop_generation":1,"reference":7})"}).ok,
+        "issued-reference shaped inspection was rejected");
+    const auto failed=runtime->execute({"development.build",R"({"target":"fixture"})"});
+    require(!failed.ok && failed.failure_code=="sandbox.execution_failed" && failed.resource_refs.size()==1 &&
+        nlohmann::ordered_json::parse(failed.output).value("receipt_uri",std::string{})==failed.resource_refs.front().uri,
+        "native provider/runtime adapter dropped failed execution evidence");
+}
+
+static void check_operation_conflict_replanning() {
+    common_agent_request request; request.tool_output_format=common_agent_tool_output_format::native;
+    request.prompt="Run the lifecycle";
+    common_plan_state plan; plan.id="operation-conflict";
+    common_plan_step failed{"test","Test","Run lifecycle"};
+    failed.mode=common_plan_step_mode::tool; failed.status=common_plan_step_status::failed;
+    failed.tool_call=common_plan_tool_call{"development.test", R"({"target":"cmake-lifecycle"})"};
+    plan.steps={failed};
+    plan.observations.push_back({"tool:test:development.test","development.test",
+        R"({"ok":false,"failure":{"code":"tool.development.lifecycle_tool_conflict","class":"conflict","retryable":false,"summary":"Replan with development.build"}})",1.0f});
+    common_chat_tool test{"development.test","Test",R"({"type":"object","properties":{"target":{"type":"string"}}})"};
+    common_chat_tool build{"development.build","Lifecycle",R"({"type":"object","properties":{"target":{"type":"string"}}})"};
+    planner_prompt_inference model;
+    model.replies={R"({"assurance_action":"revise_plan","replace_steps":[{"tool":"development.build","args":{"target":"cmake-lifecycle"}}]})"};
+    common_agent_generation_config config; std::string error;
+    const auto repair=make_llama_cli_reflection_engine(model,config,{test,build})->evaluate_result(request,plan,"",error);
+    require(error.empty() && repair.proposed_plan_operations.size()==1 &&
+        repair.proposed_plan_operations.front().step->tool_call->name=="development.build",
+        "operation conflict prevented replanning to a different tool: "+error);
+    std::string normalized;
+    require(common_schema_normalize_and_validate_object(model.replies.front(),model.requests.front().json_schema,normalized,error),
+        "reflection transport bound the replacement to the failed tool: "+error);
+}
+
 static void check_deferred_plan_arguments() {
     common_agent_generation_config config; config.n_predict=512;config.planner_n_predict=512;
     common_agent_request request;request.namespace_id="test";request.session_id="deferred";
@@ -834,6 +898,8 @@ int main() {
     check_native_answer_routing_context();
     check_blocked_reflection_contract();
     check_nonretryable_argument_repair();
+    check_operation_conflict_replanning();
+    check_failed_provider_evidence();
     check_deferred_plan_arguments();
     check_method_handoff_contracts();
     check_method_recovery_contracts();

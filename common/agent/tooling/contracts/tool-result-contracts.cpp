@@ -81,6 +81,8 @@ json common_tool_resource_inspect_result_to_json(
     return {
         {"resource", common_tool_resource_descriptor_to_json(result.resource)},
         {"available_representations", result.available_representations},
+        {"content_included", false},
+        {"content_access", "Metadata only. Use resource.read on this resource to inspect its content; repeating resource.inspect does not read bytes."},
     };
 }
 

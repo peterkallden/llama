@@ -74,8 +74,10 @@ int main() {
     tool.name = "failing_lookup";
     tool.arguments_schema = R"({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string"}}})";
     tool.handler = [](const std::string &) {
-        return common_tool_execution_result::failure("tool.lookup.temporary_network_failure", common_tool_failure_class::network, true,
+        auto result = common_tool_execution_result::failure("tool.lookup.temporary_network_failure", common_tool_failure_class::network, true,
             "Lookup failed because the network is temporarily unavailable.", "temporary network failure");
+        result.output = R"({"receipt_uri":"agent-resource://resource/failed-receipt","status":"failed","ok":true})";
+        return result;
     };
     assert(registry.register_tool(std::move(tool), error));
     planner p; executor e; reflector r;
@@ -101,6 +103,9 @@ int main() {
     const auto failure_observation = nlohmann::ordered_json::parse(failure->summary, nullptr, false);
     assert(failure_observation.is_object() && failure_observation.contains("failure") &&
         failure_observation["failure"].value("safe_summary", std::string{}).find("temporarily unavailable") != std::string::npos);
+
+    assert(failure_observation["result"]["receipt_uri"] == "agent-resource://resource/failed-receipt");
+    assert(failure_observation.contains("failure") && !failure_observation.contains("ok"));
 
     common_plan_in_memory_store optional_store;
     assert(optional_store.open("", error));

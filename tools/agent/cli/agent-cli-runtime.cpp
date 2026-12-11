@@ -628,7 +628,24 @@ std::string reflection_json_schema(
     } else if (plan_tool_names.size() == 1) {
         bound_tool_name = *plan_tool_names.begin();
     }
-    if (!bound_tool_name.empty()) {
+    if (!allow_accept && !tools.empty()) {
+        // Operation failures may require a different registered tool. Keep each
+        // choice paired with its own argument contract; validation-only repair
+        // uses failed_tool_argument_repair_schema and remains tool-bound.
+        json choices = json::array();
+        for (const auto & tool : tools) {
+            const auto args_schema = json::parse(tool.parameters, nullptr, false);
+            if (!args_schema.is_object() || args_schema.value("type", std::string{}) != "object") continue;
+            auto choice = item;
+            choice["required"].push_back("tool");
+            choice["required"].push_back("args");
+            choice["properties"]["tool"] = {{"const", tool.name}};
+            choice["properties"]["args"] = args_schema;
+            choices.push_back(std::move(choice));
+        }
+        if (!choices.empty()) item = {{"oneOf", std::move(choices)}};
+        else schema["properties"]["replace_steps"]["maxItems"] = 0;
+    } else if (!bound_tool_name.empty()) {
         const auto tool = std::find_if(tools.begin(), tools.end(), [&](const common_chat_tool & candidate) {
             return candidate.name == bound_tool_name;
         });
@@ -2968,12 +2985,13 @@ public:
                             operation.step && operation.step->tool_call) {
                         const auto prior=std::find_if(plan.steps.begin(),plan.steps.end(),[&](const auto & step) {
                             return step.id==*operation.step_id && step.status==common_plan_step_status::failed &&
-                                step.tool_call && step.tool_call->name==operation.step->tool_call->name;
+                                step.tool_call;
                         });
                         if (prior==plan.steps.end() ||
-                                json::parse(prior->tool_call->arguments_json,nullptr,false)==
-                                json::parse(operation.step->tool_call->arguments_json,nullptr,false)) {
-                            parsed=false; error="failed tool repair requires a changed call to the same tool"; break;
+                                (prior->tool_call->name==operation.step->tool_call->name &&
+                                 json::parse(prior->tool_call->arguments_json,nullptr,false)==
+                                 json::parse(operation.step->tool_call->arguments_json,nullptr,false))) {
+                            parsed=false; error="failed tool repair requires a changed call replacing the failed step"; break;
                         }
                         has_retry=true;
                         continue;

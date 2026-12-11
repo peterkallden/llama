@@ -191,6 +191,17 @@ agent_tool_result normalize_execution_result(
             execution.retryable,
             execution.safe_summary.empty() ? "The tool call was rejected by its native contract or executor." : execution.safe_summary,
             execution.raw_diagnostic);
+        result.resource_refs = execution.resource_refs;
+        result.dataset_refs = execution.dataset_refs;
+        auto payload = make_agent_tool_failure_payload_json(result.failure_code, result.safe_summary,
+            result.retryable, result.failure_class, result.resource_refs, result.dataset_refs);
+        if (!execution.output.empty()) {
+            const auto evidence = json::parse(execution.output, nullptr, false);
+            if (!evidence.is_discarded() && execution.output.size() <= effective_result_limit(context, definition))
+                payload["result"] = evidence;
+            else payload["result_omitted"] = true;
+        }
+        result.content_json = payload.dump();
         result.http = execution.http;
         return result;
     }

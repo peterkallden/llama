@@ -1396,8 +1396,11 @@ bool common_register_native_tool_adapters(const common_tool_catalog & catalog, c
                             bool allowed = false;
                             for (const auto & target : resolved.development_test_metadata)
                                 if (target.value("target", std::string{}) == arguments.at("target")) {
+                                    if (target.value("kind",std::string{})=="host_lifecycle_adapter" && name!="development.build")
+                                        return common_tool_execution_result::failure("tool.development.lifecycle_tool_conflict", common_tool_failure_class::conflict, false,
+                                            "This lifecycle target belongs to development.build, which runs configure, build and test. Replan with that tool and its unit and source_snapshot_ref; changing development.test arguments cannot resolve this operation conflict.");
                                     if (target.value("kind",std::string{})=="host_lifecycle_adapter" &&
-                                            (name!="development.build" || !arguments.contains("unit") || !arguments.contains("source_snapshot_ref")))
+                                            (!arguments.contains("unit") || !arguments.contains("source_snapshot_ref")))
                                         return common_tool_execution_result::failure("tool.development.lifecycle_arguments", common_tool_failure_class::validation, true,
                                             "A lifecycle adapter runs configure, build and test through development.build. Supply its target, unit and source_snapshot_ref; do not call development.test for this adapter.");
                                     allowed = true;
@@ -1660,6 +1663,14 @@ bool common_register_native_tool_adapters(const common_tool_catalog & catalog, c
             installed=register_definition(definition,registry,[bindings,name=definition.name](const std::string & input) {
                 if(!bindings.debug_command) return tool_execution_failure("debug.unavailable","Debug session provider is unavailable","Debug is unavailable on this host.");
                 auto args=json::parse(input);
+                const auto action=args.value("action",std::string("status"));
+                const bool needs_reference=(name=="debug.inspect" && (action=="stack" || action=="scopes" || action=="variables")) ||
+                    (name=="debug.control" && action!="pause" && action!="terminate");
+                if ((needs_reference && !args.contains("reference")) ||
+                        ((needs_reference || (name=="debug.inspect" && action=="threads")) && !args.contains("stop_generation")))
+                    return tool_validation_failure("debug.missing_stop_reference",
+                        "Supply the current stop_generation. stack/control reference is a thread id from threads; scopes reference is a frame id from stack; variables reference is variablesReference from scopes. Do not invent references.",
+                        "Debug inspection/control requires current generation and issued references for this action.");
                 if(name=="debug.breakpoints") {
                     const auto text=args.at("path").get<std::string>();const std::filesystem::path path(text);
                     if(text.empty() || path.is_absolute() || path.lexically_normal().generic_string()!=text || text.find('\0')!=std::string::npos || text.find('\\')!=std::string::npos)
@@ -1679,7 +1690,7 @@ bool common_register_native_tool_adapters(const common_tool_catalog & catalog, c
                 }
                 if(bindings.operation_dispatch_allowed && !bindings.operation_dispatch_allowed()) return tool_failure("debug.cancelled",common_tool_failure_class::policy,false,"Assignment cancelled","Debug command was cancelled.");
                 return bindings.debug_command(name,input);
-            },error,false,true);
+            },error,definition.name=="debug.inspect",definition.name!="debug.inspect");
         } else if (definition.executor_id == "builtin.web_search") {
             if (bindings.web_search) {
                 installed = register_definition(definition, registry, bindings.web_search, error);

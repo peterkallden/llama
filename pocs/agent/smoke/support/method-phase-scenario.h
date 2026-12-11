@@ -18,7 +18,7 @@ public:
     bool fail_continuation_transport=false;
     common_plan_proposal create_plan(const common_agent_request & request,std::string & error) override {
         error.clear();++calls;
-        if(calls==1) require(request.prompt.find("Include dependent work across later phases")!=std::string::npos,
+        if(calls==1 && request.blueprint_definition) require(request.prompt.find("Include dependent work across later phases")!=std::string::npos,
             "initial planner is still restricted to one phase");
         if(calls>1) require(request.prompt.find("method-phase-context.v1")!=std::string::npos,
             "continuation planner lost retained method progress");
@@ -132,6 +132,9 @@ inline common_plan_state run(bool reject_first_continuation=false,bool reject_al
     common_agent_request request;request.prompt=method.goal;request.blueprint_definition=method;
     request.enable_memory=false;request.max_iterations=execution_limit;request.max_tool_batches=tool_limit;
     request.max_reflection_rounds=1; // Phase continuation must not consume the final verdict budget.
+    // max_iterations includes an additional method allowance. Model an actual
+    // last execution round with the host's carried absolute budget instead.
+    if (execution_limit==1) request.carried_continuation_budget=common_agent_continuation_budget{1,tool_limit,16,16};
     auto result=runtime.run(request);
     if (close_all_after_local) {
         require(result.error.empty() && result.response=="Inspected evidence and stated limits.",
@@ -150,11 +153,15 @@ inline common_plan_state run(bool reject_first_continuation=false,bool reject_al
         return *store.get("method-test",error);
     }
     if (execution_limit == 1 || tool_limit == 1) {
-        require(result.limit_reached && !result.error.empty() && result.response.empty(),
-            "exhausted continuation did not report a resumable limit");
+        require(result.limit_reached &&
+            ((!result.error.empty() && result.response.empty()) ||
+             (result.error.empty() && result.response=="Inspected evidence and stated limits.")),
+            "exhausted continuation neither retained a limit nor returned the bounded evidence answer: "+result.error);
         require(tools.executed == std::vector<std::string>{"repository.read"} &&
-            planner.calls == (execution_limit == 1 ? 1u : 2u),
-            "exhausted budget executed work or planned a slice with no execution round");
+            planner.calls == 1u,
+            "exhausted budget executed work or planned a slice with no execution round: execution_limit="+
+                std::to_string(execution_limit)+" tool_limit="+std::to_string(tool_limit)+" planner_calls="+
+                std::to_string(planner.calls)+" executed="+json(tools.executed).dump());
         auto stopped=store.get("method-test",error);
         require(stopped && common_agent_method_has_remaining(*stopped) &&
             std::none_of(stopped->steps.begin(),stopped->steps.end(),[](const auto & step) {

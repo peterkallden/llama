@@ -41,6 +41,10 @@ int main(int argc,char ** argv) {
         std::abort();
     };
     stop();
+    const auto retained_stop=output.at("stop");
+    assert(!retained_stop.empty() && retained_stop.contains("reason"));
+    command("debug.inspect",{{"action","status"}});
+    assert(output.at("stop")==retained_stop); // Draining events must not discard the current stop reason.
     assert(!service.command("scope-b","debug.inspect",{{"session_id",id}},output,error));
     stop();
     auto threads=[&] {

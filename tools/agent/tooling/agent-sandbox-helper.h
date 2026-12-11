@@ -231,6 +231,7 @@ public:
             auto failure = common_tool_execution_result::failure(code, failure_class, false,
                 "The sandbox did not complete successfully.", sandbox_result.error.empty() ? error : sandbox_result.error);
             if (retained) {
+                receipt["receipt_uri"] = receipt_ref.uri;
                 result_resources.push_back(receipt_ref);
             }
             else if (receipt_error.size()) failure.raw_diagnostic += (failure.raw_diagnostic.empty() ? "" : "; ") + std::string("receipt retention failed: ") + receipt_error;

@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v62",
+  "version": "v65",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -188,7 +188,7 @@
     {
       "id": "development-diagnosis-v1",
       "summary": "evidence-led development diagnosis",
-      "content": "Preserve the observed failure, source state, environment and diagnostic outputs. Compare expected and observed behavior, distinguish facts from hypotheses, trace the relevant callers and boundaries, and choose a bounded observation or reproduction that discriminates plausible causes. Inspect local declarations, configuration and existing usage before researching an unresolved external contract. Do not claim a confirmed cause from a superficial error match. Follow related failures within the authorized scope; report what remains uncertain. After failure, reconsider relevant context against the actual failure and current source state. Refresh means checking affected references, not deleting knowledge or treating every note about a changed file as false. Use diagnostics.failure_summary on retained execution receipts to recover compiler evidence and a source-bound reproduction recipe; the recipe is not execution permission. Structured Rust compiler messages and SARIF/C# diagnostics are preferred to guessing from text. When logs and source do not discriminate causes, debug.start may rebuild that retained lifecycle receipt in an isolated DAP session. Select only a host-described adapter and a program inside the generated tree. Inspect issued threads, stack, scopes and variables at the current stop generation; use source breakpoints and bounded stepping to test a hypothesis, then terminate the session. Debug observations establish runtime facts, not correctness or test coverage. Missing adapters are a capability limitation; do not attach to host processes or invent expression-evaluation commands. Use workflow://development/failure-diagnosis to summarize a retained failure and optionally continue to workflow://development/debug with the same receipt. The dedicated development-debug-v1 blueprint runs the debug graph directly when debugging is the task. Existing continuation_links support workflow-to-workflow handoffs; this does not imply an arbitrary call/return stack. A debugger session is evidence gathering, not permission to repair or a passed verification.",
+      "content": "Preserve the observed failure, source state, environment and diagnostic outputs. Compare expected and observed behavior, distinguish facts from hypotheses, trace the relevant callers and boundaries, and choose a bounded observation or reproduction that discriminates plausible causes. Inspect local declarations, configuration and existing usage before researching an unresolved external contract. Do not claim a confirmed cause from a superficial error match. Follow related failures within the authorized scope; report what remains uncertain. After failure, reconsider relevant context against the actual failure and current source state. Refresh means checking affected references, not deleting knowledge or treating every note about a changed file as false. Use diagnostics.failure_summary on retained execution receipts to recover compiler evidence and a source-bound reproduction recipe; the recipe is not execution permission. Structured Rust compiler messages and SARIF/C# diagnostics are preferred to guessing from text. When logs and source do not discriminate causes, debug.start may rebuild that retained lifecycle receipt in an isolated DAP session. Select only a host-described adapter and a program inside the generated tree. A stopped launch may be an entry or loader stop before the requested source breakpoint. Inspect persistent stop reason and the stack; if not yet at the bound source breakpoint, continue with an issued thread rather than repeating the same inspection. Reuse unchanged stop-generation evidence. Inspect issued threads, stack, scopes and variables at the current stop generation; use source breakpoints and bounded stepping to test a hypothesis, then terminate the session. Debug observations establish runtime facts, not correctness or test coverage. Missing adapters are a capability limitation; do not attach to host processes or invent expression-evaluation commands. Use workflow://development/failure-diagnosis to summarize a retained failure and optionally continue to workflow://development/debug with the same receipt. The dedicated development-debug-v1 blueprint runs the debug graph directly when debugging is the task. Existing continuation_links support workflow-to-workflow handoffs; this does not imply an arbitrary call/return stack. A debugger session is evidence gathering, not permission to repair or a passed verification.",
       "importance": 0.95,
       "confidence": 1.0
     },
@@ -1716,11 +1716,11 @@
     },
     {
       "id": "development-debug-path-v1",
-      "source_revision": "agent-workflows-starter@v62",
+      "source_revision": "agent-workflows-starter@v65",
       "workflow_ref": "workflow://development/debug",
       "workflow_revision": "v1",
       "family": "debug",
-      "graph_revision": "development-debug-graph@v1",
+      "graph_revision": "development-debug-graph@v4",
       "required_capabilities": [
         "debug.start",
         "debug.inspect",
@@ -1808,7 +1808,7 @@
           "choices": [
             {
               "id": "inspect",
-              "description": "Inspect status, threads, stack, scopes or variables. Use only references issued in the current stop_generation; never reuse stale references.",
+              "description": "Inspect a new unresolved fact using status, threads, stack, scopes or variables. Reuse prior results only within the same stop_generation. After continue or stepping, fetch threads again before using any thread, frame or variable reference. At a requested source breakpoint, inspect stack, scopes and variables before considering another continue.",
               "to": "inspect-pending",
               "max_uses": 8
             },
@@ -1826,7 +1826,7 @@
             },
             {
               "id": "continue",
-              "description": "Continue using the current stop generation and issued thread when required.",
+              "description": "Continue only when execution must advance, such as from the initial loader stop to a requested source breakpoint. If the current stop reports that breakpoint, inspect it instead. Fetch a new thread reference in every new stop_generation; never reuse an earlier reference.",
               "to": "continue-pending",
               "max_uses": 8
             },
@@ -1859,11 +1859,11 @@
         {
           "id": "inspect",
           "from": "inspect-pending",
-          "to": "observe",
+          "to": "decide",
           "tool": "debug.inspect",
           "arguments": "{}",
           "model_supplies_arguments": true,
-          "model_instruction": "Inspect status, threads, stack, scopes or variables. Use only references issued in the current stop_generation; never reuse stale references.",
+          "model_instruction": "Inspect a new unresolved fact using status, threads, stack, scopes or variables. Reuse prior results only within the same stop_generation. After continue or stepping, fetch threads again before using any thread, frame or variable reference. At a requested source breakpoint, inspect stack, scopes and variables before considering another continue.",
           "bindings": [
             {
               "target": "/session_id",
@@ -1875,7 +1875,7 @@
         {
           "id": "breakpoints",
           "from": "breakpoints-pending",
-          "to": "observe",
+          "to": "decide",
           "tool": "debug.breakpoints",
           "arguments": "{}",
           "model_supplies_arguments": true,
@@ -1911,7 +1911,7 @@
           "tool": "debug.control",
           "arguments": "{\"action\":\"continue\"}",
           "model_supplies_arguments": true,
-          "model_instruction": "Continue using the current stop generation and issued thread when required.",
+          "model_instruction": "Continue only when execution must advance, such as from the initial loader stop to a requested source breakpoint. If the current stop reports that breakpoint, inspect it instead. Fetch a new thread reference in every new stop_generation; never reuse an earlier reference.",
           "bindings": [
             {
               "target": "/session_id",
