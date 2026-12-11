@@ -1,4 +1,5 @@
 #include "agent/tooling/catalog/tool-catalog.h"
+#include "agent/tooling/contracts/schema-contract.h"
 #include "agent/tooling/schema/tool-schema-compact.h"
 #include "plan/plan-contract.h"
 
@@ -266,9 +267,18 @@ int main() {
     assert(artifact_export->requires_confirmation);
     const auto native_crash_input = nlohmann::json::parse(native_crash->input_schema_json);
     const auto native_crash_model_result = nlohmann::json::parse(native_crash->result_schema_json);
-    assert(native_crash_input["required"].size() == 2);
-    assert(native_crash_input["properties"]["executable"].value("x-agent-type", "") == "resource_ref");
-    assert(native_crash_input["properties"]["dump"].value("x-agent-type", "") == "resource_ref");
+    assert(native_crash_input["oneOf"].size() == 2);
+    assert(native_crash_input["properties"]["receipt_ref"].value("x-agent-type", "") == "resource_ref");
+    assert(!native_crash_input["properties"]["executable"].contains("x-agent-type"));
+    assert(!native_crash_input["properties"]["dump"].contains("x-agent-type"));
+    std::string crash_arguments, crash_error;
+    assert(common_schema_normalize_and_validate_object(R"({"receipt_ref":"resource://receipt","bundle":"one.crash.json"})",
+        native_crash->input_schema_json, crash_arguments, crash_error));
+    assert(common_schema_normalize_and_validate_object(R"({"executable":"bin/app","dump":"core"})",
+        native_crash->input_schema_json, crash_arguments, crash_error));
+    assert(!common_schema_normalize_and_validate_object(R"({"receipt_ref":"resource://receipt","executable":"bin/app","dump":"core"})",
+        native_crash->input_schema_json, crash_arguments, crash_error));
+    assert(!common_schema_normalize_and_validate_object("{}", native_crash->input_schema_json, crash_arguments, crash_error));
     assert(!native_crash_model_result["properties"].contains("raw_output"));
     const auto document_tables_result = nlohmann::json::parse(document_tables->result_schema_json);
     const auto document_table_result = nlohmann::json::parse(document_table->result_schema_json);

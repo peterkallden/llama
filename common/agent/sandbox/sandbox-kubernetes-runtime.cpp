@@ -459,14 +459,22 @@ bool common_agent_sandbox_kubernetes_runtime::execute(
         result.exit_code = exit_code;
         if (wait_exit_code == 0) {
             result.status = common_agent_sandbox_status::completed;
-            if (!copy_from_pvc("/mnt/artifacts/" + operation_path + "/artifacts", request.workspace.artifact_path)) {
-                result.status = common_agent_sandbox_status::failed;
-                result.error = error.empty() ? output : error;
-            }
-            collect_artifacts(request, result);
         } else {
             result.status = common_agent_sandbox_status::failed;
             result.error = logs.empty() ? output : logs;
+        }
+    }
+    // Preserve failure evidence before PVC cleanup. Timeout output is partial;
+    // collecting it must not convert the execution into a successful result.
+    if (request.artifacts.collect && !request.workspace.artifact_path.empty()) {
+        if (copy_from_pvc("/mnt/artifacts/" + operation_path + "/artifacts", request.workspace.artifact_path)) {
+            collect_artifacts(request, result);
+        } else {
+            result.stderr_excerpt += "Artifact collection failed: " + (error.empty() ? output : error);
+            if (result.status == common_agent_sandbox_status::completed) {
+                result.status = common_agent_sandbox_status::failed;
+                result.error = "Execution completed but artifact collection failed";
+            }
         }
     }
     if (config.cleanup) {

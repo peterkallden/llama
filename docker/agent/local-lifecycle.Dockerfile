@@ -15,7 +15,7 @@ ENV HOME=/tmp/lifecycle-home \
     NUGET_PACKAGES=/opt/llama-agent/nuget/packages
 # .NET native named mutexes resolve the passwd home, not just HOME.
 RUN python3 -c "from pathlib import Path; p=Path('/etc/passwd'); rows=[x.split(':') for x in p.read_text().splitlines()]; assert sum(x[0]=='root' for x in rows)==1; [x.__setitem__(5,'/tmp/lifecycle-home') for x in rows if x[0]=='root']; p.write_text('\n'.join(':'.join(x) for x in rows)+'\n')"
-COPY scripts/agent-development-lifecycle.py /opt/llama-agent/agent-development-lifecycle.py
+COPY scripts/agent_development_evidence.py scripts/agent-development-lifecycle.py /opt/llama-agent/
 RUN dotnet new mstest --framework net8.0 --no-restore --output /tmp/cache-tests \
     && dotnet restore /tmp/cache-tests/cache-tests.csproj \
     && mkdir -p /opt/llama-agent/lifecycle-examples \

@@ -8,6 +8,7 @@
 #include "agent/workspace-manager.h"
 #include "agent/tooling/contracts/tool-runtime-contract.h"
 #include "hash/hash.h"
+#include "agent-execution-artifacts.h"
 
 #include <nlohmann/json.hpp>
 
@@ -161,12 +162,15 @@ public:
                 else output_retention_errors.push_back("stderr: " + output_error);
             }
         }
+        std::vector<std::string> artifact_retention_errors;
+        agent_retain_execution_artifacts(request, context, *resource_store, sandbox_result.artifacts, artifact_retention_errors);
         nlohmann::ordered_json receipt = {
             {"schema", "development-execution-receipt.v1"},
             {"operation_id", request.operation_id},
             {"workspace_id", context.workspace_id},
             {"project_id", context.project_id},
             {"execution_class", request.execution_class},
+            {"image", request.image.empty() ? policy.image : request.image},
             {"logical_target", request.logical_target},
             {"configuration", request.requested_configuration},
             {"test_filter", request.requested_test_filter},
@@ -185,6 +189,7 @@ public:
             {"stderr_sha256", "sha256:" + hash_sha256_hex(sandbox_result.stderr_excerpt.data(), sandbox_result.stderr_excerpt.size())},
             {"output_resources", nlohmann::ordered_json::array()},
             {"output_retention_errors", output_retention_errors},
+            {"artifact_retention_errors", artifact_retention_errors},
             {"usage", nlohmann::ordered_json{{"wall_time_ms", sandbox_result.usage.wall_time_ms},
                 {"cpu_time_ms", sandbox_result.usage.cpu_time_ms}, {"peak_memory_bytes", sandbox_result.usage.peak_memory_bytes},
                 {"output_bytes", sandbox_result.usage.output_bytes}}},
@@ -240,6 +245,8 @@ public:
             failure.resource_refs = std::move(result_resources);
             return failure;
         }
+        if (!artifact_retention_errors.empty()) output_retention_errors.insert(output_retention_errors.end(),
+            artifact_retention_errors.begin(), artifact_retention_errors.end());
         if (!output_retention_errors.empty()) {
             auto failure = common_tool_execution_result::failure(
                 "sandbox.output_retention_failed", common_tool_failure_class::execution, false,

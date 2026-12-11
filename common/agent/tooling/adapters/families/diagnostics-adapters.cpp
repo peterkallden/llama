@@ -41,10 +41,16 @@ std::string failure_keywords(const std::string & lower) {
     return std::regex_replace(std::regex_replace(lower,postfix,""),prefix,"");
 }
 
+bool crash_signal(const std::string & lower) {
+    return lower.find("segmentation fault") != std::string::npos || lower.find("segfault") != std::string::npos ||
+        lower.find("sigsegv") != std::string::npos || lower.find("sigabrt") != std::string::npos ||
+        lower.find("access violation") != std::string::npos || lower.find("unhandled exception") != std::string::npos;
+}
+
 std::string classify_failure(const std::string & line) {
     const auto lower = lower_copy(line);
     if (lower.find("timeout") != std::string::npos || lower.find("timed out") != std::string::npos) return "timeout";
-    if (lower.find("segmentation fault") != std::string::npos || lower.find("access violation") != std::string::npos || lower.find("crash") != std::string::npos) return "crash";
+    if (crash_signal(lower) || lower.find("crash") != std::string::npos) return "crash";
     if (lower.find("linker") != std::string::npos || lower.find("undefined reference") != std::string::npos || lower.find("unresolved external") != std::string::npos) return "link_failure";
     if (lower.find("compile") != std::string::npos || lower.find("compiler") != std::string::npos) return "compile_failure";
     if (lower.find("permission") != std::string::npos || lower.find("access denied") != std::string::npos) return "permission";
@@ -86,7 +92,7 @@ bool common_try_register_diagnostics_tool_adapter(
             while (std::getline(lines, line)) {
                 const auto lower = lower_copy(line);
                 const auto counters = failure_keywords(lower);
-                if (counters.find("failed") == std::string::npos && counters.find("failure") == std::string::npos && counters.find("error") == std::string::npos && counters.find("timeout") == std::string::npos && counters.find("assert") == std::string::npos) continue;
+                if (counters.find("failed") == std::string::npos && counters.find("failure") == std::string::npos && counters.find("error") == std::string::npos && counters.find("timeout") == std::string::npos && counters.find("assert") == std::string::npos && !crash_signal(counters)) continue;
                 const auto classification = classify_failure(line);
                 const auto normalized = normalize_failure_message(line);
                 const auto key = classification + "|" + normalized;
@@ -106,10 +112,17 @@ bool common_try_register_diagnostics_tool_adapter(
     } else if (id == "builtin.diagnostics.native_crash") {
         installed = common_adapter_register_definition(definition, registry, [bindings](const std::string & input) {
             std::string error; json args;
-            if (!common_adapter_parse_object(input, args, error) || !args.contains("executable") || !args["executable"].is_string() || !args.contains("dump") || !args["dump"].is_string())
-                return common_adapter_validation_failure("tool.diagnostics.native_crash.invalid_arguments", "diagnostics.native_crash requires executable and dump resources");
-            if (args["executable"].get<std::string>().empty() || args["executable"].get<std::string>().size() > 1024 || args["dump"].get<std::string>().empty() || args["dump"].get<std::string>().size() > 1024)
-                return common_adapter_validation_failure("tool.diagnostics.native_crash.invalid_arguments", "diagnostics.native_crash resource references are out of bounds");
+            if (!common_adapter_parse_object(input, args, error))
+                return common_adapter_validation_failure("tool.diagnostics.native_crash.invalid_arguments", "Crash arguments must be an object");
+            if (args.contains("receipt_ref")) {
+                if (!args["receipt_ref"].is_string() || args["receipt_ref"].get<std::string>().empty() ||
+                        args["receipt_ref"].get<std::string>().size() > 1024 || args.contains("executable") || args.contains("dump"))
+                    return common_adapter_validation_failure("tool.diagnostics.native_crash.invalid_arguments", "Use receipt_ref with an optional bundle name, without legacy paths");
+            } else if (!args.contains("executable") || !args.contains("dump") || args.contains("bundle") ||
+                    !args["executable"].is_string() || !args["dump"].is_string() ||
+                    args["executable"].get<std::string>().empty() || args["dump"].get<std::string>().empty() ||
+                    args["executable"].get<std::string>().size() > 1024 || args["dump"].get<std::string>().size() > 1024)
+                return common_adapter_validation_failure("tool.diagnostics.native_crash.invalid_arguments", "Legacy crash analysis requires bounded executable and dump paths");
             if (bindings.diagnostics_native_crash) return bindings.diagnostics_native_crash(input);
             return common_adapter_execution_failure("tool.diagnostics.native_crash.backend_unavailable", "native crash diagnostics provider is not configured", "Native crash analysis is unavailable on this host.");
         }, error);

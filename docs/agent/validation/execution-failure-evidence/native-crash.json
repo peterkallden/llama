@@ -1,0 +1,36 @@
+{
+  "kind": "native_crash",
+  "status": "analyzed",
+  "summary": "SIGSEGV analyzed by GDB.",
+  "symbol_quality": "full",
+  "stack": [
+    {
+      "index": 0,
+      "address": "0x00005bbfbea6a13d",
+      "function": "main",
+      "module": "",
+      "file": "/tmp/agent-crash-evidence-validation/execution/main.c",
+      "line": 1
+    }
+  ],
+  "signal_or_exception": "SIGSEGV",
+  "signal_description": "Segmentation fault",
+  "fault": {
+    "address": "0x00005bbfbea6a13d",
+    "function": "main",
+    "module": ""
+  },
+  "provenance": {
+    "receipt_ref": "agent-resource://resource/resource-5",
+    "bundle_ref": "agent-resource://resource/resource-1",
+    "source_snapshot": {
+      "resource_uri": "smoke-source",
+      "manifest_sha256": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "image": "controlled-native-smoke",
+    "backend_execution_id": "",
+    "limitations": [
+      "Analysis uses retained executable/dump/symbol bytes, not a rebuild. Runtime libraries and source files may be unavailable; frames are observations, not a confirmed root cause."
+    ]
+  }
+}

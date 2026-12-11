@@ -27,6 +27,7 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     root = Path(tempfile.mkdtemp(prefix='agent-debug-web-'))
+    print('Isolated test root:', root, flush=True)
     args.output.mkdir(parents=True, exist_ok=True)
     source = root / 'source'
     source.mkdir()
@@ -158,6 +159,9 @@ def main():
         receipt = next(item['uri'] for item in resources if item.get('mime_type') == 'application/vnd.llama-agent.development-receipt+json')
         summary = tool('diagnostics.failure_summary', {'receipt_ref': receipt})
         assert summary['current']['status'] == 'failed' and summary['current']['reproduction']['arguments']['unit'] == 'CMakeLists.txt', summary
+        retained_log = next(item for item in summary['current'].get('artifacts', []) if item['name'] == 'test.log')
+        assert retained_log['uri'].startswith('agent-resource://') and retained_log['sha256'].startswith('sha256:'), retained_log
+        original_log = tool('resource.read', {'uri': retained_log['uri'], 'max_bytes': 8192})
         debug = tool('debug.start', {'receipt_ref': receipt, 'adapter': 'native', 'program': 'build/app',
             'breakpoints': [{'path': 'main.cpp', 'breakpoints': [{'line': 4}]}]})
         sid = debug['session_id']
@@ -191,10 +195,15 @@ def main():
         repaired = tool('development.build', {'target': 'cmake-lifecycle', 'unit': 'CMakeLists.txt', 'configuration': 'Debug', 'source_snapshot_ref': ref})
         assert repaired['lifecycle']['status'] == 'passed', repaired
         assert repaired['source_snapshot']['manifest_sha256'] != summary['current']['source_snapshot']['manifest_sha256'], repaired
+        comparison = tool('diagnostics.failure_summary', {'receipt_ref': repaired['receipt_uri'], 'previous_receipt_ref': receipt})
+        assert comparison['comparison']['same_context'] is False, comparison
+        assert comparison['comparison']['removed'], comparison
+        assert tool('resource.read', {'uri': retained_log['uri'], 'max_bytes': 8192})['content'] == original_log['content']
         (args.output / 'result.json').write_text(json.dumps({'status': 'passed', 'stages': ['failed reproduction', 'source-bound debug start', 'breakpoint and variables', 'terminate', 'new-snapshot repair verification'], 'artifacts': str(root)}, indent=2) + '\n')
         (args.output / 'evidence.json').write_text(json.dumps(evidence, indent=2) + '\n')
         print('Web/daemon repair + DAP path passed; logs:', root)
     finally:
+        (args.output / 'process-status.json').write_text(json.dumps({'root': str(root), 'returncodes_before_cleanup': [p.poll() for p in processes]}, indent=2))
         for process in reversed(processes):
             process.terminate()
             try:

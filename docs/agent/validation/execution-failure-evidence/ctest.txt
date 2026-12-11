@@ -1,0 +1,42 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+      Start 199: test-tool-adapters
+ 1/13 Test #199: test-tool-adapters ........................   Passed    3.74 sec
+      Start 201: test-tool-catalog
+ 2/13 Test #201: test-tool-catalog .........................   Passed    0.14 sec
+      Start 210: test-agent-project-sources
+ 3/13 Test #210: test-agent-project-sources ................   Passed    0.09 sec
+      Start 212: test-agent-native-crash
+ 4/13 Test #212: test-agent-native-crash ...................   Passed    0.02 sec
+      Start 213: test-agent-native-crash-smoke
+ 5/13 Test #213: test-agent-native-crash-smoke .............   Passed    0.51 sec
+      Start 221: test-agent-bootstrap
+ 6/13 Test #221: test-agent-bootstrap ......................   Passed    0.09 sec
+      Start 280: test-agent-development-evidence
+ 7/13 Test #280: test-agent-development-evidence ...........   Passed    0.40 sec
+      Start 281: test-agent-development-lifecycle-cmake
+ 8/13 Test #281: test-agent-development-lifecycle-cmake ....   Passed    2.42 sec
+      Start 282: test-agent-development-lifecycle-cargo
+ 9/13 Test #282: test-agent-development-lifecycle-cargo ....   Passed    2.21 sec
+      Start 283: test-agent-development-lifecycle-dotnet
+10/13 Test #283: test-agent-development-lifecycle-dotnet ...   Passed   11.13 sec
+      Start 284: test-agent-dap
+11/13 Test #284: test-agent-dap ............................   Passed    0.63 sec
+      Start 364: llama-agent-sandbox-docker-ctest
+12/13 Test #364: llama-agent-sandbox-docker-ctest ..........   Passed    0.36 sec
+      Start 365: llama-agent-sandbox-kubernetes-ctest
+13/13 Test #365: llama-agent-sandbox-kubernetes-ctest ......   Passed    0.01 sec
+
+100% tests passed, 0 tests failed out of 13
+
+Label Time Summary:
+agent                 =  21.37 sec*proc (11 tests)
+debug                 =   0.63 sec*proc (1 test)
+development           =  15.76 sec*proc (3 tests)
+diagnostics           =   0.40 sec*proc (1 test)
+functional            =   0.40 sec*proc (1 test)
+model-free            =  16.39 sec*proc (4 tests)
+sandbox-docker        =   0.36 sec*proc (1 test)
+sandbox-kubernetes    =   0.01 sec*proc (1 test)
+smoke                 =  15.76 sec*proc (3 tests)
+
+Total Test time (real) =  21.74 sec

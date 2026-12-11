@@ -1,4 +1,5 @@
 #include "agent-native-crash.h"
+#include "agent-crash-evidence.h"
 
 #include <sheredom/subprocess.h>
 #include <nlohmann/json.hpp>
@@ -164,6 +165,7 @@ json model_result(const agent_native_crash_result & result) {
 std::vector<std::string> agent_gdb_mi_argv(const std::string & executable, const std::string & core_file) {
     return {
         "gdb", "--quiet", "--nx", "--batch", "--interpreter=mi2",
+        "-iex", "set auto-load off",
         "-ex", "set pagination off", "-ex", "set confirm off",
         "-ex", "interpreter-exec mi \"-stack-list-frames\"",
         "-ex", "interpreter-exec mi \"-thread-info\"",
@@ -182,21 +184,34 @@ agent_native_crash_result agent_parse_gdb_mi(const std::string & output, const a
     agent_native_crash_result result;
     result.backend = "gdb";
     result.raw_output = bounded(output, limits.max_output_bytes);
-    result.signal_or_exception = field(output, "signal-name");
-    result.signal_description = field(output, "signal-meaning");
+    // CLI-executed MI commands are returned as quoted MI stream records by
+    // real GDB. Decode that one transport layer before parsing frame fields.
+    std::string decoded, stacks, line;
+    std::istringstream records(output);
+    while (std::getline(records, line)) {
+        if (line.size() > 1 && (line[0] == '~' || line[0] == '&' || line[0] == '@')) {
+            const auto payload = json::parse(line.substr(1), nullptr, false);
+            if (payload.is_string()) line = payload.get<std::string>();
+        }
+        decoded += line + "\n";
+        if (line.find("stack=[") != std::string::npos) stacks += line + "\n";
+    }
+    result.signal_or_exception = field(decoded, "signal-name");
+    result.signal_description = field(decoded, "signal-meaning");
     if (result.signal_or_exception.empty()) {
         const std::regex terminated(R"(Program terminated with signal ([^,\s]+),\s*([^\.\n]+))");
         std::smatch match;
-        if (std::regex_search(output, match, terminated)) {
+        if (std::regex_search(decoded, match, terminated)) {
             result.signal_or_exception = match[1].str();
             result.signal_description = trim(match[2].str());
         }
     }
 
     const std::regex frame_pattern(R"(frame=\{([^}]*)\})");
-    for (std::sregex_iterator it(output.begin(), output.end(), frame_pattern), end;
+    for (std::sregex_iterator it(stacks.begin(), stacks.end(), frame_pattern), end;
             it != end && result.stack.size() < limits.max_frames; ++it) {
-        result.stack.push_back(mi_frame((*it)[1].str(), result.stack.size()));
+        auto frame = mi_frame((*it)[1].str(), result.stack.size());
+        if (!frame.address.empty() || !frame.function.empty() || !frame.file.empty()) result.stack.push_back(std::move(frame));
     }
     if (!result.stack.empty()) {
         result.faulting_function = result.stack.front().function;
@@ -286,8 +301,25 @@ common_tool_execution_result agent_execute_native_crash(
         const std::string & gdb_executable,
         const std::string & cdb_executable,
         const std::string & repository_root,
-        const agent_native_crash_limits & limits) {
+        const agent_native_crash_limits & limits, const agent_resource_runtime * resources) {
     const auto args = nlohmann::json::parse(arguments_json, nullptr, false);
+    if (args.is_object() && args.contains("receipt_ref")) {
+        if (!resources || args.contains("executable") || args.contains("dump"))
+            return common_tool_execution_result::failure("tool.diagnostics.native_crash.invalid_receipt", common_tool_failure_class::validation, false, "Receipt-bound crash analysis requires resource access and cannot mix legacy paths.");
+        try {
+            agent_crash_evidence evidence; evidence.load(args, *resources);
+            auto result = agent_execute_native_crash(nlohmann::json{{"executable", evidence.executable}, {"dump", evidence.dump}}.dump(),
+                backend, gdb_executable, cdb_executable, evidence.root.string(), limits);
+            if (result.ok) {
+                auto output = nlohmann::ordered_json::parse(result.output);
+                output["provenance"] = evidence.provenance; result.output = output.dump();
+            }
+            return result;
+        } catch (const std::exception & error) {
+            return common_tool_execution_result::failure("tool.diagnostics.native_crash.invalid_receipt", common_tool_failure_class::validation, false,
+                "Retained crash evidence could not be verified.", error.what());
+        }
+    }
     if (!args.is_object() || !args.contains("executable") || !args["executable"].is_string() || !args.contains("dump") || !args["dump"].is_string())
         return common_tool_execution_result::failure("tool.diagnostics.native_crash.invalid_arguments", common_tool_failure_class::validation, false, "Native crash analysis requires executable and dump resources.", "arguments must contain executable and dump");
     std::string executable;
@@ -324,10 +356,13 @@ common_tool_execution_result agent_execute_native_crash(
     if (timed_out)
         return common_tool_execution_result::failure("tool.diagnostics.native_crash.timeout", common_tool_failure_class::timeout, true, "Native crash analysis timed out.", bounded(output, limits.max_output_bytes));
 
+    if (output.find("core file may not match specified executable file") != std::string::npos)
+        return common_tool_execution_result::failure("tool.diagnostics.native_crash.binary_mismatch", common_tool_failure_class::validation, false,
+            "Debugger reported that the executable does not match the retained core.", bounded(output, limits.max_output_bytes));
     auto result = selected == "gdb" ? agent_parse_gdb_mi(output, limits) : agent_parse_cdb_output(output, limits);
     if (result.status != agent_native_crash_status::analyzed)
         return common_tool_execution_result::failure("tool.diagnostics.native_crash.parse_failed", common_tool_failure_class::execution, false, "The native dump could not be interpreted.", result.error.empty() ? bounded(output, limits.max_output_bytes) : result.error);
     if (exit_code != 0)
         return common_tool_execution_result::failure("tool.diagnostics.native_crash.process_failed", common_tool_failure_class::execution, false, "The native debugger failed while analyzing the dump.", bounded(output, limits.max_output_bytes));
-    return common_tool_execution_result::success(model_result(result).dump());
+    return common_tool_execution_result::success(model_result(result).dump(-1, ' ', false, json::error_handler_t::replace));
 }

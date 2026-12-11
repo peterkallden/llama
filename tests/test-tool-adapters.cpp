@@ -17,6 +17,7 @@
 #include "agent/investigation-access.h"
 #include "agent/sandbox/sandbox-host-config.h"
 #include "tools/agent/tooling/agent-sandbox-helper.h"
+#include "agent/tooling/adapters/families/failure-identity.h"
 #include "hash/hash.h"
 #include "base64.hpp"
 #include "memory/memory-in-memory.h"
@@ -1367,6 +1368,21 @@ int main() {
             receipt.at("source_snapshot").at("resource_uri") == manifest_uri &&
             receipt.at("output_resources").size() == 1);
         {
+            const auto directory=std::filesystem::path(sandbox_runtime.last_request.workspace.artifact_path);
+            std::filesystem::create_directories(directory);
+            const std::string binary("retained\0native-bytes",21);
+            std::ofstream file(directory/"core.bin",std::ios::binary); file.write(binary.data(),binary.size()); file.close();
+            common_runtime_resource_ref local;local.uri="artifact://execution/core.bin";local.name="core.bin";
+            std::vector<common_runtime_resource_ref> artifacts{local};std::vector<std::string> errors;
+            agent_retain_execution_artifacts(sandbox_runtime.last_request,workspace_context,foundation_resources,artifacts,errors);
+            assert(errors.empty() && artifacts.size()==1 && artifacts[0].uri.rfind("artifact://",0)!=0);
+            assert(foundation_resources.contents.at(artifacts[0].uri)==binary);
+            assert(artifacts[0].metadata.content_hash=="sha256:"+hash_sha256_hex(binary.data(),binary.size()));
+            local.name="../escape";artifacts={local};
+            agent_retain_execution_artifacts(sandbox_runtime.last_request,workspace_context,foundation_resources,artifacts,errors);
+            assert(artifacts.empty() && !errors.empty());
+        }
+        {
             auto lifecycle_request=sandbox_request;
             lifecycle_request.result_schema="development-lifecycle.v1";
             const auto prior_output=sandbox_runtime.next_result.stdout_excerpt;
@@ -2200,6 +2216,41 @@ int main() {
         const auto recipe=nlohmann::json::parse(reproduction.output)["current"]["reproduction"];
         assert(recipe["tool"]=="development.build" && recipe["arguments"]["unit"]=="Cargo.toml");
         assert(recipe["arguments"]["source_id"]=="source-example" && recipe["execution_authorized"]==false);
+        // Moving a diagnostic's line does not make it a new failure. File and
+        // assertion values still distinguish independent evidence.
+        put = {}; put.name = "moved-output"; put.mime_type = "text/plain";
+        put.text = "src/example.cpp:30:9: error: broken contract\n";
+        agent_resource_descriptor moved_output;
+        assert(foundation_resources.put_text(put, moved_output, error));
+        auto moved = receipt; moved["output_resources"] = nlohmann::json::array({{{"uri", moved_output.uri}}});
+        put.name = "moved-receipt"; put.text = moved.dump();
+        put.metadata.purpose = "development_execution_receipt"; put.lineage.derivation = "development-execution-receipt:v1";
+        agent_resource_descriptor moved_receipt;
+        assert(foundation_resources.put_text(put, moved_receipt, error));
+        const auto moved_summary = selected_registry.execute({"diagnostics.failure_summary", nlohmann::json{
+            {"receipt_ref", moved_receipt.uri}, {"previous_receipt_ref", receipt_resource.uri}}.dump()});
+        assert(moved_summary.ok);
+        const auto moved_comparison = nlohmann::json::parse(moved_summary.output)["comparison"];
+        assert(moved_comparison["added"].empty() && moved_comparison["removed"].empty());
+        assert(!moved_comparison["persisting"].empty());
+        auto signature = [](const std::string & path, const std::string & message) {
+            return common_failure_identity(nlohmann::ordered_json{{"path",path},{"message",message}},"test");
+        };
+        assert(signature("a.rs", "expected 1") != signature("a.rs", "expected 2"));
+        assert(signature("a.rs", "expected 1") != signature("b.rs", "expected 1"));
+        put = {}; put.name = "large-log"; put.text = std::string(100000, 'x') + "\nsrc/large.rs:8:2: error: final failure\n";
+        agent_resource_descriptor large_log; assert(foundation_resources.put_text(put,large_log,error));
+        auto large = receipt;
+        large["output_resources"] = nlohmann::json::array({{{"uri", output.uri}},{{"uri", moved_output.uri}},{{"uri",large_log.uri}}});
+        put.name = "large-receipt"; put.text = large.dump();
+        put.metadata.purpose = "development_execution_receipt"; put.lineage.derivation = "development-execution-receipt:v1";
+        agent_resource_descriptor large_receipt; assert(foundation_resources.put_text(put,large_receipt,error));
+        const auto large_summary=selected_registry.execute({"diagnostics.failure_summary",nlohmann::json{{"receipt_ref",large_receipt.uri}}.dump()});
+        assert(large_summary.ok);
+        const auto large_report=nlohmann::json::parse(large_summary.output)["current"];
+        assert(large_report["evidence_sources"].size()==3);
+        assert(large_report["evidence_sources"][2]["offset"]>0 && large_report["evidence_sources"][2]["complete"]==false);
+        assert(large_summary.output.find("final failure")!=std::string::npos);
 
     }
     result = foundation_registry.execute({"code.inspect", "{}"});
@@ -2485,6 +2536,8 @@ int main() {
     assert(!result.ok && result.failure_code == "tool.diagnostics.native_crash.backend_unavailable");
     result = foundation_registry.execute({"diagnostics.test_failures", R"({"result":"FAILED src/a.cpp:42 assertion expected 1\nFAILED src/b.cpp:42 assertion expected 2\nctest: timeout after 120000ms\n"})"});
     assert(result.ok && result.output.find("assertion_failure") != std::string::npos && result.output.find("timeout") != std::string::npos && result.output.find("\"count\":2") != std::string::npos);
+    result = foundation_registry.execute({"diagnostics.test_failures", R"({"result":"1/1 Test #1: app ***Exception: SegFault\n"})"});
+    assert(result.ok && nlohmann::json::parse(result.output)["failure_groups"][0]["classification"]=="crash");
     result = foundation_registry.execute({"diagnostics.format", R"({"output":"src/sample.cpp would reformat\n"})"});
     assert(result.ok && result.output.find("formatted") != std::string::npos && result.output.find("sample.cpp") != std::string::npos);
     result = foundation_registry.execute({"diagnostics.format", R"({"output":"src/sample.cpp:1:10: warning: formatting differs\n"})"});

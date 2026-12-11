@@ -1,0 +1,109 @@
+# Execution failure evidence and native crash receipts
+
+The existing execution receipt and resource store are the evidence boundary. No
+new failure database, debugger workflow engine or execution permission is added.
+The model interprets observations; the host retains bytes, validates identity,
+checks current resource scope and applies the configured debugger policy.
+
+## Failure summaries and comparison
+
+`diagnostics.failure_summary` accepts `receipt_ref` and an optional
+`previous_receipt_ref`. Both must be retained development execution receipts in
+the caller's current scope. It reports source/configuration, observed failure
+categories, retained artifact links, bounded parser observations and gaps.
+Categories distinguish compiler errors, assertion failures, timeouts, crashes
+and other text-classified failures; they are not a root-cause ranking.
+
+`failure:v1` comparison signatures preserve producer, severity, diagnostic code,
+source filename, message/test name and assertion values. They exclude explicit
+source line/column positions. A moved diagnostic therefore remains `persisting`,
+while changing the file or expected value remains distinguishable. Original
+records and source locations stay in retained logs. Text-only test examples are
+compared before the older broad grouping normalization; the existing grouping
+contract is preserved. Matching signatures do not establish matching causes.
+
+Summaries read up to eight output/log resources, at most 32 KiB per resource and
+128 KiB in total. Large logs use a tail range; a partial first line is discarded.
+Oversized individual lines are omitted from text parsing. `evidence_sources`
+records the resource URI, original size and actual byte range. Unavailable,
+omitted or partial sources stay visible as gaps rather than failing the whole
+summary. If expanded observations exceed the response budget, the summary keeps
+source links and omits the detailed comparison. Absence of diagnostics in an
+excerpt never proves a repair. Full logs may themselves be absent or omitted
+when execution artifact retention limits were reached.
+
+## Retaining execution artifacts
+
+Backend `artifact://` handles describe workspace files, not durable bytes.
+Before sealing a source-bound receipt, the sandbox helper imports bounded
+regular files into the existing resource store. It rejects traversal, symlinks,
+non-files and excess bytes/counts. Retained artifacts carry execution-artifact
+provenance and SHA-256; receipts list their immutable URIs, names, sizes and
+hashes. Artifact retention failures are recorded in the receipt. A successful
+process with lost evidence is not returned as fully retained success.
+
+Artifact collection runs on failed executions as well as successful ones in
+Docker, LXC and Kubernetes; failure/timeout status is preserved. Timeout evidence
+is best effort and may be partial. LXC's artifact mount follows the same
+workspace-write semantics as Docker/Kubernetes. Live validation here uses Podman;
+LXC/Kubernetes cluster behavior is not established by that validation.
+
+The lifecycle driver retains configure/build/test logs in the artifact mount.
+Its bounded evidence collector can recognize Linux little-endian ELF64 core
+files and pair them with an unambiguous executable mapped inside the same
+execution workspace. It retains the original executable, core and an adjacent
+split `.debug` file when available, without rebuilding. Capture is limited to
+4096 scanned files and four crash bundles, under a 16 MiB collector cap (with space reserved for manifests); the
+execution artifact policy may further narrow retention. Unsupported,
+ambiguous, redirected and oversized cores are reported as limitations.
+
+The collector does not alter `core_pattern`, enable privileged containers,
+request host dumps or rerun a failed test under GDB. A host using Apport or
+systemd-coredump may produce no core inside the sandbox. The receipt then has
+no usable crash bundle; use the existing controlled DAP reproduction if useful
+and authorized. Container images must include the updated lifecycle driver and
+`agent_development_evidence.py` module; the Dockerfile examples copy both.
+
+## Receipt-bound postmortem analysis
+
+```json
+{"receipt_ref":"agent-resource://...","bundle":"crash-0.crash.json"}
+```
+
+`diagnostics.native_crash` selects the named bundle from that receipt. `bundle`
+is optional only when exactly one bundle is available. It cannot be combined
+with legacy `executable` or `dump` parameters. Each bundle is a retained artifact
+with MIME type `application/vnd.llama-agent.native-crash-bundle+json`:
+
+```json
+{
+  "schema":"native-crash-bundle.v1",
+  "executable":{"name":"crash-0/program","sha256":"sha256:..."},
+  "dump":{"name":"crash-0/core","sha256":"sha256:..."},
+  "symbols":[{"name":"crash-0/program.debug","sha256":"sha256:..."}]
+}
+```
+
+Every file must be listed in the same execution receipt. The host checks current
+resource authorization, execution provenance, bounded size and actual hashes,
+then materializes a private temporary tree. It passes only those retained files
+to the existing configured GDB/CDB provider and removes the tree on success or
+failure. GDB automatic script loading is disabled. Its quoted MI stream records are decoded before stack parsing; thread-info frames are not duplicated into the call stack. A debugger-reported binary
+mismatch is a failure, not a successful summary. Ambiguous/missing bundle,
+tampering and cross-project references fail before launching the provider.
+
+The normalized result includes receipt/bundle/source/image provenance. An image
+reference records configuration; it is not necessarily an immutable image digest.
+Runtime libraries and source files may be unavailable, and symbol quality remains
+a coarse existing estimate. This increment does not implement managed .NET dump
+analysis or a complete deployment replay. The full dump is retained evidence,
+not model context. `failure_summary` offers crash-analysis argument recipes but
+does not execute the debugger automatically.
+
+The legacy two-path form remains available for explicitly configured hosts.
+Those parameters are repository-contained filesystem paths, not resource URIs;
+they do not acquire receipt provenance retroactively. Live DAP sessions remain
+separate and rebuild their retained source rather than inspecting original
+postmortem bytes.
+
+[Validation and repeatable commands](validation/execution-failure-evidence/README.md).

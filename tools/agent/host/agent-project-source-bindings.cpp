@@ -156,6 +156,16 @@ void agent_bind_project_sources(common_native_tool_bindings & bindings, agent_re
         const agent_host_diagnostics_config & diagnostics, const common_agent_sandbox_host_config & sandbox,
         const std::string & legacy_namespace, const std::string & legacy_project) {
     const auto scope = bindings.tool_scope;
+    // Bind resource authority per caller, including receipt-only analysis when
+    // no live project source remains. Legacy paths still resolve a source below.
+    if (diagnostics.native_crash_backend != "none") {
+        bindings.diagnostics_native_crash = [diagnostics, root = bindings.repository_root,
+                resources = bindings.resource_runtime](const std::string & input) {
+            return agent_execute_native_crash(input, diagnostics.native_crash_backend, diagnostics.gdb_executable,
+                diagnostics.cdb_executable, root, {diagnostics.native_crash_timeout_ms, diagnostics.native_crash_max_frames,
+                    diagnostics.native_crash_max_threads, diagnostics.native_crash_max_output_bytes}, &resources);
+        };
+    } else bindings.diagnostics_native_crash = {};
     if (scope.project_id.empty()) return;
     // Only the configured legacy scope can inherit the startup repository.
     // Empty/new projects never inherit another project's filesystem authority.
@@ -278,10 +288,10 @@ void agent_bind_project_sources(common_native_tool_bindings & bindings, agent_re
             resolved.diagnostics_symbol = resolved.code_symbols;
             resolved.diagnostics_references = resolved.code_references;
             resolved.diagnostics_call_hierarchy = resolved.code_calls;
-            resolved.diagnostics_native_crash = [diagnostics, root = resolved.repository_root](const std::string & input) {
+            resolved.diagnostics_native_crash = [diagnostics, root = resolved.repository_root, resources = resolved.resource_runtime](const std::string & input) {
                 return agent_execute_native_crash(input, diagnostics.native_crash_backend, diagnostics.gdb_executable,
                     diagnostics.cdb_executable, root, {diagnostics.native_crash_timeout_ms, diagnostics.native_crash_max_frames,
-                        diagnostics.native_crash_max_threads, diagnostics.native_crash_max_output_bytes});
+                        diagnostics.native_crash_max_threads, diagnostics.native_crash_max_output_bytes}, &resources);
             };
             auto source_sandbox = sandbox;
             const auto resolve_path = [&](std::string & value) {

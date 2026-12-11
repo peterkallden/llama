@@ -9,5 +9,5 @@ RUN python3 -c "from pathlib import Path; import hashlib; assert hashlib.sha256(
     && mkdir -p /opt/llama-agent/debug \
     && tar -xzf /tmp/netcoredbg.tar.gz -C /opt/llama-agent/debug \
     && rm /tmp/netcoredbg.tar.gz
-COPY scripts/agent-development-lifecycle.py scripts/agent-debug-launch.py /opt/llama-agent/
+COPY scripts/agent_development_evidence.py scripts/agent-development-lifecycle.py scripts/agent-debug-launch.py /opt/llama-agent/
 ENTRYPOINT []

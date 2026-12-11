@@ -4,6 +4,9 @@
 #include "agent/tooling/adapters/families/diagnostics-adapters.h"
 #include <ctime>
 #include <set>
+#include <map>
+#include <algorithm>
+#include "failure-identity.h"
 
 inline common_tool_execution_result common_failure_summary(const common_native_tool_bindings & bindings,
         const common_adapter_json & args) {
@@ -37,13 +40,13 @@ inline common_tool_execution_result common_failure_summary(const common_native_t
             error = "resource is not a retained development execution receipt"; return false;
         }
         std::string text;
-        if (!read(uri, 65536, text, error)) return false;
+        if (!read(uri, 262144, text, error)) return false;
         const auto receipt = json::parse(text, nullptr, false);
         if (!receipt.is_object() || receipt.value("schema", std::string{}) != "development-execution-receipt.v1") {
             error = "expected a development execution receipt"; return false;
         }
         output = {{"receipt_ref", uri}, {"observations", json::array()}, {"coverage_gaps", json::array()}};
-        for (const auto * key : {"source_snapshot", "logical_target", "configuration", "test_filter", "status", "exit_code", "started_at", "completed_at", "lifecycle"})
+        for (const auto * key : {"artifacts", "image", "execution_class", "backend_execution_id", "artifact_retention_errors", "output_retention_errors", "source_snapshot", "logical_target", "configuration", "test_filter", "status", "exit_code", "started_at", "completed_at", "lifecycle"})
             if (receipt.contains(key)) output[key] = receipt[key];
         if (receipt.contains("source_snapshot") && receipt["source_snapshot"].is_object() && receipt.contains("logical_target")) {
             const auto operation = receipt.value("operation_id", "");
@@ -63,29 +66,95 @@ inline common_tool_execution_result common_failure_summary(const common_native_t
                     {"execution_authorized", false}, {"limitations", json::array({"Rebuilds from the retained snapshot; this is not binary replay. Resolve the current route and policy before execution. For repair verification use the new complete snapshot and preserve the original receipt for comparison."})}};
             }
         }
-        size_t count = 0;
-        for (const auto & resource : receipt.value("output_resources", json::array())) {
-            if (++count > 2) { output["coverage_gaps"].push_back("Additional output resources omitted."); break; }
+        if (output.contains("artifacts") && output["artifacts"].size() > 16) {
+            output["artifact_count"] = output["artifacts"].size();
+            output["artifacts"].erase(output["artifacts"].begin() + 16, output["artifacts"].end());
+            output["coverage_gaps"].push_back("Artifact preview limited to 16 entries; read the retained receipt for the full manifest.");
+        }
+        output["crash_analysis_candidates"] = json::array();
+        auto outputs = receipt.value("output_resources", json::array());
+        for (const auto & artifact : receipt.value("artifacts", json::array())) {
+            const auto name = artifact.value("name", std::string{});
+            if (artifact.value("mime_type", "") == "application/vnd.llama-agent.native-crash-bundle+json")
+                output["crash_analysis_candidates"].push_back({{"tool", "diagnostics.native_crash"},
+                    {"arguments", {{"receipt_ref", uri}, {"bundle", name}}}, {"execution_authorized", false}});
+            if (name.size() >= 4 && name.substr(name.size()-4) == ".log") outputs.push_back(artifact);
+        }
+        size_t count = 0, remaining_bytes = 128 * 1024;
+        output["evidence_sources"] = json::array();
+        output["outcome"] = receipt.value("status", "unknown");
+
+        output["omitted_evidence_source_count"] = 0;
+        for (const auto & resource : outputs) {
+            if (output["evidence_sources"].size() >= 32) {
+                output["omitted_evidence_source_count"] = output["omitted_evidence_source_count"].get<size_t>() + 1;
+                continue;
+            }
             const auto ref = resource.value("uri", std::string{});
-            if (!read(ref, 65536, text, error)) return false;
+            agent_resource_descriptor descriptor;
+            if (!store.stat(ref, authority, descriptor, error)) {
+                output["evidence_sources"].push_back({{"uri", ref}, {"read", false}});
+                output["coverage_gaps"].push_back("Referenced output is unavailable in this scope: " + ref);
+                continue;
+            }
+            const size_t limit = std::min({descriptor.size_bytes, size_t(32768), remaining_bytes});
+            const size_t offset = descriptor.size_bytes - limit;
+            json evidence = {{"uri", ref}, {"size_bytes", descriptor.size_bytes},
+                {"offset", offset}, {"read_bytes", 0}, {"complete", false}};
+            if (descriptor.size_bytes == 0) {
+                evidence["complete"] = true; output["evidence_sources"].push_back(evidence); continue;
+            }
+            if (++count > 8 || !limit) {
+                output["evidence_sources"].push_back(evidence);
+                output["coverage_gaps"].push_back("Output retained but not parsed within the diagnostic budget: " + ref);
+                continue;
+            }
+            if (!store.read_bytes_range(ref, authority, offset, limit, text, error)) {
+                output["evidence_sources"].push_back(evidence);
+                output["coverage_gaps"].push_back("Referenced output could not be read: " + ref);
+                continue;
+            }
+            remaining_bytes -= text.size();
+            evidence["read_bytes"] = text.size(); evidence["complete"] = offset == 0 && text.size() == descriptor.size_bytes;
+            output["evidence_sources"].push_back(evidence);
+            if (offset) output["coverage_gaps"].push_back("Only the retained output tail was parsed: " + ref);
+            if (offset) {
+                const auto newline = text.find('\n');
+                text = newline == std::string::npos ? std::string{} : text.substr(newline + 1);
+            }
             const auto parsed = json::parse(text, nullptr, false);
             json streams = json::array();
             if (parsed.is_object() && parsed.value("schema", "") == "development-lifecycle.v1" && parsed.contains("stages") && parsed["stages"].is_array()) {
                 for (const auto & stage : parsed["stages"]) streams.push_back({{"phase", stage.value("phase", "unknown")}, {"text", stage.value("output_tail", "")}, {"compiler", stage.value("compiler_output", "")}});
             } else streams.push_back({{"phase", "unknown"}, {"text", text}});
             for (const auto & stream : streams) {
-                const auto contents = stream["text"].get<std::string>();
+                auto contents = stream["text"].get<std::string>();
+                // Log bytes stay exact in the resource; parsers see valid text.
+                contents = json::parse(json(contents).dump(-1, ' ', false, json::error_handler_t::replace)).get<std::string>();
+                std::istringstream input_lines(contents); std::string line, safe_text;
+                while (std::getline(input_lines, line)) {
+                    if (line.size() > 8192) { output["coverage_gaps"].push_back("Oversized log line omitted; read the retained resource."); continue; }
+                    safe_text += line + "\n";
+                }
+                contents = std::move(safe_text);
                 const auto structured=stream.value("compiler",std::string{});
                 const auto compiler_input=structured.empty()?contents:structured;
                 const auto compile = parsers.execute({"diagnostics.compile", json{{"output", compiler_input.empty() ? "\n" : compiler_input}}.dump()});
                 const auto tests = parsers.execute({"diagnostics.test_failures", json{{"result", contents.empty() ? "\n" : contents}}.dump()});
                 if (!compile.ok || !tests.ok) { error = "diagnostic parser failed"; return false; }
-                output["observations"].push_back({{"resource_ref", ref}, {"phase", stream["phase"]}, {"compiler", json::parse(compile.output)},
-                    {"failure_groups", json::parse(tests.output)}, {"ordering", "within_stream_only"}});
+                const auto compiler_report = json::parse(compile.output), test_report = json::parse(tests.output);
+                std::set<std::string> kinds;
+                if (receipt.value("status", "") == "timed_out") kinds.insert("timeout");
+                for (const auto & diagnostic : compiler_report["diagnostics"])
+                    if (diagnostic.value("severity", "") == "error" || diagnostic.value("severity", "") == "fatal error") kinds.insert("compile_failure");
+                for (const auto & group : test_report["failure_groups"]) kinds.insert(group.value("classification", "test_failure"));
+                output["observations"].push_back({{"resource_ref", ref}, {"phase", stream["phase"]}, {"compiler", compiler_report},
+                    {"failure_groups", test_report}, {"failure_categories", kinds},
+                    {"category_basis", "observed status and parsers, not causal ranking"}, {"ordering", "within_stream_only"}});
             }
         }
         output["coverage_gaps"].push_back("Retained output may be an excerpt; stream order is not causal order. No root cause is inferred.");
-        if (!count) output["coverage_gaps"].push_back("No retained output resources.");
+        if (outputs.empty()) output["coverage_gaps"].push_back("No retained output resources.");
         return true;
     };
     json current, previous = nullptr;
@@ -97,16 +166,35 @@ inline common_tool_execution_result common_failure_summary(const common_native_t
         auto keys = [](const json & report) {
             std::set<std::string> result;
             for (const auto & stream : report["observations"]) {
-                for (const auto & entry : stream["compiler"]["diagnostics"]) result.insert(entry.dump());
-                for (const auto & entry : stream["failure_groups"]["failure_groups"])
-                    result.insert(json{{"classification", entry["classification"]}, {"message", entry["message"]}}.dump());
+                for (const auto & entry : stream["compiler"]["diagnostics"]) {
+                    result.insert(json{{"identity", common_failure_identity(entry, "compiler")},
+                        {"kind", "compiler"}, {"message", entry.value("message", "")},
+                        {"path", entry.value("path", "")}}.dump());
+                }
+                for (const auto & entry : stream["failure_groups"]["failure_groups"]) {
+                    // Group messages are intentionally broad. Compare the original
+                    // examples so distinct files/assertion values do not collapse.
+                    for (const auto & example : entry.value("examples", json::array())) {
+                        json record = {{"message", example}, {"origin", entry.value("classification", "test_failure")}};
+                        result.insert(json{{"identity", common_failure_identity(record, "test")},
+                            {"kind", "test"}, {"message", example}}.dump());
+                    }
+                }
             }
             return result;
         };
-        auto now = keys(current), old = keys(previous);
-        comparison = {{"added", json::array()}, {"removed", json::array()}, {"persisting", json::array()}};
-        for (const auto & key : now) comparison[old.count(key) ? "persisting" : "added"].push_back(json::parse(key));
-        for (const auto & key : old) if (!now.count(key)) comparison["removed"].push_back(json::parse(key));
+        const auto keyed = [&](const json & report) {
+            std::map<std::string, json> values;
+            for (const auto & text : keys(report)) {
+                const auto record = json::parse(text); values[record.at("identity").get<std::string>()] = record;
+            }
+            return values;
+        };
+        auto now = keyed(current), old = keyed(previous);
+        comparison = {{"added", json::array()}, {"removed", json::array()}, {"persisting", json::array()},
+            {"identity_version", "failure:v1"}};
+        for (const auto & item : now) comparison[old.count(item.first) ? "persisting" : "added"].push_back(item.second);
+        for (const auto & item : old) if (!now.count(item.first)) comparison["removed"].push_back(item.second);
         comparison["same_context"] = current.contains("source_snapshot") && current["source_snapshot"].is_object() && previous.contains("source_snapshot") && previous["source_snapshot"].is_object() && current.value("source_snapshot", json(nullptr)) == previous.value("source_snapshot", json(nullptr)) &&
             current.value("logical_target", json(nullptr)) == previous.value("logical_target", json(nullptr)) &&
             current.value("configuration", json(nullptr)) == previous.value("configuration", json(nullptr)) &&
@@ -115,7 +203,19 @@ inline common_tool_execution_result common_failure_summary(const common_native_t
     }
     const json response = {{"schema", "failure-summary.v1"}, {"current", current}, {"previous", previous},
         {"comparison", comparison}, {"hypotheses", json::array()}, {"complete", false}};
-    if (response.dump().size() > 60000)
-        return common_adapter_limit_failure("tool.diagnostics.failure_summary.output_limit", "diagnostic summary too large", "Narrow the retained diagnostic inputs.");
-    return common_adapter_success_json(response);
+    auto bounded = response;
+    if (bounded.dump().size() > 60000) {
+        bounded["comparison"] = nullptr;
+        for (const auto * name : {"current", "previous"}) if (bounded[name].is_object()) {
+            bounded[name]["observations"] = json::array();
+            bounded[name]["coverage_gaps"].push_back("Parsed detail exceeded the response budget; read the linked retained sources. Comparison omitted.");
+        }
+    }
+    if (bounded.dump().size() > 60000) {
+        for (const auto * name : {"current", "previous"}) if (bounded[name].is_object()) {
+            const auto ref = bounded[name]["receipt_ref"];
+            bounded[name] = {{"receipt_ref", ref}, {"coverage_gaps", json::array({"Expanded receipt metadata exceeded the response budget; read the retained receipt directly."})}};
+        }
+    }
+    return common_adapter_success_json(bounded);
 }

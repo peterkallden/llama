@@ -1,0 +1,25 @@
+{
+  "schema": "development-evidence.v1",
+  "artifacts": [
+    {
+      "name": "test.log",
+      "sha256": "sha256:952ff939cfc08f5cdbe8c6f37e51af4b6fda5b3cf2a5579d0785a72ea264318b",
+      "size_bytes": 689
+    },
+    {
+      "name": "crash-0/bin/fixture",
+      "sha256": "sha256:758dc59a64a096febb90c09f856b2c71b7856777ee59b6eeba71a9cf2ec36177",
+      "size_bytes": 16952
+    },
+    {
+      "name": "crash-0/core",
+      "sha256": "sha256:7145d47f8975ef5886aabb89a4b24cab3f05ee37ab059ac87ee6986b4b05f9c8",
+      "size_bytes": 657304
+    }
+  ],
+  "crash_bundles": [
+    "crash-0.crash.json"
+  ],
+  "limitations": [],
+  "complete": false
+}

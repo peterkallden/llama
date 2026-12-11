@@ -242,7 +242,8 @@ bool common_agent_sandbox_lxc_runtime::execute(
             request.limits.timeout_ms, error) ||
             !add_mount(executable, container, request.workspace.artifact_path, "artifacts",
             "/workspace/artifacts",
-            request.filesystem != common_agent_sandbox_filesystem_scope::artifact_write,
+            request.filesystem != common_agent_sandbox_filesystem_scope::artifact_write &&
+                request.filesystem != common_agent_sandbox_filesystem_scope::workspace_write,
             request.limits.timeout_ms, error)) {
         result.error = error;
         if (config.cleanup) {
@@ -264,6 +265,7 @@ bool common_agent_sandbox_lxc_runtime::execute(
     if (config.cleanup) {
         cleanup_container(executable, container);
     }
+    collect_artifacts(request, result);
     if (!ok) {
         result.error = error;
         result.status = error == "LXC command timed out"
@@ -271,7 +273,6 @@ bool common_agent_sandbox_lxc_runtime::execute(
             : common_agent_sandbox_status::failed;
         return false;
     }
-    collect_artifacts(request, result);
     result.status = common_agent_sandbox_status::completed;
     result.exit_code = 0;
     return true;

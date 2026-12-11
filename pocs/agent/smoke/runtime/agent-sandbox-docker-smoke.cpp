@@ -1,12 +1,14 @@
 #include "agent/sandbox/sandbox-docker-runtime.h"
 
 #include <cstdio>
+#include <chrono>
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
 
 int main() {
-    const auto root = std::filesystem::temp_directory_path() / "llama-agent-docker-smoke";
+    const auto root = std::filesystem::temp_directory_path() / ("llama-agent-docker-smoke-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(root / "source");
     std::filesystem::create_directories(root / "writable");
     std::filesystem::create_directories(root / "artifacts");
@@ -15,7 +17,8 @@ int main() {
     const std::string executable = configured_executable != nullptr && *configured_executable != '\0'
         ? configured_executable
         : "docker";
-    common_agent_sandbox_docker_runtime runtime({executable, "alpine:3.20"});
+    const char * configured_image = std::getenv("LLAMA_AGENT_SANDBOX_IMAGE");
+    common_agent_sandbox_docker_runtime runtime({executable, configured_image && *configured_image ? configured_image : "alpine:3.20"});
     common_agent_sandbox_request request;
     request.operation_id = "docker-smoke-1";
     request.execution_class = "readonly-analysis";
@@ -49,6 +52,16 @@ int main() {
         return 1;
     }
 
+    request.operation_id = "docker-smoke-failed-run";
+    request.command.arguments = {"-c", "printf retained-failure > /workspace/artifacts/failed.log; exit 7"};
+    if (!runtime.execute(request, result, error) || result.status != common_agent_sandbox_status::failed ||
+            result.exit_code != 7 || std::none_of(result.artifacts.begin(), result.artifacts.end(),
+                [](const auto & artifact) { return artifact.name == "failed.log"; })) {
+        std::fprintf(stderr, "Failed execution lost its artifacts or outcome: %s\n", error.c_str());
+        return 1;
+    }
+    std::filesystem::remove_all(root);
+    std::printf("failed_execution_artifacts=retained\n");
     std::printf("sandbox_status=%s\n", common_agent_sandbox_status_name(result.status));
     std::printf("sandbox_backend=%s\n", result.backend_execution_id.c_str());
     std::printf("sandbox_artifacts=%zu\n", result.artifacts.size());

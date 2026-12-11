@@ -34,12 +34,17 @@ inline bool common_project_source_request_from_json(const std::string & name,
         return true;
     };
     if (!merge(arguments)) return false;
-    result.required = result.required || common_tool_uses_project_source(name) ||
+    // Retained crash bytes belong to the receipt's resource scope. They do not
+    // require a live repository or an unrelated current source selection.
+    const bool retained_crash = name == "diagnostics.native_crash" && arguments.contains("receipt_ref");
+    result.required = result.required || (common_tool_uses_project_source(name) && !retained_crash) ||
         (name == "graph.source" && arguments.value("source", std::string{}) == "code");
     if (name == "context.resolve" && arguments.contains("sources") && arguments["sources"].is_array()) {
         for (const auto & child : arguments["sources"]) {
             if (!child.is_object() || !common_tool_uses_project_source(child.value("tool", std::string{}))) continue;
-            result.required = true;
+            const bool receipt_child = child.value("tool", std::string{}) == "diagnostics.native_crash" &&
+                child.contains("arguments") && child["arguments"].is_object() && child["arguments"].contains("receipt_ref");
+            result.required = result.required || !receipt_child;
             if (child.contains("arguments") && child["arguments"].is_object() && !merge(child["arguments"])) return false;
         }
     }

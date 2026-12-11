@@ -857,8 +857,8 @@ bool resolve_agent_host_tool_selection(
                     gdb = request.diagnostics.gdb_executable,
                     cdb = request.diagnostics.cdb_executable,
                     repository_root,
-                    native_crash_limits](const std::string & input) {
-                return agent_execute_native_crash(input, backend, gdb, cdb, repository_root, native_crash_limits);
+                    native_crash_limits, resources = bindings.resource_runtime](const std::string & input) {
+                return agent_execute_native_crash(input, backend, gdb, cdb, repository_root, native_crash_limits, &resources);
             };
         }
         if (embedding_provider != nullptr) {

@@ -158,7 +158,9 @@ agent_host_sandbox_assembly make_agent_host_sandbox_assembly(
             if(debug_runtime && execution.ok) {
                 auto receipt=nlohmann::ordered_json::parse(execution.output);
                 if(receipt.contains("debug")) {
-                    const auto & debug=receipt["debug"];
+                    // ordered_json stores object members in a vector. Adding
+                    // root fields may reallocate it; keep an independent copy.
+                    const auto debug=receipt["debug"];
                     for(const auto * key:{"session_id","state","stop_generation","capabilities","events"}) if(debug.contains(key)) receipt[key]=debug[key];
                 }
                 execution.output=receipt.dump();

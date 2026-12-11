@@ -191,11 +191,13 @@ bool common_agent_sandbox_docker_runtime::execute(
         result.error = "Docker sandbox timed out";
     } else if (exit_code == 0) {
         result.status = common_agent_sandbox_status::completed;
-        collect_artifacts(request, result);
     } else {
         result.status = common_agent_sandbox_status::failed;
         result.error = output.empty() ? "Docker command failed" : output;
     }
+    // Failure logs and dumps are execution evidence too. The host later seals
+    // bounded regular files; status/exit code remain the original outcome.
+    collect_artifacts(request, result);
     error.clear();
     return true;
 }

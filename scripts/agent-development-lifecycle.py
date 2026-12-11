@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import time
+from agent_development_evidence import capture
 
 
 def commands(system, source, work, configuration, project=None, preset=None):
@@ -164,6 +165,11 @@ def run(args):
             break
     else:
         report['status'] = 'passed'
+    artifact_dir = getattr(args, 'artifact_dir', None) or ('/workspace/artifacts' if Path('/workspace/artifacts').is_dir() else work / 'artifacts')
+    try:
+        report['evidence'] = capture(work, artifact_dir)
+    except (OSError, ValueError) as error:
+        report['evidence'] = {'complete': False, 'artifacts': [], 'crash_bundles': [], 'limitations': ['Evidence capture failed: ' + str(error)]}
     (work / 'result.json').write_text(json.dumps(report, indent=2))
     return report
 

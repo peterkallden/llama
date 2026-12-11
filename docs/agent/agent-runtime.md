@@ -788,7 +788,7 @@ do not select implementations or host paths.
 | `diagnostics.test_failures` | Host-native analysis | Groups normalized failures and classifies common causes | Limited | CTest/JUnit/JSON parsers, stack traces and cross-run grouping |
 | `diagnostics.format` | Host-native analysis | Interprets bounded formatter output and reports files needing formatting | Limited | Real formatter backend, patch artifact generation and format profiles |
 | `diagnostics.include_graph` | Host-native analysis | Parses bounded `source -> include` dependency output | Limited | Compiler database extraction, cycle analysis and persisted graph queries |
-| `diagnostics.native_crash` | Host-native analysis | Analyzes an executable plus a post-mortem core/dump through the configured debugger provider | Contract-level | GDB/MI and CDB providers, symbol quality, bounded stacks and crash smokes |
+| `diagnostics.native_crash` | Host-native analysis | Analyzes receipt-bound executable/core bytes, or legacy repository paths, through the configured debugger provider | Contract-level | GDB/MI and CDB providers, symbol quality, bounded stacks and crash smokes |
 | `artifact.export` | Store-backed artifact | Publishes bounded text/dataset CSV, composes a report, or exports a saved report/imported document as Markdown or optional DOCX | Limited | Collaborative editing of additional file formats |
 
 Maturity is a capability status, not a quality rating:
@@ -2233,8 +2233,12 @@ See [project sources, migration and verification](project-sources.md).
 ### Native crash diagnostics
 
 `diagnostics.native_crash` is a backend-neutral post-mortem contract. The model
-provides host-owned references to an executable and a core/dump; it never
-selects GDB, CDB, debugger commands, symbol servers or a process identifier.
+normally provides a retained execution `receipt_ref` and optional bundle name.
+The host verifies and materializes that receipt's executable, dump and symbol
+artifacts. The legacy `executable`/`dump` form accepts repository-contained paths,
+not resource URIs. The model never selects GDB, CDB, debugger commands, symbol
+servers or a process identifier. See [execution evidence](development-execution-evidence.md)
+for capture limits, provenance checks and missing-core behavior.
 The host selects the provider and normalizes its output into signal or
 exception, fault location, bounded stack frames, symbol quality and a concise
 summary.
@@ -2266,8 +2270,8 @@ The host configuration is:
 analysis. The debugger is invoked with argument-separated process parameters,
 bounded time/output limits and host-owned paths. It must not become a shell
 escape hatch. Live attach, arbitrary execution under a debugger and hang
-analysis are separate follow-up contracts; the initial contract is only
-`executable + dump` post-mortem analysis.
+analysis are separate contracts. Live sandbox reproduction now uses the separate
+`debug.*` DAP tools; postmortem analysis uses retained original bytes.
 
 The provider seam is deliberately independent from the tool adapter:
 
@@ -5355,7 +5359,7 @@ backend is configured.
 | Workspace: `workspace.list`, `workspace.read`, `workspace.search`, `workspace.patch` | Yes | A matching developer profile and host-owned repository/workspace root; patch remains policy-gated |
 | Development: `development.build`, `development.test` | Yes, when bound | A matching profile and configured sandbox execution backend; complete source snapshots can be materialized and execution receipts are retained |
 | Code analysis: `code.inspect`, `code.symbols`, `code.references`, `code.calls` | Yes | A matching profile and host repository root; call relationships require the semantic provider and are one hop |
-| Diagnostics: `diagnostics.compile`, `diagnostics.test_failures`, `diagnostics.format`, `diagnostics.include_graph`, `diagnostics.native_crash` | Yes | A matching profile and host repository root; legacy symbol/reference/call aliases remain available only through explicit configuration |
+| Diagnostics: `diagnostics.compile`, `diagnostics.test_failures`, `diagnostics.format`, `diagnostics.include_graph`, `diagnostics.native_crash` | Yes | A matching profile; receipt-bound native analysis uses scoped retained resources, while legacy native paths and symbol/reference/call aliases require an authorized repository source |
 | Dataset: `dataset.list`, `dataset.select`, `dataset.inspect`, `dataset.schema`, `dataset.sample`, `dataset.validate` | Yes | A matching profile and host-owned repository/workspace root; current file support is bounded, with CSV as the primary implementation |
 | Documents: `document.tables`, `document.table` | Yes, when bound | A matching profile and readable resource/document processor |
 | Structured data: `data.query`, `data.filter`, `data.aggregate`, `data.join`, `data.transform`, `statistics.describe`, `statistics.outliers` | Yes, when bound | A matching profile and configured host-owned data store, such as Cozo |

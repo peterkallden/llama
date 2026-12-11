@@ -24,6 +24,8 @@ Workflow composition already exists: declared terminal outcomes can continue to 
 
 After debugging, retain observations in the existing plan/evidence flow. The outer development method decides whether an authorized patch and fresh-source verification are needed. Closing a debug session is not a passed test or a completed repair.
 
+See [execution failure evidence and crash receipts](development-execution-evidence.md) for stable comparison signatures, full-log links and postmortem artifact handling.
+
 ## Compiler diagnostics
 
 `diagnostics.compile` accepts its existing bounded `output` string. It detects Cargo/rustc JSON lines, SARIF documents and text diagnostics. `compiler-diagnostics.v1` keeps the legacy diagnostics/count fields and adds producer information, codes, locations, related messages and suggestions where the format supplies them.

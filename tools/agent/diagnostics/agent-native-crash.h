@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "agent/tooling/contracts/tool-runtime-contract.h"
+#include "resource/resource-contract.h"
 
 enum class agent_native_crash_status {
     analyzed,
@@ -76,4 +77,5 @@ common_tool_execution_result agent_execute_native_crash(
         const std::string & gdb_executable,
         const std::string & cdb_executable,
         const std::string & repository_root,
-        const agent_native_crash_limits & limits = {});
+        const agent_native_crash_limits & limits = {},
+        const agent_resource_runtime * resources = nullptr);
