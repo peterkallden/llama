@@ -295,6 +295,10 @@ std::vector<common_tool_definition> builtin_definitions() {
     bind_capability("development.profile.propose", {"development.profile.propose"});
     bind_capability("development.discover", {"development.discover"});
     bind_capability("development.test_select", {"development.test_select"});
+    bind_capability("debug.start", {"debug.start"});
+    bind_capability("debug.inspect", {"debug.inspect"});
+    bind_capability("debug.control", {"debug.control"});
+    bind_capability("debug.breakpoints", {"debug.breakpoints"});
     bind_capability("diagnostics.failure_summary", {"diagnostics.failure_summary"});
     bind_capability("code.contracts", {"code.contracts"});
     bind_capability("diagnostics.compile", {"diagnostics.compile"});

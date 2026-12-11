@@ -39,3 +39,21 @@ The final focused CTest report is `ctest.txt`. All ten checks pass with no skips
 Repeat with the commands in [the diagnosis/debugging guide](../../development-debug.md). The debug image extends the existing local SDK base, so the image chain still depends on that local parent. No host configuration or production daemon was switched to the new image.
 
 The compiler and repair-method slices are local commits `a433f6b9e8` and `9097d02cac`. Reports describe the complete verified implementation, not separate clean-checkout benchmark runs at each intermediate commit.
+
+## Starter v62: debug workflow integration
+
+The existing continuation implementation was traced through package parsing, route compilation, continuation selection and graph replay. No workflow-composition capability had been removed: `continuation_links` already connect declared terminal outcomes to revision-bound target workflows with scoped argument bindings. The previous description had confused this capability with an arbitrary nested call/return stack.
+
+This increment adds explicit `debug.*` capability bindings and a family description, plus dedicated failure-diagnosis and debug blueprints/workflows. The successful failure-summary observation supplies `current.receipt_ref` to the optional debugger continuation. Debug preparation discovers configured adapters and permits bounded source reads; unavailable prerequisites can end preparation without launching. Running sessions use a host-bound session ID, bounded model-selected observations/control and explicit termination.
+
+The focused validation covers package import/roundtrip, continuation binding metadata, actual route eligibility (including unavailable debug capability), all declared debugger observation/control branches, explicit close and no-adapter completion. Existing workflow recovery and DAP fixtures remain separate checks. This is model-free integration evidence; neither a Luna run of the new method nor a fresh real-adapter smoke is claimed here. The real-adapter and authenticated integration results above predate this declarative-method increment.
+
+Builds use the existing ccache-enabled `build-agent-cpu-luna` directory and `-j8`. Repeat the focused checks with:
+
+```sh
+ctest --test-dir build-agent-cpu-luna \
+  -R '^(test-agent-bootstrap|test-tool-family-index|test-tool-catalog|test-agent-workflow-recovery|test-agent-dap|test-agent-flexible-workflow-.*)$' \
+  --output-on-failure
+```
+
+Final result: **10/10 CTests passed, no skips**; see [workflow-ctest.txt](workflow-ctest.txt). Initial fixture failures were an outdated package-size assertion, a graph-negative test retaining unrelated continuation links, an uninitialized test catalog, and counting the general planning route as a workflow route. These were corrected in the test fixtures; the workflow continuation runtime was unchanged.

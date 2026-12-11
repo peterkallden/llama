@@ -24,6 +24,12 @@ int main() {
         {"prediction.predict", "inspect historical predictions", "{}", "{}"},
     };
 
+    const auto debug_families = common_generate_tool_family_index({
+        {"debug.start", "start", "{}", "{}"}, {"debug.inspect", "inspect", "{}", "{}"},
+        {"debug.control", "control", "{}", "{}"}, {"debug.breakpoints", "breakpoints", "{}", "{}"}});
+    assert(debug_families.size() == 1 && debug_families.front().id == "debug");
+    assert(debug_families.front().description.find("sandbox DAP sessions") != std::string::npos);
+    assert(debug_families.front().tool_names.size() == 4);
     const auto families = common_generate_tool_family_index(tools);
     assert(families.size() == 11);
     const auto find_family = [&families](const std::string & id) -> const common_tool_family_index * {

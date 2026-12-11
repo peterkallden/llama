@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v61",
+  "version": "v62",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -188,7 +188,7 @@
     {
       "id": "development-diagnosis-v1",
       "summary": "evidence-led development diagnosis",
-      "content": "Preserve the observed failure, source state, environment and diagnostic outputs. Compare expected and observed behavior, distinguish facts from hypotheses, trace the relevant callers and boundaries, and choose a bounded observation or reproduction that discriminates plausible causes. Inspect local declarations, configuration and existing usage before researching an unresolved external contract. Do not claim a confirmed cause from a superficial error match. Follow related failures within the authorized scope; report what remains uncertain. After failure, reconsider relevant context against the actual failure and current source state. Refresh means checking affected references, not deleting knowledge or treating every note about a changed file as false. Use diagnostics.failure_summary on retained execution receipts to recover compiler evidence and a source-bound reproduction recipe; the recipe is not execution permission. Structured Rust compiler messages and SARIF/C# diagnostics are preferred to guessing from text. When logs and source do not discriminate causes, debug.start may rebuild that retained lifecycle receipt in an isolated DAP session. Select only a host-described adapter and a program inside the generated tree. Inspect issued threads, stack, scopes and variables at the current stop generation; use source breakpoints and bounded stepping to test a hypothesis, then terminate the session. Debug observations establish runtime facts, not correctness or test coverage. Missing adapters are a capability limitation; do not attach to host processes or invent expression-evaluation commands.",
+      "content": "Preserve the observed failure, source state, environment and diagnostic outputs. Compare expected and observed behavior, distinguish facts from hypotheses, trace the relevant callers and boundaries, and choose a bounded observation or reproduction that discriminates plausible causes. Inspect local declarations, configuration and existing usage before researching an unresolved external contract. Do not claim a confirmed cause from a superficial error match. Follow related failures within the authorized scope; report what remains uncertain. After failure, reconsider relevant context against the actual failure and current source state. Refresh means checking affected references, not deleting knowledge or treating every note about a changed file as false. Use diagnostics.failure_summary on retained execution receipts to recover compiler evidence and a source-bound reproduction recipe; the recipe is not execution permission. Structured Rust compiler messages and SARIF/C# diagnostics are preferred to guessing from text. When logs and source do not discriminate causes, debug.start may rebuild that retained lifecycle receipt in an isolated DAP session. Select only a host-described adapter and a program inside the generated tree. Inspect issued threads, stack, scopes and variables at the current stop generation; use source breakpoints and bounded stepping to test a hypothesis, then terminate the session. Debug observations establish runtime facts, not correctness or test coverage. Missing adapters are a capability limitation; do not attach to host processes or invent expression-evaluation commands. Use workflow://development/failure-diagnosis to summarize a retained failure and optionally continue to workflow://development/debug with the same receipt. The dedicated development-debug-v1 blueprint runs the debug graph directly when debugging is the task. Existing continuation_links support workflow-to-workflow handoffs; this does not imply an arbitrary call/return stack. A debugger session is evidence gathering, not permission to repair or a passed verification.",
       "importance": 0.95,
       "confidence": 1.0
     },
@@ -1711,6 +1711,320 @@
           "optional_availability": true,
           "model_supplies_arguments": true,
           "model_instruction": "Search or inspect the same available source type for evidence that might contradict or qualify the hypothesis, or support an alternative explanation. Do not assume contrary evidence exists; retain scope and limitations."
+        }
+      ]
+    },
+    {
+      "id": "development-debug-path-v1",
+      "source_revision": "agent-workflows-starter@v62",
+      "workflow_ref": "workflow://development/debug",
+      "workflow_revision": "v1",
+      "family": "debug",
+      "graph_revision": "development-debug-graph@v1",
+      "required_capabilities": [
+        "debug.start",
+        "debug.inspect",
+        "debug.control",
+        "development.discover",
+        "debug.breakpoints",
+        "repository.read"
+      ],
+      "start_state": "prepare",
+      "terminal_states": [
+        "session_closed",
+        "debug_unavailable"
+      ],
+      "transitions": [
+        {
+          "id": "discover-debug",
+          "from": "prepare",
+          "to": "prepared",
+          "tool": "development.discover",
+          "arguments": "{}"
+        },
+        {
+          "id": "choose-debug-preparation",
+          "from": "prepared",
+          "to": "launch",
+          "kind": "model_choice",
+          "choices": [
+            {
+              "id": "launch",
+              "description": "A retained receipt, configured adapter and observed generated program are available; launch the reproduction.",
+              "to": "launch",
+              "max_uses": 1
+            },
+            {
+              "id": "read-source",
+              "description": "Read the relevant manifest or source to establish the generated program or breakpoint location; do not guess paths.",
+              "to": "source_pending",
+              "max_uses": 8
+            },
+            {
+              "id": "unavailable",
+              "description": "Required receipt, program evidence, adapter or authority is unavailable; report the limitation without launching.",
+              "to": "debug_unavailable",
+              "max_uses": 1
+            }
+          ]
+        },
+        {
+          "id": "read-debug-source",
+          "from": "source_pending",
+          "to": "prepared",
+          "tool": "repository.read",
+          "arguments": "{}",
+          "model_supplies_arguments": true,
+          "model_instruction": "Read a bounded manifest or source from the selected project source to establish the build output or breakpoint. Reuse existing evidence."
+        },
+        {
+          "id": "start-session",
+          "from": "launch",
+          "to": "observe",
+          "tool": "debug.start",
+          "arguments": "{}",
+          "model_supplies_arguments": true,
+          "model_instruction": "Use a retained lifecycle receipt, a host-described adapter and a program inside the generated tree. Preserve source identity. Do not invent executable paths or attach to a host process."
+        },
+        {
+          "id": "session-status",
+          "from": "observe",
+          "to": "decide",
+          "tool": "debug.inspect",
+          "arguments": "{\"action\":\"status\"}",
+          "bindings": [
+            {
+              "target": "/session_id",
+              "from": "start-session",
+              "source": "/result/session_id"
+            }
+          ]
+        },
+        {
+          "id": "choose-debug-observation",
+          "from": "decide",
+          "to": "close",
+          "kind": "model_choice",
+          "choices": [
+            {
+              "id": "inspect",
+              "description": "Inspect status, threads, stack, scopes or variables. Use only references issued in the current stop_generation; never reuse stale references.",
+              "to": "inspect-pending",
+              "max_uses": 8
+            },
+            {
+              "id": "breakpoints",
+              "description": "Set source-relative breakpoints at the current stopped generation; inspect verification rather than assuming binding.",
+              "to": "breakpoints-pending",
+              "max_uses": 8
+            },
+            {
+              "id": "pause",
+              "description": "Pause only a running session.",
+              "to": "pause-pending",
+              "max_uses": 8
+            },
+            {
+              "id": "continue",
+              "description": "Continue using the current stop generation and issued thread when required.",
+              "to": "continue-pending",
+              "max_uses": 8
+            },
+            {
+              "id": "next",
+              "description": "Step over using the current stop generation and an issued thread reference.",
+              "to": "next-pending",
+              "max_uses": 8
+            },
+            {
+              "id": "step-in",
+              "description": "Step in using the current stop generation and an issued thread reference.",
+              "to": "step-in-pending",
+              "max_uses": 8
+            },
+            {
+              "id": "step-out",
+              "description": "Step out using the current stop generation and an issued thread reference.",
+              "to": "step-out-pending",
+              "max_uses": 8
+            },
+            {
+              "id": "finish",
+              "description": "Sufficient evidence, program exit, capability limitation or exhausted investigation budget: terminate and report facts and uncertainty.",
+              "to": "close",
+              "max_uses": 1
+            }
+          ]
+        },
+        {
+          "id": "inspect",
+          "from": "inspect-pending",
+          "to": "observe",
+          "tool": "debug.inspect",
+          "arguments": "{}",
+          "model_supplies_arguments": true,
+          "model_instruction": "Inspect status, threads, stack, scopes or variables. Use only references issued in the current stop_generation; never reuse stale references.",
+          "bindings": [
+            {
+              "target": "/session_id",
+              "from": "start-session",
+              "source": "/result/session_id"
+            }
+          ]
+        },
+        {
+          "id": "breakpoints",
+          "from": "breakpoints-pending",
+          "to": "observe",
+          "tool": "debug.breakpoints",
+          "arguments": "{}",
+          "model_supplies_arguments": true,
+          "model_instruction": "Set source-relative breakpoints at the current stopped generation; inspect verification rather than assuming binding.",
+          "bindings": [
+            {
+              "target": "/session_id",
+              "from": "start-session",
+              "source": "/result/session_id"
+            }
+          ]
+        },
+        {
+          "id": "pause",
+          "from": "pause-pending",
+          "to": "observe",
+          "tool": "debug.control",
+          "arguments": "{\"action\":\"pause\"}",
+          "model_supplies_arguments": true,
+          "model_instruction": "Pause only a running session.",
+          "bindings": [
+            {
+              "target": "/session_id",
+              "from": "start-session",
+              "source": "/result/session_id"
+            }
+          ]
+        },
+        {
+          "id": "continue",
+          "from": "continue-pending",
+          "to": "observe",
+          "tool": "debug.control",
+          "arguments": "{\"action\":\"continue\"}",
+          "model_supplies_arguments": true,
+          "model_instruction": "Continue using the current stop generation and issued thread when required.",
+          "bindings": [
+            {
+              "target": "/session_id",
+              "from": "start-session",
+              "source": "/result/session_id"
+            }
+          ]
+        },
+        {
+          "id": "next",
+          "from": "next-pending",
+          "to": "observe",
+          "tool": "debug.control",
+          "arguments": "{\"action\":\"next\"}",
+          "model_supplies_arguments": true,
+          "model_instruction": "Step over using the current stop generation and an issued thread reference.",
+          "bindings": [
+            {
+              "target": "/session_id",
+              "from": "start-session",
+              "source": "/result/session_id"
+            }
+          ]
+        },
+        {
+          "id": "step-in",
+          "from": "step-in-pending",
+          "to": "observe",
+          "tool": "debug.control",
+          "arguments": "{\"action\":\"step_in\"}",
+          "model_supplies_arguments": true,
+          "model_instruction": "Step in using the current stop generation and an issued thread reference.",
+          "bindings": [
+            {
+              "target": "/session_id",
+              "from": "start-session",
+              "source": "/result/session_id"
+            }
+          ]
+        },
+        {
+          "id": "step-out",
+          "from": "step-out-pending",
+          "to": "observe",
+          "tool": "debug.control",
+          "arguments": "{\"action\":\"step_out\"}",
+          "model_supplies_arguments": true,
+          "model_instruction": "Step out using the current stop generation and an issued thread reference.",
+          "bindings": [
+            {
+              "target": "/session_id",
+              "from": "start-session",
+              "source": "/result/session_id"
+            }
+          ]
+        },
+        {
+          "id": "close-session",
+          "from": "close",
+          "to": "session_closed",
+          "tool": "debug.control",
+          "arguments": "{\"action\":\"terminate\"}",
+          "bindings": [
+            {
+              "target": "/session_id",
+              "from": "start-session",
+              "source": "/result/session_id"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "development-failure-diagnosis-path-v1",
+      "source_revision": "agent-workflows-starter@v62",
+      "workflow_ref": "workflow://development/failure-diagnosis",
+      "workflow_revision": "v1",
+      "family": "diagnostics",
+      "graph_revision": "development-failure-diagnosis-graph@v1",
+      "required_capabilities": [
+        "diagnostics.failure_summary"
+      ],
+      "start_state": "failure_retained",
+      "terminal_states": [
+        "failure_summarized"
+      ],
+      "transitions": [
+        {
+          "id": "summarize-failure",
+          "from": "failure_retained",
+          "to": "failure_summarized",
+          "tool": "diagnostics.failure_summary",
+          "arguments": "{}",
+          "model_supplies_arguments": true,
+          "model_instruction": "Read the retained failed build or test receipt. Compare the previous receipt when available. Choose debugging only when runtime observations can distinguish the remaining hypotheses; compile-only errors do not require a debugger."
+        }
+      ],
+      "continuation_links": [
+        {
+          "from_transition": "summarize-failure",
+          "from_terminal_state": "failure_summarized",
+          "workflow_ref": "workflow://development/debug",
+          "workflow_revision": "v1",
+          "optional": true,
+          "max_uses": 1,
+          "bindings": [
+            {
+              "transition": "start-session",
+              "tool": "debug.start",
+              "target": "/receipt_ref",
+              "source": "/result/current/receipt_ref"
+            }
+          ]
         }
       ]
     }
@@ -4039,6 +4353,71 @@
         }
       ],
       "phase_review_required": true
+    },
+    {
+      "id": "development-debug-v1",
+      "source_revision": "agent-workflows-starter@v62",
+      "selection_description": "Debug a reproducible running-program failure with sandboxed DAP breakpoints, stack, variables and bounded stepping from a retained lifecycle receipt.",
+      "purpose": "Discriminate runtime hypotheses through scoped debugger observations.",
+      "goal": "Explain the failure from runtime evidence and close the debugger session.",
+      "success_criteria": "Observed stop, stack and variable evidence is separated from hypotheses; session is terminated; repair and verification remain separate authorized actions.",
+      "required_capabilities": [
+        "debug.start",
+        "debug.inspect",
+        "debug.control",
+        "development.discover",
+        "debug.breakpoints",
+        "repository.read"
+      ],
+      "workflow_policy": "required",
+      "workflow_bindings": [
+        {
+          "workflow_ref": "workflow://development/debug",
+          "workflow_revision": "v1"
+        }
+      ],
+      "procedure_refs": [
+        "development-diagnosis-v1",
+        "development-verification-authority-v1",
+        "code-phase-handoff-v1"
+      ],
+      "steps": [
+        {
+          "id": "debug",
+          "title": "Investigate runtime evidence",
+          "objective": "Recover the retained reproduction, select a configured adapter, inspect bounded stops to test hypotheses, terminate and report evidence and limits."
+        }
+      ]
+    },
+    {
+      "id": "development-failure-diagnosis-v1",
+      "source_revision": "agent-workflows-starter@v62",
+      "selection_description": "Summarize a retained failed build or test receipt, compare prior diagnostics and optionally continue to sandbox debugging when runtime evidence is needed.",
+      "purpose": "Recover evidence from an existing execution failure.",
+      "goal": "Explain retained diagnostics and select the next discriminating investigation.",
+      "success_criteria": "Failure evidence and source identity are retained; limitations are explicit; any debugger handoff uses the same receipt and current execution authority.",
+      "required_capabilities": [
+        "diagnostics.failure_summary"
+      ],
+      "workflow_policy": "required",
+      "workflow_bindings": [
+        {
+          "workflow_ref": "workflow://development/failure-diagnosis",
+          "workflow_revision": "v1"
+        }
+      ],
+      "procedure_refs": [
+        "development-diagnosis-v1",
+        "development-verification-authority-v1",
+        "code-phase-handoff-v1"
+      ],
+      "steps": [
+        {
+          "id": "diagnose",
+          "title": "Inspect retained failure",
+          "objective": "Summarize and compare execution evidence, then optionally continue to debug only when it discriminates runtime hypotheses."
+        }
+      ]
     }
   ]
 }

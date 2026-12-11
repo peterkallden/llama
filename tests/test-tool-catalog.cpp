@@ -370,7 +370,8 @@ int main() {
         std::find(source_snapshot->capabilities.begin(), source_snapshot->capabilities.end(), "repository.snapshot") !=
             source_snapshot->capabilities.end());
     for (const auto * name : {"resource.inspect", "resource.read", "web.search",
-            "web.fetch", "diagnostics.compile", "diagnostics.test_failures"}) {
+            "web.fetch", "diagnostics.compile", "diagnostics.test_failures",
+            "debug.start", "debug.inspect", "debug.control", "debug.breakpoints"}) {
         const auto * definition = catalog.find_definition(name);
         assert(definition);
         assert(std::find(definition->capabilities.begin(), definition->capabilities.end(), name) !=

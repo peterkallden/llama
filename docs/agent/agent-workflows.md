@@ -28,6 +28,12 @@ still be requested as needed.
 
 This page describes runtime workflows (not GitHub Actions workflows).
 
+## Workflow composition and debugging
+
+Workflows can connect through declared `continuation_links`. At a declared terminal state the runtime offers eligible target workflows, validates revisions and scope, and binds arguments from retained structured observations. Continuation use limits and ordinary execution policy still apply. This existing capability is different from an arbitrary nested workflow call/return stack.
+
+Starter v62 includes `workflow://development/failure-diagnosis`, which can optionally continue to `workflow://development/debug` with the summarized execution receipt. The dedicated `development-debug-v1` blueprint binds the latter graph. Shared development diagnosis procedures make these paths discoverable without forcing debugging on unrelated development tasks. See [debugging and the repair loop](development-debug.md#debug-family-blueprint-and-workflow-continuation).
+
 ## Development methods and knowledge gaps
 
 The JSON starter package supplies the current development methods for repository

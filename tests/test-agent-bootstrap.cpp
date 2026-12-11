@@ -294,11 +294,36 @@ int main() {
     assert(common_agent_package_parse_json(starter_file_text.str(), checked_in_starter, error));
     assert(error.empty());
     assert(checked_in_starter.name == "agent-workflows-starter" &&
-        checked_in_starter.version == "v61");
+        checked_in_starter.version == "v62");
     const auto has_workflow = [&](const std::string & ref) {
         return std::any_of(checked_in_starter.workflows.begin(), checked_in_starter.workflows.end(),
             [&](const auto & workflow) { return workflow.definition.workflow_ref == ref; });
     };
+    assert(has_workflow("workflow://development/debug"));
+    assert(has_workflow("workflow://development/failure-diagnosis"));
+    const auto debug = std::find_if(checked_in_starter.workflows.begin(), checked_in_starter.workflows.end(),
+        [](const auto & item) { return item.definition.workflow_ref == "workflow://development/debug"; });
+    assert(debug->definition.transitions.front().tool_name == "development.discover");
+    assert(debug->definition.transitions.back().tool_name == "debug.control");
+    assert(debug->definition.transitions.back().arguments_template_json == "{\"action\":\"terminate\"}");
+    for (const auto & transition : debug->definition.transitions) {
+        for (const auto & choice : transition.choices) assert(choice.max_uses > 0);
+        if (transition.tool_name.rfind("debug.", 0) != 0 || transition.tool_name == "debug.start") continue;
+        assert(transition.argument_bindings.size() == 1);
+        assert(transition.argument_bindings.front().source_transition_id == "start-session");
+    }
+    const auto debug_blueprint = std::find_if(checked_in_starter.blueprints.begin(), checked_in_starter.blueprints.end(),
+        [](const auto & item) { return item.id == "development-debug-v1"; });
+    assert(debug_blueprint != checked_in_starter.blueprints.end());
+    assert(debug_blueprint->workflow_bindings.size() == 1);
+    assert(debug_blueprint->workflow_bindings.front().workflow_ref == debug->definition.workflow_ref);
+    const auto diagnosis = std::find_if(checked_in_starter.workflows.begin(), checked_in_starter.workflows.end(),
+        [](const auto & item) { return item.definition.workflow_ref == "workflow://development/failure-diagnosis"; });
+    assert(diagnosis->definition.continuation_links.size() == 1);
+    const auto & debug_link = diagnosis->definition.continuation_links.front();
+    assert(debug_link.target_workflow_ref == debug->definition.workflow_ref);
+    assert(debug_link.max_uses == 1 && debug_link.optional);
+    assert(debug_link.argument_bindings.front().source_json_pointer == "/result/current/receipt_ref");
     assert(has_workflow("workflow://graph/investigate") && has_workflow("workflow://graph/maintain"));
     assert(has_workflow("workflow://research/hypothesis-inquiry"));
     const auto hypothesis = std::find_if(checked_in_starter.workflows.begin(), checked_in_starter.workflows.end(),
@@ -581,8 +606,8 @@ int main() {
     assert(!common_agent_package_parse_json(
         over_budget_package_json.dump(), over_budget_package, error));
     assert(checked_in_starter.procedures.size() == 39 &&
-        checked_in_starter.blueprints.size() == 29);
-    assert(checked_in_starter.workflows.size() == 20);
+        checked_in_starter.blueprints.size() == 31);
+    assert(checked_in_starter.workflows.size() == 22);
     const auto code_overview_blueprint = std::find_if(checked_in_starter.blueprints.begin(),
         checked_in_starter.blueprints.end(), [](const auto & blueprint) {
             return blueprint.id == "code-overview-v2";
@@ -690,6 +715,9 @@ int main() {
         throw std::runtime_error("unsupported result profile was accepted");
     auto invalid_graph_package = checked_in_starter;
     auto & invalid_definition = invalid_graph_package.workflows.back().definition;
+    // Isolate graph reachability from the original workflow's handoff contracts.
+    invalid_definition.continuation_links.clear();
+    invalid_definition.continuation_workflow_targets.clear();
     invalid_definition.start_state = "loop-a";
     invalid_definition.terminal_states = {"finished"};
     invalid_definition.transitions = {
@@ -971,7 +999,7 @@ int main() {
     assert(reparsed_eurostat_metadata != reparsed_starter.workflows.end() &&
         reparsed_eurostat_metadata->definition.transitions.front().model_instruction ==
             eurostat_metadata_workflow->definition.transitions.front().model_instruction);
-    assert(reparsed_starter.workflows.size() == 20 &&
+    assert(reparsed_starter.workflows.size() == 22 &&
         reparsed_dataset_blueprint->workflow_bindings.size() == 3 &&
         reparsed_starter.workflows[0].definition.required_capabilities ==
             checked_in_starter.workflows[0].definition.required_capabilities &&

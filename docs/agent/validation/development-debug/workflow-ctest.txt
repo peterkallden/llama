@@ -1,0 +1,32 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+      Start  87: test-agent-workflow-recovery
+ 1/10 Test  #87: test-agent-workflow-recovery ...................   Passed    0.15 sec
+      Start 201: test-tool-catalog
+ 2/10 Test #201: test-tool-catalog ..............................   Passed    0.30 sec
+      Start 206: test-tool-family-index
+ 3/10 Test #206: test-tool-family-index .........................   Passed    0.03 sec
+      Start 221: test-agent-bootstrap
+ 4/10 Test #221: test-agent-bootstrap ...........................   Passed    0.16 sec
+      Start 233: test-agent-flexible-workflow-formats
+ 5/10 Test #233: test-agent-flexible-workflow-formats ...........   Passed    0.04 sec
+      Start 234: test-agent-flexible-workflow-dataset-handles
+ 6/10 Test #234: test-agent-flexible-workflow-dataset-handles ...   Passed    0.12 sec
+      Start 235: test-agent-flexible-workflow-continuation
+ 7/10 Test #235: test-agent-flexible-workflow-continuation ......   Passed    0.11 sec
+      Start 236: test-agent-flexible-workflow-blueprint
+ 8/10 Test #236: test-agent-flexible-workflow-blueprint .........   Passed    0.05 sec
+      Start 237: test-agent-flexible-workflow-package
+ 9/10 Test #237: test-agent-flexible-workflow-package ...........   Passed    0.22 sec
+      Start 283: test-agent-dap
+10/10 Test #283: test-agent-dap .................................   Passed    0.84 sec
+
+100% tests passed, 0 tests failed out of 10
+
+Label Time Summary:
+agent            =   2.01 sec*proc (10 tests)
+debug            =   0.84 sec*proc (1 test)
+investigation    =   0.53 sec*proc (5 tests)
+model-free       =   1.40 sec*proc (7 tests)
+orchestration    =   0.53 sec*proc (5 tests)
+
+Total Test time (real) =   2.03 sec

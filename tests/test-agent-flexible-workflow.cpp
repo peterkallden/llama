@@ -7,6 +7,7 @@
 #include "tools/agent/tooling/agent-selection-contracts.h"
 #include "tools/agent/tooling/agent-tool-provider.h"
 #include "agent/agent-package-json.h"
+#include "agent/template-library.h"
 #include "agent/input-resources.h"
 #include "agent/interaction.h"
 #include "agent/interaction-native.h"
@@ -814,6 +815,126 @@ void transitions_and_resume() {
     require(!tampered(plan, inspect.id, observation, steps, error), "model changed the host seed");
 }
 
+void debug_workflow_contracts() {
+    std::ifstream file(std::string(LLAMA_AGENT_SOURCE_DIR) + "/docs/examples/agent-bootstrap-workflows-v1.json");
+    std::stringstream bytes; bytes << file.rdbuf();
+    common_agent_bootstrap_package package; std::string error;
+    require(common_agent_package_parse_json(bytes.str(), package, error), error);
+    const auto workflow = std::find_if(package.workflows.begin(), package.workflows.end(), [](const auto & item) {
+        return item.definition.workflow_ref == "workflow://development/debug";
+    });
+    require(workflow != package.workflows.end(), "debug workflow missing");
+    // Installing definitions is insufficient: both methods must actually enter
+    // the production route catalog, and missing debug capability must leave
+    // the read-only failure-summary route available.
+    common_plan_in_memory_store store; common_memory_in_memory_store memory;
+    require(store.open("", error) && memory.open("", error), error);
+    common_agent_bootstrap_config config; config.namespace_id = "local"; config.session_id = "debug";
+    config.install_procedures = false;
+    common_agent_bootstrap_result installed;
+    require(common_agent_install_bootstrap_package(memory, store, config, package, {}, installed, error), error);
+    std::vector<common_blueprint_candidate> candidates;
+    for (const auto & id : installed.installed_blueprint_ids) {
+        if (id.find(":blueprint:development-debug-v1") == std::string::npos &&
+            id.find(":blueprint:development-failure-diagnosis-v1") == std::string::npos) continue;
+        const auto definition = store.get(id, error); require(definition.has_value(), error);
+        candidates.push_back(common_agent_template_candidate(id.substr(id.rfind(':') + 1), *definition));
+    }
+    require(candidates.size() == 2, "debug or failure diagnosis blueprint was not installed");
+    common_tool_catalog tool_catalog; common_tool_bootstrap_result tool_bootstrap;
+    require(tool_catalog.bootstrap("memory", tool_bootstrap, error), error);
+    common_agent_runtime_tooling tooling; tooling.profile_tools_active = true;
+    for (const auto * name : {"development.discover", "repository.read", "diagnostics.failure_summary",
+            "debug.start", "debug.inspect", "debug.control", "debug.breakpoints"}) {
+        const auto * tool = tool_catalog.find_definition(name); require(tool != nullptr, "missing debug dependency");
+        tooling.tools.push_back({name, tool->description, tool->input_schema_json, tool->result_schema_json});
+        tooling.capabilities.push_back(name); tooling.capability_tools[name] = {name};
+    }
+    common_agent_request request; request.namespace_id = "local"; request.session_id = "debug";
+    request.prompt = "Investigate the retained failure"; request.plan_scope = common_plan_scope::session;
+    common_agent_scope scope; scope.namespace_id = "local"; scope.session_id = "debug";
+    scope.plan_scope = common_plan_scope::session;
+    common_agent_route_catalog catalog;
+    require(compile_agent_route_catalog(request, store, scope, candidates, tooling, {}, catalog, error), error);
+    std::string rejected;
+    for (const auto & item : catalog.rejections) rejected += "\n" + item.blueprint_logical_id + ": " + item.reason;
+    const auto workflow_routes = [&]() {
+        return std::count_if(catalog.candidates.begin(), catalog.candidates.end(),
+            [](const auto & item) { return item.workflow_definition.has_value(); });
+    };
+    require(workflow_routes() == 2, "installed debug methods did not resolve into workflow routes: " + rejected);
+    tooling.tools.erase(std::remove_if(tooling.tools.begin(), tooling.tools.end(),
+        [](const auto & item) { return item.name == "debug.start"; }), tooling.tools.end());
+    tooling.capability_tools.erase("debug.start");
+    tooling.capabilities.erase(std::remove(tooling.capabilities.begin(), tooling.capabilities.end(), "debug.start"), tooling.capabilities.end());
+    require(compile_agent_route_catalog(request, store, scope, candidates, tooling, {}, catalog, error), error);
+    require(workflow_routes() == 1 && std::any_of(catalog.candidates.begin(), catalog.candidates.end(),
+        [](const auto & item) { return item.workflow_definition &&
+            item.workflow_definition->workflow_ref == "workflow://development/failure-diagnosis"; }),
+        "unavailable debugger blocked failure-summary access or remained workflow eligible");
+    common_agent_route_candidate route; route.id = "debug-contract";
+    route.workflow_definition = workflow->definition;
+    route.resolved_tools = {"development.discover", "repository.read", "debug.start", "debug.inspect", "debug.control", "debug.breakpoints"};
+    common_plan_state plan; plan.id = "debug-plan"; plan.workflow_definition = workflow->definition;
+    plan.route_binding = common_plan_route_binding{}; plan.route_binding->route_id = route.id;
+    common_plan_step discovery{"discovery", "Discover", "Discover configured adapters"};
+    discovery.status = common_plan_step_status::completed;
+    discovery.tool_call = common_plan_tool_call{"development.discover", "{}"};
+    discovery.semantic_alias = "workflow-transition:discover-debug";
+    plan.steps.push_back(discovery);
+    common_plan_step start{"start", "Start", "Start retained reproduction"};
+    start.status = common_plan_step_status::completed;
+    start.tool_call = common_plan_tool_call{"debug.start", R"({"receipt_ref":"resource://failure","adapter":"native","program":"build/app"})"};
+    start.semantic_alias = "workflow-transition:choose-debug-preparation=launch,start-session"; plan.steps.push_back(start);
+    common_plan_observation observation{"tool:start:debug.start", "debug.start",
+        R"({"ok":true,"result":{"session_id":"issued-session","state":"stopped","stop_generation":1}})", 1.0f};
+    plan.observations.push_back(observation);
+    std::string choice = "inspect";
+    auto provider = make_agent_workflow_graph_continuation(route,
+        [&](const auto &, const auto &, std::string & selected, std::string &) { selected = choice; return true; },
+        [&](const auto &, const auto &, const auto & transition, const std::string & seed, std::string & args, std::string &) {
+            auto value = json::parse(seed);
+            require(value["session_id"] == "issued-session", "debug session identity was not host-bound");
+            if (transition.id == "inspect") { value["action"] = "threads"; value["stop_generation"] = 1; }
+            if (transition.id == "breakpoints") {
+                value["stop_generation"] = 1; value["path"] = "main.cpp";
+                value["breakpoints"] = json::array({{{"line", 4}}});
+            }
+            args = value.dump(); return true;
+        });
+    auto advance = [&](const std::string & tool) {
+        common_agent_workflow_continuation steps;
+        require(provider(plan, plan.steps.back().id, observation, steps, error) && steps.size() == 1, error);
+        auto step = steps.front();
+        require(step.tool_call && step.tool_call->name == tool, "unexpected debug graph operation");
+        require(json::parse(step.tool_call->arguments_json)["session_id"] == "issued-session", "debug identity changed");
+        step.status = common_plan_step_status::completed; plan.steps.push_back(step);
+        observation = {"tool:" + step.id + ":" + tool, tool,
+            R"({"ok":true,"result":{"session_id":"issued-session","state":"stopped","stop_generation":1}})", 1.0f};
+        plan.observations.push_back(observation);
+    };
+    advance("debug.inspect");
+    for (const auto & action : {"inspect", "breakpoints", "pause", "continue", "next", "step-in", "step-out"}) {
+        choice = action;
+        advance(choice == "inspect" ? "debug.inspect" : choice == "breakpoints" ? "debug.breakpoints" : "debug.control");
+        advance("debug.inspect");
+    }
+    choice = "finish"; advance("debug.control");
+    require(json::parse(plan.steps.back().tool_call->arguments_json)["action"] == "terminate", "finish did not close the session");
+    require(common_plan_workflow_is_terminal(plan, workflow->definition), "debug graph did not finish");
+    common_agent_workflow_continuation steps;
+    require(provider(plan, plan.steps.back().id, observation, steps, error) && steps.empty(), "closed debug graph restarted");
+    auto unavailable = plan; unavailable.steps = {discovery}; unavailable.observations.clear();
+    choice = "unavailable";
+    observation = {"tool:discovery:development.discover", "development.discover",
+        R"({"ok":true,"result":{"debug":{"adapters":[]}}})", 1.0f};
+    unavailable.observations.push_back(observation);
+    require(provider(unavailable, discovery.id, observation, steps, error) && steps.empty() &&
+        steps.terminal_choice && steps.terminal_choice->choice_id == "unavailable",
+        "missing adapter forced a debug session: " + error);
+
+}
+
 void blueprint_and_publication_context() {
     common_plan_state blueprint;
     blueprint.id = "template"; blueprint.kind = common_plan_kind::blueprint;
@@ -1284,6 +1405,6 @@ int main(int argc, char ** argv) {
     else if (group == "dataset-handles") { workflow_action_dataset_handles(); dataset_projection_contracts(); result_requirement_selection(); }
     else if (group == "continuation") { resource_argument_contracts(); resumed_resource_review_contract(); transitions_and_resume(); automatic_resume_capacity(); preplan_question_contract(); preplan_driver_contract(); research_input_context_contract(); review_read_progress_contracts(); review_entry_contracts(); issued_cursor_contracts(); workflow_no_progress_contracts(); }
     else if (group == "blueprint") blueprint_and_publication_context();
-    else if (group == "package") package_contracts();
+    else if (group == "package") { package_contracts(); debug_workflow_contracts(); }
     else require(false, "unknown contract group");
 }

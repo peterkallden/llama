@@ -10,7 +10,19 @@ The existing development methods own the repair loop. Compiler normalization, ex
 4. Apply an authorized patch, capture the new complete snapshot and rerun the same focused reproduction with that new snapshot. Preserve the original receipt.
 5. Select and run relevant broader regression tests. Report the focused reproduction and regression checks separately, including changes in configuration/environment and unrun work.
 
-These are method instructions in starter v61, not mandatory C++ routing states. Reuse adequate existing evidence; do not repeat already satisfied phases or infer successful repair from absent error text. Test command success without discovered tests remains insufficient.
+These are method instructions in starter v62, not mandatory C++ routing states. Reuse adequate existing evidence; do not repeat already satisfied phases or infer successful repair from absent error text. Test command success without discovered tests remains insufficient.
+
+## Debug family, blueprint and workflow continuation
+
+The `debug` family describes scoped, interactive sandbox DAP investigation. `diagnostics` remains the family for compiler/test summaries and postmortem crash evidence. These are separate tool families with explicit per-tool capabilities; registering a workflow does not bypass tool policy or install a debug adapter.
+
+Starter v62 adds `development-debug-v1`, bound to `workflow://development/debug@v1`. The graph discovers configured adapters, offers bounded manifest/source reads when needed, starts a retained reproduction, reads status, lets the model choose a bounded observation or control action, reads status again, and explicitly terminates. Inspect, breakpoint, pause, continue and step choices each have at most eight uses; ordinary plan/tool/time budgets still apply. The session ID is host-bound from the successful start observation. Stop generations and references must come from the latest debugger observations. An interrupted or failed graph may not reach explicit termination; the existing session/container expiry remains the cleanup backstop.
+
+The `development-failure-diagnosis-v1` blueprint binds `workflow://development/failure-diagnosis@v1`, which reads a retained execution receipt with `diagnostics.failure_summary`. Its optional `continuation_links` entry offers the debug workflow and binds `current.receipt_ref` to `start-session.receipt_ref`, with at most one handoff. The model still supplies the configured adapter and observed generated program. If preparation cannot establish these inputs, the graph can finish as `debug_unavailable` without starting a session. Missing debugging capability leaves the summary useful and does not turn a compile failure into a forced debug session.
+
+Workflow composition already exists: declared terminal outcomes can continue to another registered workflow with revision checks, argument bindings, scoped eligibility and bounded uses. This was not removed. It is distinct from a generic nested call/return stack. The shared diagnosis procedure used by feature, repair and runtime diagnosis methods points to these workflows after an observed failure; it does not force every development request to start a debugger. The continuation requires a successful structured summary observation, even though the summarized execution failed. Raw failed build/test observations are not incorrectly treated as successful handoff evidence.
+
+After debugging, retain observations in the existing plan/evidence flow. The outer development method decides whether an authorized patch and fresh-source verification are needed. Closing a debug session is not a passed test or a completed repair.
 
 ## Compiler diagnostics
 
