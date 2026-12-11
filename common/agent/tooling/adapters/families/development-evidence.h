@@ -43,18 +43,46 @@ inline common_tool_execution_result common_failure_summary(const common_native_t
             error = "expected a development execution receipt"; return false;
         }
         output = {{"receipt_ref", uri}, {"observations", json::array()}, {"coverage_gaps", json::array()}};
-        for (const auto * key : {"source_snapshot", "logical_target", "configuration", "test_filter", "status", "exit_code", "started_at", "completed_at"})
+        for (const auto * key : {"source_snapshot", "logical_target", "configuration", "test_filter", "status", "exit_code", "started_at", "completed_at", "lifecycle"})
             if (receipt.contains(key)) output[key] = receipt[key];
+        if (receipt.contains("source_snapshot") && receipt["source_snapshot"].is_object() && receipt.contains("logical_target")) {
+            const auto operation = receipt.value("operation_id", "");
+            const auto snapshot = receipt["source_snapshot"].value("resource_uri", "");
+            const auto lifecycle = receipt.value("lifecycle", json::object());
+            if (!snapshot.empty() && (operation.rfind("development.build/", 0) == 0 || operation.rfind("development.test/", 0) == 0)) {
+                const bool test = operation.rfind("development.test/", 0) == 0;
+                json replay = {{"target", receipt["logical_target"]}, {"source_snapshot_ref", snapshot}};
+                if (!receipt.value("configuration", "").empty()) replay["configuration"] = receipt["configuration"];
+                if (test && !receipt.value("test_filter", "").empty()) replay["filter"] = receipt["test_filter"];
+                if (!test && lifecycle.is_object() && lifecycle.contains("unit") && lifecycle["unit"] != ".") replay["unit"] = lifecycle["unit"];
+                if(!test && lifecycle.is_object() && lifecycle.contains("preset") && lifecycle["preset"].is_string()) replay["preset"]=lifecycle["preset"];
+                const auto workspace = receipt.value("workspace_id", "");
+                const auto marker = workspace.rfind(":source:");
+                if (marker != std::string::npos) replay["source_id"] = workspace.substr(marker + 8);
+                output["reproduction"] = {{"tool", test ? "development.test" : "development.build"}, {"arguments", replay},
+                    {"execution_authorized", false}, {"limitations", json::array({"Rebuilds from the retained snapshot; this is not binary replay. Resolve the current route and policy before execution. For repair verification use the new complete snapshot and preserve the original receipt for comparison."})}};
+            }
+        }
         size_t count = 0;
         for (const auto & resource : receipt.value("output_resources", json::array())) {
             if (++count > 2) { output["coverage_gaps"].push_back("Additional output resources omitted."); break; }
             const auto ref = resource.value("uri", std::string{});
             if (!read(ref, 65536, text, error)) return false;
-            const auto compile = parsers.execute({"diagnostics.compile", json{{"output", text.empty() ? "\n" : text}}.dump()});
-            const auto tests = parsers.execute({"diagnostics.test_failures", json{{"result", text.empty() ? "\n" : text}}.dump()});
-            if (!compile.ok || !tests.ok) { error = "diagnostic parser failed"; return false; }
-            output["observations"].push_back({{"resource_ref", ref}, {"compiler", json::parse(compile.output)},
-                {"failure_groups", json::parse(tests.output)}, {"ordering", "within_stream_only"}});
+            const auto parsed = json::parse(text, nullptr, false);
+            json streams = json::array();
+            if (parsed.is_object() && parsed.value("schema", "") == "development-lifecycle.v1" && parsed.contains("stages") && parsed["stages"].is_array()) {
+                for (const auto & stage : parsed["stages"]) streams.push_back({{"phase", stage.value("phase", "unknown")}, {"text", stage.value("output_tail", "")}, {"compiler", stage.value("compiler_output", "")}});
+            } else streams.push_back({{"phase", "unknown"}, {"text", text}});
+            for (const auto & stream : streams) {
+                const auto contents = stream["text"].get<std::string>();
+                const auto structured=stream.value("compiler",std::string{});
+                const auto compiler_input=structured.empty()?contents:structured;
+                const auto compile = parsers.execute({"diagnostics.compile", json{{"output", compiler_input.empty() ? "\n" : compiler_input}}.dump()});
+                const auto tests = parsers.execute({"diagnostics.test_failures", json{{"result", contents.empty() ? "\n" : contents}}.dump()});
+                if (!compile.ok || !tests.ok) { error = "diagnostic parser failed"; return false; }
+                output["observations"].push_back({{"resource_ref", ref}, {"phase", stream["phase"]}, {"compiler", json::parse(compile.output)},
+                    {"failure_groups", json::parse(tests.output)}, {"ordering", "within_stream_only"}});
+            }
         }
         output["coverage_gaps"].push_back("Retained output may be an excerpt; stream order is not causal order. No root cause is inferred.");
         if (!count) output["coverage_gaps"].push_back("No retained output resources.");

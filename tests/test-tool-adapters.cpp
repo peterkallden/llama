@@ -2176,7 +2176,7 @@ int main() {
         put.text = "src/example.cpp:3:2: error: broken contract\n";
         agent_resource_descriptor output;
         assert(foundation_resources.put_text(put, output, error));
-        const nlohmann::ordered_json receipt = {{"schema", "development-execution-receipt.v1"}, {"logical_target", "agent-contracts"},
+        const nlohmann::ordered_json receipt = {{"schema", "development-execution-receipt.v1"}, {"operation_id","development.build/agent-contracts/1"}, {"lifecycle",{{"unit","Cargo.toml"}}}, {"logical_target", "agent-contracts"},
             {"status", "failed"}, {"source_snapshot", nullptr},
             {"output_resources", nlohmann::ordered_json::array({{{"uri", output.uri}}})}};
         put.name = "failure-receipt"; put.mime_type = "application/json";
@@ -2189,6 +2189,17 @@ int main() {
         const auto report = nlohmann::json::parse(summary.output);
         assert(report["comparison"]["added"].empty() && !report["comparison"]["persisting"].empty());
         assert(report["comparison"]["same_context"] == false && report["hypotheses"].empty());
+        auto reproducible=receipt;
+        reproducible["source_snapshot"]={{"resource_uri","agent-resource://resource/retained-snapshot"},{"manifest_sha256","sha256:identity"}};
+        reproducible["workspace_id"]="project:test:source:source-example";
+        put.name="reproducible-receipt";put.text=reproducible.dump();
+        agent_resource_descriptor reproduction_resource;
+        assert(foundation_resources.put_text(put,reproduction_resource,error));
+        auto reproduction=selected_registry.execute({"diagnostics.failure_summary",nlohmann::json{{"receipt_ref",reproduction_resource.uri}}.dump()});
+        assert(reproduction.ok);
+        const auto recipe=nlohmann::json::parse(reproduction.output)["current"]["reproduction"];
+        assert(recipe["tool"]=="development.build" && recipe["arguments"]["unit"]=="Cargo.toml");
+        assert(recipe["arguments"]["source_id"]=="source-example" && recipe["execution_authorized"]==false);
     }
     result = foundation_registry.execute({"code.inspect", "{}"});
     assert(result.ok && result.output.find("code-capabilities.v1") != std::string::npos &&

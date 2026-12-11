@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v60",
+  "version": "v61",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -188,7 +188,7 @@
     {
       "id": "development-diagnosis-v1",
       "summary": "evidence-led development diagnosis",
-      "content": "Preserve the observed failure, source state, environment and diagnostic outputs. Compare expected and observed behavior, distinguish facts from hypotheses, trace the relevant callers and boundaries, and choose a bounded observation or reproduction that discriminates plausible causes. Inspect local declarations, configuration and existing usage before researching an unresolved external contract. Do not claim a confirmed cause from a superficial error match. Follow related failures within the authorized scope; report what remains uncertain. After failure, reconsider relevant context against the actual failure and current source state. Refresh means checking affected references, not deleting knowledge or treating every note about a changed file as false.",
+      "content": "Preserve the observed failure, source state, environment and diagnostic outputs. Compare expected and observed behavior, distinguish facts from hypotheses, trace the relevant callers and boundaries, and choose a bounded observation or reproduction that discriminates plausible causes. Inspect local declarations, configuration and existing usage before researching an unresolved external contract. Do not claim a confirmed cause from a superficial error match. Follow related failures within the authorized scope; report what remains uncertain. After failure, reconsider relevant context against the actual failure and current source state. Refresh means checking affected references, not deleting knowledge or treating every note about a changed file as false. Use diagnostics.failure_summary on retained execution receipts to recover compiler evidence and a source-bound reproduction recipe; the recipe is not execution permission. Structured Rust compiler messages and SARIF/C# diagnostics are preferred to guessing from text. When logs and source do not discriminate causes, debug.start may rebuild that retained lifecycle receipt in an isolated DAP session. Select only a host-described adapter and a program inside the generated tree. Inspect issued threads, stack, scopes and variables at the current stop generation; use source breakpoints and bounded stepping to test a hypothesis, then terminate the session. Debug observations establish runtime facts, not correctness or test coverage. Missing adapters are a capability limitation; do not attach to host processes or invent expression-evaluation commands.",
       "importance": 0.95,
       "confidence": 1.0
     },
@@ -244,7 +244,7 @@
     {
       "id": "development-regression-guard-v1",
       "summary": "regression evidence and focused guard",
-      "content": "Before correcting a regression, identify a focused check that distinguishes the observed failure from expected behavior. Preserve the failing output when available. Add a guard when appropriate and authorized; test execution requires its own authority. After correction, verify the guard and adjacent affected behavior against the changed source state, or disclose exactly which checks remain unrun.",
+      "content": "Before correcting a regression, identify a focused check that distinguishes the observed failure from expected behavior. Preserve the failing output when available. Add a guard when appropriate and authorized; test execution requires its own authority. After correction, verify the guard and adjacent affected behavior against the changed source state, or disclose exactly which checks remain unrun. The repair loop is reproduce, investigate, patch, rerun the same reproduction against the new complete source snapshot, then select and execute relevant broader regression tests. Reuse valid evidence rather than repeating satisfied work. Retain the original receipt and compare it with the post-change run; match the manifest, configuration, selected tests and environment, and disclose changes. A vanished diagnostic or a zero exit code without actual test discovery is not proof of repair. Report the focused reproduction and broader regression results separately.",
       "importance": 0.95,
       "confidence": 1.0
     },
@@ -3204,7 +3204,7 @@
     },
     {
       "id": "repository-change-v5",
-      "source_revision": "agent-workflows-starter@v60",
+      "source_revision": "agent-workflows-starter@v61",
       "selection_description": "Implement a scoped feature or repository change using local evidence and targeted external knowledge when needed.",
       "purpose": "Implement the requested repository change.",
       "goal": "Implement the requested repository change.",
@@ -3288,7 +3288,7 @@
     },
     {
       "id": "regression-repair-v5",
-      "source_revision": "agent-workflows-starter@v60",
+      "source_revision": "agent-workflows-starter@v61",
       "selection_description": "Investigate and, when authorized, repair a reported regression using evidence and competing hypotheses.",
       "purpose": "Diagnose the reported regression and repair it when warranted.",
       "goal": "Diagnose the reported regression and repair it when warranted.",
@@ -3363,7 +3363,7 @@
         {
           "id": "verify",
           "title": "Verify and report",
-          "objective": "Use appropriate authorized checks on the relevant source state and report passed, failed and unrun work.",
+          "objective": "Rerun the same focused reproduction on the new complete source snapshot, compare with the baseline receipt, then select and run relevant broader regression tests. Report actual test outcomes, debug findings, changed conditions and unrun checks separately.",
           "depends_on": [
             "repair"
           ]
@@ -3373,7 +3373,7 @@
     },
     {
       "id": "development-compile-diagnosis-v2",
-      "source_revision": "agent-workflows-starter@v60",
+      "source_revision": "agent-workflows-starter@v61",
       "selection_description": "Investigate a compiler or linker failure and repair it when requested.",
       "purpose": "Diagnose the reported build failure.",
       "goal": "Diagnose the reported build failure.",
@@ -3449,7 +3449,7 @@
     },
     {
       "id": "development-runtime-diagnosis-v2",
-      "source_revision": "agent-workflows-starter@v60",
+      "source_revision": "agent-workflows-starter@v61",
       "selection_description": "Investigate a runtime failure or unexpected behavior and repair it when requested.",
       "purpose": "Diagnose the reported runtime behavior.",
       "goal": "Diagnose the reported runtime behavior.",
@@ -3525,7 +3525,7 @@
     },
     {
       "id": "repository-investigation-v3",
-      "source_revision": "agent-workflows-starter@v60",
+      "source_revision": "agent-workflows-starter@v61",
       "selection_description": "Investigate a code or architecture question without changing files; inspect local evidence and authorized primary documentation when needed.",
       "purpose": "Establish repository evidence before proposing a change.",
       "goal": "Answer a repository investigation from inspected contracts, callers and tests.",
@@ -3661,7 +3661,7 @@
     },
     {
       "id": "repository-change-v5-with-comprehension",
-      "source_revision": "agent-workflows-starter@v60",
+      "source_revision": "agent-workflows-starter@v61",
       "selection_description": "Implement a scoped feature or repository change using local evidence and targeted external knowledge when needed. Includes explicitly requested bounded comprehension maintenance after verification.",
       "purpose": "Implement the requested repository change. Preserve reusable project understanding after verification.",
       "goal": "Implement the requested repository change.",
@@ -3786,7 +3786,7 @@
     },
     {
       "id": "regression-repair-v5-with-comprehension",
-      "source_revision": "agent-workflows-starter@v60",
+      "source_revision": "agent-workflows-starter@v61",
       "selection_description": "Investigate and, when authorized, repair a reported regression using evidence and competing hypotheses. Includes explicitly requested bounded comprehension maintenance after verification.",
       "purpose": "Diagnose the reported regression and repair it when warranted. Preserve reusable project understanding after verification.",
       "goal": "Diagnose the reported regression and repair it when warranted.",
@@ -3912,7 +3912,7 @@
     },
     {
       "id": "project-establishment-v1",
-      "source_revision": "agent-workflows-starter@v60",
+      "source_revision": "agent-workflows-starter@v61",
       "selection_description": "Create or adopt a small CMake, Cargo or .NET project and configure, build and test it through an approved lifecycle profile.",
       "purpose": "Establish a project with source-bound build and test evidence.",
       "goal": "Create or adopt, configure, build and test the requested project.",
@@ -3982,7 +3982,7 @@
     },
     {
       "id": "prerequisite-establishment-v1",
-      "source_revision": "agent-workflows-starter@v60",
+      "source_revision": "agent-workflows-starter@v61",
       "selection_description": "Investigate and prepare establishment of a missing toolchain, adapter, execution environment or other task prerequisite.",
       "purpose": "Establish a missing prerequisite or deliver a concrete reviewable establishment proposal.",
       "goal": "Resolve the missing prerequisite within the authorized assignment.",
