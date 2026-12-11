@@ -91,6 +91,13 @@ else:
 code, report = run(root / 'broken')
 assert code != 0 and report['stages'][-1]['phase'] == 'build' and report['stages'][-1]['status'] == 'failed', root
 assert not any(x['phase'] == 'test' for x in report['stages'])
+if args.system == 'cargo':
+    messages = [json.loads(line) for line in report['stages'][-1]['compiler_output'].splitlines()]
+    assert any(item.get('reason') == 'compiler-message' and item['message']['level'] == 'error' for item in messages), root
+elif args.system == 'dotnet':
+    sarif = json.loads(report['stages'][-1]['compiler_output'])
+    assert any(run.get('results') for run in sarif['runs']), root
+
 # Malformed project metadata must stop configuration, with no build or test.
 manifest = {'cmake': 'CMakeLists.txt', 'cargo': 'Cargo.toml', 'dotnet': 'Fixture.csproj'}[args.system]
 (source / manifest).write_text('not a valid project manifest !!!')

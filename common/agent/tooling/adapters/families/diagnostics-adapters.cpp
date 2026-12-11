@@ -9,6 +9,7 @@
 #include <set>
 #include <sstream>
 #include "agent/tooling/adapters/families/development-evidence.h"
+#include "compiler-diagnostics.h"
 
 namespace {
 
@@ -27,6 +28,17 @@ std::string normalize_failure_message(std::string value) {
     value = std::regex_replace(value, std::regex(R"(\s+)"), " ");
     while (!value.empty() && std::isspace(static_cast<unsigned char>(value.back()))) value.pop_back();
     return value;
+}
+
+// Zero counters are summaries; a test named "case 0" can still fail.
+std::string failure_keywords(const std::string & lower) {
+    static const std::regex counts(R"(^\s*\d+\s+(?:errors?|error\(s\)|failures?|failed|warnings?|warning\(s\))\.?\s*$)");
+    static const std::regex ctest(R"(^\s*\d+% tests passed,.*$)");
+    if (lower.rfind("test result:",0)!=0 && lower.rfind("passed!",0)!=0 && lower.rfind("build succeeded.",0)!=0 &&
+            !std::regex_match(lower,counts) && !std::regex_match(lower,ctest)) return lower;
+    static const std::regex postfix(R"(\b0\s+(?:tests?\s+)?(?:failed|failures?|errors?)(?:\(s\))?)");
+    static const std::regex prefix(R"(\b(?:failed|failures?|errors?)(?:\(s\))?\s*:\s*0\b)");
+    return std::regex_replace(std::regex_replace(lower,postfix,""),prefix,"");
 }
 
 std::string classify_failure(const std::string & line) {
@@ -64,16 +76,31 @@ bool common_try_register_diagnostics_tool_adapter(
         installed = common_adapter_register_definition(definition, registry, [](const std::string & input) {
             std::string error; json args;
             if (!common_adapter_parse_object(input, args, error) || !args.contains("output") || !args["output"].is_string()) return common_adapter_validation_failure("tool.diagnostics.compile.invalid_output", "diagnostics.compile requires compiler output");
-            json diagnostics = json::array(); const std::regex gcc(R"(^(.+):(\d+):(\d+):\s*(error|warning|note):\s*(.*)$)"); const std::regex msvc(R"(^(.+)\((\d+),(\d+)\):\s*(error|warning|note)\s*[^:]*:\s*(.*)$)");
-            std::istringstream lines(args["output"].get<std::string>()); std::string line; while (std::getline(lines, line) && diagnostics.size() < 256) { std::smatch match; if (std::regex_match(line, match, gcc) || std::regex_match(line, match, msvc)) diagnostics.push_back({{"path", match[1].str()}, {"line", std::stoi(match[2].str())}, {"column", std::stoi(match[3].str())}, {"severity", match[4].str()}, {"message", match[5].str()}}); }
-            return common_adapter_success_json({{"diagnostics", diagnostics}, {"count", diagnostics.size()}});
+            return common_adapter_success_json(common_compiler_diagnostics(args["output"].get<std::string>()));
         }, error);
     } else if (id == "builtin.diagnostics.test_failures") {
         installed = common_adapter_register_definition(definition, registry, [](const std::string & input) {
             std::string error; json args;
             if (!common_adapter_parse_object(input, args, error) || !args.contains("result") || !args["result"].is_string()) return common_adapter_validation_failure("tool.diagnostics.test_failures.invalid_result", "diagnostics.test_failures requires a bounded test result");
             json groups = json::array(); std::map<std::string, size_t> indices; std::istringstream lines(args["result"].get<std::string>()); std::string line;
-            while (std::getline(lines, line)) { const auto lower = lower_copy(line); if (lower.find("failed") == std::string::npos && lower.find("failure") == std::string::npos && lower.find("error") == std::string::npos && lower.find("timeout") == std::string::npos && lower.find("assert") == std::string::npos) continue; const auto classification = classify_failure(line); const auto normalized = normalize_failure_message(line); const auto key = classification + "|" + normalized; const auto found = indices.find(key); if (found == indices.end()) { if (groups.size() >= 64) continue; indices.emplace(key, groups.size()); groups.push_back({{"classification", classification}, {"message", normalized}, {"count", 1}, {"examples", json::array({line.substr(0, 1024)})}}); } else { auto & group = groups[found->second]; group["count"] = group["count"].get<size_t>() + 1; if (group["examples"].size() < 3) group["examples"].push_back(line.substr(0, 1024)); } }
+            while (std::getline(lines, line)) {
+                const auto lower = lower_copy(line);
+                const auto counters = failure_keywords(lower);
+                if (counters.find("failed") == std::string::npos && counters.find("failure") == std::string::npos && counters.find("error") == std::string::npos && counters.find("timeout") == std::string::npos && counters.find("assert") == std::string::npos) continue;
+                const auto classification = classify_failure(line);
+                const auto normalized = normalize_failure_message(line);
+                const auto key = classification + "|" + normalized;
+                const auto found = indices.find(key);
+                if (found == indices.end()) {
+                    if (groups.size() >= 64) continue;
+                    indices.emplace(key, groups.size());
+                    groups.push_back({{"classification", classification}, {"message", normalized}, {"count", 1}, {"examples", json::array({line.substr(0, 1024)})}});
+                } else {
+                    auto & group = groups[found->second];
+                    group["count"] = group["count"].get<size_t>() + 1;
+                    if (group["examples"].size() < 3) group["examples"].push_back(line.substr(0, 1024));
+                }
+            }
             return common_adapter_success_json({{"failure_groups", groups}, {"count", groups.size()}, {"backend", "bounded-text"}});
         }, error);
     } else if (id == "builtin.diagnostics.native_crash") {

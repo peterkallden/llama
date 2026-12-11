@@ -25,7 +25,7 @@ def commands(system, source, work, configuration, project=None, preset=None):
                 ('test', ['ctest', '--test-dir', str(work / 'build')] + (['-C', configuration] if configuration else []) + ['--output-on-failure', '--no-tests=error'])]
     if system == 'cargo':
         return [('configure', ['cargo', 'metadata', '--format-version', '1', '--no-deps', '--offline']),
-                ('build', ['cargo', 'build', '--offline', '--target-dir', str(work / 'target')] + (['--release'] if configuration == 'Release' else ([] if configuration == 'Debug' else ['--profile', configuration]))),
+                ('build', ['cargo', 'build', '--message-format=json', '--offline', '--target-dir', str(work / 'target')] + (['--release'] if configuration == 'Release' else ([] if configuration == 'Debug' else ['--profile', configuration]))),
                 ('test', ['cargo', 'test', '--offline', '--target-dir', str(work / 'target')] + (['--release'] if configuration == 'Release' else ([] if configuration == 'Debug' else ['--profile', configuration])))]
     # Restore uses an empty local feed by default. Dependency acquisition needs
     # a separately approved profile; do not silently enable network access.
@@ -33,7 +33,7 @@ def commands(system, source, work, configuration, project=None, preset=None):
     feed.mkdir(exist_ok=True)
     selection = [str(project)] if project else []
     return [('configure', ['dotnet', 'restore'] + selection + ['--source', str(feed)]),
-            ('build', ['dotnet', 'build'] + selection + ['--no-restore', '--configuration', configuration]),
+            ('build', ['dotnet', 'build'] + selection + ['--no-restore', '--configuration', configuration, '-p:ErrorLog=' + str(work / 'compiler.sarif') + ',version=2.1']),
             ('test', ['dotnet', 'test'] + selection + ['--no-build', '--no-restore', '--configuration', configuration])]
 
 
@@ -41,6 +41,33 @@ def output_tail(path):
     with path.open('rb') as stream:
         stream.seek(max(0, path.stat().st_size - 2048))
         return stream.read(2048).decode('utf-8', errors='replace')
+
+
+def compiler_evidence(system, log, work):
+    """Keep bounded native compiler records alongside human-readable tails."""
+    records = []
+    if system == 'cargo':
+        with log.open(errors='replace') as stream:
+            for index, line in enumerate(stream):
+                if index >= 8192 or len(line) > 65536:
+                    break
+                try:
+                    item = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(item, dict) and item.get('reason') == 'compiler-message':
+                    records.append(item)
+    elif system == 'dotnet':
+        path = work / 'compiler.sarif'
+        if path.is_file() and path.stat().st_size <= 8192:
+            return {'compiler_output': path.read_text(errors='replace'), 'diagnostics_complete': False}
+    text = ''
+    for record in records:
+        line = json.dumps(record) + '\n'
+        if len((text + line).encode()) > 8192:
+            break
+        text += line
+    return {'compiler_output': text, 'diagnostics_complete': False}
 
 
 def inventory(system, work, configure_output):
@@ -120,6 +147,8 @@ def run(args):
         report['stages'].append({'phase': phase, 'status': status, 'exit_code': code,
             'elapsed_ms': round((time.monotonic() - started) * 1000), 'command': argv,
             'output_tail': output_tail(log)})
+        if phase == 'build':
+            report['stages'][-1].update(compiler_evidence(args.system, log, work))
         if phase == 'configure' and status == 'passed':
             try:
                 if log.stat().st_size > 16 * 1024 * 1024:
@@ -128,6 +157,10 @@ def run(args):
             except (ValueError, KeyError, OSError) as error:
                 report['inventory'] = {'complete': False, 'error': str(error)}
         if status != 'passed':
+            break
+        if phase == 'build' and getattr(args, 'stop_after_build', False):
+            report['status'] = 'passed'
+            report['execution_mode'] = 'build_for_debug'
             break
     else:
         report['status'] = 'passed'

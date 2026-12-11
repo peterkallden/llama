@@ -2430,6 +2430,19 @@ int main() {
     }
     result = foundation_registry.execute({"diagnostics.compile", R"({"output":"src/sample.cpp:7:3: error: missing symbol\n"})"});
     assert(result.ok && result.output.find("missing symbol") != std::string::npos);
+    result = foundation_registry.execute({"diagnostics.compile", nlohmann::json{{"output", R"({"reason":"compiler-message","message":{"level":"error","message":"mismatched types","code":{"code":"E0308"},"spans":[{"file_name":"src/lib.rs","line_start":3,"column_start":4,"is_primary":true,"suggested_replacement":"42"}],"children":[{"message":"expected i32","level":"note"}]}})"}}.dump()});
+    assert(result.ok);
+    { const auto report=nlohmann::json::parse(result.output); assert(report["diagnostics"][0]["code"]=="E0308"); assert(report["diagnostics"][0]["suggestions"].size()==1); }
+    result = foundation_registry.execute({"diagnostics.compile", nlohmann::json{{"output", R"({"version":"2.1.0","runs":[{"results":[{"ruleId":"CS0029","level":"error","message":{"text":"Cannot convert type"},"locations":[{"physicalLocation":{"artifactLocation":{"uri":"Program.cs"}}}]}]}]})"}}.dump()});
+    assert(result.ok && nlohmann::json::parse(result.output)["diagnostics"][0]["code"]=="CS0029");
+    result = foundation_registry.execute({"diagnostics.compile", R"({"output":"Program.cs(3,4): error CS0029: Cannot convert type [Tests.csproj]\nMSBUILD : error MSB1009: Project file does not exist.\n"})"});
+    assert(result.ok && nlohmann::json::parse(result.output)["diagnostics"].size()==2);
+    result = foundation_registry.execute({"diagnostics.test_failures", R"({"result":"test result: ok. 2 passed; 0 failed; 0 ignored\nBuild succeeded. 0 Error(s)\nPassed! - Failed: 0, Passed: 2, Skipped: 0\n100% tests passed, 0 tests failed out of 2\n"})"});
+    assert(result.ok && nlohmann::json::parse(result.output)["count"]==0);
+    result = foundation_registry.execute({"diagnostics.test_failures", R"({"result":"test result: FAILED. 0 passed; 2 failed\n1 Error(s)\n"})"});
+    assert(result.ok && nlohmann::json::parse(result.output)["count"]==2);
+    result = foundation_registry.execute({"diagnostics.test_failures", R"({"result":"Test case 0 failed\n"})"});
+    assert(result.ok && nlohmann::json::parse(result.output)["count"]==1);
     result = foundation_registry.execute({"diagnostics.test_failures", R"({"result":"PASS one\nFAILED two: assertion\n"})"});
     assert(result.ok && result.output.find("assertion") != std::string::npos);
     result = foundation_registry.execute({"diagnostics.symbol", R"({"symbol":"needle","path_hint":"src/sample.txt"})"});
