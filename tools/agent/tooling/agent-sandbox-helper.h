@@ -191,6 +191,10 @@ public:
             {"artifacts", nlohmann::ordered_json::array()},
         };
         if (review.user_approved) receipt["approval"] = {{"fingerprint", review.fingerprint}, {"authority", "first_party_user"}};
+        if (request.result_schema=="debug-session.v1") {
+            const auto debug=nlohmann::ordered_json::parse(sandbox_result.stdout_excerpt,nullptr,false);
+            if(debug.is_object() && debug.dump().size()<=60000) receipt["debug"]=debug;
+        }
         if (request.result_schema=="development-lifecycle.v1") {
             auto report=nlohmann::ordered_json::parse(sandbox_result.stdout_excerpt,nullptr,false);
             if (report.is_object() && report.contains("schema") && report["schema"]==request.result_schema &&

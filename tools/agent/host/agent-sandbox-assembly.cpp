@@ -5,6 +5,7 @@
 #include "agent/sandbox/sandbox-kubernetes-runtime.h"
 #include "agent/sandbox/sandbox-lxc-runtime.h"
 #include "agent/sandbox/sandbox-local-runtime.h"
+#include "../debug/agent-debug-runtime.h"
 #endif
 #include "agent/sandbox/sandbox-policy.h"
 #include "tools/agent/tooling/agent-sandbox-helper.h"
@@ -47,6 +48,7 @@ agent_host_sandbox_assembly make_agent_host_sandbox_assembly(
     const auto config = std::move(request.config);
     const auto scope = std::move(request.scope);
     const auto source_id = std::move(request.source_id);
+    const auto debug_scope = nlohmann::ordered_json::array({scope.namespace_id,scope.project_id,scope.session_id,source_id}).dump();
     auto * resource_store = request.resource_store;
 
     result.workspace_manager = std::make_shared<common_agent_workspace_manager>(config.workspace);
@@ -83,6 +85,17 @@ agent_host_sandbox_assembly make_agent_host_sandbox_assembly(
             config.lxc_cleanup,
         });
 
+    result.debug_command = [debug_scope, config](const std::string & name,const std::string & input) {
+        if(name=="debug.capabilities") {
+            auto adapters=nlohmann::ordered_json::array();
+            for(const auto & adapter:config.debug_adapters) adapters.push_back({{"id",adapter.first},{"readiness","configured_not_probed"}});
+            return common_tool_execution_result::success(nlohmann::ordered_json{{"adapters",adapters},{"backend",config.backend},{"supported_backend",config.backend=="docker"}}.dump());
+        }
+        nlohmann::ordered_json output;std::string error;
+        if(!agent_shared_dap_service()->command(debug_scope,name,nlohmann::ordered_json::parse(input),output,error))
+            return common_tool_execution_result::failure("debug.command_failed",common_tool_failure_class::execution,false,"Debug command failed",error);
+        return common_tool_execution_result::success(output.dump(),"Bounded debug observation.");
+    };
     if (config.backend == "docker" || config.backend == "kubernetes" || config.backend == "lxc") {
         const auto backend = config.backend;
         const auto docker_runtime = result.docker_runtime;
@@ -93,7 +106,7 @@ agent_host_sandbox_assembly make_agent_host_sandbox_assembly(
         const auto development_targets = config.development_targets;
         const auto defaults = config.defaults;
         result.execute = [backend, docker_runtime, kubernetes_runtime, lxc_runtime, workspace_manager,
-                policies, development_targets, defaults, scope, resource_store, source_id](common_agent_sandbox_request sandbox_request) {
+                policies, development_targets, defaults, scope, resource_store, source_id, config, debug_scope](common_agent_sandbox_request sandbox_request) {
             std::string resolution_error;
             if (!common_agent_sandbox_resolve_development_target(
                     sandbox_request, development_targets, resolution_error)) {
@@ -117,13 +130,19 @@ agent_host_sandbox_assembly make_agent_host_sandbox_assembly(
             // Unspecified resource limits use the host's bounded defaults.
             if (sandbox_request.limits.memory_bytes==0) sandbox_request.limits.memory_bytes=policy.limits.memory_bytes;
             if (sandbox_request.limits.process_count==0) sandbox_request.limits.process_count=policy.limits.process_count;
-            common_agent_sandbox_runtime & runtime = backend == "docker"
+            std::shared_ptr<common_agent_sandbox_runtime> debug_runtime;
+            if(sandbox_request.command.program=="agent.debug.start") {
+                sandbox_request.limits.timeout_ms=std::min(sandbox_request.limits.timeout_ms,policy.limits.timeout_ms);
+                debug_runtime=agent_make_debug_runtime(config,debug_scope,sandbox_request,resolution_error);
+                if(!debug_runtime) return common_tool_execution_result::failure("debug.unavailable",common_tool_failure_class::execution,false,"Debug reproduction unavailable",resolution_error);
+            }
+            common_agent_sandbox_runtime & runtime = debug_runtime ? *debug_runtime : backend == "docker"
                 ? static_cast<common_agent_sandbox_runtime &>(*docker_runtime)
                 : (backend == "kubernetes"
                     ? static_cast<common_agent_sandbox_runtime &>(*kubernetes_runtime)
                     : static_cast<common_agent_sandbox_runtime &>(*lxc_runtime));
-            sandbox_request.review_context = {{"backend", backend}, {"source_id", source_id},
-                {"namespace", scope.namespace_id}, {"project", scope.project_id}, {"session", scope.session_id}, {"turn", scope.turn_id}};
+            sandbox_request.review_context.update(nlohmann::ordered_json{{"backend", backend}, {"source_id", source_id},
+                {"namespace", scope.namespace_id}, {"project", scope.project_id}, {"session", scope.session_id}, {"turn", scope.turn_id}});
             common_agent_sandbox_tool_helper helper(runtime, policy);
             helper.set_workspace_manager(workspace_manager.get());
             helper.set_resource_store(resource_store, {
@@ -135,10 +154,16 @@ agent_host_sandbox_assembly make_agent_host_sandbox_assembly(
             auto context = make_workspace_context(scope, sandbox_request);
             if (!source_id.empty()) context.workspace_id += ":source:" + source_id;
             const auto operation_id=sandbox_request.operation_id;
-            return helper.run_for_workspace(
-                context,
-                operation_id,
-                std::move(sandbox_request));
+            auto execution=helper.run_for_workspace(context,operation_id,std::move(sandbox_request));
+            if(debug_runtime && execution.ok) {
+                auto receipt=nlohmann::ordered_json::parse(execution.output);
+                if(receipt.contains("debug")) {
+                    const auto & debug=receipt["debug"];
+                    for(const auto * key:{"session_id","state","stop_generation","capabilities","events"}) if(debug.contains(key)) receipt[key]=debug[key];
+                }
+                execution.output=receipt.dump();
+            }
+            return execution;
         };
         return result;
     }

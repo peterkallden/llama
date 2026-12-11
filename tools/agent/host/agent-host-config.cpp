@@ -1107,6 +1107,22 @@ bool parse_agent_host_config_json(
         if (!parsed["sandbox"].is_object()) { error = "sandbox must be an object"; return false; }
         const auto & sandbox = parsed["sandbox"];
         read_optional(sandbox, "backend", config.sandbox.backend);
+        if (sandbox.contains("debug_adapters")) {
+            if (!sandbox["debug_adapters"].is_object() || sandbox["debug_adapters"].size()>8) { error="Invalid sandbox.debug_adapters"; return false; }
+            for (auto it=sandbox["debug_adapters"].begin();it!=sandbox["debug_adapters"].end();++it) {
+                if (!it.value().is_object()) { error="Debug adapter must be an object"; return false; }
+                common_agent_debug_adapter_profile adapter;
+                read_optional(it.value(),"program",adapter.program); read_optional(it.value(),"arguments",adapter.arguments);
+                if (adapter.program.empty() || adapter.program.size()>1024 || adapter.arguments.size()>16) { error="Invalid debug adapter argv"; return false; }
+                for (const auto & arg:adapter.arguments) if(arg.size()>1024 || arg.find('\0')!=std::string::npos) { error="Invalid debug adapter argument";return false; }
+                if(it.value().contains("launch_options")) {
+                    const auto & options=it.value()["launch_options"];
+                    if(!options.is_object() || options.dump().size()>8192) { error="Invalid bounded DAP launch options";return false; }
+                    adapter.launch_options=options;
+                }
+                config.sandbox.debug_adapters.emplace(it.key(),std::move(adapter));
+            }
+        }
         if (sandbox.contains("docker")) {
             if (!sandbox["docker"].is_object()) { error = "sandbox.docker must be an object"; return false; }
             const auto & docker = sandbox["docker"];
@@ -1321,7 +1337,7 @@ bool parse_agent_host_config_json(
                 }
                 if (it.value().contains("operation_reviews")) {
                     const auto & reviews = it.value()["operation_reviews"];
-                    if (!reviews.is_object() || reviews.size() > 3) { error = "tools.profiles.operation_reviews must be a bounded object"; return false; }
+                    if (!reviews.is_object() || reviews.size() > 6) { error = "tools.profiles.operation_reviews must be a bounded object"; return false; }
                     for (const auto & review : reviews.items()) {
                         if (!review.value().is_string()) { error = "Operation review modes must be strings"; return false; }
                         profile.operation_reviews[review.key()] = review.value().get<std::string>();
@@ -1774,6 +1790,8 @@ nlohmann::ordered_json agent_host_config_to_json(
     }
     json sandbox_classes = json::object();
     for (const auto & entry : config.sandbox.classes) sandbox_classes[entry.first] = sandbox_class_to_json(entry.second);
+    json debug_adapters=json::object();
+    for (const auto & adapter:config.sandbox.debug_adapters) debug_adapters[adapter.first]={{"program",adapter.second.program},{"arguments",adapter.second.arguments},{"launch_options",adapter.second.launch_options}};
     json development_targets = json::object();
     for (const auto & entry : config.sandbox.development_targets) {
         json configurations = json::object();
@@ -2088,6 +2106,7 @@ nlohmann::ordered_json agent_host_config_to_json(
             {"defaults", sandbox_defaults_to_json(config.sandbox.defaults)},
             {"classes", std::move(sandbox_classes)},
             {"development_targets", std::move(development_targets)},
+            {"debug_adapters", std::move(debug_adapters)},
         }},
         {"mcp", {
             {"inbound", {

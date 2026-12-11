@@ -2200,6 +2200,7 @@ int main() {
         const auto recipe=nlohmann::json::parse(reproduction.output)["current"]["reproduction"];
         assert(recipe["tool"]=="development.build" && recipe["arguments"]["unit"]=="Cargo.toml");
         assert(recipe["arguments"]["source_id"]=="source-example" && recipe["execution_authorized"]==false);
+
     }
     result = foundation_registry.execute({"code.inspect", "{}"});
     assert(result.ok && result.output.find("code-capabilities.v1") != std::string::npos &&
@@ -2438,6 +2439,24 @@ int main() {
         assert(incomplete.ok);
         coverage = nlohmann::json::parse(incomplete.output);
         assert(!coverage["complete"].get<bool>() && !coverage["truncated"].get<bool>());
+    }
+    {
+        common_tool_profile debug_profile;debug_profile.id="debug-contract";debug_profile.allow_policy_gated_writes=true;
+        debug_profile.members={{"debug.control"},{"debug.inspect"},{"debug.breakpoints"}};
+        common_tool_catalog debug_catalog;common_tool_bootstrap_result debug_boot;
+        assert(debug_catalog.bootstrap(debug_profile.id,debug_boot,error,{},{{debug_profile.id,debug_profile}}));
+        int debug_calls=0;
+        for(const auto * mode:{"deny","ask","allow"}) {
+            auto bound=foundation_bindings;bound.operation_reviews["debug.control"]=mode;
+            bound.debug_command=[&](const std::string &,const std::string &) { ++debug_calls;return common_tool_execution_result::success(R"({"session_id":"issued","state":"closed"})"); };
+            common_tool_registry debug_registry;common_tool_adapter_result installed;
+            assert(common_register_native_tool_adapters(debug_catalog,debug_profile.id,bound,debug_registry,installed,error));
+            const auto response=debug_registry.execute({"debug.control",R"({"session_id":"issued","action":"terminate"})"});
+            assert(response.ok==(std::string(mode)=="allow"));
+            const auto bad_path=debug_registry.execute({"debug.breakpoints",R"({"session_id":"issued","path":"../outside","breakpoints":[],"stop_generation":1})"});
+            assert(!bad_path.ok);
+        }
+        assert(debug_calls==1);
     }
     result = foundation_registry.execute({"diagnostics.compile", R"({"output":"src/sample.cpp:7:3: error: missing symbol\n"})"});
     assert(result.ok && result.output.find("missing symbol") != std::string::npos);

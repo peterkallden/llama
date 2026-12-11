@@ -306,7 +306,9 @@ void agent_bind_project_sources(common_native_tool_bindings & bindings, agent_re
                 } catch (const std::exception & e) { metadata["readiness"]="unavailable";metadata["reason"]=e.what(); }
                 dynamic_metadata.push_back(metadata);
             }
-            resolved.sandbox_execute = make_agent_host_sandbox_assembly({source_sandbox, scope, &store, source.at("source_id").get<std::string>()}).execute;
+            const auto sandbox_assembly = make_agent_host_sandbox_assembly({source_sandbox, scope, &store, source.at("source_id").get<std::string>()});
+            resolved.sandbox_execute = sandbox_assembly.execute;
+            resolved.debug_command = sandbox_assembly.debug_command;
             const auto execute=resolved.sandbox_execute;
             const auto specs=source.value("development_specs",json::array());
             const auto runtime=resolved.resource_runtime;

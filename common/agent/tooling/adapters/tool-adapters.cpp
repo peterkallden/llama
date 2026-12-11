@@ -9,6 +9,7 @@
 #include "agent/tooling/adapters/families/graph-adapters.h"
 #include "agent/tooling/adapters/families/code-adapters.h"
 #include "agent/tooling/adapters/families/diagnostics-adapters.h"
+#include "agent/tooling/adapters/families/development-evidence.h"
 #include "agent/tooling/adapters/families/document-adapters.h"
 #include "agent/tooling/adapters/families/investigation-adapters.h"
 #include "agent/tooling/adapters/families/memory-adapters.h"
@@ -1573,12 +1574,50 @@ bool common_register_native_tool_adapters(const common_tool_catalog & catalog, c
                         "Model-proposed relevance and evidence references require review; host source mappings are optional suggestions and do not establish coverage.",
                         "Historical results are not verification of the current source state."})}});
             }, error);
-        } else if ((definition.executor_id == "sandbox.development.build" || definition.executor_id == "sandbox.development.test") && bindings.sandbox_execute) {
+        } else if ((definition.executor_id == "sandbox.development.build" || definition.executor_id == "sandbox.development.test" || definition.executor_id == "sandbox.debug.start") && bindings.sandbox_execute) {
             installed = register_definition(definition, registry, [bindings, tool_name = definition.name](const std::string & input) {
                 common_agent_sandbox_request request;
                 std::string err;
-                if (!make_sandbox_request(tool_name, input, request, err)) {
+                auto execution_input = input;
+                if(tool_name=="debug.start") {
+                    const auto args=json::parse(input);
+                    const auto safe_path=[](const std::string & text) {
+                        const std::filesystem::path path(text);
+                        if(text.empty() || text.find('\0')!=std::string::npos || text.find('\\')!=std::string::npos || path.is_absolute() || path.lexically_normal().generic_string()!=text) return false;
+                        for(const auto & part:path) if(part==".." || part==".") return false;
+                        return true;
+                    };
+                    for(const auto & argument:args.value("arguments",json::array())) if(argument.get<std::string>().find('\0')!=std::string::npos)
+                        return tool_validation_failure("debug.invalid_argument","Program arguments cannot contain NUL");
+                    if(!safe_path(args.at("program"))) return tool_validation_failure("debug.invalid_program","Program must be relative to the generated tree");
+                    for(const auto & bp:args.value("breakpoints",json::array())) if(!safe_path(bp.at("path"))) return tool_validation_failure("debug.invalid_breakpoint","Breakpoint path must be source-relative");
+                    const auto summary=common_failure_summary(bindings,{{"receipt_ref",args.at("receipt_ref")}});
+                    if(!summary.ok) return summary;
+                    const auto current=json::parse(summary.output).at("current");
+                    if(!current.contains("reproduction") || !current["reproduction"]["arguments"].contains("unit"))
+                        return tool_validation_failure("debug.receipt_incomplete","A lifecycle receipt with a manifest unit and immutable snapshot is required");
+                    const auto replay=current["reproduction"]["arguments"];
+                    if(bindings.project_source.is_object() && replay.contains("source_id") && bindings.project_source.value("source_id",std::string{})!=replay.at("source_id"))
+                        return tool_validation_failure("debug.source_mismatch","Select the receipt's authorized project source before reproducing it");
+                    if(bindings.project_source.is_object()) {
+                        std::string manifest,read_error;
+                        if(!bindings.resource_runtime.store || !bindings.resource_runtime.store->read_text(replay.at("source_snapshot_ref").get<std::string>(),make_agent_resource_read_authority(bindings.resource_runtime),16*1024*1024,manifest,read_error))
+                            return tool_validation_failure("debug.snapshot_unavailable","Receipt snapshot is unavailable");
+                        const auto snapshot=json::parse(manifest,nullptr,false);
+                        if(!snapshot.is_object() || !snapshot.contains("project_source") || snapshot["project_source"].value("source_id",std::string{})!=bindings.project_source.value("source_id",std::string{}))
+                            return tool_validation_failure("debug.snapshot_source_mismatch","Receipt snapshot belongs to another source");
+                    }
+                    execution_input=current["reproduction"]["arguments"].dump();
+                }
+                if (!make_sandbox_request(tool_name, execution_input, request, err)) {
                     return tool_validation_failure("tool." + tool_name + ".invalid_arguments", std::move(err), "Sandbox execution arguments are invalid.");
+                }
+                if(tool_name=="debug.start") {
+                    auto spec=json::parse(input);const auto replay=json::parse(execution_input);
+                    spec["unit"]=replay.at("unit");spec["configuration"]=replay.value("configuration","Debug");
+                    if(replay.contains("preset")) spec["preset"]=replay["preset"];
+                    request.command.program="agent.debug.start";request.command.arguments={spec.dump()};
+                    request.limits.timeout_ms=600000;
                 }
                 request.review_mode = common_agent_operation_review_policy(bindings.operation_reviews, tool_name);
                 if (request.review_mode == common_agent_operation_review_mode::deny)
@@ -1617,6 +1656,30 @@ bool common_register_native_tool_adapters(const common_tool_catalog & catalog, c
                 };
                 return bindings.sandbox_execute(std::move(request));
             }, error, false, true);
+        } else if (definition.executor_id.rfind("builtin.debug.",0)==0) {
+            installed=register_definition(definition,registry,[bindings,name=definition.name](const std::string & input) {
+                if(!bindings.debug_command) return tool_execution_failure("debug.unavailable","Debug session provider is unavailable","Debug is unavailable on this host.");
+                auto args=json::parse(input);
+                if(name=="debug.breakpoints") {
+                    const auto text=args.at("path").get<std::string>();const std::filesystem::path path(text);
+                    if(text.empty() || path.is_absolute() || path.lexically_normal().generic_string()!=text || text.find('\0')!=std::string::npos || text.find('\\')!=std::string::npos)
+                        return tool_validation_failure("debug.invalid_path","Breakpoint must be source-relative");
+                    for(const auto & part:path) if(part==".." || part==".") return tool_validation_failure("debug.invalid_path","Breakpoint must stay inside source");
+                }
+                if(name!="debug.inspect") {
+                    const auto mode=common_agent_operation_review_policy(bindings.operation_reviews,name);
+                    common_agent_prepared_operation prepared;prepared.tool_name=name;
+                    prepared.identity={{"tool",name},{"arguments",args},{"namespace",bindings.tool_scope.namespace_id},{"project",bindings.tool_scope.project_id},
+                        {"session",bindings.tool_scope.session_id},{"profile_policy",bindings.operation_review_policy_id}};
+                    prepared.presentation=args;
+                    const auto review=common_agent_review_operation(bindings.operation_review_state,mode,prepared);
+                    if(review.status==common_agent_operation_review_status::waiting) return tool_success_json({{"status","input_required"},{"review_fingerprint",review.fingerprint}});
+                    if(review.status!=common_agent_operation_review_status::permitted || (review.dispatch && !review.dispatch()))
+                        return tool_failure("debug.review_denied",common_tool_failure_class::policy,false,"Debug command was not approved","Debug command was not approved.");
+                }
+                if(bindings.operation_dispatch_allowed && !bindings.operation_dispatch_allowed()) return tool_failure("debug.cancelled",common_tool_failure_class::policy,false,"Assignment cancelled","Debug command was cancelled.");
+                return bindings.debug_command(name,input);
+            },error,false,true);
         } else if (definition.executor_id == "builtin.web_search") {
             if (bindings.web_search) {
                 installed = register_definition(definition, registry, bindings.web_search, error);

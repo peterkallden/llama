@@ -1,0 +1,32 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+    Start 103: test-agent-tool-rounds
+1/7 Test #103: test-agent-tool-rounds ................   Passed    0.02 sec
+    Start 199: test-tool-adapters
+2/7 Test #199: test-tool-adapters ....................   Passed    3.61 sec
+    Start 201: test-tool-catalog
+3/7 Test #201: test-tool-catalog .....................   Passed    0.13 sec
+    Start 210: test-agent-project-sources
+4/7 Test #210: test-agent-project-sources ............Subprocess aborted***Exception:   1.25 sec
+free(): invalid pointer
+
+    Start 221: test-agent-bootstrap
+5/7 Test #221: test-agent-bootstrap ..................   Passed    0.07 sec
+    Start 283: test-agent-dap
+6/7 Test #283: test-agent-dap ........................   Passed    0.22 sec
+    Start 340: llama-agent-daemon-mcp-config-ctest
+7/7 Test #340: llama-agent-daemon-mcp-config-ctest ...***Exception: SegFault  1.19 sec
+
+
+71% tests passed, 2 tests failed out of 7
+
+Label Time Summary:
+agent         =   6.50 sec*proc (7 tests)
+debug         =   0.22 sec*proc (1 test)
+model-free    =   0.22 sec*proc (1 test)
+
+Total Test time (real) =   6.51 sec
+
+The following tests FAILED:
+	210 - test-agent-project-sources (Subprocess aborted)   agent
+	340 - llama-agent-daemon-mcp-config-ctest (SEGFAULT)    agent
+Errors while running CTest

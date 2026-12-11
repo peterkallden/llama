@@ -1,0 +1,11 @@
+{
+  "status": "passed",
+  "stages": [
+    "failed reproduction",
+    "source-bound debug start",
+    "breakpoint and variables",
+    "terminate",
+    "new-snapshot repair verification"
+  ],
+  "artifacts": "/tmp/agent-debug-web-g410n10n"
+}

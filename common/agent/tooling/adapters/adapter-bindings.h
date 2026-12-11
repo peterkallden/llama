@@ -75,4 +75,5 @@ struct common_native_tool_bindings {
     std::function<bool(const std::string &, std::vector<float> &, std::string &)> embed_memory_query;
     std::function<common_tool_execution_result(const std::string &)> memory_remember_proposal;
     std::function<common_tool_execution_result(common_agent_sandbox_request)> sandbox_execute;
+    std::function<common_tool_execution_result(const std::string &, const std::string &)> debug_command;
 };

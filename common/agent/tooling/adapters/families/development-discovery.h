@@ -71,8 +71,13 @@ inline common_tool_execution_result common_development_discover(const common_nat
             ? "No compatible lifecycle adapter is configured."
             : "Lifecycle execution: " + build_status + ". Use development.build with the manifest unit and source snapshot.";
     }
+    json debug={{"adapters",json::array()},{"readiness","unavailable"}};
+    if(bindings.debug_command) {
+        const auto result=bindings.debug_command("debug.capabilities","{}");
+        if(result.ok) debug=json::parse(result.output);
+    }
     return common_adapter_success_json({{"schema","development-inventory.v1"},
-        {"lifecycle_candidates",proposals},{"manifests",manifests},{"execution_profiles",profiles},
+        {"debug",debug},{"lifecycle_candidates",proposals},{"manifests",manifests},{"execution_profiles",profiles},
         {"complete",false},{"truncated",bool(error) || it != end},
         {"coverage",{{"manifests",{{"complete",false},{"scope","bounded_source_scan"}}},
             {"execution_profiles",{{"complete",true},{"scope","configured_routes_for_selected_source_and_caller"}}},

@@ -1,0 +1,87 @@
+# Development diagnosis, repair and DAP debugging
+
+The existing development methods own the repair loop. Compiler normalization, execution receipts and DAP provide evidence; none chooses a repair, declares a root cause or promotes knowledge automatically.
+
+## Repair loop
+
+1. Preserve the observed failure and its source-bound execution receipt. Reproduce when useful and authorized.
+2. Use `diagnostics.failure_summary` to inspect the compiler/test evidence and compare a previous receipt. Its `current.reproduction` is an argument recipe for the existing build/test tools, not execution permission or binary replay.
+3. Investigate competing explanations through source, contracts and, when needed, bounded runtime observations. Use DAP only when it can answer a concrete question that logs/source have not answered.
+4. Apply an authorized patch, capture the new complete snapshot and rerun the same focused reproduction with that new snapshot. Preserve the original receipt.
+5. Select and run relevant broader regression tests. Report the focused reproduction and regression checks separately, including changes in configuration/environment and unrun work.
+
+These are method instructions in starter v61, not mandatory C++ routing states. Reuse adequate existing evidence; do not repeat already satisfied phases or infer successful repair from absent error text. Test command success without discovered tests remains insufficient.
+
+## Compiler diagnostics
+
+`diagnostics.compile` accepts its existing bounded `output` string. It detects Cargo/rustc JSON lines, SARIF documents and text diagnostics. `compiler-diagnostics.v1` keeps the legacy diagnostics/count fields and adds producer information, codes, locations, related messages and suggestions where the format supplies them.
+
+- Rust preserves primary/secondary spans, child messages, suggested edits and Unicode-scalar position semantics. The lifecycle driver requests Cargo JSON for compilation.
+- SARIF preserves source locations, related locations and fixes. The .NET lifecycle build requests SARIF 2.1 using ErrorLog. Text fallback distinguishes CS diagnostics from MSBuild MSB failures.
+- GCC/MSVC-style text remains supported. Unknown text is not proof of success. All parsing is bounded and completeness is explicitly false.
+
+The exact bounded execution report remains retained. Full compiler logs and SARIF files remain in the disposable workspace; this first version does not publish arbitrarily large logs as separate resources. Compiler suggestions are candidates, never automatically applied patches. Failure summaries unpack lifecycle stage output instead of treating an escaped JSON report as a compiler log. Zero failure/error summary counters are not failures. Structured diagnostic excerpts and output tails remain incomplete, particularly for very large or multi-project builds.
+
+Primary format references: [rustc JSON](https://doc.rust-lang.org/rustc/json.html), [C# ErrorLog](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/compiler-options/errors-warnings#errorlog).
+
+## DAP ownership and integration
+
+The common tool catalog declares four tools. Native adapters validate arguments and preserve host review. The source binding supplies the selected source and sandbox configuration. `agent-sandbox-assembly` routes debug starts through the same reviewed workspace materialization and resource authorization as builds. A separate runtime adapter owns the persistent DAP process, reusing the container argv builder and existing Content-Length JSON framing.
+
+Most debug logic lives in `tools/agent/debug/`; normal sandbox execution retains its batch behavior. There is no debugger database, shell tool, second planner or language-specific workflow engine.
+
+| Tool | Purpose |
+| --- | --- |
+| `debug.start` | Read a retained lifecycle receipt, rebuild its immutable snapshot, select a configured adapter and launch a generated program. |
+| `debug.inspect` | Read status, threads, stack, scopes and variables. |
+| `debug.breakpoints` | Replace source-line breakpoints for one source-relative file. Check the adapter's verified response. |
+| `debug.control` | Pause, continue, step over/in/out or terminate. |
+
+Start takes `receipt_ref`, a host-configured `adapter` ID, and `program` relative to the generated lifecycle tree, for example `build/app`, `target/debug/app` or `source/bin/Debug/net8.0/App.dll`. Program arguments and initial source-line breakpoints are bounded. The source-relative manifest, preset/configuration and snapshot come from the retained receipt. Debug preparation runs configuration and compilation only, so a hanging/failing test cannot block entry to the debugger. Its build-only report does not claim that tests passed. It is a rebuild with current host capabilities, not a claim that the original binary/image has been replayed bit for bit.
+
+Read `development.discover.debug` for configured adapter IDs and backend support; configuration does not prove installation. A successful start returns an opaque session ID, adapter capabilities, state and stop generation. Read status until stopped, request threads, select an issued thread for its stack, select an issued frame for scopes, and select an issued variables reference for values. Send the current `stop_generation` with stopped-state operations. References are rejected after execution resumes; do not cache them across stops.
+
+Sessions are bound to namespace, project, caller session and selected source. They survive planning slices, not daemon restart. There are at most four sessions per host process and a maximum ten-minute lifetime, further bounded by execution policy. The host reaps expired sessions and removes containers. A container-side deadline also bounds execution if the client/daemon disappears. Always terminate when the investigation is finished.
+
+The first transport implementation supports Docker-compatible engines on Linux. Other execution backends report unavailable rather than launching a host debugger. No host attach, arbitrary DAP requests, debugger console, expression evaluation, assignments, memory writes, reverse terminal execution or conditional breakpoint expressions are exposed. Managed and native variable rendering remain adapter-defined and may perform runtime inspection; do not describe all rendering as semantically side-effect-free.
+
+`debug.start`, `debug.control` and `debug.breakpoints` use existing allow/ask/deny operation reviews. Start review binds the configured argv, image, scope, snapshot and resource limits. A continuation command binds its session/reference/generation arguments and current caller policy. Tool availability and adapter capability are independent of approval. Inspect does not grant execution authority.
+
+## Local adapter image
+
+`docker/agent/local-debug.Dockerfile` extends the existing local SDK image. It installs LLDB-DAP 18 for native C++/Rust and a version/SHA-256-pinned netcoredbg archive for managed .NET. The example is Linux amd64; change the recipe deliberately for another architecture. Network acquisition happens only while building the image.
+
+```sh
+podman build -f docker/agent/local-debug.Dockerfile -t localhost/llama-agent-dev:lifecycle-debug .
+python3 scripts/agent-dap-smoke.py --client build-agent-cpu-luna/bin/test-agent-dap --output /tmp/agent-dap-smoke
+```
+
+Configure the existing developer-build execution class to use that image and add shared adapter definitions:
+
+```json
+{
+  "debug_adapters": {
+    "native": {"program": "/usr/bin/lldb-dap-18", "arguments": [], "launch_options": {"initCommands": ["settings set target.disable-aslr false"]}},
+    "managed": {"program": "/opt/llama-agent/debug/netcoredbg/netcoredbg", "arguments": ["--interpreter=vscode"]}
+  }
+}
+```
+
+This object belongs under `sandbox`, alongside shared lifecycle targets. It is an operator SDK capability, not a per-project executable allowlist. Project source registration and per-run manifest selection remain unchanged. CoreCLR debugging is supplied by [netcoredbg](https://github.com/Samsung/netcoredbg); native DAP is supplied by [LLDB-DAP](https://lldb.llvm.org/use/lldbdap.html).
+
+## Verification
+
+The deterministic DAP CTest checks initialization ordering, breakpoint responses, scoped/stop-bound references, variable inspection, stepping, explicit close and inaccessible closed sessions using a protocol fixture. The standalone functional smoke repeats breakpoint/local-variable/step/cleanup checks with real C++, Rust and C# programs in the locked image. These tests are separate from compiler/parser contracts, workflow blueprint checks and model behavior evaluations.
+
+Adapter-specific launch options are bounded operator configuration. The validated program, cwd and program arguments override these options. LLDB-DAP 18 only adds the disable-ASLR flag when requested; setting disableASLR=false does not clear an inherited target default. The shown init command changes that default before target creation, leaving ASLR enabled under the default container syscall policy; no additional ptrace capability or relaxed seccomp profile is required by this example.
+
+The version-specific flag behavior is visible in [LLVM 18 LaunchProcess](https://github.com/llvm/llvm-project/blob/release/18.x/lldb/tools/lldb-dap/lldb-dap.cpp).
+
+
+The authenticated integration smoke uses web project/source setup and the normal daemon execution transport. It also checks that the generic web tool endpoint remains read-only:
+
+```sh
+python3 scripts/agent-debug-web-smoke.py --daemon build-agent-cpu-luna/bin/llama-agent-daemon --web build-agent-cpu-luna/bin/llama-agent-web --output /tmp/agent-debug-web
+```
+
+[Validation results and limits](validation/development-debug/README.md) distinguish parser contracts, real adapter mechanics, authenticated repair integration and model behavior.

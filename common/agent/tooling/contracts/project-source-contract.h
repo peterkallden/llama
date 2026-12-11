@@ -4,7 +4,7 @@
 #include <string>
 inline bool common_tool_uses_project_source(const std::string & name) {
     return name.rfind("code.", 0) == 0 || name.rfind("repository.", 0) == 0 ||
-        name.rfind("workspace.", 0) == 0 || name.rfind("development.", 0) == 0 ||
+        name.rfind("debug.", 0) == 0 || name.rfind("workspace.", 0) == 0 || name.rfind("development.", 0) == 0 ||
         name == "diagnostics.native_crash" || name == "diagnostics.symbol" ||
         name == "diagnostics.references" || name == "diagnostics.call_hierarchy";
 }

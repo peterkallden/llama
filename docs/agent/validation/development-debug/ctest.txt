@@ -1,0 +1,32 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+      Start 103: test-agent-tool-rounds
+ 1/10 Test #103: test-agent-tool-rounds ....................   Passed    0.02 sec
+      Start 199: test-tool-adapters
+ 2/10 Test #199: test-tool-adapters ........................   Passed    3.61 sec
+      Start 201: test-tool-catalog
+ 3/10 Test #201: test-tool-catalog .........................   Passed    0.13 sec
+      Start 210: test-agent-project-sources
+ 4/10 Test #210: test-agent-project-sources ................   Passed    0.08 sec
+      Start 221: test-agent-bootstrap
+ 5/10 Test #221: test-agent-bootstrap ......................   Passed    0.08 sec
+      Start 280: test-agent-development-lifecycle-cmake
+ 6/10 Test #280: test-agent-development-lifecycle-cmake ....   Passed    2.15 sec
+      Start 281: test-agent-development-lifecycle-cargo
+ 7/10 Test #281: test-agent-development-lifecycle-cargo ....   Passed    2.08 sec
+      Start 282: test-agent-development-lifecycle-dotnet
+ 8/10 Test #282: test-agent-development-lifecycle-dotnet ...   Passed   10.39 sec
+      Start 283: test-agent-dap
+ 9/10 Test #283: test-agent-dap ............................   Passed    0.42 sec
+      Start 340: llama-agent-daemon-mcp-config-ctest
+10/10 Test #340: llama-agent-daemon-mcp-config-ctest .......   Passed    4.33 sec
+
+100% tests passed, 0 tests failed out of 10
+
+Label Time Summary:
+agent          =  23.29 sec*proc (10 tests)
+debug          =   0.42 sec*proc (1 test)
+development    =  14.63 sec*proc (3 tests)
+model-free     =  15.05 sec*proc (4 tests)
+smoke          =  14.63 sec*proc (3 tests)
+
+Total Test time (real) =  23.31 sec

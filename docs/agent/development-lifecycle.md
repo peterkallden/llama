@@ -41,7 +41,7 @@ Commands use argument vectors and execute under the existing host policy. Build 
 
 `development.discover` now supplies deterministic `lifecycle_candidates` for detected build systems. These have `requires_host_profile` status, not executable commands. Existing execution_profiles remain the source of actual configured routes. Discovery remains read-only and root-bounded; it does not start compilers or install tools.
 
-The driver obtains generated CMake targets through File API and Cargo package targets through metadata. These are partial inventories. .NET individual test discovery and nested/multi-project selection are not implemented. Successful test invocation alone does not establish a nonzero test count, passing acceptance criteria or coverage. CTest rejects an empty test suite. .NET projects without a functioning test adapter must not be reported as verified tests merely because `dotnet test` exits zero.
+The driver obtains generated CMake targets through File API and Cargo package targets through metadata. These are partial inventories. .NET individual test discovery and full workspace scheduling are not implemented; explicit nested manifest selection is supported. Successful test invocation alone does not establish a nonzero test count, passing acceptance criteria or coverage. CTest rejects an empty test suite. .NET projects without a functioning test adapter must not be reported as verified tests merely because `dotnet test` exits zero.
 
 The result schema is `development-lifecycle.v1`: build system, configuration, overall process status, ordered stages with exit status/timing/bounded output tails, optional partial target inventory and explicit limitations. Full stage logs and result.json remain in the operation writable directory; stdout is retained by the existing execution receipt/output path. This delivery does not add separate artifact retention for those local log files.
 
@@ -165,3 +165,5 @@ snapshot binding and final evidence consumption are separate integration checks.
 
 Local SDK, failure-propagation and Luna integration results are recorded in
 [the Rust/.NET validation report](validation/rust-dotnet-lifecycle/README.md).
+
+Compiler evidence, receipt-based reproduction, repair methods and interactive DAP debugging are described in [development diagnosis and debugging](development-debug.md).

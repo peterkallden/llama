@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Real authenticated web/daemon/source/sandbox/DAP path; no model is invoked."""
+import argparse
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import tempfile
+import time
+import urllib.request
+import urllib.error
+import uuid
+
+
+def port():
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        return sock.getsockname()[1]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--daemon', required=True)
+    parser.add_argument('--web', required=True)
+    parser.add_argument('--image', default='localhost/llama-agent-dev:lifecycle-debug')
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    root = Path(tempfile.mkdtemp(prefix='agent-debug-web-'))
+    args.output.mkdir(parents=True, exist_ok=True)
+    source = root / 'source'
+    source.mkdir()
+    (source / 'CMakeLists.txt').write_text('cmake_minimum_required(VERSION 3.16)\nproject(Repair CXX)\nadd_executable(app main.cpp)\nenable_testing()\nadd_test(NAME addition COMMAND app)\n')
+    (source / 'main.cpp').write_text('#include <cstdio>\nint main() {\n int left=2; int right=3;\n int result=left-right;\n printf("%d\\n",result);\n return result==5?0:1;\n}\n')
+    subprocess.run(['git', 'init', '-q', str(source)], check=True)
+    subprocess.run(['git', '-C', str(source), 'add', '.'], check=True)
+    subprocess.run(['git', '-C', str(source), '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'Fixture'], check=True)
+    ports = set()
+    while len(ports) < 3:
+        ports.add(port())
+    daemon_port, web_port, mcp_port = sorted(ports)
+    token = 'fixture-' + uuid.uuid4().hex
+    tools = ['project.sources.list', 'repository.snapshot', 'development.build', 'diagnostics.failure_summary',
+             'debug.start', 'debug.inspect', 'debug.breakpoints', 'debug.control', 'resource.read']
+    config = {
+        'model': {'backend': 'http', 'profile': 'fixture'},
+        'runtime': {'memory_learn': 'off', 'context_size': 8192, 'n_predict': 1024},
+        'stores': {name: {'backend': 'cozo', 'path': str(root / (name + '.db'))} for name in ('memory', 'plan', 'data')},
+        'resources': {'blob_backend': 'fs', 'blob_root': str(root / 'blobs'), 'metadata_backend': 'cozo', 'metadata_db': str(root / 'resources.db')},
+        'tools': {'profile': 'fixture', 'capabilities': {'fixture.tools': tools}, 'profiles': {'fixture': {
+            'include_capabilities': ['fixture.tools'], 'allow_network': False, 'allow_policy_gated_writes': True,
+            'operation_reviews': {'development.build': 'allow', 'debug.start': 'allow', 'debug.control': 'allow', 'debug.breakpoints': 'allow'}}}},
+        'diagnostics': {'semantic_backend': 'text'},
+        'sandbox': {'backend': 'docker', 'docker': {'executable': 'podman', 'default_image': args.image},
+            'workspace': {'root': str(root / 'workspaces'), 'artifact_root': str(root / 'artifacts')},
+            'classes': {'developer-build': {'image': args.image, 'timeout_ms': 180000, 'memory_bytes': 2147483648, 'cpu_count': 2,
+                'process_count': 256, 'max_input_resource_bytes': 67108864, 'allow_artifacts': True, 'filesystem': 'workspace_write', 'network': 'none'}},
+            'debug_adapters': {'native': {'program': '/usr/bin/lldb-dap-18', 'arguments': [], 'launch_options': {'initCommands': ['settings set target.disable-aslr false']}}},
+            'development_targets': {'cmake-lifecycle': {'lifecycle_system': 'cmake', 'build_program': 'python3',
+                'build_arguments': ['/opt/llama-agent/agent-development-lifecycle.py'], 'working_directory': '/workspace/source'}}},
+        'mcp': {'inbound': {'enabled': True, 'listen': '127.0.0.1', 'port': mcp_port, 'agent_tools': True, 'tokens': [{
+            'id': 'fixture', 'token_env': 'LLAMA_DEBUG_FIXTURE_TOKEN', 'namespace': 'web', 'project': 'fixture-default', 'audience': 'agent',
+            'tool_profile': 'fixture', 'allow_writes': True, 'allow_project_selection': True}]}},
+        'jsonl': {'tcp': {'enabled': True, 'listen': '127.0.0.1', 'port': daemon_port}, 'unix_socket': {'enabled': False}},
+        'models': {'schema_version': 1, 'directory': str(root / 'models'), 'bases': {'fixture': {'kind': 'generation', 'backend': 'http',
+            'endpoint': 'http://127.0.0.1:9', 'model_id': 'not-invoked', 'load': 'lazy'}},
+            'profiles': {'fixture': {'base': 'fixture', 'context_size': 8192, 'load': 'lazy'}}, 'routing': {'default_profile': 'fixture'}}}
+    (root / 'config.json').write_text(json.dumps(config))
+    env = {**os.environ, 'LLAMA_DEBUG_FIXTURE_TOKEN': token, 'LLAMA_CACHE': str(root / 'cache')}
+    env.pop('OPENAI_API_KEY', None)
+    processes, logs = [], []
+    base = 'http://127.0.0.1:' + str(web_port)
+
+    def start(name, command, listen):
+        log = open(root / (name + '.log'), 'wb')
+        logs.append(log)
+        process = subprocess.Popen(command, env=env, stdout=log, stderr=subprocess.STDOUT)
+        processes.append(process)
+        for _ in range(600):
+            try:
+                with socket.create_connection(('127.0.0.1', listen), timeout=.1):
+                    return
+            except OSError:
+                if process.poll() is not None:
+                    raise RuntimeError(name + ' stopped; logs: ' + str(root))
+                time.sleep(.05)
+        raise RuntimeError(name + ' did not listen; logs: ' + str(root))
+
+    def call(path, body=None, allow_failure=False):
+        request = urllib.request.Request(base + path, headers={'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json', 'Origin': base},
+            data=None if body is None else json.dumps(body).encode())
+        try:
+            with urllib.request.urlopen(request, timeout=180) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            value = json.loads(error.read())
+            if not allow_failure:
+                raise RuntimeError(str(error.code) + ': ' + json.dumps(value)) from error
+            value['_http_status'] = error.code
+            return value
+
+    try:
+        start('daemon', [args.daemon, '--config', str(root / 'config.json')], daemon_port)
+        start('web', [args.web, '--listen', '127.0.0.1', '--port', str(web_port), '--daemon-port', str(daemon_port),
+            '--web-bearer-token-env', 'LLAMA_DEBUG_FIXTURE_TOKEN', '--daemon-authorization', 'Bearer ' + token], web_port)
+        project = call('/api/v1/projects', {'name': 'Debug repair fixture'})['project']['id']
+        endpoint = '/api/v1/projects/' + project + '/sources'
+        proposed = call(endpoint, {'operation': 'propose', 'source': {'name': 'Reproduction', 'kind': 'git', 'root': str(source), 'writable': True}})
+        call(endpoint, {'operation': 'approve', 'proposal_id': proposed['proposal_id'], 'expected_revision': proposed['revision'], 'confirmed': True})
+        chat = call('/api/v1/chats', {'project_id': project, 'session_id': 'web-' + uuid.uuid4().hex, 'title': 'Debug fixture'})['chat']['id']
+        evidence = []
+
+        def native(name, arguments, selected_session):
+            request_id = str(uuid.uuid4())
+            command = {'command': 'execute_tool', 'authorization': 'Bearer ' + token, 'request_id': request_id,
+                'namespace_id': 'web', 'project_id': project, 'session_id': selected_session,
+                'tool_name': name, 'arguments': arguments, 'read_only_only': False}
+            with socket.create_connection(('127.0.0.1', daemon_port), timeout=180) as connection:
+                connection.settimeout(180)
+                connection.sendall((json.dumps({'authorization': 'Bearer ' + token}) + '\n').encode())
+                with connection.makefile('rb') as stream:
+                    for _ in range(100):
+                        authentication = json.loads(stream.readline(16 * 1024 * 1024))
+                        if authentication.get('message_type') == 'response':
+                            assert authentication.get('ok'), authentication
+                            break
+                    connection.sendall((json.dumps(command) + '\n').encode())
+                    for _ in range(1000):
+                        line = stream.readline(16 * 1024 * 1024)
+                        if not line:
+                            break
+                        response = json.loads(line)
+                        if response.get('message_type') == 'response' and response.get('request_id') == request_id:
+                            return response
+            raise RuntimeError('No authenticated daemon tool response')
+
+        def tool(name, arguments, allow_failure=False, session=None):
+            if name.startswith('debug.') or name == 'development.build':
+                value = native(name, arguments, session or chat)
+            else:
+                value = call('/api/v1/tools/call', {'project_id': project, 'session_id': session or chat, 'tool_name': name, 'arguments': arguments}, allow_failure=allow_failure)
+            evidence.append({'tool': name, 'response': value})
+            (args.output / 'evidence.json').write_text(json.dumps(evidence, indent=2) + '\n')
+            structured = value.get('tool', {}).get('structured_content', {})
+            if not allow_failure:
+                assert structured.get('ok'), value
+            return structured.get('result', {})
+
+        snapshot = tool('repository.snapshot', {})
+        ref = snapshot.get('resource_uri') or snapshot.get('resource_ref') or snapshot.get('project_source', {}).get('source_snapshot_ref')
+        assert ref, snapshot
+        denied = call('/api/v1/tools/call', {'project_id': project, 'session_id': chat, 'tool_name': 'development.build',
+            'arguments': {'target': 'cmake-lifecycle', 'unit': 'CMakeLists.txt', 'configuration': 'Debug', 'source_snapshot_ref': ref}}, allow_failure=True)
+        assert not denied.get('ok') and denied.get('_http_status') == 422, denied
+        evidence.append({'boundary': 'generic web tool calls remain read-only', 'denied': True})
+        tool('development.build', {'target': 'cmake-lifecycle', 'unit': 'CMakeLists.txt', 'configuration': 'Debug', 'source_snapshot_ref': ref}, True)
+        resources = call('/api/v1/resources?scope=project&project_id=' + project + '&limit=100')['resources']
+        receipt = next(item['uri'] for item in resources if item.get('mime_type') == 'application/vnd.llama-agent.development-receipt+json')
+        summary = tool('diagnostics.failure_summary', {'receipt_ref': receipt})
+        assert summary['current']['status'] == 'failed' and summary['current']['reproduction']['arguments']['unit'] == 'CMakeLists.txt', summary
+        debug = tool('debug.start', {'receipt_ref': receipt, 'adapter': 'native', 'program': 'build/app',
+            'breakpoints': [{'path': 'main.cpp', 'breakpoints': [{'line': 4}]}]})
+        sid = debug['session_id']
+
+        def stop():
+            for _ in range(300):
+                value = tool('debug.inspect', {'session_id': sid})
+                if value['state'] == 'stopped':
+                    return value
+                assert value['state'] != 'terminated', value
+                time.sleep(.02)
+            raise AssertionError('No stopped event')
+
+        current = stop()
+        threads = tool('debug.inspect', {'session_id': sid, 'action': 'threads', 'stop_generation': current['stop_generation']})['response']['threads']
+        tool('debug.control', {'session_id': sid, 'action': 'continue', 'reference': threads[0]['id'], 'stop_generation': current['stop_generation']})
+        current = stop()
+        threads = tool('debug.inspect', {'session_id': sid, 'action': 'threads', 'stop_generation': current['stop_generation']})['response']['threads']
+        stack = tool('debug.inspect', {'session_id': sid, 'action': 'stack', 'reference': threads[0]['id'], 'stop_generation': current['stop_generation']})['response']['stackFrames']
+        scopes = tool('debug.inspect', {'session_id': sid, 'action': 'scopes', 'reference': stack[0]['id'], 'stop_generation': current['stop_generation']})['response']['scopes']
+        variables = []
+        for scope in scopes:
+            if not scope.get('expensive') and scope['variablesReference']:
+                variables.extend(tool('debug.inspect', {'session_id': sid, 'action': 'variables', 'reference': scope['variablesReference'], 'stop_generation': current['stop_generation']})['response']['variables'])
+        assert any(value['name'] == 'left' and value['value'] == '2' for value in variables), variables
+        tool('debug.control', {'session_id': sid, 'action': 'terminate'})
+        # Repair changes source identity; the focused reproduction is rerun.
+        (source / 'main.cpp').write_text((source / 'main.cpp').read_text().replace('left-right', 'left+right'))
+        snapshot = tool('repository.snapshot', {})
+        ref = snapshot.get('resource_uri') or snapshot.get('resource_ref') or snapshot.get('project_source', {}).get('source_snapshot_ref')
+        repaired = tool('development.build', {'target': 'cmake-lifecycle', 'unit': 'CMakeLists.txt', 'configuration': 'Debug', 'source_snapshot_ref': ref})
+        assert repaired['lifecycle']['status'] == 'passed', repaired
+        assert repaired['source_snapshot']['manifest_sha256'] != summary['current']['source_snapshot']['manifest_sha256'], repaired
+        (args.output / 'result.json').write_text(json.dumps({'status': 'passed', 'stages': ['failed reproduction', 'source-bound debug start', 'breakpoint and variables', 'terminate', 'new-snapshot repair verification'], 'artifacts': str(root)}, indent=2) + '\n')
+        (args.output / 'evidence.json').write_text(json.dumps(evidence, indent=2) + '\n')
+        print('Web/daemon repair + DAP path passed; logs:', root)
+    finally:
+        for process in reversed(processes):
+            process.terminate()
+            try:
+                process.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+        for log in logs:
+            log.close()
+
+
+if __name__ == '__main__':
+    main()

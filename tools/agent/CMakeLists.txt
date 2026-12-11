@@ -760,6 +760,11 @@ endif()
 # targets.  Keep the source list here so the implementation is compiled once
 # per build configuration instead of once per executable target.
 add_library(llama-agent-runtime-support ${AGENT_RUNTIME_SOURCES})
+if (LLAMA_AGENT_SANDBOX)
+    target_sources(llama-agent-runtime-support PRIVATE
+        ${PROJECT_SOURCE_DIR}/tools/agent/debug/agent-dap-session.cpp
+        ${PROJECT_SOURCE_DIR}/tools/agent/debug/agent-debug-runtime.cpp)
+endif()
 target_include_directories(llama-agent-runtime-support
     PUBLIC
         ${PROJECT_SOURCE_DIR}

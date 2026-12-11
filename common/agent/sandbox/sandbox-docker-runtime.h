@@ -10,6 +10,11 @@ struct common_agent_docker_sandbox_config {
     std::string default_image;
 };
 
+// Shared argv construction for batch execution and interactive protocol sessions.
+// This function validates the same mounts, limits and isolation in both paths.
+bool common_agent_docker_command(const common_agent_docker_sandbox_config & config,
+        const common_agent_sandbox_request & request, std::vector<std::string> & args, std::string & error);
+
 // Docker-backed implementation of the host-owned sandbox contract. The
 // request remains semantic: Docker flags and mount locations are derived here
 // and are never supplied by the model.

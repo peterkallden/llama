@@ -1,0 +1,5 @@
+{
+  "exit_code": 0,
+  "stdout": "DAP launch, breakpoint, locals, step, stale/scope rejection and cleanup passed\n",
+  "stderr": ""
+}

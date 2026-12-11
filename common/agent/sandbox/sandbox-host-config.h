@@ -116,6 +116,12 @@ inline bool common_agent_sandbox_resolve_development_target(
     return true;
 }
 
+struct common_agent_debug_adapter_profile {
+    std::string program;
+    std::vector<std::string> arguments;
+    nlohmann::ordered_json launch_options = nlohmann::ordered_json::object();
+};
+
 // Backend selection and workspace policy owned by the host. This neutral
 // shape is carried through CLI, daemon and MCP host options.
 struct common_agent_sandbox_host_config {
@@ -148,4 +154,5 @@ struct common_agent_sandbox_host_config {
     // Keys are host-approved logical targets; commands and argument vectors
     // are operator-owned and never accepted from model tool arguments.
     std::map<std::string, common_agent_development_target_profile> development_targets;
+    std::map<std::string, common_agent_debug_adapter_profile> debug_adapters;
 };

@@ -1,0 +1,584 @@
+{
+  "schema": "debug-repair-validation.v1",
+  "model_invoked": false,
+  "observations": [
+    {
+      "boundary": "generic web tool calls remain read-only",
+      "denied": true
+    },
+    {
+      "tool": "development.build",
+      "ok": false,
+      "result": {}
+    },
+    {
+      "tool": "diagnostics.failure_summary",
+      "ok": true,
+      "result": {
+        "current": {
+          "receipt_ref": "agent-resource://resource/resource-9",
+          "observations": [
+            {
+              "resource_ref": "agent-resource://resource/resource-8",
+              "phase": "configure",
+              "compiler": {
+                "schema": "compiler-diagnostics.v1",
+                "diagnostics": [],
+                "count": 0,
+                "truncated": false,
+                "complete": false,
+                "limitations": [
+                  "Unrecognized output remains raw evidence; absent diagnostics do not prove successful compilation."
+                ]
+              },
+              "failure_groups": {
+                "failure_groups": [],
+                "count": 0,
+                "backend": "bounded-text"
+              },
+              "ordering": "within_stream_only"
+            },
+            {
+              "resource_ref": "agent-resource://resource/resource-8",
+              "phase": "build",
+              "compiler": {
+                "schema": "compiler-diagnostics.v1",
+                "diagnostics": [],
+                "count": 0,
+                "truncated": false,
+                "complete": false,
+                "limitations": [
+                  "Unrecognized output remains raw evidence; absent diagnostics do not prove successful compilation."
+                ]
+              },
+              "failure_groups": {
+                "failure_groups": [],
+                "count": 0,
+                "backend": "bounded-text"
+              },
+              "ordering": "within_stream_only"
+            },
+            {
+              "resource_ref": "agent-resource://resource/resource-8",
+              "phase": "test",
+              "compiler": {
+                "schema": "compiler-diagnostics.v1",
+                "diagnostics": [],
+                "count": 0,
+                "truncated": false,
+                "complete": false,
+                "limitations": [
+                  "Unrecognized output remains raw evidence; absent diagnostics do not prove successful compilation."
+                ]
+              },
+              "failure_groups": {
+                "failure_groups": [
+                  {
+                    "classification": "test_failure",
+                    "message": "1/1 Test #1: addition .........................***Failed 0.00 sec",
+                    "count": 1,
+                    "examples": [
+                      "1/1 Test #1: addition .........................***Failed    0.00 sec"
+                    ]
+                  },
+                  {
+                    "classification": "test_failure",
+                    "message": "0% tests passed, 1 tests failed out of 1",
+                    "count": 1,
+                    "examples": [
+                      "0% tests passed, 1 tests failed out of 1"
+                    ]
+                  },
+                  {
+                    "classification": "test_failure",
+                    "message": "The following tests FAILED:",
+                    "count": 1,
+                    "examples": [
+                      "The following tests FAILED:"
+                    ]
+                  },
+                  {
+                    "classification": "test_failure",
+                    "message": " 1 - addition (Failed)",
+                    "count": 1,
+                    "examples": [
+                      "\t  1 - addition (Failed)"
+                    ]
+                  },
+                  {
+                    "classification": "test_failure",
+                    "message": "Errors while running CTest",
+                    "count": 1,
+                    "examples": [
+                      "Errors while running CTest"
+                    ]
+                  }
+                ],
+                "count": 5,
+                "backend": "bounded-text"
+              },
+              "ordering": "within_stream_only"
+            }
+          ],
+          "coverage_gaps": [
+            "Retained output may be an excerpt; stream order is not causal order. No root cause is inferred."
+          ],
+          "source_snapshot": {
+            "resource_uri": "agent-resource://resource/resource-7",
+            "manifest_sha256": "sha256:097922aa3e53095a03270c03226b8e1586864b47792d3cfa3a49f93c02be2edf",
+            "materialized": true
+          },
+          "logical_target": "cmake-lifecycle",
+          "configuration": "Debug",
+          "test_filter": "",
+          "status": "failed",
+          "exit_code": 1,
+          "started_at": 1796978675,
+          "completed_at": 1796978675,
+          "lifecycle": {
+            "schema": "development-lifecycle.v1",
+            "build_system": "cmake",
+            "configuration": "Debug",
+            "preset": null,
+            "stages": [
+              {
+                "phase": "configure",
+                "status": "passed",
+                "exit_code": 0,
+                "elapsed_ms": 265,
+                "command": [
+                  "cmake",
+                  "-S",
+                  "/workspace/writable/lifecycle/source",
+                  "-B",
+                  "/workspace/writable/lifecycle/build",
+                  "-DCMAKE_BUILD_TYPE=Debug"
+                ],
+                "output_tail": "-- The CXX compiler identification is GNU 13.3.0\n-- Detecting CXX compiler ABI info\n-- Detecting CXX compiler ABI info - done\n-- Check for working CXX compiler: /usr/bin/c++ - skipped\n-- Detecting CXX compile features\n-- Detecting CXX compile features - done\n-- Configuring done (0.2s)\n-- Generating done (0.0s)\n-- Build files have been written to: /workspace/writable/lifecycle/build\n"
+              },
+              {
+                "phase": "build",
+                "status": "passed",
+                "exit_code": 0,
+                "elapsed_ms": 215,
+                "command": [
+                  "cmake",
+                  "--build",
+                  "/workspace/writable/lifecycle/build",
+                  "--config",
+                  "Debug"
+                ],
+                "output_tail": "[ 50%] Building CXX object CMakeFiles/app.dir/main.cpp.o\n[100%] Linking CXX executable app\n[100%] Built target app\n",
+                "compiler_output": "",
+                "diagnostics_complete": false
+              },
+              {
+                "phase": "test",
+                "status": "failed",
+                "exit_code": 8,
+                "elapsed_ms": 16,
+                "command": [
+                  "ctest",
+                  "--test-dir",
+                  "/workspace/writable/lifecycle/build",
+                  "-C",
+                  "Debug",
+                  "--output-on-failure",
+                  "--no-tests=error"
+                ],
+                "output_tail": "Internal ctest changing into directory: /workspace/writable/lifecycle/build\nTest project /workspace/writable/lifecycle/build\n    Start 1: addition\n1/1 Test #1: addition .........................***Failed    0.00 sec\n-1\n\n\n0% tests passed, 1 tests failed out of 1\n\nTotal Test time (real) =   0.00 sec\n\nThe following tests FAILED:\n\t  1 - addition (Failed)\nErrors while running CTest\n"
+              }
+            ],
+            "status": "failed",
+            "limitations": [
+              "Successful test invocation does not establish test count or coverage."
+            ],
+            "unit": "CMakeLists.txt",
+            "inventory": {
+              "targets": [
+                {
+                  "name": "app",
+                  "configuration": "Debug"
+                }
+              ],
+              "tests": [],
+              "complete": false,
+              "limitations": [
+                "CMake codemodel excludes some utility targets; test execution is reported separately."
+              ]
+            }
+          },
+          "reproduction": {
+            "tool": "development.build",
+            "arguments": {
+              "target": "cmake-lifecycle",
+              "source_snapshot_ref": "agent-resource://resource/resource-7",
+              "configuration": "Debug",
+              "unit": "CMakeLists.txt",
+              "source_id": "source-d48cd1ce162bf79588e08f280aac2cd3afdeb463f258a94f8672393eda43e67f"
+            },
+            "execution_authorized": false,
+            "limitations": [
+              "Rebuilds from the retained snapshot; this is not binary replay. Resolve the current route and policy before execution. For repair verification use the new complete snapshot and preserve the original receipt for comparison."
+            ]
+          }
+        }
+      }
+    },
+    {
+      "tool": "debug.start",
+      "ok": true,
+      "result": {
+        "status": "completed",
+        "exit_code": 0,
+        "source_snapshot": {
+          "resource_uri": "agent-resource://resource/resource-7",
+          "manifest_sha256": "sha256:097922aa3e53095a03270c03226b8e1586864b47792d3cfa3a49f93c02be2edf",
+          "materialized": true
+        },
+        "receipt_uri": "agent-resource://resource/resource-11",
+        "logical_target": "cmake-lifecycle",
+        "configuration": "Debug",
+        "session_id": "debug-5e6a4d500d88730c5d54e04f",
+        "state": "stopped",
+        "stop_generation": 1
+      }
+    },
+    {
+      "tool": "debug.inspect",
+      "ok": true,
+      "state": "stopped",
+      "stop_generation": 1,
+      "response": null
+    },
+    {
+      "tool": "debug.inspect",
+      "ok": true,
+      "state": "stopped",
+      "stop_generation": 1,
+      "response": {
+        "threads": [
+          {
+            "id": 69,
+            "name": "app"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "debug.control",
+      "ok": true,
+      "state": "running",
+      "stop_generation": 1,
+      "response": {
+        "allThreadsContinued": true
+      }
+    },
+    {
+      "tool": "debug.inspect",
+      "ok": true,
+      "state": "stopped",
+      "stop_generation": 2,
+      "response": null
+    },
+    {
+      "tool": "debug.inspect",
+      "ok": true,
+      "state": "stopped",
+      "stop_generation": 2,
+      "response": {
+        "threads": [
+          {
+            "id": 69,
+            "name": "app"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "debug.inspect",
+      "ok": true,
+      "state": "stopped",
+      "stop_generation": 2,
+      "response": {
+        "stackFrames": [
+          {
+            "column": 6,
+            "id": 524288,
+            "instructionPointerReference": "0x5709B1A40163",
+            "line": 4,
+            "name": "main",
+            "source": {
+              "name": "main.cpp",
+              "path": "/workspace/writable/lifecycle/source/main.cpp"
+            }
+          },
+          {
+            "column": 0,
+            "id": 524289,
+            "instructionPointerReference": "0x78374AF7B1CA",
+            "line": 0,
+            "name": "___lldb_unnamed_symbol3278",
+            "presentationHint": "subtle"
+          },
+          {
+            "column": 0,
+            "id": 524290,
+            "instructionPointerReference": "0x78374AF7B28B",
+            "line": 0,
+            "name": "__libc_start_main",
+            "presentationHint": "subtle"
+          },
+          {
+            "column": 0,
+            "id": 524291,
+            "instructionPointerReference": "0x5709B1A40085",
+            "line": 0,
+            "name": "_start",
+            "presentationHint": "subtle"
+          }
+        ],
+        "totalFrames": 4
+      }
+    },
+    {
+      "tool": "debug.inspect",
+      "ok": true,
+      "state": "stopped",
+      "stop_generation": 2,
+      "response": {
+        "scopes": [
+          {
+            "expensive": false,
+            "name": "Locals",
+            "namedVariables": 3,
+            "presentationHint": "locals",
+            "variablesReference": 1
+          },
+          {
+            "expensive": false,
+            "name": "Globals",
+            "namedVariables": 0,
+            "variablesReference": 2
+          },
+          {
+            "expensive": false,
+            "name": "Registers",
+            "namedVariables": 4,
+            "presentationHint": "registers",
+            "variablesReference": 3
+          }
+        ]
+      }
+    },
+    {
+      "tool": "debug.inspect",
+      "ok": true,
+      "state": "stopped",
+      "stop_generation": 2,
+      "response": {
+        "variables": [
+          {
+            "$__lldb_extensions": {
+              "declaration": {
+                "column": 6,
+                "line": 3,
+                "path": "/workspace/writable/lifecycle/source/main.cpp"
+              },
+              "value": "2"
+            },
+            "evaluateName": "left",
+            "id": -1,
+            "name": "left",
+            "type": "int",
+            "value": "2",
+            "variablesReference": 0
+          },
+          {
+            "$__lldb_extensions": {
+              "declaration": {
+                "column": 18,
+                "line": 3,
+                "path": "/workspace/writable/lifecycle/source/main.cpp"
+              },
+              "value": "3"
+            },
+            "evaluateName": "right",
+            "id": -1,
+            "name": "right",
+            "type": "int",
+            "value": "3",
+            "variablesReference": 0
+          },
+          {
+            "$__lldb_extensions": {
+              "declaration": {
+                "column": 6,
+                "line": 4,
+                "path": "/workspace/writable/lifecycle/source/main.cpp"
+              },
+              "value": "32764"
+            },
+            "evaluateName": "result",
+            "id": -1,
+            "name": "result",
+            "type": "int",
+            "value": "32764",
+            "variablesReference": 0
+          }
+        ]
+      }
+    },
+    {
+      "tool": "debug.inspect",
+      "ok": true,
+      "state": "stopped",
+      "stop_generation": 2,
+      "response": {
+        "variables": []
+      }
+    },
+    {
+      "tool": "debug.inspect",
+      "ok": true,
+      "state": "stopped",
+      "stop_generation": 2,
+      "response": {
+        "variables": [
+          {
+            "$__lldb_extensions": {},
+            "evaluateName": "General Purpose Registers",
+            "id": 4,
+            "name": "General Purpose Registers",
+            "type": "<no-type>",
+            "value": "",
+            "variablesReference": 4
+          },
+          {
+            "$__lldb_extensions": {},
+            "evaluateName": "Floating Point Registers",
+            "id": 5,
+            "name": "Floating Point Registers",
+            "type": "<no-type>",
+            "value": "",
+            "variablesReference": 5
+          },
+          {
+            "$__lldb_extensions": {},
+            "evaluateName": "Advanced Vector Extensions",
+            "id": 6,
+            "name": "Advanced Vector Extensions",
+            "type": "<no-type>",
+            "value": "",
+            "variablesReference": 6
+          },
+          {
+            "$__lldb_extensions": {},
+            "evaluateName": "Memory Protection Extensions",
+            "id": 7,
+            "name": "Memory Protection Extensions",
+            "type": "<no-type>",
+            "value": "",
+            "variablesReference": 7
+          }
+        ]
+      }
+    },
+    {
+      "tool": "debug.control",
+      "ok": true,
+      "state": "closed",
+      "stop_generation": null,
+      "response": null
+    },
+    {
+      "tool": "development.build",
+      "ok": true,
+      "result": {
+        "status": "completed",
+        "exit_code": 0,
+        "source_snapshot": {
+          "resource_uri": "agent-resource://resource/resource-14",
+          "manifest_sha256": "sha256:52794d79917cd191c46945bf84bac9cbcb23f210a988f7187b0fdf67e24d7ee4",
+          "materialized": true
+        },
+        "receipt_uri": "agent-resource://resource/resource-16",
+        "logical_target": "cmake-lifecycle",
+        "configuration": "Debug",
+        "lifecycle": {
+          "schema": "development-lifecycle.v1",
+          "build_system": "cmake",
+          "configuration": "Debug",
+          "preset": null,
+          "stages": [
+            {
+              "phase": "configure",
+              "status": "passed",
+              "exit_code": 0,
+              "elapsed_ms": 316,
+              "command": [
+                "cmake",
+                "-S",
+                "/workspace/writable/lifecycle/source",
+                "-B",
+                "/workspace/writable/lifecycle/build",
+                "-DCMAKE_BUILD_TYPE=Debug"
+              ],
+              "output_tail": "-- The CXX compiler identification is GNU 13.3.0\n-- Detecting CXX compiler ABI info\n-- Detecting CXX compiler ABI info - done\n-- Check for working CXX compiler: /usr/bin/c++ - skipped\n-- Detecting CXX compile features\n-- Detecting CXX compile features - done\n-- Configuring done (0.3s)\n-- Generating done (0.0s)\n-- Build files have been written to: /workspace/writable/lifecycle/build\n"
+            },
+            {
+              "phase": "build",
+              "status": "passed",
+              "exit_code": 0,
+              "elapsed_ms": 216,
+              "command": [
+                "cmake",
+                "--build",
+                "/workspace/writable/lifecycle/build",
+                "--config",
+                "Debug"
+              ],
+              "output_tail": "[ 50%] Building CXX object CMakeFiles/app.dir/main.cpp.o\n[100%] Linking CXX executable app\n[100%] Built target app\n",
+              "compiler_output": "",
+              "diagnostics_complete": false
+            },
+            {
+              "phase": "test",
+              "status": "passed",
+              "exit_code": 0,
+              "elapsed_ms": 17,
+              "command": [
+                "ctest",
+                "--test-dir",
+                "/workspace/writable/lifecycle/build",
+                "-C",
+                "Debug",
+                "--output-on-failure",
+                "--no-tests=error"
+              ],
+              "output_tail": "Internal ctest changing into directory: /workspace/writable/lifecycle/build\nTest project /workspace/writable/lifecycle/build\n    Start 1: addition\n1/1 Test #1: addition .........................   Passed    0.00 sec\n\n100% tests passed, 0 tests failed out of 1\n\nTotal Test time (real) =   0.00 sec\n"
+            }
+          ],
+          "status": "passed",
+          "limitations": [
+            "Successful test invocation does not establish test count or coverage."
+          ],
+          "unit": "CMakeLists.txt",
+          "inventory": {
+            "targets": [
+              {
+                "name": "app",
+                "configuration": "Debug"
+              }
+            ],
+            "tests": [],
+            "complete": false,
+            "limitations": [
+              "CMake codemodel excludes some utility targets; test execution is reported separately."
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
