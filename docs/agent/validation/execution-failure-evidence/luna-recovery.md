@@ -209,3 +209,29 @@ identified that lifecycle execution and failure evidence were missing and the
 turn failed. This does not invalidate the earlier guided debug success, but the
 full lifecycle chain remains unverified. The exact source of the selected
 receipt reference requires further investigation before a code correction.
+
+## Host-bound debug references
+
+Workflow session/generation and causal receipt bindings are complemented by
+session/generation/kind-bound target handles in DAP responses. The service
+resolves issued handles and binds a missing reference only for a sole candidate.
+Model schemas use string handles; canonical clients retain numeric compatibility.
+Real C++, Rust and C# DAP smokes passed the handle-based stack/scopes/variables
+path, stepping, reference rejection and cleanup.
+
+The first Luna handle run exposed an integration error in read reuse: it
+compared saved model arguments, which now intentionally omit host-bound
+generation. Consequently a new-generation thread read was treated as repeated.
+Versioned read reuse now compares executed host-bound arguments. Ordinary review
+reads retain their existing model-argument comparison. The regression fixture
+includes saved model arguments with the generation identity omitted.
+
+After the identity-comparison correction, the isolated guided Luna run completed
+with response generation completed and `limit_reached: false`. Model argument
+traces supplied actions and issued thread target handles while canonical calls
+contained host-bound session and stop generation. The run reached main.cpp:2,
+reported stack and local-variable observations, terminated the session and
+passed final review. It preserved the initialization caveat for entry-point
+locals. Eight focused CTests and real C++/Rust/C# DAP smokes passed. This proves
+the debug-reference migration path; the separate unrestricted full lifecycle
+scenario and hard-budget cleanup verification remain outside this result.

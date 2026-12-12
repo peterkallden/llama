@@ -170,13 +170,11 @@ generation is rejected. This binding supplies identity only; it does not select
 an observation action or a thread/frame. Backend generation checks remain
 necessary because execution can advance after planning.
 
-The next migration steps are receipt provenance and issued selection handles
-for threads, frames and variable scopes. A unique authorized candidate may be
-bound by the host; ambiguous candidates require model selection through issued
-handles. Handles must retain session, generation, kind and source observation,
-and expire on resume. This is not yet implemented for numeric DAP references.
-Use existing argument bindings and model/execution projections rather than a
-second reference store or a guess based on the most recent unrelated receipt.
+Receipt provenance and issued selection handles extend this binding chain to
+threads, frames and variable scopes. Unique candidates can be bound by the
+host; ambiguous candidates require model selection through issued handles.
+Existing argument bindings and model/execution projections carry the identities
+without a second reference store or selection of unrelated historical receipts.
 
 The debug-start workflow materializer binds `receipt_ref` directly from its
 causal `development.build` observation (`result.receipt_uri`) or selected
@@ -185,3 +183,13 @@ lifecycle result may carry a valid retained receipt. Truncated results do not
 supply an inferred binding. A conflicting fixed receipt is rejected; no scan of
 unrelated historical receipts is used. Receipt access and source identity remain
 validated by the execution provider.
+
+Issued DAP references now carry `target` handles in thread, stack-frame, scope
+and nested-variable responses. A handle includes session identity, stop
+generation and reference kind in its fingerprint; the service resolves it only
+against references issued in that live session. Resume invalidates the issued
+sets. No separate handle database is used. Model tool schemas accept the target
+handle as `reference`; canonical execution keeps numeric compatibility for
+existing clients. Omission binds the sole issued candidate of the required
+kind, and ambiguity requires explicit selection. Zero variable references remain
+non-expandable. Session/generation validation still runs at execution time.

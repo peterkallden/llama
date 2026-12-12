@@ -591,10 +591,10 @@ static void check_failed_provider_evidence() {
         "debug inspection was exposed with incompatible runtime read/policy flags");
     require(view->exposes_tool("debug.breakpoints") && runtime->is_policy_gated("debug.breakpoints") &&
         !runtime->is_read_only("debug.breakpoints"),"breakpoint mutation has incompatible exposure/review classification");
-    const auto missing_reference=runtime->execute({"debug.inspect",R"({"session_id":"fixture","action":"stack","stop_generation":1})"});
+    const auto missing_reference=runtime->execute({"debug.inspect",R"({"session_id":"fixture","action":"stack"})"});
     require(!missing_reference.ok && missing_reference.failure_class==common_tool_failure_class::validation &&
         missing_reference.failure_code=="debug.missing_stop_reference","missing debug reference bypassed argument repair");
-    require(runtime->execute({"debug.inspect",R"({"session_id":"fixture","action":"stack","stop_generation":1,"reference":7})"}).ok,
+    require(runtime->execute({"debug.inspect",R"({"session_id":"fixture","action":"stack","stop_generation":1,"reference":"frame-target"})"}).ok,
         "issued-reference shaped inspection was rejected");
     const auto failed=runtime->execute({"development.build",R"({"target":"fixture"})"});
     require(!failed.ok && failed.failure_code=="sandbox.execution_failed" && failed.resource_refs.size()==1 &&

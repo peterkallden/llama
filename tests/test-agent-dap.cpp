@@ -53,15 +53,20 @@ int main(int argc,char ** argv) {
         return output.at("response").at("threads").at(0).at("id");
     };
     auto thread=threads();
+    const auto thread_target=output.at("response").at("threads").at(0).at("target");
+    command("debug.inspect",{{"action","stack"},{"reference",thread_target},{"stop_generation",output["stop_generation"]}});
+    if(!real) command("debug.inspect",{{"action","stack"},{"stop_generation",output["stop_generation"]}});
     if(real) { command("debug.control",{{"action","continue"},{"reference",thread},{"stop_generation",output["stop_generation"]}});stop();thread=threads(); }
     const auto generation=output.at("stop_generation");
     command("debug.inspect",{{"action","stack"},{"reference",thread},{"stop_generation",generation}});
     const auto frame=output.at("response").at("stackFrames").at(0).at("id");
-    command("debug.inspect",{{"action","scopes"},{"reference",frame},{"stop_generation",generation}});
+    const auto frame_target=output.at("response").at("stackFrames").at(0).at("target");
+    assert(!service.command("scope-a","debug.inspect",{{"session_id",id},{"action","scopes"},{"reference",thread_target},{"stop_generation",generation}},output,error));
+    command("debug.inspect",{{"action","scopes"},{"reference",frame_target},{"stop_generation",generation}});
     const auto scopes=output.at("response").at("scopes");json locals=nullptr;
     for(const auto & scope:scopes) {
         if(scope.value("expensive",false) || scope.value("variablesReference",int64_t(0))==0) continue;
-        command("debug.inspect",{{"action","variables"},{"reference",scope["variablesReference"]},{"stop_generation",generation}});
+        command("debug.inspect",{{"action","variables"},{"reference",scope["target"]},{"stop_generation",generation}});
         for(const auto & value:output.at("response").value("variables",json::array())) if(value.value("name","")=="left") locals=value;
     }
     if(locals.is_null() || locals.value("value","")!="2") { std::cerr<<output.dump()<<" locals="<<locals.dump()<<'\n';std::abort(); }
@@ -69,6 +74,7 @@ int main(int argc,char ** argv) {
     assert(output.at("response").at("breakpoints").at(0).value("verified",false));
     command("debug.control",{{"action","next"},{"reference",thread},{"stop_generation",generation}});stop();
     assert(!service.command("scope-a","debug.inspect",{{"session_id",id},{"action","scopes"},{"reference",frame},{"stop_generation",generation}},output,error));
+    assert(!service.command("scope-a","debug.inspect",{{"session_id",id},{"action","scopes"},{"reference",frame_target},{"stop_generation",output["stop_generation"]}},output,error));
     command("debug.control",{{"action","terminate"}});
     assert(output["state"]=="closed");
     assert(!service.command("scope-a","debug.inspect",{{"session_id",id}},output,error));

@@ -8,6 +8,7 @@
 #include <map>
 #include <mutex>
 #include <thread>
+#include <tuple>
 #include <atomic>
 #if defined(__linux__)
 #include <cerrno>
@@ -34,6 +35,22 @@ struct session {
     agent_lsp_message_decoder decoder{1024 * 1024};
     std::string stderr_tail;
     std::map<int64_t, bool> threads, frames, variables;
+    std::string handle(const std::string & kind, int64_t value) const {
+        const auto identity=id+":"+std::to_string(stop_generation)+":"+kind+":"+std::to_string(value);
+        return kind+"-"+hash_sha256_hex(identity.data(),identity.size()).substr(0,24);
+    }
+    bool reference(const json & args, const std::string & kind, const std::map<int64_t,bool> & issued,
+            int64_t & value, std::string & error) const {
+        if (!args.contains("reference")) {
+            if (issued.size()==1) { value=issued.begin()->first; return true; }
+            error="Select one issued "+kind+" target; the reference is absent or ambiguous";return false;
+        }
+        if (args["reference"].is_number_integer()) { value=args["reference"].get<int64_t>();return true; }
+        if (args["reference"].is_string()) for(const auto & candidate:issued) {
+            if (handle(kind,candidate.first)==args["reference"].get<std::string>()) { value=candidate.first;return true; }
+        }
+        error="Target was not issued for this session, reference kind and stop generation";return false;
+    }
     ~session() { close(); }
     void close() {
         if (!running) return;
@@ -245,7 +262,12 @@ bool agent_dap_service::command(const std::string & scope,const std::string & me
         const auto path=args.at("path").get<std::string>();
         if(!entry.call("setBreakpoints",{{"source",{{"path","/workspace/writable/lifecycle/source/"+path}}},{"breakpoints",args.at("breakpoints")}},response,error)) return false;
     } else if(method=="debug.inspect") {
-        const auto id=args.value("reference",int64_t(0));
+        int64_t id=0;
+        if(action!="threads") {
+            const auto kind=action=="stack"?"thread":action=="scopes"?"frame":"variables";
+            const auto & issued=action=="stack"?entry.threads:action=="scopes"?entry.frames:entry.variables;
+            if(!entry.reference(args,kind,issued,id,error)) return false;
+        }
         if(action=="threads") {
             if(!entry.call("threads",json::object(),response,error)) return false;
             for(const auto & t:response.value("body",json::object()).value("threads",json::array())) entry.threads[t.at("id").get<int64_t>()]=true;
@@ -263,7 +285,8 @@ bool agent_dap_service::command(const std::string & scope,const std::string & me
             for(const auto & v:response.value("body",json::object()).value("variables",json::array())) if(v.value("variablesReference",int64_t(0))) entry.variables[v.at("variablesReference").get<int64_t>()]=true;
         } else { error="Unsupported debug inspection";return false; }
     } else if(method=="debug.control") {
-        const auto id=args.value("reference",int64_t(0));
+        int64_t id=0;
+        if(!entry.reference(args,"thread",entry.threads,id,error)) return false;
         if(!entry.threads.count(id)) { error="Thread reference was not issued in this stop";return false; }
         const std::map<std::string,std::string> actions={{"continue","continue"},{"next","next"},{"step_in","stepIn"},{"step_out","stepOut"}};
         const auto found=actions.find(action);if(found==actions.end()) { error="Unsupported debug control";return false; }
@@ -271,7 +294,16 @@ bool agent_dap_service::command(const std::string & scope,const std::string & me
         if(!entry.call(found->second,{{"threadId",id}},response,error)) return false;
         if(entry.stop_generation==before) { entry.stopped=false;entry.stop=json::object();entry.threads.clear();entry.frames.clear();entry.variables.clear(); }
     } else { error="Unsupported debug operation";return false; }
-    output=entry.view();output["response"]=response.value("body",json::object());entry.events=json::array();
+    auto body=response.value("body",json::object());
+    for (const auto & spec : {std::make_tuple("threads","id","thread"),std::make_tuple("stackFrames","id","frame"),
+            std::make_tuple("scopes","variablesReference","variables"),std::make_tuple("variables","variablesReference","variables")}) {
+        const auto field=std::get<0>(spec);
+        if(body.contains(field) && body[field].is_array()) for(auto & item:body[field]) {
+            const auto value=item.value(std::get<1>(spec),int64_t(0));
+            if(value) item["target"]=entry.handle(std::get<2>(spec),value);
+        }
+    }
+    output=entry.view();output["response"]=std::move(body);entry.events=json::array();
     if(output.dump().size()>60000) { output.erase("response");output["result_truncated"]=true; }
     return true;
 }

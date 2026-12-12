@@ -1199,6 +1199,8 @@ void review_read_progress_contracts() {
     auto reusable_schema=json::parse(read.parameters);
     reusable_schema["x-agent-read-reuse"]={{"generation_argument","offset"},{"actions",json::array({""})}};
     read.parameters=reusable_schema.dump();view.tools={read};
+    plan.observations.push_back({"workflow_arguments:read","workflow_arguments",
+        R"({"arguments":{"uri":"resource://retained"}})",1.0f});
     require(!select(R"({"uri":"resource://retained","offset":0})") && error.rfind("workflow.no_progress:",0)==0,
         "versioned read was redispatched outside reflection");
     require(select(R"({"uri":"resource://retained","offset":128})"),"new read identity was blocked");

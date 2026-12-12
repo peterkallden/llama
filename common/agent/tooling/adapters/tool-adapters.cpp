@@ -1666,8 +1666,7 @@ bool common_register_native_tool_adapters(const common_tool_catalog & catalog, c
                 const auto action=args.value("action",std::string("status"));
                 const bool needs_reference=(name=="debug.inspect" && (action=="stack" || action=="scopes" || action=="variables")) ||
                     (name=="debug.control" && action!="pause" && action!="terminate");
-                if ((needs_reference && !args.contains("reference")) ||
-                        ((needs_reference || (name=="debug.inspect" && action=="threads")) && !args.contains("stop_generation")))
+                if ((needs_reference || (name=="debug.inspect" && action=="threads")) && !args.contains("stop_generation"))
                     return tool_validation_failure("debug.missing_stop_reference",
                         "Supply the current stop_generation. stack/control reference is a thread id from threads; scopes reference is a frame id from stack; variables reference is variablesReference from scopes. Do not invent references.",
                         "Debug inspection/control requires current generation and issued references for this action.");

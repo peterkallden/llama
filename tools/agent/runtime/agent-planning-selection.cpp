@@ -278,6 +278,7 @@ bool repeats_workflow_review_read(const common_plan_state & plan,
         if (step.tool_call->name!=tool.name) continue;
         auto previous=nlohmann::json::parse(step.tool_call->arguments_json,nullptr,false);
         for (const auto & recorded:plan.observations) {
+            if (versioned) break;
             if (recorded.source!="workflow_arguments" || recorded.id!="workflow_arguments:"+step.id) continue;
             const auto value=nlohmann::json::parse(recorded.summary,nullptr,false);
             if (value.is_object() && value.contains("arguments")) previous=value["arguments"];
