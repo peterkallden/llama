@@ -372,7 +372,12 @@ common_agent_workflow_continuation_provider make_agent_workflow_graph_continuati
             }
             std::string choice;
             std::string aliases;
-            if (next->kind == common_plan_workflow_transition_kind::model_choice) {
+            std::set<std::string> decision_states;
+            while (next->kind == common_plan_workflow_transition_kind::model_choice) {
+                if (!decision_states.insert(next->id).second || decision_states.size() > 16) {
+                    error = "workflow decision chain repeated without an intervening operation";
+                    return false;
+                }
                 if (!select_choice) { error = "workflow graph needs a model choice selector"; return false; }
                 std::set<std::string> ids;
                 auto available = *next;
@@ -398,14 +403,14 @@ common_agent_workflow_continuation_provider make_agent_workflow_graph_continuati
                         [&](const auto & option) { return option.id == choice; });
                     if (selected == next->choices.end()) { error = "workflow fixed choice was not declared"; return false; }
                     state = selected->to_state;
-                    aliases = next->id + "=" + choice + ",";
+                    aliases += next->id + "=" + choice + ",";
                 } else {
                     state = next->to_state;
                     // Persist the selected host-validated candidate in the step
                     // alias as well as the workflow_choice observation. State
                     // replay needs the choice token to advance candidate-backed
                     // model_choice transitions after resume.
-                    aliases = next->id + "=" + choice + ",";
+                    aliases += next->id + "=" + choice + ",";
                 }
                 const auto choice_transition_id = next->id;
                 next = common_agent_workflow_next_transition(definition, state, &route.resolved_tools);

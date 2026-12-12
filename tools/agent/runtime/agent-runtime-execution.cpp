@@ -2821,6 +2821,9 @@ bool run_agent_runtime_driver(
                         actions.push_back({{"tool", item->source}, {"observation_id", item->id}, {"result", result}});
                     }
                     payload["host_completed_actions"] = std::move(actions);
+                    // Decisions must distinguish missing work from observations
+                    // already collected earlier in the live workflow.
+                    payload["retained_evidence"] = common_plan_render_tool_observations(plan, {4096});
                     current.summary = payload.dump();
                 }
                 if (payload.is_object() && !payload.contains("review_request")) {

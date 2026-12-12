@@ -891,7 +891,9 @@ void debug_workflow_contracts() {
     plan.observations.push_back(observation);
     std::string choice = "inspect";
     auto provider = make_agent_workflow_graph_continuation(route,
-        [&](const auto &, const auto &, std::string & selected, std::string &) { selected = choice; return true; },
+        [&](const auto &, const auto & transition, std::string & selected, std::string &) {
+            selected = transition.id == "review-debug-completion" ? "complete" : choice; return true;
+        },
         [&](const auto &, const auto &, const auto & transition, const std::string & seed, std::string & args, std::string &) {
             auto value = json::parse(seed);
             require(value["session_id"] == "issued-session", "debug session identity was not host-bound");
@@ -917,7 +919,7 @@ void debug_workflow_contracts() {
     for (const auto & action : {"inspect", "breakpoints", "pause", "continue", "next", "step-in", "step-out"}) {
         choice = action;
         advance(choice == "inspect" ? "debug.inspect" : choice == "breakpoints" ? "debug.breakpoints" : "debug.control");
-        advance("debug.inspect");
+        if (choice != "inspect" && choice != "breakpoints") advance("debug.inspect");
     }
     choice = "finish"; advance("debug.control");
     require(json::parse(plan.steps.back().tool_call->arguments_json)["action"] == "terminate", "finish did not close the session");

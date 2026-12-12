@@ -131,3 +131,27 @@ cases while making task-required inspection completion reviewable before
 termination. Repeated wording changes alone do not provide that contract.
 
 No production daemon was restarted and no branch was pushed for this sweep.
+
+## Review before cleanup (starter v66)
+
+A finish request now enters a declared completion review before termination.
+The review can request more inspection while the session is live, approve
+completion, or permit cleanup with a concrete limitation. Workflow choices
+receive the existing bounded retained-observation projection (4096 characters)
+so the review can distinguish earlier evidence from unperformed work.
+
+The first rerun exposed a generic engine gap: adjacent model-choice transitions
+were parsed but continuation admitted only one before expecting a tool. The
+engine now traverses up to 16 distinct declared decision transitions, retaining
+their choice aliases for replay and rejecting cycles without an intervening
+operation. The debug graph regression covers the choice-to-review-to-terminate
+path. Eight focused workflow, bootstrap, continuation and DAP CTests passed.
+
+With the decision-chain correction, the second isolated Luna run passed the
+previous adjacent-choice failure but repeated current-generation thread reads
+until the execution limit. Its outer task was completed, but the nested result
+had `limit_reached: true`, an empty response and errored response generation.
+It is not an accepted model-led inspection. The normal pre-close review path
+is covered by contract tests; model progress and cleanup at hard budget
+exhaustion remain unproven by this run. The isolated daemon was stopped after
+capturing the result, which closes its in-memory debugger sessions.

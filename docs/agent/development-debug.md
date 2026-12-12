@@ -134,3 +134,18 @@ operations still pass through status observation because execution can advance
 asynchronously. This removes redundant reads without increasing storage or
 execution budgets, bypassing generation checks, or inferring that inspection
 advanced the program.
+
+Starter v66 routes a finish request through `review-debug-completion` before
+`close-session`. The existing bounded model-choice contract reviews requested
+observations against retained evidence and selects further inspection, sufficient
+completion, or a concrete bounded limitation. The session remains open while
+inspection continues. This is a task-dependent evidence decision, not a fixed
+requirement to read variables for every debug task. Final response reflection
+still checks the reported outcome after cleanup.
+
+Workflow continuation decisions now receive the existing tool-observation
+projection with a 4096-character budget beside the current observation. This
+reuses the plan's retained evidence rather than creating a separate evidence
+store. Truncated context is incomplete evidence; it does not prove a task is
+complete. Existing reference generations, operation reviews, and execution
+budgets continue to apply.

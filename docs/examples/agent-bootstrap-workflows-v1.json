@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v65",
+  "version": "v66",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -1716,11 +1716,11 @@
     },
     {
       "id": "development-debug-path-v1",
-      "source_revision": "agent-workflows-starter@v65",
+      "source_revision": "agent-workflows-starter@v66",
       "workflow_ref": "workflow://development/debug",
       "workflow_revision": "v1",
       "family": "debug",
-      "graph_revision": "development-debug-graph@v4",
+      "graph_revision": "development-debug-graph@v5",
       "required_capabilities": [
         "debug.start",
         "debug.inspect",
@@ -1850,8 +1850,8 @@
             },
             {
               "id": "finish",
-              "description": "Sufficient evidence, program exit, capability limitation or exhausted investigation budget: terminate and report facts and uncertainty.",
-              "to": "close",
+              "description": "Request a review of task completion or a concrete investigation limit before terminating the session.",
+              "to": "review-before-close",
               "max_uses": 1
             }
           ]
@@ -1965,6 +1965,33 @@
               "target": "/session_id",
               "from": "start-session",
               "source": "/result/session_id"
+            }
+          ]
+        },
+        {
+          "id": "review-debug-completion",
+          "from": "review-before-close",
+          "to": "close",
+          "kind": "model_choice",
+          "model_instruction": "Review the task against retained verified observations before destroying the live session. Identify each requested observation and whether evidence supplies it. Select complete only when all required observations are evidenced. Select inspect when required evidence is missing and can still be obtained. Select bounded only for a concrete capability, authority, program-exit or budget limitation; wanting to finish is not a limitation. Never invent variable values. The session remains open until this review selects complete or bounded.",
+          "choices": [
+            {
+              "id": "inspect",
+              "description": "Required evidence is missing and obtainable: continue inspecting this open session.",
+              "to": "decide",
+              "max_uses": 8
+            },
+            {
+              "id": "complete",
+              "description": "All task-required observations have verified evidence: terminate.",
+              "to": "close",
+              "max_uses": 1
+            },
+            {
+              "id": "bounded",
+              "description": "A concrete capability, authority, program-exit or budget limitation prevents completion: terminate and report incomplete work.",
+              "to": "close",
+              "max_uses": 1
             }
           ]
         },

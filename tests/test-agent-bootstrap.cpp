@@ -294,7 +294,7 @@ int main() {
     assert(common_agent_package_parse_json(starter_file_text.str(), checked_in_starter, error));
     assert(error.empty());
     assert(checked_in_starter.name == "agent-workflows-starter" &&
-        checked_in_starter.version == "v65");
+        checked_in_starter.version == "v66");
     const auto has_workflow = [&](const std::string & ref) {
         return std::any_of(checked_in_starter.workflows.begin(), checked_in_starter.workflows.end(),
             [&](const auto & workflow) { return workflow.definition.workflow_ref == ref; });
@@ -306,6 +306,15 @@ int main() {
     assert(debug->definition.transitions.front().tool_name == "development.discover");
     assert(debug->definition.transitions.back().tool_name == "debug.control");
     assert(debug->definition.transitions.back().arguments_template_json == "{\"action\":\"terminate\"}");
+    const auto completion_review = std::find_if(debug->definition.transitions.begin(), debug->definition.transitions.end(),
+        [](const auto & transition) { return transition.id == "review-debug-completion"; });
+    assert(completion_review != debug->definition.transitions.end());
+    assert(completion_review->from_state == "review-before-close" && completion_review->choices.size() == 3);
+    assert(completion_review->choices[0].to_state == "decide");
+    for (const auto & transition : debug->definition.transitions) for (const auto & choice : transition.choices) {
+        if (choice.to_state == "close") assert(transition.id == "review-debug-completion");
+        if (choice.id == "finish") assert(choice.to_state == "review-before-close");
+    }
     for (const auto & transition : debug->definition.transitions) {
         if (transition.id=="inspect" || transition.id=="breakpoints") assert(transition.to_state=="decide");
         if (transition.id=="continue" || transition.id=="next" || transition.id=="step-in" || transition.id=="step-out")
