@@ -361,3 +361,23 @@ All eight focused adapter, routing, runtime JSON and flexible-workflow CTests
 passed. Logs: /tmp/orchestration123-build.log,
 /tmp/orchestration123-adapters.log and /tmp/orchestration123-tests.log.
 No new model smoke or full-chain Luna pass is claimed by this correction.
+
+## Luna retest after orchestration corrections
+
+An isolated fresh-project run at d7c0b7595d used the normal 16-step limit. It
+finished unsuccessfully after 60.8 seconds: `plan step limit reached`. Discovery,
+snapshot and lifecycle ran, with configure/build passing and the intentionally
+failing addition test reporting -1. The model's bare snapshot alias resolved
+without the previous guessed-pointer failure. It read output and called failure
+summary twice; it did not start or terminate a debugger session. After the test
+failure it repeatedly reasoned that a pre-existing debug session or target had
+to be established, despite the receipt-backed rebuild route. The debug replay
+guidance therefore did not produce the intended behavioral result in this run.
+
+The trace records 23 successful model calls: one route selection, nine planner,
+five reflection and eight reasoning, totaling 302,341 reported tokens. Seven
+tool calls were started. The plan-budget correction did not prevent exhaustion
+by actual additions; the unresolved progress/phase handling and evidence
+projection still require investigation. This is not a full-chain pass. Isolated
+logs and result are under /tmp/agent-luna-orchestration123-l49etfko; no source or
+production services were changed for this test.
