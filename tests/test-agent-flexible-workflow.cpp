@@ -862,7 +862,9 @@ void debug_workflow_contracts() {
         return std::count_if(catalog.candidates.begin(), catalog.candidates.end(),
             [](const auto & item) { return item.workflow_definition.has_value(); });
     };
-    require(workflow_routes() == 2, "installed debug methods did not resolve into workflow routes: " + rejected);
+    require(workflow_routes() == 1 && std::any_of(catalog.candidates.begin(),catalog.candidates.end(),
+        [](const auto & item) { return item.blueprint_logical_id=="development-debug-v1" && !item.workflow_definition; }),
+        "debug preparation method or retained-failure workflow missing: " + rejected);
     tooling.tools.erase(std::remove_if(tooling.tools.begin(), tooling.tools.end(),
         [](const auto & item) { return item.name == "debug.start"; }), tooling.tools.end());
     tooling.capability_tools.erase("debug.start");

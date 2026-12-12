@@ -262,3 +262,25 @@ and failed on an unavailable receipt. This does not demonstrate a completed
 lifecycle or prove the prompt change alone caused schema success. The remaining
 integration issue is prerequisite handling/route recovery for debug without a
 retained receipt; the guided debug success remains a separate result.
+
+## Debug prerequisite method and phase bindings
+
+The dedicated debug blueprint previously required a graph whose launch assumed
+an already retained receipt. Starter v69 uses the existing reviewed-method
+runtime for reproduction, inspection and closure; the retained-receipt graph and
+failure-summary handoff remain installed. Replanning binds a sole successful
+complete source snapshot and a sole open debug session through existing host
+argument bindings, preserving explicit bindings and refusing to choose among
+multiple candidates. Planner structural-repair guidance includes its actual
+step limit.
+
+Eight focused continuation, routing, bootstrap and workflow tests passed before
+the final description-only package revision. A Luna run reached a fresh snapshot,
+CMake configure/build/test, failure summary, log read and debug.start; it then
+exposed missing method-path session/generation binding, now added. The next run
+used reproduction rather than the retained-only graph but failed on a fabricated
+lifecycle_candidates[0].target binding, followed by reflection confusing evidence
+id e3 with a resource alias. The shared test project also exposed 111 historical
+resource candidates. No full-chain pass is claimed. Remaining work concerns
+adapter-target selection provenance and resource/evidence alias separation in
+recovery; historical inventory relevance needs independent checking.

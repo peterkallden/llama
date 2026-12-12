@@ -249,6 +249,44 @@ static bool prepare_reflection_plan_repair_attempt(
         }
     } else {
         auto request = context.request;
+        // Local planner aliases do not survive phase replanning. Preserve an
+        // unambiguous issued snapshot through the existing host binding path.
+        std::set<std::string> snapshots;
+        for (const auto & observation : plan.observations) {
+            if (observation.source != "repository.snapshot") continue;
+            const auto * owner=common_plan_find_tool_observation_step(plan,observation);
+            if(!owner || owner->status!=common_plan_step_status::completed) continue;
+            const auto payload=nlohmann::ordered_json::parse(observation.summary,nullptr,false);
+            if(!payload.is_object() || payload.value("result_truncated",false) || payload.contains("failure")) continue;
+            const auto value=payload.value("result",nlohmann::ordered_json::object());
+            if(value.value("complete",false) && value.contains("resource_uri") && value["resource_uri"].is_string())
+                snapshots.insert(value["resource_uri"].get<std::string>());
+        }
+        const bool bound=std::any_of(request.tool_argument_bindings.begin(),request.tool_argument_bindings.end(),[](const auto & binding) {
+            const auto fields=nlohmann::ordered_json::parse(binding.arguments_json,nullptr,false);
+            return binding.tool_name=="development.build" && fields.is_object() && fields.contains("source_snapshot_ref");
+        });
+        if(snapshots.size()==1 && !bound) request.tool_argument_bindings.push_back({"development.build",
+            nlohmann::ordered_json{{"source_snapshot_ref",*snapshots.begin()}}.dump(),"verified-phase-snapshot",false});
+        std::map<std::string,nlohmann::ordered_json> sessions;
+        for(auto item=plan.observations.rbegin();item!=plan.observations.rend();++item) {
+            if(item->source.rfind("debug.",0)!=0 || !common_plan_workflow_observation_is_usable(*item)) continue;
+            const auto payload=nlohmann::ordered_json::parse(item->summary,nullptr,false);
+            if(!payload.is_object() || payload.value("result_truncated",false)) continue;
+            const auto value=payload.value("result",nlohmann::ordered_json::object());
+            if(value.contains("session_id") && value["session_id"].is_string()) sessions.emplace(value["session_id"].get<std::string>(),value);
+        }
+        for(auto it=sessions.begin();it!=sessions.end();) {
+            const auto state=it->second.value("state",std::string{});
+            if(state!="stopped" && state!="running") it=sessions.erase(it);else ++it;
+        }
+        if(sessions.size()==1) for(const auto * tool:{"debug.inspect","debug.control","debug.breakpoints"}) {
+            auto fields=nlohmann::ordered_json{{"session_id",sessions.begin()->first}};
+            const auto & state=sessions.begin()->second;
+            if(state.value("state",std::string{})=="stopped" && state.contains("stop_generation")) fields["stop_generation"]=state["stop_generation"];
+            const bool selected=std::any_of(request.tool_argument_bindings.begin(),request.tool_argument_bindings.end(),[&](const auto & binding) {return binding.tool_name==tool;});
+            if(!selected) request.tool_argument_bindings.push_back({tool,fields.dump(),"verified-phase-debug-session",false});
+        }
         if (request.continuation_budget) request.prompt +=
             common_agent_render_continuation_context(plan, *request.continuation_budget);
         request.plan_id = plan.id;

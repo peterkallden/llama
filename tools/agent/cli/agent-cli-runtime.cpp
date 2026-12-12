@@ -2042,6 +2042,7 @@ public:
                 attempt.content += "\n[Repair] Return the complete corrected plan in the same format." +
                     render_planner_binding_repair_context(request, parse_error);
                 if (previous_schema_rejected) {
+                    attempt.content += " Return no more than " + std::to_string(model_max_steps) + " steps in this request; defer all remaining work.";
                     attempt.content += " Rebuild the entire plan against the supplied schema. "
                         "Every tool step must include both tool and args (an object, including {} when empty). "
                         "Every non-tool step must include mode and objective; never emit a title-only or objective-only step. "

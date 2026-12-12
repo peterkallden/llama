@@ -294,7 +294,7 @@ int main() {
     assert(common_agent_package_parse_json(starter_file_text.str(), checked_in_starter, error));
     assert(error.empty());
     assert(checked_in_starter.name == "agent-workflows-starter" &&
-        checked_in_starter.version == "v67");
+        checked_in_starter.version == "v69");
     const auto has_workflow = [&](const std::string & ref) {
         return std::any_of(checked_in_starter.workflows.begin(), checked_in_starter.workflows.end(),
             [&](const auto & workflow) { return workflow.definition.workflow_ref == ref; });
@@ -327,8 +327,8 @@ int main() {
     const auto debug_blueprint = std::find_if(checked_in_starter.blueprints.begin(), checked_in_starter.blueprints.end(),
         [](const auto & item) { return item.id == "development-debug-v1"; });
     assert(debug_blueprint != checked_in_starter.blueprints.end());
-    assert(debug_blueprint->workflow_bindings.size() == 1);
-    assert(debug_blueprint->workflow_bindings.front().workflow_ref == debug->definition.workflow_ref);
+    assert(debug_blueprint->workflow_bindings.empty() && debug_blueprint->phase_review_required);
+    assert(debug_blueprint->steps.size() == 3 && debug_blueprint->steps.front().id == "reproduction");
     const auto diagnosis = std::find_if(checked_in_starter.workflows.begin(), checked_in_starter.workflows.end(),
         [](const auto & item) { return item.definition.workflow_ref == "workflow://development/failure-diagnosis"; });
     assert(diagnosis->definition.continuation_links.size() == 1);

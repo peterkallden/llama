@@ -199,3 +199,22 @@ in the existing Podman development image. Debug start/control/breakpoint changes
 use `ask`; exposing a name does not override review or provide a source receipt.
 The configured image must exist locally. Inspections retain read policy and
 session/reference scope validation.
+
+Starter v69 separates task preparation from the retained-receipt debug graph.
+The development-debug-v1 method uses reviewed reproduction, inspection and
+closure phases, so a fresh configure/build/test request is not forced into a
+graph whose launch requires an existing receipt. The development/debug graph
+and the failure-diagnosis continuation link remain available for retained
+reproductions. No receipt is invented and no missing prerequisite is treated
+as execution authority. Phase planning uses the existing method runtime.
+A reflected method replan carries an unambiguous complete repository.snapshot
+result through the existing development.build source_snapshot_ref binding.
+Only successful owned plan observations qualify. Multiple snapshots, incomplete
+captures and an existing explicit snapshot binding are not replaced. This
+avoids carrying planner-local aliases across plans; execution still verifies
+resource scope and source identity.
+Method replanning also carries the sole open debug session through existing
+argument bindings for inspect/control/breakpoints. Its latest successful state
+supplies generation while stopped. Closed sessions are excluded and multiple
+open sessions require explicit selection; explicit host bindings are preserved.
+This covers method phases as well as the fixed workflow argument materializer.
