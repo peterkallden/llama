@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v66",
+  "version": "v67",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -1716,11 +1716,11 @@
     },
     {
       "id": "development-debug-path-v1",
-      "source_revision": "agent-workflows-starter@v66",
+      "source_revision": "agent-workflows-starter@v67",
       "workflow_ref": "workflow://development/debug",
       "workflow_revision": "v1",
       "family": "debug",
-      "graph_revision": "development-debug-graph@v5",
+      "graph_revision": "development-debug-graph@v6",
       "required_capabilities": [
         "debug.start",
         "debug.inspect",
@@ -1852,7 +1852,7 @@
               "id": "finish",
               "description": "Request a review of task completion or a concrete investigation limit before terminating the session.",
               "to": "review-before-close",
-              "max_uses": 1
+              "max_uses": 8
             }
           ]
         },

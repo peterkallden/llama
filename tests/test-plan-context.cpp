@@ -402,5 +402,12 @@ int main() {
     CHECK_CONTRACT(!common_plan_read_projection(readable, 511, 0, 0, read_view, read_error));
     readable.steps.front().objective = std::string(1000, 'x');
     CHECK_CONTRACT(common_plan_read_projection(readable, 6000, 0, 0, read_view, read_error) && read_view["text_truncated"] == true);
+    common_plan_state debug_evidence;
+    debug_evidence.observations.push_back({"tool:threads:debug.inspect", "debug.inspect",
+        R"({"ok":true,"result":{"session_id":"debug-session","stop_generation":2,"stop":{"reason":"breakpoint"},"capabilities":{"verbose_static_metadata":"omit-me"},"events":[{"event":"stopped"}],"response":{"threads":[{"id":7,"name":"main"}]}}})", 1.0f});
+    const auto debug_projection=common_plan_render_tool_observations(debug_evidence,{1800});
+    CHECK_CONTRACT(debug_projection.find("omit-me")==std::string::npos);
+    CHECK_CONTRACT(debug_projection.find("threads")!=std::string::npos && debug_projection.find("breakpoint")!=std::string::npos);
+    CHECK_CONTRACT(debug_evidence.observations.front().summary.find("omit-me")!=std::string::npos);
     return 0;
 }

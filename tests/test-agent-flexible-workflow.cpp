@@ -890,9 +890,14 @@ void debug_workflow_contracts() {
         R"({"ok":true,"result":{"session_id":"issued-session","state":"stopped","stop_generation":1}})", 1.0f};
     plan.observations.push_back(observation);
     std::string choice = "inspect";
+    std::string review_choice = "complete";
     auto provider = make_agent_workflow_graph_continuation(route,
         [&](const auto &, const auto & transition, std::string & selected, std::string &) {
-            selected = transition.id == "review-debug-completion" ? "complete" : choice; return true;
+            if (transition.id == "review-debug-completion") {
+                selected = review_choice;
+                if (selected == "inspect") choice = "inspect";
+            } else selected = choice;
+            return true;
         },
         [&](const auto &, const auto &, const auto & transition, const std::string & seed, std::string & args, std::string &) {
             auto value = json::parse(seed);
@@ -921,7 +926,9 @@ void debug_workflow_contracts() {
         advance(choice == "inspect" ? "debug.inspect" : choice == "breakpoints" ? "debug.breakpoints" : "debug.control");
         if (choice != "inspect" && choice != "breakpoints") advance("debug.inspect");
     }
-    choice = "finish"; advance("debug.control");
+    review_choice = "inspect"; choice = "finish"; advance("debug.inspect");
+    require(!common_plan_workflow_is_terminal(plan, workflow->definition), "review closed a session with missing evidence");
+    review_choice = "complete"; choice = "finish"; advance("debug.control");
     require(json::parse(plan.steps.back().tool_call->arguments_json)["action"] == "terminate", "finish did not close the session");
     require(common_plan_workflow_is_terminal(plan, workflow->definition), "debug graph did not finish");
     common_agent_workflow_continuation steps;
@@ -1162,6 +1169,12 @@ void review_read_progress_contracts() {
     require(select(R"({"uri":"resource://retained","offset":128})"),"review blocked an unread byte position: "+error);
     review.summary=R"({"ok":true})";
     require(select(R"({"uri":"resource://retained","offset":0})"),"ordinary read acquired review-only restrictions");
+    auto reusable_schema=json::parse(read.parameters);
+    reusable_schema["x-agent-read-reuse"]={{"generation_argument","offset"},{"actions",json::array({""})}};
+    read.parameters=reusable_schema.dump();view.tools={read};
+    require(!select(R"({"uri":"resource://retained","offset":0})") && error.rfind("workflow.no_progress:",0)==0,
+        "versioned read was redispatched outside reflection");
+    require(select(R"({"uri":"resource://retained","offset":128})"),"new read identity was blocked");
     review.summary=R"({"ok":true,"review_request":{}})";
     auto mutation=completed;mutation.id="mutation";mutation.tool_call=common_plan_tool_call{"workspace.update","{}"};
     plan.steps.push_back(mutation);

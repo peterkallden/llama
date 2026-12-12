@@ -187,6 +187,11 @@ static std::string render_flat_observation(
     if (payload.is_object() && payload.contains("result")) {
         result = payload["result"];
     }
+    if (tool_name.rfind("debug.", 0) == 0 && result.is_object()) {
+        // Keep the observation's runtime facts ahead of static adapter metadata.
+        result.erase("capabilities");
+        result.erase("events");
+    }
     std::ostringstream out;
     out << "- tool: " << common_plan_escape_context_text(tool_name) << "\n"
         << "  evidence: " << observation_scalar(observation.id) << "\n";
@@ -410,6 +415,12 @@ std::string common_plan_render_tool_observations(
         if (payload.is_object() && (payload.contains("failure") ||
                 (payload.contains("ok") && payload["ok"] != true))) continue;
         std::string metadata = "  status: completed\n";
+        if (observation.source == "debug.inspect" && step && step->tool_call) {
+            const auto arguments = plan_context_json::parse(step->tool_call->arguments_json, nullptr, false);
+            if (arguments.is_object()) for (const auto * field : {"action", "stop_generation", "reference"}) {
+                if (arguments.contains(field)) metadata += std::string("  request.") + field + ": " + observation_scalar(arguments[field]) + "\n";
+            }
+        }
         if (step && step->semantic_alias) metadata += "  alias: " + observation_scalar(*step->semantic_alias) + "\n";
         // Use the caller's allocation for the evidence itself. A fixed per-
         // observation cap also capped the demand estimate, even when enough

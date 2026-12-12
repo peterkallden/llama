@@ -406,6 +406,14 @@ std::vector<common_tool_definition> builtin_definitions() {
     // an explicit source selection. It never grants execution authority.
     for (auto & definition : definitions) {
         json kinds;
+        if (definition.name == "debug.inspect") {
+            for (auto * text : {&definition.input_schema_json, &definition.model_input_schema_json}) {
+                auto schema = json::parse(*text);
+                schema["x-agent-read-reuse"] = {{"generation_argument", "stop_generation"},
+                    {"actions", json::array({"threads", "stack", "scopes", "variables"})}};
+                *text = schema.dump();
+            }
+        }
         if (definition.name == "investigate.case.update_scope") {
             auto schema = nlohmann::ordered_json::parse(definition.input_schema_json);
             schema["x-agent-progress"] = {{"changed", "/scope_changed"}};

@@ -374,7 +374,7 @@ common_agent_workflow_continuation_provider make_agent_workflow_graph_continuati
             std::string aliases;
             std::set<std::string> decision_states;
             while (next->kind == common_plan_workflow_transition_kind::model_choice) {
-                if (!decision_states.insert(next->id).second || decision_states.size() > 16) {
+                if (decision_states.size() >= 16) {
                     error = "workflow decision chain repeated without an intervening operation";
                     return false;
                 }
@@ -384,7 +384,7 @@ common_agent_workflow_continuation_provider make_agent_workflow_graph_continuati
                 if (!next->choices.empty()) {
                     available.choices.erase(std::remove_if(available.choices.begin(), available.choices.end(),
                         [&](const auto & option) {
-                            return rejected_choices.count(option.id) ||
+                            return rejected_choices.count(option.id) || decision_states.count(next->id + "=" + option.id) ||
                                 (option.max_uses && completed_choice_uses(plan, next->id, option.id) >= option.max_uses);
                         }), available.choices.end());
                     for (const auto & option : available.choices) {
@@ -398,6 +398,10 @@ common_agent_workflow_continuation_provider make_agent_workflow_graph_continuati
                 }
                 if (!select_choice(observation, available, choice, error)) return false;
                 if (!ids.count(choice)) { error = "workflow choice selected an id outside the host observation"; return false; }
+                if (!decision_states.insert(next->id + "=" + choice).second) {
+                    error = "workflow decision chain repeated the same choice without an intervening operation";
+                    return false;
+                }
                 if (!next->choices.empty()) {
                     const auto selected = std::find_if(next->choices.begin(), next->choices.end(),
                         [&](const auto & option) { return option.id == choice; });

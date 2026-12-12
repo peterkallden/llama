@@ -149,3 +149,16 @@ reuses the plan's retained evidence rather than creating a separate evidence
 store. Truncated context is incomplete evidence; it does not prove a task is
 complete. Existing reference generations, operation reviews, and execution
 budgets continue to apply.
+
+`debug.inspect` opts into `x-agent-read-reuse` for threads, stack, scopes and
+variables when `stop_generation` is supplied. Within the current route, an
+identical successful read is reusable until an intervening mutation. Status
+is excluded because a running program may stop asynchronously. Changed
+arguments, generations, failed reads and incomplete results remain eligible.
+Argument generation receives one bounded correction when it proposes an
+already covered read, before the existing workflow reconsideration applies.
+
+The existing observation renderer omits repeated debug capabilities and event
+lists from its compact view. Session identity, current stop reason/generation,
+response data, limitations and evidence references remain available; the raw
+stored observation remains unchanged.

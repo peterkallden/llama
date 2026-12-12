@@ -252,15 +252,21 @@ bool repeats_workflow_no_progress(const common_plan_state & plan,
     return false;
 }
 
-// A review can inspect another page or re-read after a mutation, but replaying
-// the same successful read inside the same route does not repair its blocker.
+// Review reads and opt-in versioned reads reuse identical successful results.
+// A changed identity or intervening mutation makes the read eligible again.
 bool repeats_workflow_review_read(const common_plan_state & plan,
         const common_plan_observation & observation, const common_chat_tool & tool,
         const std::string & arguments, const agent_tool_view * view) {
     const auto payload=json::parse(observation.summary,nullptr,false);
-    if (!view || !view->is_read_only(tool.name) || !payload.is_object() ||
-            !payload.contains("review_request")) return false;
+    const auto schema=json::parse(tool.parameters,nullptr,false);
+    const auto reuse=schema.is_object()?schema.value("x-agent-read-reuse",json::object()):json::object();
     const auto proposed=nlohmann::json::parse(arguments,nullptr,false);
+    const auto reusable_actions=reuse.value("actions",json::array());
+    const bool versioned=reuse.is_object() && reuse.contains("generation_argument") &&
+        proposed.is_object() && proposed.contains(reuse.value("generation_argument",std::string{})) &&
+        std::find(reusable_actions.begin(),reusable_actions.end(),proposed.value("action",std::string{}))!=reusable_actions.end();
+    if (!view || !view->is_read_only(tool.name) || !payload.is_object() ||
+            (!payload.contains("review_request") && !versioned)) return false;
     if (!proposed.is_object()) return false;
     const size_t first=plan.route_binding ? std::min(plan.route_binding->workflow_step_start_index,plan.steps.size()) : 0;
     for (size_t index=plan.steps.size();index>first;--index) {
@@ -281,7 +287,10 @@ bool repeats_workflow_review_read(const common_plan_state & plan,
             const auto * owner=common_plan_find_tool_observation_step(plan,item);
             return owner && owner->id==step.id && item.source==tool.name;
         });
-        if (result!=plan.observations.rend() && common_plan_workflow_observation_is_usable(*result)) return true;
+        if (result!=plan.observations.rend() && common_plan_workflow_observation_is_usable(*result)) {
+            const auto retained=json::parse(result->summary,nullptr,false);
+            if (retained.is_object() && !retained.value("result_truncated",false)) return true;
+        }
     }
     return false;
 }
@@ -1279,6 +1288,12 @@ bool select_agent_planning_workflow_transition_arguments(
                 "agent workflow-action trace: stage=progress tool=%s decision=reject_identical_no_change\n", tool->name.c_str());
             arguments.clear();
             error = "workflow.no_progress: identical action already succeeded without new state or an unread position; reuse its evidence or choose another action";
+            if (attempt == 0 && json::parse(tool->parameters).contains("x-agent-read-reuse")) {
+                current.prompt += "\n[Host progress feedback]\n" + error +
+                    "\nThe completed arguments were: " + selected.action->arguments_json +
+                    "\nSelect a different required observation with its issued references, or let the workflow review completion.";
+                continue;
+            }
             return false;
         }
         if (pagination.empty()) { error.clear(); return true; }

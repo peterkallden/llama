@@ -155,3 +155,46 @@ It is not an accepted model-led inspection. The normal pre-close review path
 is covered by contract tests; model progress and cleanup at hard budget
 exhaustion remain unproven by this run. The isolated daemon was stopped after
 capturing the result, which closes its in-memory debugger sessions.
+
+## Versioned read reuse and compact debug evidence
+
+The host now applies opt-in `x-agent-read-reuse` metadata to identical,
+successful, untruncated reads within a route. Debug threads/stack/scopes/variables
+opt in with `stop_generation`; status does not. A changed identity or intervening
+mutation permits a new read. Model-generated duplicate reads receive one bounded
+argument correction before existing workflow reconsideration.
+
+The existing compact observation renderer omits repeated debug capabilities
+and event lists, retains runtime response/stop facts, and labels inspections
+with their executed action, generation and reference. Raw observations are
+unchanged. Regression tests exercise opt-in reuse outside reflection, changed
+read identities, mutations, and retention of runtime facts in the compact view.
+
+The first model run progressed to reference-bearing inspections, then exposed
+an overly strict decision-cycle check: review could not return to a different
+choice at the same decision transition. The guard now tracks transition/choice
+pairs with the existing overall bound, allowing a review-to-inspection return
+while rejecting repetition of the same pair without an operation. The graph
+regression exercises this return before final termination.
+
+The return-path regression also exposed an exhausted `finish` choice: requesting
+review once consumed the only permitted finish request. Starter v67 permits up
+to eight finish requests so a completed inspection can return for another review;
+actual completion/limitation approval and session termination remain single-use.
+Nine focused CTests passed with this package and the final binaries.
+
+A subsequent Luna run still chose finish immediately after review requested
+inspection. Decision-chain filtering now removes already traversed fixed
+transition/choice pairs from the next candidate set in that same chain. Other
+declared choices remain available; the host does not select an inspection
+operation. Nine focused CTests pass after this correction.
+
+The final isolated Luna run completed successfully: outer task completed,
+response generation completed, and `limit_reached` was false. It continued
+from the initial SIGSTOP to main.cpp:2, fetched current-generation threads,
+stack, scopes and variables, terminated the debug session, and produced an
+accepted final answer. The answer explicitly treated the reported entry-point
+locals as potentially uninitialized and did not conflate them with the prior
+CTest output -1. This validates the guided model-led inspection and normal
+cleanup path, not the complete original build/test/repair scenario or cleanup
+on hard execution-budget exhaustion. Those remain separate verification work.
