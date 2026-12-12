@@ -1150,6 +1150,21 @@ void automatic_resume_capacity() {
 void review_read_progress_contracts() {
     common_agent_request request; request.tool_output_format=common_agent_tool_output_format::native;
     common_agent_generation_config config; scripted_inference inference;
+    {
+        common_chat_tool inspect{"debug.inspect", "Inspect a selected session",
+            R"({"type":"object","properties":{"session_id":{"type":"string"},"action":{"type":"string"},"stop_generation":{"type":"integer"}},"required":["session_id"]})"};
+        common_plan_state debug_plan;
+        debug_plan.observations.push_back({"tool:stop:debug.inspect","debug.inspect",
+            R"({"ok":true,"result":{"session_id":"selected","state":"stopped","stop_generation":4}})",1.0f});
+        debug_plan.observations.push_back({"tool:other:debug.inspect","debug.inspect",
+            R"({"ok":true,"result":{"session_id":"other","state":"stopped","stop_generation":9}})",1.0f});
+        common_plan_workflow_transition read_stop; read_stop.tool_name=inspect.name;
+        std::string arguments,error;
+        require(select_agent_planning_workflow_transition_arguments(inference,config,request,{inspect},debug_plan,
+            debug_plan.observations.front(),read_stop,R"({"session_id":"selected","action":"threads"})",arguments,error),error);
+        require(json::parse(arguments)["stop_generation"]==4 && inference.requests.empty(),
+            "host failed to bind the selected session generation without model inference");
+    }
     common_chat_tool read{"resource.read","Read a resource",R"({"type":"object","properties":{"uri":{"type":"string"},"offset":{"type":"integer"}},"required":["uri"],"additionalProperties":false})"};
     canonical_resource_view view; view.tools={read};
     common_plan_state plan; plan.id="read-progress";

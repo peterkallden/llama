@@ -1197,6 +1197,26 @@ bool select_agent_planning_workflow_transition_arguments(
     auto fixed = json::parse(seed, nullptr, false);
     if (!fixed.is_object()) { error = "workflow argument seed is invalid"; return false; }
     auto current = request;
+    // A selected live session owns its generation. Do not ask the model to
+    // copy it from an earlier stop or infer it from another session.
+    if ((tool->name == "debug.inspect" || tool->name == "debug.control" || tool->name == "debug.breakpoints") &&
+            fixed.contains("session_id") && fixed["session_id"].is_string()) {
+        for (auto item = plan.observations.rbegin(); item != plan.observations.rend(); ++item) {
+            if (item->source.rfind("debug.", 0) != 0 || !common_plan_workflow_observation_is_usable(*item)) continue;
+            const auto payload = json::parse(item->summary, nullptr, false);
+            if (!payload.is_object() || payload.value("result_truncated", false)) continue;
+            const auto result = payload.value("result", json::object());
+            if (result.value("session_id", json{}) != fixed["session_id"]) continue;
+            if (result.value("state", std::string{}) == "stopped" && result.contains("stop_generation")) {
+                if (fixed.contains("stop_generation") && fixed["stop_generation"] != result["stop_generation"]) {
+                    error = "workflow debug binding refers to an earlier stop generation";
+                    return false;
+                }
+                fixed["stop_generation"] = result["stop_generation"];
+            }
+            break;
+        }
+    }
     if (tool->name.rfind("investigate.", 0) == 0) {
         auto context = current.investigation_context.value_or(common_investigation_context_binding{});
         if (fixed.contains("case_id") && fixed["case_id"].is_string()) {

@@ -162,3 +162,18 @@ The existing observation renderer omits repeated debug capabilities and event
 lists from its compact view. Session identity, current stop reason/generation,
 response data, limitations and evidence references remain available; the raw
 stored observation remains unchanged.
+
+Reference binding migration starts at the existing workflow argument materializer.
+For an explicitly selected debug session, it binds the stop generation from the
+latest usable, untruncated observation of that same session. A conflicting fixed
+generation is rejected. This binding supplies identity only; it does not select
+an observation action or a thread/frame. Backend generation checks remain
+necessary because execution can advance after planning.
+
+The next migration steps are receipt provenance and issued selection handles
+for threads, frames and variable scopes. A unique authorized candidate may be
+bound by the host; ambiguous candidates require model selection through issued
+handles. Handles must retain session, generation, kind and source observation,
+and expire on resume. This is not yet implemented for numeric DAP references.
+Use existing argument bindings and model/execution projections rather than a
+second reference store or a guess based on the most recent unrelated receipt.
