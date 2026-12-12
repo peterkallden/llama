@@ -338,6 +338,7 @@ std::vector<common_chat_tool> workflow_action_model_tools(
             schema = json::parse(tool.parameters);
         }
         if (!common_agent_project_dataset_model_schema(schema, request.available_datasets, bound_arguments, error)) return {};
+        common_agent_project_resource_read_choices(request,tool.name,schema);
         // The model selects an id; workflow dataflow binds the canonical URI.
         // A known resource must not require a second identity from the model.
         if ((tool.name == "resource.read" || tool.name == "resource.inspect") && hidden.count("uri"))

@@ -148,6 +148,28 @@ bool resolve_model_resource_handle(
 
 } // namespace
 
+void common_agent_project_resource_read_choices(const common_agent_request & request,
+        const std::string & tool, nlohmann::ordered_json & schema) {
+    if(tool!="resource.read" && tool!="resource.inspect") return;
+    if(!schema.is_object() || !schema.value("properties",json::object()).contains("id")) return;
+    auto choices=json::array();
+    const auto candidates=model_resource_candidates(request);
+    const auto add=[&](const std::string & value) {
+        if(std::find(choices.begin(),choices.end(),value)==choices.end()) choices.push_back(value);
+    };
+    for(const auto & candidate:candidates) {
+        add(candidate.handle);add(candidate.resource->resource.uri);
+        const auto & name=candidate.resource->resource.name;
+        if(!name.empty() && std::count_if(candidates.begin(),candidates.end(),[&](const auto & other) {
+                return other.resource->resource.name==name;
+            })==1) add(name);
+    }
+    if(choices.empty()) return;
+    schema["properties"]["id"]={{"anyOf",json::array({json{{"type","string"},{"enum",choices}},
+        json{{"type","string"},{"pattern","^\\$[A-Za-z_][A-Za-z0-9_]*\\."}}})},
+        {"description","Choose an issued resource identity, never an evidence ID. A prior-step binding must resolve to an issued resource."}};
+}
+
 nlohmann::ordered_json common_agent_runtime_user_correction_to_json(
         const std::string & source_turn_id,
         const std::string & statement) {

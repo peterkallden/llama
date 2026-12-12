@@ -1406,7 +1406,14 @@ bool common_register_native_tool_adapters(const common_tool_catalog & catalog, c
                                     allowed = true;
                                     break;
                                 }
-                            if (!allowed) return common_tool_execution_result::failure("tool.project.development_profile_denied", common_tool_failure_class::policy, false, "Development target is not approved for this source.");
+                            if (!allowed) {
+                                const auto & requested_target = arguments.at("target");
+                                const bool known_target = std::any_of(bindings.development_test_metadata.begin(), bindings.development_test_metadata.end(),
+                                    [&](const auto & target) { return target.value("target", std::string{}) == requested_target; });
+                                if (!known_target) return common_tool_execution_result::failure("tool.development.unknown_target", common_tool_failure_class::validation, true,
+                                    "Unknown development target. Use development.discover for this source and bind the selected candidate's execution_binding.target and execution_binding.unit; a build-system label is not a target.");
+                                return common_tool_execution_result::failure("tool.project.development_profile_denied", common_tool_failure_class::policy, false, "Development target is not approved for this source.");
+                            }
                         }
                         if (arguments.contains("source_snapshot_ref")) {
                             agent_resource_read_authority authority;

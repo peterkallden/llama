@@ -157,3 +157,24 @@ with `projection: whole_line_preview`, SHA-256, issued `read_ref`, and
 `next_start_line`. Completeness and continuation describe the returned source
 range; previews never cut a line or an identifier. A source that cannot fit even
 as a preview retains its issued read reference when available.
+
+Lifecycle discovery resolves a compatible adapter only when exactly one adapter
+is executable (allowed or approval-required) for a manifest. That candidate has
+`adapter_selection: unique`, `target`, and `execution_binding` containing the
+manifest unit and adapter target. Multiple adapters report requires_choice;
+unavailable/denied adapters do not get an executable target binding. This is
+identity resolution, not permission or selection of the user's project.
+
+Model-facing resource.read/resource.inspect schemas project the issued resource
+identities (handles, canonical URIs and known names), separately from evidence
+IDs. A prior-step binding expression remains possible and must resolve through
+the existing dataflow and scope validator. Evidence IDs are not converted into
+resource IDs by spelling or numeric suffix. Inventories prioritize current
+session descriptors and then acquisition time before assigning turn-local
+handles; display ordering preserves each assigned handle and does not renumber
+it within the request. Older authorized resources remain in the scoped inventory.
+
+An unknown development target is a correctable validation error: discover the
+source's executable candidates and use their issued binding. A known target
+excluded by the source remains a non-retryable policy denial. Neither error
+executes a command or expands source authority.

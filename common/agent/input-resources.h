@@ -3,6 +3,7 @@
 #include "agent/contracts/agent-request.h"
 
 #include <sstream>
+#include <algorithm>
 
 inline std::string common_agent_escape_input_resource_text(std::string value);
 inline std::string common_agent_quote_input_resource_value(std::string value);
@@ -177,7 +178,15 @@ inline std::string common_agent_render_input_resource_context(
         records.push_back({out.str(), input.required});
     }
     if (!available_resources.empty()) {
-        for (size_t index = 0; index < available_resources.size(); ++index) {
+        std::vector<size_t> order;
+        for(size_t index=0;index<available_resources.size();++index) order.push_back(index);
+        std::stable_sort(order.begin(),order.end(),[&](size_t a,size_t b) {
+            const bool current_a=available_resources[a].role=="current_session_reference";
+            const bool current_b=available_resources[b].role=="current_session_reference";
+            if(current_a!=current_b) return current_a;
+            return false;
+        });
+        for (const auto index : order) {
             out.str(std::string{});
             out.clear();
             const auto & resource = available_resources[index].resource;

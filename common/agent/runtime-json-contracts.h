@@ -8,6 +8,10 @@
 #include <optional>
 #include <string>
 
+// Project only issued resource identities into model-facing read contracts.
+void common_agent_project_resource_read_choices(const common_agent_request & request,
+    const std::string & tool, nlohmann::ordered_json & schema);
+
 nlohmann::ordered_json common_agent_runtime_user_correction_to_json(
     const std::string & source_turn_id,
     const std::string & statement);

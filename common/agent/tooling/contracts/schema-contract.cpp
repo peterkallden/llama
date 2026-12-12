@@ -2,6 +2,7 @@
 #include "utf8-bounds.h"
 
 #include <nlohmann/json.hpp>
+#include <regex>
 
 using json = nlohmann::ordered_json;
 
@@ -98,6 +99,13 @@ bool validate_value(
         return false;
     }
     if (value.is_string()) {
+        if(schema.contains("pattern")) {
+            try {
+                if(!schema["pattern"].is_string() || !std::regex_search(value.get_ref<const std::string &>(),std::regex(schema["pattern"].get<std::string>()))) {
+                    error="contract field '"+field+"' does not match its required pattern";return false;
+                }
+            } catch(const std::regex_error &) {error="contract field '"+field+"' has an invalid schema pattern";return false;}
+        }
         const auto size = common_utf8_codepoint_count(value.get_ref<const std::string &>());
         if (schema.contains("minLength") && size < schema["minLength"].get<size_t>()) {
             error = "contract field '" + field + "' is too short (" + std::to_string(size) +

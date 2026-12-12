@@ -54,6 +54,7 @@ nlohmann::ordered_json planner_tool_schema_for_request(
         bool model_contract = false) {
     auto schema = json::parse(tool.parameters, nullptr, false);
     if (!schema.is_object() || schema.value("type", std::string()) != "object") return schema;
+    if(model_contract) common_agent_project_resource_read_choices(request,tool.name,schema);
 
     auto & required = schema["required"];
     if (!required.is_array()) required = json::array();

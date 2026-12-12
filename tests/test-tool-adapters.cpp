@@ -657,10 +657,17 @@ int main() {
         bindings.tool_available = [](const std::string & tool) { return tool == "development.build"; };
         auto available = nlohmann::json::parse(common_development_discover(bindings).output);
         assert(available["lifecycle_candidates"][0]["available_adapters"].size() == 1);
+        assert(available["lifecycle_candidates"][0]["execution_binding"]["target"]=="cmake-lifecycle");
+        auto ambiguous_bindings=bindings;
+        ambiguous_bindings.development_test_metadata.push_back({{"target","other-cmake"},{"kind","host_lifecycle_adapter"},{"build_system","cmake"}});
+        const auto ambiguous=nlohmann::json::parse(common_development_discover(ambiguous_bindings).output);
+        assert(ambiguous["lifecycle_candidates"][0]["adapter_selection"]=="requires_choice");
+        assert(!ambiguous["lifecycle_candidates"][0].contains("target"));
         assert(available["execution_profiles"][1]["test_availability"]["status"] == "unsupported_for_lifecycle_adapter");
         bindings.operation_reviews["development.build"] = "deny";
         auto denied = nlohmann::json::parse(common_development_discover(bindings).output);
         assert(denied["lifecycle_candidates"][0]["available_adapters"].empty());
+        assert(!denied["lifecycle_candidates"][0].contains("target"));
         assert(denied["lifecycle_candidates"][0]["configured_adapters"].size() == 1);
         assert(denied["lifecycle_candidates"][0]["execution_availability"]["status"] == "denied");
         const auto compact_denied = common_agent_project_observation_json(
@@ -2998,6 +3005,7 @@ int main() {
     assert(result.ok && captured_request.workspace.input_resources.size() == 1);
     {
         auto scoped_bindings = execution_bindings;
+        scoped_bindings.development_test_metadata = nlohmann::ordered_json::array({{{"target", "restricted-profile"}}});
         scoped_bindings.resolve_project_source = [](const std::string &, const std::string &, common_native_tool_bindings & resolved, std::string &) {
             resolved.project_source = {{"source_id", "fixture-source"}};
             resolved.development_test_metadata = nlohmann::ordered_json::array({{{"target", "cmake-lifecycle"}, {"kind", "host_lifecycle_adapter"}}});
@@ -3011,7 +3019,10 @@ int main() {
         const auto missing_unit = scoped_registry.execute({"development.build", R"({"source_id":"fixture-source","target":"cmake-lifecycle"})"});
         assert(!missing_unit.ok && missing_unit.failure_code == "tool.development.lifecycle_arguments");
         const auto unknown_target = scoped_registry.execute({"development.build", R"({"source_id":"fixture-source","target":"not-authorized"})"});
-        assert(!unknown_target.ok && unknown_target.failure_class == common_tool_failure_class::policy && !unknown_target.retryable);
+        assert(!unknown_target.ok && unknown_target.failure_class == common_tool_failure_class::validation && unknown_target.retryable);
+        assert(unknown_target.failure_code == "tool.development.unknown_target");
+        const auto restricted_target = scoped_registry.execute({"development.build", R"({"source_id":"fixture-source","target":"restricted-profile"})"});
+        assert(!restricted_target.ok && restricted_target.failure_class == common_tool_failure_class::policy && !restricted_target.retryable);
     }
     result = execution_registry.execute({"development.test", R"({"target":"agent-smoke","timeout_ms":"invalid"})"});
     assert(!result.ok);

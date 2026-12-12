@@ -482,6 +482,12 @@ bool prepare_available_resources(common_agent_runtime_driver_execution & executi
     // otherwise valid turn fail; normal binding still enforces read authority.
     if (!execution.tooling.resource_runtime.store->list(authority, listed, list_error)) return true;
     execution.available_resources.clear();
+    std::stable_sort(listed.begin(),listed.end(),[&](const auto & a,const auto & b) {
+        const bool current_a=!a.session_id.empty() && a.session_id==execution.scope.session_id;
+        const bool current_b=!b.session_id.empty() && b.session_id==execution.scope.session_id;
+        if(current_a!=current_b) return current_a;
+        return a.created_at>b.created_at;
+    });
     if (execution.policy.agent_trace) {
         fprintf(stderr, "agent resource inventory: turn=%s scope=%s/%s/%s authority=%s/%s/%s count=%zu\n",
             execution.scope.turn_id.c_str(), execution.scope.namespace_id.c_str(), execution.scope.project_id.c_str(),
@@ -510,7 +516,9 @@ bool prepare_available_resources(common_agent_runtime_driver_execution & executi
             current = true;
             break;
         }
-        if (!current) execution.available_resources.push_back({descriptor, "scoped_reference", false});
+        if (!current) execution.available_resources.push_back({descriptor,
+            !descriptor.session_id.empty() && descriptor.session_id==execution.scope.session_id
+                ? "current_session_reference" : "scoped_reference", false});
     }
     return true;
 }

@@ -284,3 +284,47 @@ id e3 with a resource alias. The shared test project also exposed 111 historical
 resource candidates. No full-chain pass is claimed. Remaining work concerns
 adapter-target selection provenance and resource/evidence alias separation in
 recovery; historical inventory relevance needs independent checking.
+
+## Typed lifecycle choices and resource identities
+
+Discovery now supplies an execution binding only for a unique compatible,
+executable adapter. Ambiguity remains an explicit choice. Model resource-read
+schemas enumerate issued identities and accept declared result bindings; they
+reject evidence aliases as resource IDs. The common schema validator now enforces
+string patterns, which the new evidence-alias regression initially exposed as
+missing. Inventories prioritize current-session resources and then recent
+acquisitions, retaining scope checks and stable handles within each request.
+
+The daemon rebuilt successfully and all eight focused runtime JSON, adapter,
+routing and flexible-workflow CTests passed. An isolated Luna run with fresh
+Cozo/resource stores and a newly approved source reached discovery and snapshot,
+but invented `CMake` as the execution target. The source gate mislabeled this
+unknown target as a permanent authorization denial; subsequent repair eventually
+referenced an undeclared `$lifecycle` alias. This run is not a lifecycle/debug
+pass. The follow-up distinguishes unknown targets (correctable validation) from
+known targets excluded by source policy (unchanged permanent denial), with
+regression coverage for both. The build tool description identifies the issued
+execution binding rather than a build-system label as its target.
+
+After rebuilding the correction, the same eight focused CTests passed (8/8).
+The next Luna run used another fresh project. It selected the issued adapter and
+unit, initially guessed a nonexistent snapshot output field, then corrected that
+binding using the reported fields. Configure and build passed; the deliberately
+failing CTest produced a retained lifecycle receipt. Resource inspection,
+failure-summary generation, two bounded log reads, debug.start and a threads
+inspection succeeded. No evidence-ID/resource-ID mix-up occurred in this run.
+
+The turn still failed before stack/variables inspection and normal termination:
+reflection repair reached the plan store's fixed 16-step capacity. This is a
+separate storage-capacity/continuation issue, not proof of completed debug or
+final-answer review. There is no runtime configuration override for that store
+limit; no production limit was changed for this test. Shutting down the isolated
+test service cleaned up the open debug process. The initial mistaken snapshot
+pointer remains evidence that explicit model bindings can still be wrong and
+must remain validated. Neither this run nor the CTests establish a full-chain
+Luna pass.
+
+Local evidence: `/tmp/typed-reference-target-build.log`,
+`/tmp/typed-reference-target-ctest-final.log`, and isolated test results
+`/tmp/agent-luna-clean-tuneh4dp/budget16-result.json`. These are disposable local
+artifacts, not committed production data or required documentation dependencies.

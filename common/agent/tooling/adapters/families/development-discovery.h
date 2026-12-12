@@ -65,6 +65,13 @@ inline common_tool_execution_result common_development_discover(const common_nat
                 candidate["configured_adapters"].push_back(route.at("target"));
         if (build_status == "allowed" || build_status == "approval_required")
             candidate["available_adapters"] = candidate["configured_adapters"];
+        candidate["adapter_selection"] = candidate["available_adapters"].size()==1 ? "unique" :
+            candidate["available_adapters"].empty() ? "unavailable" : "requires_choice";
+        if(candidate["available_adapters"].size()==1) {
+            candidate["target"]=candidate["available_adapters"][0];
+            candidate["execution_binding"]={{"unit",candidate["unit"]},{"target",candidate["target"]}};
+            candidate["binding_guidance"]="Host-resolved unique compatible adapter. Use execution_binding with the selected source snapshot; configuration remains a task/project choice.";
+        }
         if (!candidate["available_adapters"].empty()) candidate["status"]="adapter_available";
         else if (!candidate["configured_adapters"].empty()) candidate["status"]="adapter_unavailable";
         candidate["summary"] = candidate["configured_adapters"].empty()

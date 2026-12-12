@@ -4,6 +4,7 @@
 #include "agent/agent-inference.h"
 #include "agent/dataset-contracts.h"
 #include "plan/plan-json.h"
+#include "agent/tooling/contracts/schema-contract.h"
 
 #include <cassert>
 #include <cstdio>
@@ -689,6 +690,22 @@ int main() {
         snapshots.available_resources.clear();
         TEST_ASSERT(!common_agent_runtime_apply_host_tool_arguments_to_json(snapshots,"development.build",
             {{"source_snapshot_ref","snapshot-issued"}},normalized,changed,error));
+    }
+    {
+        common_agent_request choices;
+        common_agent_input_resource old,current;
+        old.resource.uri="resource://old";old.resource.name="old";
+        current.resource.uri="resource://current";current.resource.name="current";
+        current.role="current_session_reference";
+        choices.available_resources={old,current};
+        auto schema=nlohmann::ordered_json::parse(R"({"type":"object","properties":{"id":{"type":"string"}},"required":["id"]})");
+        common_agent_project_resource_read_choices(choices,"resource.read",schema);
+        std::string normalized,validation;
+        TEST_ASSERT(common_schema_normalize_and_validate_object(R"({"id":"s2"})",schema.dump(),normalized,validation));
+        TEST_ASSERT(!common_schema_normalize_and_validate_object(R"({"id":"e3"})",schema.dump(),normalized,validation));
+        TEST_ASSERT(common_schema_normalize_and_validate_object(R"({"id":"$read.resource.uri"})",schema.dump(),normalized,validation));
+        auto inventory=common_agent_render_input_resource_context({},4000,choices.available_resources);
+        TEST_ASSERT(inventory.find("id=s2")<inventory.find("id=s1"));
     }
     return 0;
 }
