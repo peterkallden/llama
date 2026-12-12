@@ -1663,7 +1663,7 @@ public:
         const size_t model_max_steps = singleton_host_bound_tool ? 1 :
             request.method_remaining_new_steps
                 ? std::max<size_t>(1, std::min<size_t>(5,
-                    *request.method_remaining_new_steps + request.plan_repair_targets.size()))
+                    std::max(*request.method_remaining_new_steps, request.plan_repair_targets.empty() ? size_t(0) : size_t(1))))
                 : 5;
         const size_t model_max_goal_length = singleton_host_bound_tool ? 96 : common_plan_model_goal_max_chars;
         std::vector<std::string> repair_handles;

@@ -342,3 +342,22 @@ was reverted and the ordinary daemon rebuilt. No permanent limit change or
 installed-agent replacement was made.
 After restoration, the same eight focused CTests passed (8/8). The worktree
 contains no remaining Cozo constructor or plan-policy change from the experiment.
+
+## Orchestration corrections 1-3
+
+Continuation slice bounds now conservatively prevent repair allowances from
+inflating new-step capacity. The routing regression includes one remaining slot
+and two repair candidates. Snapshot results expose a typed resource_uri output,
+so the existing bare-alias dataflow resolver can bind the snapshot without a
+model-selected field name. Explicit bindings are still validated.
+
+Failure summaries now include debug_replay guidance for snapshot-backed build
+receipts. It identifies receipt-backed rebuilding and states that the old binary
+need not survive. Adapter and program remain caller choices; the recipe carries
+no execution authorization. Adapter regressions verify these properties.
+
+The daemon and affected test targets rebuilt with ccache and eight threads.
+All eight focused adapter, routing, runtime JSON and flexible-workflow CTests
+passed. Logs: /tmp/orchestration123-build.log,
+/tmp/orchestration123-adapters.log and /tmp/orchestration123-tests.log.
+No new model smoke or full-chain Luna pass is claimed by this correction.

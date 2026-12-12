@@ -178,3 +178,22 @@ An unknown development target is a correctable validation error: discover the
 source's executable candidates and use their issued binding. A known target
 excluded by the source remains a non-retryable policy denial. Neither error
 executes a command or expands source authority.
+
+### Bounded planning and retained replay
+
+Continuation slice size no longer adds replacement allowances to the new-step
+capacity. A repair can replace a failed step when no addition slots remain;
+otherwise the conservative slice bound prevents an unused repair allowance
+from becoming extra additions. Preview validation remains authoritative.
+
+The repository.snapshot result contract declares its resource_uri as a typed
+resource reference. Models can bind the bare issued snapshot alias; the existing
+host dataflow resolver selects its sole compatible output and rejects ambiguity.
+Explicit pointers still undergo normal validation. This avoids guessed output
+field names without introducing another snapshot lookup mechanism.
+
+A source-bound build failure summary exposes debug_replay guidance when its
+retained snapshot supports rebuild. It explicitly states that a preserved binary
+is unnecessary and keeps adapter and program as unresolved caller choices.
+The recipe grants no execution authority: debug.start reconstructs the lifecycle
+under current source, sandbox and operation policy, and validates availability.

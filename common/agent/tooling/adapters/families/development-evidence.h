@@ -62,6 +62,13 @@ inline common_tool_execution_result common_failure_summary(const common_native_t
                 const auto workspace = receipt.value("workspace_id", "");
                 const auto marker = workspace.rfind(":source:");
                 if (marker != std::string::npos) replay["source_id"] = workspace.substr(marker + 8);
+                if (!test) output["debug_replay"] = {
+                    {"tool", "debug.start"}, {"receipt_ref", uri},
+                    {"source", "retained_snapshot_rebuild"},
+                    {"requires_retained_binary", false}, {"execution_authorized", false},
+                    {"required_choices", json::array({"adapter", "program"})},
+                    {"program_base", "generated_lifecycle_tree"},
+                    {"guidance", "debug.start rebuilds from this source-bound receipt. Select a configured adapter and a program relative to the generated lifecycle tree. The old container binary need not survive. configured_not_probed is not an observed adapter failure; launch validates availability under current policy."}};
                 output["reproduction"] = {{"tool", test ? "development.test" : "development.build"}, {"arguments", replay},
                     {"execution_authorized", false}, {"limitations", json::array({"Rebuilds from the retained snapshot; this is not binary replay. Resolve the current route and policy before execution. For repair verification use the new complete snapshot and preserve the original receipt for comparison."})}};
             }

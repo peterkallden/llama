@@ -694,6 +694,7 @@ static void check_method_handoff_contracts() {
     }
     {
         request.method_remaining_new_steps=1;
+        request.plan_repair_targets={{"r1","failed-one"},{"r2","failed-two"}};
         request.tool_output_format=common_agent_tool_output_format::native;
         planner_prompt_inference model;
         model.replies={R"({"method_phase":"p1","goal":"Assess evidence","steps":[{"mode":"reasoning","objective":"Check whether the source establishes the requested behavior"}]})"};
@@ -703,6 +704,7 @@ static void check_method_handoff_contracts() {
             model.requests[0].json_schema.find("\"maxItems\":1")!=std::string::npos,
             "method planner did not respect the remaining durable step capacity: "+error);
         request.method_remaining_new_steps.reset();
+        request.plan_repair_targets.clear();
     }
     for (const bool dsl:{false,true}) {
         request.tool_output_format=dsl?common_agent_tool_output_format::compact_dsl:common_agent_tool_output_format::native;

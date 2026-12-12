@@ -2247,6 +2247,10 @@ int main() {
         const auto recipe=nlohmann::json::parse(reproduction.output)["current"]["reproduction"];
         assert(recipe["tool"]=="development.build" && recipe["arguments"]["unit"]=="Cargo.toml");
         assert(recipe["arguments"]["source_id"]=="source-example" && recipe["execution_authorized"]==false);
+        const auto debug_replay=nlohmann::json::parse(reproduction.output)["current"]["debug_replay"];
+        assert(debug_replay["tool"]=="debug.start" && debug_replay["receipt_ref"]==reproduction_resource.uri);
+        assert(debug_replay["requires_retained_binary"]==false && debug_replay["execution_authorized"]==false);
+        assert(!debug_replay.contains("program") && !debug_replay.contains("adapter"));
         // Moving a diagnostic's line does not make it a new failure. File and
         // assertion values still distinguish independent evidence.
         put = {}; put.name = "moved-output"; put.mime_type = "text/plain";
