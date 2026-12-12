@@ -1164,6 +1164,18 @@ void review_read_progress_contracts() {
             debug_plan.observations.front(),read_stop,R"({"session_id":"selected","action":"threads"})",arguments,error),error);
         require(json::parse(arguments)["stop_generation"]==4 && inference.requests.empty(),
             "host failed to bind the selected session generation without model inference");
+        common_chat_tool start{"debug.start", "Start a retained reproduction",
+            R"({"type":"object","properties":{"receipt_ref":{"type":"string"}},"required":["receipt_ref"]})"};
+        read_stop.tool_name=start.name;
+        common_plan_observation failure{"tool:failed:development.build","development.build",
+            R"({"failure":{"code":"test_failed"},"result":{"receipt_uri":"resource://issued-receipt"}})",1.0f};
+        require(select_agent_planning_workflow_transition_arguments(inference,config,request,{start},debug_plan,
+            failure,read_stop,"{}",arguments,error),error);
+        require(json::parse(arguments)["receipt_ref"]=="resource://issued-receipt" && inference.requests.empty(),
+            "failed lifecycle receipt was not bound from the selected observation");
+        require(!select_agent_planning_workflow_transition_arguments(inference,config,request,{start},debug_plan,
+            failure,read_stop,R"({"receipt_ref":"resource://unrelated"})",arguments,error),
+            "unrelated receipt replaced the source observation receipt");
     }
     common_chat_tool read{"resource.read","Read a resource",R"({"type":"object","properties":{"uri":{"type":"string"},"offset":{"type":"integer"}},"required":["uri"],"additionalProperties":false})"};
     canonical_resource_view view; view.tools={read};

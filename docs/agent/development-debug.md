@@ -177,3 +177,11 @@ handles. Handles must retain session, generation, kind and source observation,
 and expire on resume. This is not yet implemented for numeric DAP references.
 Use existing argument bindings and model/execution projections rather than a
 second reference store or a guess based on the most recent unrelated receipt.
+
+The debug-start workflow materializer binds `receipt_ref` directly from its
+causal `development.build` observation (`result.receipt_uri`) or selected
+`diagnostics.failure_summary` observation (`result.current.receipt_ref`). A failed
+lifecycle result may carry a valid retained receipt. Truncated results do not
+supply an inferred binding. A conflicting fixed receipt is rejected; no scan of
+unrelated historical receipts is used. Receipt access and source identity remain
+validated by the execution provider.

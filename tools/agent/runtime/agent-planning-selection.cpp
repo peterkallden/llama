@@ -1197,6 +1197,23 @@ bool select_agent_planning_workflow_transition_arguments(
     auto fixed = json::parse(seed, nullptr, false);
     if (!fixed.is_object()) { error = "workflow argument seed is invalid"; return false; }
     auto current = request;
+    if (tool->name == "debug.start" &&
+            (observation.source == "development.build" || observation.source == "diagnostics.failure_summary")) {
+        const auto envelope = json::parse(observation.summary, nullptr, false);
+        if (envelope.is_object() && !envelope.value("result_truncated", false)) {
+            const auto result = envelope.value("result", json::object());
+            const auto receipt = observation.source == "development.build"
+                ? result.value("receipt_uri", json{})
+                : result.value("current", json::object()).value("receipt_ref", json{});
+            if (receipt.is_string() && !receipt.get<std::string>().empty()) {
+                if (fixed.contains("receipt_ref") && fixed["receipt_ref"] != receipt) {
+                    error = "workflow debug receipt conflicts with its source observation";
+                    return false;
+                }
+                fixed["receipt_ref"] = receipt;
+            }
+        }
+    }
     // A selected live session owns its generation. Do not ask the model to
     // copy it from an earlier stop or infer it from another session.
     if ((tool->name == "debug.inspect" || tool->name == "debug.control" || tool->name == "debug.breakpoints") &&
