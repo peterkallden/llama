@@ -198,3 +198,14 @@ locals as potentially uninitialized and did not conflate them with the prior
 CTest output -1. This validates the guided model-led inspection and normal
 cleanup path, not the complete original build/test/repair scenario or cleanup
 on hard execution-budget exhaustion. Those remain separate verification work.
+
+## Full lifecycle Luna rerun
+
+A fresh-session full lifecycle rerun failed before configure/build/test. Luna
+inspected project files and invoked `debug.start` with a receipt reference that
+was not present in the new session scope; the host rejected it with
+`tool.diagnostics.failure_summary.invalid_receipt`. Final reflection correctly
+identified that lifecycle execution and failure evidence were missing and the
+turn failed. This does not invalidate the earlier guided debug success, but the
+full lifecycle chain remains unverified. The exact source of the selected
+receipt reference requires further investigation before a code correction.
