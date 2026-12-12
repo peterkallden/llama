@@ -249,3 +249,16 @@ read_ref and continuation, instead of dropping the whole requested section.
 Four focused CTests (adapters, MCP app bridge, chat routing and configuration
 bootstrap) passed. Tests used separate Cozo/resource stores; no model inference
 or running-program launch was needed for this packaging validation.
+
+## Planner structural repair follow-up
+
+The full lifecycle run first failed at HTTP plan-schema validation: a step
+matched neither tool+args nor mode+objective. The existing bounded structural
+retry now spells out those alternatives and asks for observed prerequisites
+before dependent execution, without fabricating fields or relaxing the schema.
+The focused chat-routing CTest passed after rebuild. The next Luna run produced
+an executable plan, but selected the debug route before a fresh lifecycle run
+and failed on an unavailable receipt. This does not demonstrate a completed
+lifecycle or prove the prompt change alone caused schema success. The remaining
+integration issue is prerequisite handling/route recovery for debug without a
+retained receipt; the guided debug success remains a separate result.

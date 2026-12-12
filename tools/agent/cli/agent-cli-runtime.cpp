@@ -2043,6 +2043,11 @@ public:
                     render_planner_binding_repair_context(request, parse_error);
                 if (previous_schema_rejected) {
                     attempt.content += " Rebuild the entire plan against the supplied schema. "
+                        "Every tool step must include both tool and args (an object, including {} when empty). "
+                        "Every non-tool step must include mode and objective; never emit a title-only or objective-only step. "
+                        "Use exactly one declared step alternative. Do not invent future output fields, executable targets, "
+                        "adapter fields or receipt paths. When required facts have not been observed, plan the bounded "
+                        "discovery/read steps first and defer dependent execution until those results are available. "
                         "Shorten every objective to one action under 160 characters. "
                         "For reasoning, put the action in objective; use as only for a short binding name. "
                         "Use only supplied method phase handles and authorized tools.";
