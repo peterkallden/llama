@@ -31,6 +31,9 @@ inline common_tool_execution_result common_change_impact(const common_native_too
     size_t requests = 0, retained = 0;
     json gaps = json::array(), evidence = json::array(), sections = json::array();
     auto query = [&](const std::string & name, const json & input) -> json {
+        if (name == "repository.read") for (const auto & prior : evidence) {
+            if (prior["tool"] == name && prior["arguments"] == input) return prior["observation"];
+        }
         if (++requests > 12 || std::chrono::steady_clock::now() - started >= std::chrono::milliseconds(timeout_ms)) {
             gaps.push_back({{"tool", name}, {"reason", "shared_query_budget_exhausted"}}); return nullptr;
         }

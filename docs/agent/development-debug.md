@@ -193,3 +193,9 @@ handle as `reference`; canonical execution keeps numeric compatibility for
 existing clients. Omission binds the sole issued candidate of the required
 kind, and ambiguity requires explicit selection. Zero variable references remain
 non-expandable. Session/generation validation still runs at execution time.
+
+The Codex audit example includes the debug family and a native lldb-dap profile
+in the existing Podman development image. Debug start/control/breakpoint changes
+use `ask`; exposing a name does not override review or provide a source receipt.
+The configured image must exist locally. Inspections retain read policy and
+session/reference scope validation.

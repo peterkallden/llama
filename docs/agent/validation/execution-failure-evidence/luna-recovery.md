@@ -235,3 +235,17 @@ passed final review. It preserved the initialization caveat for entry-point
 locals. Eight focused CTests and real C++/Rust/C# DAP smokes passed. This proves
 the debug-reference migration path; the separate unrestricted full lifecycle
 scenario and hard-budget cleanup verification remain outside this result.
+
+## Codex profile and analysis response budgets
+
+The Codex audit example exposes debug.start/inspect/control/breakpoints and
+uses development.discover for adapter inventory. Podman and the native lldb-dap
+profile use the existing development image; mutations retain ask review.
+Isolated stdio discovery confirmed all four debug tools. A large real
+code.contracts request returned code-contracts-compact.v1 with full JSON evidence
+in an issued resource rather than tool_result_too_large. A context.resolve
+request at 2500 characters returned an observed whole-line source preview with
+read_ref and continuation, instead of dropping the whole requested section.
+Four focused CTests (adapters, MCP app bridge, chat routing and configuration
+bootstrap) passed. Tests used separate Cozo/resource stores; no model inference
+or running-program launch was needed for this packaging validation.

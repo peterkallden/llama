@@ -139,3 +139,21 @@ result evidence per operation. Truncation/omission is explicit. This makes recei
 references available to planning and reflection while full log bytes remain in
 the resource store. Neither receipt presence nor tool configuration establishes
 that a test passed or a debugger session ran.
+
+Large `code.contracts` evidence (over 32768 serialized bytes) is retained in an
+issued JSON resource when a resource store is available. The response carries
+function scope, coverage, a bounded candidate list, total candidate count and a
+resource reference; candidate truncation is explicit. Smaller responses retain
+the existing JSON contract. Exact repeated repository reads within one analysis
+reuse collected evidence rather than consuming another acquisition slot.
+
+`context.resolve` prioritizes explicit source sections over automatic graph
+nodes and edges. A source that cannot fit is marked omitted with output-budget
+reason and retains issued read references where available. `truncation_reasons`
+distinguishes partial graph projection from requested-source output overflow.
+Source references remain subject to normal scope checks.
+Repository sources that exceed context budget can return a whole-line preview
+with `projection: whole_line_preview`, SHA-256, issued `read_ref`, and
+`next_start_line`. Completeness and continuation describe the returned source
+range; previews never cut a line or an identifier. A source that cannot fit even
+as a preview retains its issued read reference when available.

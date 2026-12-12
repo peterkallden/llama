@@ -758,6 +758,27 @@ bool common_try_register_code_tool_adapter(
                 brief["contract_candidates"] = json::array();
                 for (const auto * category : {"declaration_candidates", "assertion_candidates", "validation_candidates", "language_constraint_candidates", "documentation_candidates"})
                     for (const auto & candidate : brief.value(category, json::array())) brief["contract_candidates"].push_back(candidate);
+                if (brief.dump().size() > 32768 && bindings.resource_runtime.store) {
+                    agent_resource_put_request put;
+                    put.text=brief.dump();put.mime_type="application/json";
+                    put.name="code-contracts-"+hash_sha256_hex(put.text.data(),put.text.size()).substr(0,20)+".json";
+                    put.description="Full contract candidate evidence; candidates are not verified invariants.";
+                    put.scope=bindings.tool_scope.project_id.empty()?common_runtime_resource_scope::session:common_runtime_resource_scope::project;
+                    put.source_provider="native";put.source_tool="code.contracts";
+                    apply_agent_resource_runtime(bindings.resource_runtime,put);
+                    agent_resource_descriptor descriptor;std::string store_error;
+                    if(!bindings.resource_runtime.store->put_text(put,descriptor,store_error))
+                        return common_adapter_execution_failure("tool.code.contracts.store_failed",store_error,"Contract evidence could not be retained.");
+                    json compact={{"schema","code-contracts-compact.v1"},{"target",brief["target"]},
+                        {"function_scope",brief.value("function_scope",json::object())},{"coverage",brief["coverage"]},
+                        {"resource_ref",descriptor.uri},{"candidates",json::array()},{"candidate_count",brief["contract_candidates"].size()}};
+                    for(const auto & candidate:brief["contract_candidates"]) {
+                        if(compact.dump().size()+candidate.dump().size()>20000) break;
+                        compact["candidates"].push_back(candidate);
+                    }
+                    compact["candidates_truncated"]=compact["candidates"].size()<brief["contract_candidates"].size();
+                    auto output=common_adapter_success_json(compact);output.resource_refs.push_back(descriptor);return output;
+                }
                 return common_adapter_success_json(brief);
             }, error);
     } else if (refresh) {

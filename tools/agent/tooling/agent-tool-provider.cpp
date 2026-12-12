@@ -859,6 +859,8 @@ private:
             const size_t budget = context_request.value("budget_chars", size_t(6000));
             data["requested_sources"] = context_request.value("sources", json::array()).size();
             data["omitted_sections"] = 0;
+            data["truncation_reasons"] = json::array();
+            if(data.value("truncated",false)) data["truncation_reasons"].push_back("graph_projection_partial");
             for (const auto & source : context_request.value("sources", json::array())) {
                 const auto name = source.value("tool", std::string{});
                 json section = {{"tool", name}, {"status", "unavailable"}, {"epistemic_status", "source_reported"}};
@@ -892,12 +894,41 @@ private:
                         } else section["reason"] = observed.failure_code;
                     }
                 }
-                // Keep an explicit gap rather than a partial source observation.
+                // Explicitly requested evidence takes priority over automatic graph expansion.
+                while(data.dump().size()+section.dump().size()+2>budget && !data["edges"].empty()) {
+                    data["edges"].erase(data["edges"].end()-1);data["truncated"]=true;
+                }
+                while(data.dump().size()+section.dump().size()+2>budget && !data["nodes"].empty()) {
+                    data["nodes"].erase(data["nodes"].end()-1);data["truncated"]=true;
+                }
+                // Keep an explicit gap and issued read references for the full evidence.
+                if(data.dump().size()+section.dump().size()+2>budget && name=="repository.read" &&
+                        section.contains("data") && section["data"].contains("lines")) {
+                    const auto original=section["data"];
+                    json preview={{"path",original.value("path",json{})},{"sha256",original.value("sha256",json{})},
+                        {"read_ref",original.value("read_ref",json{})},{"lines",original["lines"]},
+                        {"complete",false},{"has_more",true},{"projection","whole_line_preview"}};
+                    section["data"]=preview;
+                    while(!section["data"]["lines"].empty() && data.dump().size()+section.dump().size()+100>budget)
+                        section["data"]["lines"].erase(section["data"]["lines"].end()-1);
+                    if(!section["data"]["lines"].empty()) {
+                        const bool more=section["data"]["lines"].size()<original["lines"].size() || original.value("has_more",false);
+                        section["data"]["has_more"]=more;
+                        section["data"]["complete"]=!more && original.value("complete",false);
+                        section["data"]["next_start_line"]=more?json(section["data"]["lines"].back()["line"].get<size_t>()+1):json(nullptr);
+                        data["truncated"]=true;data["truncation_reasons"].push_back("requested_source_preview");
+                    } else section["data"]=original;
+                }
                 if (data.dump().size() + section.dump().size() + 2 > budget) {
+                    section["read_refs"]=json::array();
+                    for(const auto & ref:resource_refs) section["read_refs"].push_back(ref.uri);
+                    if(section.contains("data") && section["data"].is_object() && section["data"].contains("read_ref") &&
+                            section["data"]["read_ref"].is_string()) section["read_refs"].push_back(section["data"]["read_ref"]);
                     section.erase("data"); section["status"] = "omitted"; section["reason"] = "output_budget";
+                    data["truncation_reasons"].push_back("requested_source_output_budget");
                     data["truncated"] = true;
                 }
-                if (section.contains("data")) {
+                if (section.contains("data") || section.contains("read_refs")) {
                     execution.resource_refs.insert(execution.resource_refs.end(), resource_refs.begin(), resource_refs.end());
                     execution.dataset_refs.insert(execution.dataset_refs.end(), dataset_refs.begin(), dataset_refs.end());
                 }

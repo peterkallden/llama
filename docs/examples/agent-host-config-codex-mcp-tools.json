@@ -57,10 +57,39 @@
         "timeout_ms": 180000,
         "max_output_bytes": 4194304,
         "filesystem": "artifact_write"
+      },
+      "developer-build": {
+        "image": "localhost/llama-agent-dev:execution-evidence",
+        "timeout_ms": 600000,
+        "cpu_count": 2,
+        "memory_bytes": 2147483648,
+        "process_count": 256,
+        "max_output_bytes": 65536,
+        "network": "none",
+        "filesystem": "workspace_write",
+        "allow_artifacts": true
       }
     },
     "workspace": {
       "root": "var/codex-mcp-tool-audit/workspaces"
+    },
+    "backend": "docker",
+    "docker": {
+      "executable": "podman",
+      "default_image": "localhost/llama-agent-dev:execution-evidence",
+      "network_mode": "none",
+      "cleanup": true
+    },
+    "debug_adapters": {
+      "native": {
+        "program": "/usr/bin/lldb-dap-18",
+        "arguments": [],
+        "launch_options": {
+          "initCommands": [
+            "settings set target.disable-aslr false"
+          ]
+        }
+      }
     }
   },
   "tools": {
@@ -82,26 +111,40 @@
       {
         "type": "openapi",
         "id": "eurostat-statistics",
-        "additional_families": ["research"],
+        "additional_families": [
+          "research"
+        ],
         "enabled": true,
         "required": true,
         "spec_path": "eurostat-statistics-openapi.json",
         "base_url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0",
         "prefix": "eurostat",
-        "policy": {"access": "read_only", "exposure": "auto"},
-        "auth": {"type": "none"}
+        "policy": {
+          "access": "read_only",
+          "exposure": "auto"
+        },
+        "auth": {
+          "type": "none"
+        }
       },
       {
         "type": "openapi",
         "id": "eurostat-sdmx-structure",
-        "additional_families": ["research"],
+        "additional_families": [
+          "research"
+        ],
         "enabled": true,
         "required": true,
         "spec_path": "eurostat-sdmx-openapi.json",
         "base_url": "https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1",
         "prefix": "eurostat_sdmx",
-        "policy": {"access": "read_only", "exposure": "auto"},
-        "auth": {"type": "none"}
+        "policy": {
+          "access": "read_only",
+          "exposure": "auto"
+        },
+        "auth": {
+          "type": "none"
+        }
       }
     ],
     "capabilities": {
@@ -164,14 +207,26 @@
         "document.table",
         "web.search",
         "web.fetch",
-        "openapi.connect"
+        "openapi.connect",
+        "debug.start",
+        "debug.inspect",
+        "debug.control",
+        "debug.breakpoints",
+        "development.discover"
       ]
     },
     "profiles": {
       "codex-tools-audit": {
-        "include_capabilities": ["codex.audit.tools"],
+        "include_capabilities": [
+          "codex.audit.tools"
+        ],
         "allow_network": true,
-        "allow_policy_gated_writes": true
+        "allow_policy_gated_writes": true,
+        "operation_reviews": {
+          "debug.start": "ask",
+          "debug.control": "ask",
+          "debug.breakpoints": "ask"
+        }
       }
     }
   },

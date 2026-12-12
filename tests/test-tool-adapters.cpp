@@ -2151,7 +2151,7 @@ int main() {
         auto contracts = selected_registry.execute({"code.contracts", R"({"path":"src/sample.txt","symbol":"needle","line":1})"});
         assert(contracts.ok && nlohmann::json::parse(contracts.output)["schema"] == "code-contracts.v1");
         const auto contract_output = nlohmann::json::parse(contracts.output);
-        assert(contract_output["queries_used"] == 3 && contract_output["function_scope"]["status"] == "unavailable" && contract_output["function_scope"]["complete"] == false);
+        assert(contract_output["queries_used"] == 2 && contract_output["function_scope"]["status"] == "unavailable" && contract_output["function_scope"]["complete"] == false);
         for (const auto & section : contract_output["sections"]) {
             assert(section.contains("elapsed_ms"));
             assert(section["tool"] == "code.symbols" || section["tool"] == "repository.read");
@@ -2172,6 +2172,22 @@ int main() {
         auto scoped = scoped_registry.execute({"code.contracts", R"({"path":"src/contract.cpp","symbol":"needle","line":2,"column":5})"});
         assert(scoped.ok);
         const auto scoped_output = nlohmann::json::parse(scoped.output);
+        {
+            auto large_bindings=scoped_bindings;
+            large_bindings.code_symbols=[&](const std::string & input) {
+                auto result=scoped_bindings.code_symbols(input);
+                auto value=nlohmann::ordered_json::parse(result.output);
+                value["definitions"][0]["detail"]=std::string(12000,'x');
+                result.output=value.dump();return result;
+            };
+            common_tool_registry large_registry;bool installed=false;
+            assert(common_try_register_code_tool_adapter(*foundation_catalog.find_definition("code.contracts"),large_bindings,large_registry,installed,error));
+            auto retained=large_registry.execute({"code.contracts",R"({"path":"src/contract.cpp","symbol":"needle","line":2})"});
+            assert(retained.ok);
+            auto compact=nlohmann::ordered_json::parse(retained.output);
+            assert(compact["schema"]=="code-contracts-compact.v1" && !retained.resource_refs.empty());
+            assert(retained.output.size()<32768 && compact.contains("resource_ref"));
+        }
         assert(scoped_output["function_scope"]["complete"] == true && scoped_output["language_constraint_candidates"].size() == 1);
         assert(scoped_output["assertion_candidates"].size() == 1 && scoped_output["validation_candidates"].size() == 1);
         assert(scoped_output["documentation_candidates"].size() == 1 && scoped_output["declaration_candidates"].size() == 1);
