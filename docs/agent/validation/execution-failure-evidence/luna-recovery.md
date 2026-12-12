@@ -328,3 +328,17 @@ Local evidence: `/tmp/typed-reference-target-build.log`,
 `/tmp/typed-reference-target-ctest-final.log`, and isolated test results
 `/tmp/agent-luna-clean-tuneh4dp/budget16-result.json`. These are disposable local
 artifacts, not committed production data or required documentation dependencies.
+
+## Temporary 32-step diagnostic
+
+The requested isolated rerun with a temporary Cozo plan capacity of 32 is
+analyzed in [Luna budget diagnostic](luna-budget32.md). It did not exhaust that
+capacity: repeated executable-availability reasoning was followed by an external
+HTTP 400 `pc_blocked` rejection. The saved plan has 16 steps and successful model
+responses report 247,567 total tokens over 18 calls, versus 697 ms sandbox wall
+time. The prior 16-step failure was a rejected four-step slice at 13 stored
+steps, rather than 16 already persisted steps. The temporary constructor change
+was reverted and the ordinary daemon rebuilt. No permanent limit change or
+installed-agent replacement was made.
+After restoration, the same eight focused CTests passed (8/8). The worktree
+contains no remaining Cozo constructor or plan-policy change from the experiment.
