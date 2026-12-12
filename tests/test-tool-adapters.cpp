@@ -2251,6 +2251,13 @@ int main() {
         assert(debug_replay["tool"]=="debug.start" && debug_replay["receipt_ref"]==reproduction_resource.uri);
         assert(debug_replay["requires_retained_binary"]==false && debug_replay["execution_authorized"]==false);
         assert(!debug_replay.contains("program") && !debug_replay.contains("adapter"));
+        const auto retained = common_agent_project_observation_json(
+            nlohmann::ordered_json{{"ok",true},{"result",nlohmann::ordered_json::parse(reproduction.output)}},0,4,24,4,384);
+        assert(retained["result"]["current"]["debug_replay"]["tool"]=="debug.start");
+        assert(retained["result"]["current"]["debug_replay"]["receipt_ref"]==reproduction_resource.uri);
+        const auto omitted = common_agent_project_observation_json(
+            nlohmann::ordered_json{{"observations",nlohmann::ordered_json::array({{{"detail","present"}}})}},3,4,24,4,384);
+        assert(omitted["observations"].empty() && omitted["projection_omitted_items"]["observations"]==1);
         // Moving a diagnostic's line does not make it a new failure. File and
         // assertion values still distinguish independent evidence.
         put = {}; put.name = "moved-output"; put.mime_type = "text/plain";

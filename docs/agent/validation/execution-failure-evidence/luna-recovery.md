@@ -381,3 +381,35 @@ by actual additions; the unresolved progress/phase handling and evidence
 projection still require investigation. This is not a full-chain pass. Isolated
 logs and result are under /tmp/agent-luna-orchestration123-l49etfko; no source or
 production services were changed for this test.
+
+## Replay information through bounded observations
+
+The shared observation projection did not prioritize replay recipes and could
+render a nonempty array as empty at its depth limit. Receipt references,
+debug_replay and reproduction now receive priority. projection_omitted_items
+records counts for array items excluded from a retained array field, preserving
+its original indexing and distinguishing omitted content from observed emptiness.
+
+The adapter regression passes a real failure-summary result through the shared
+projection and verifies the scoped debug receipt; a depth-boundary fixture
+verifies explicit omission counts. Context management, tool rounds and adapter
+CTests passed (3/3), after correcting the depth of the new test fixture. The
+daemon rebuilt with ccache and eight threads.
+
+A fresh isolated Luna run took 44.28 seconds and reported 230,005 tokens across
+15 successful model calls. The persisted Cozo observation retained debug_replay,
+its correct receipt_ref and requires_retained_binary=false. It explicitly marked
+six omitted observation entries and three omitted artifacts. This verifies the
+previously missing producer-to-persisted-observation path in the model run.
+Luna launched debug.start and read threads, then terminated the session before
+attempting stack inspection. That inspection failed because the session was
+closed; attempted repair then hit the same-failed-arguments guard. No full-chain
+pass or calculation-variable inspection is claimed. This local result supports
+that the replay projection reached the model; it does not establish a general
+behavioral improvement from one run. The next issue concerns session lifecycle
+ordering and stale downstream actions, not the original missing replay field.
+
+Disposable evidence: /tmp/agent-luna-replayprojection-t86u9m0h, including exported
+Cozo plans and budget-analysis.json. Build/test logs:
+/tmp/observation-replay-build.log, /tmp/observation-replay-tests-final.log.
+The isolated services were shut down; no installed-agent replacement or push.

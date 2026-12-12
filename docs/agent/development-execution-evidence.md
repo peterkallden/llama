@@ -197,3 +197,9 @@ retained snapshot supports rebuild. It explicitly states that a preserved binary
 is unnecessary and keeps adapter and program as unresolved caller choices.
 The recipe grants no execution authority: debug.start reconstructs the lifecycle
 under current source, sandbox and operation policy, and validates availability.
+
+Observation compaction prioritizes receipt references and replay guidance alongside
+session and resource identities. If array items are removed by depth or item
+limits, projection_omitted_items records their counts by field. An empty projected
+array with an omission count is not evidence that the source array was empty.
+Consumers must still honor result_truncated and read retained sources for details.
