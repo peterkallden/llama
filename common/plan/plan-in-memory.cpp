@@ -78,6 +78,7 @@ bool common_plan_in_memory_store::apply(const common_plan_operation & op, common
         case common_plan_operation_kind::skip_step: find(*op.step_id)->status = common_plan_step_status::skipped; break;
         case common_plan_operation_kind::complete_plan: next.status = common_plan_status::completed; break;
         case common_plan_operation_kind::request_route_transition:
+            if (op.workflow_call_frame) next.workflow_call_stack.push_back(*op.workflow_call_frame);
             next.route_binding = op.route_binding;
             if (next.route_binding) next.route_binding->workflow_step_start_index = next.steps.size();
             if (op.workflow_continuation_record) {
@@ -113,6 +114,17 @@ bool common_plan_in_memory_store::apply(const common_plan_operation & op, common
             if (op.route_handoff) next.observations.push_back(*op.route_handoff);
             next.status = common_plan_status::active;
             break;
+        case common_plan_operation_kind::return_from_workflow: {
+            const auto frame = next.workflow_call_stack.back();
+            next.workflow_call_stack.pop_back();
+            next.selected_workflow = frame.caller_workflow;
+            next.workflow_definition = frame.caller_definition;
+            next.route_binding = frame.caller_route;
+            next.required_capabilities = frame.caller_required_capabilities;
+            next.procedure_refs = frame.caller_procedure_refs;
+            next.status = common_plan_status::active;
+            break;
+        }
         case common_plan_operation_kind::fail_plan: next.status = common_plan_status::failed; break;
         default: break;
     }

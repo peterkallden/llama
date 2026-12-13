@@ -824,6 +824,12 @@ void debug_workflow_contracts() {
         return item.definition.workflow_ref == "workflow://development/debug";
     });
     require(workflow != package.workflows.end(), "debug workflow missing");
+    const auto diagnosis = std::find_if(package.workflows.begin(), package.workflows.end(), [](const auto & item) {
+        return item.definition.workflow_ref == "workflow://development/failure-diagnosis";
+    });
+    require(diagnosis != package.workflows.end() && diagnosis->definition.continuation_links.size() == 1 &&
+        diagnosis->definition.continuation_links.front().returns_to_caller,
+        "failure diagnosis must call debug and resume its saved route");
     // Installing definitions is insufficient: both methods must actually enter
     // the production route catalog, and missing debug capability must leave
     // the read-only failure-summary route available.

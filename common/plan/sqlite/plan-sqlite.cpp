@@ -1,4 +1,5 @@
 #include "plan/plan-workflow-binding.h"
+#include "plan/plan-workflow-call.h"
 #include "plan-sqlite.h"
 #include "plan/plan-workflow-verification.h"
 #include "plan/plan-resource-provenance-json.h"
@@ -38,6 +39,7 @@ common_plan_operation_kind parse_operation_kind(const std::string & value) {
         common_plan_operation_kind::record_observation, common_plan_operation_kind::set_next_action,
         common_plan_operation_kind::request_replan, common_plan_operation_kind::complete_plan,
         common_plan_operation_kind::request_route_transition,
+        common_plan_operation_kind::return_from_workflow,
         common_plan_operation_kind::fail_plan,
     };
     for (const auto candidate : values) if (value == common_plan_operation_kind_name(candidate)) return candidate;
@@ -91,6 +93,7 @@ json serialize_workflow_definition(const common_plan_workflow_definition & defin
         for (const auto & link : definition.continuation_links) {
             json item = {{"workflow_ref", link.target_workflow_ref}, {"workflow_revision", link.target_workflow_revision}, {"bindings", json::array()}};
             if (link.optional) item["optional"] = true;
+            if (link.returns_to_caller) item["returns_to_caller"] = true;
             if (link.max_uses) item["max_uses"] = link.max_uses;
             if (!link.source_transition_id.empty()) item["from_transition"] = link.source_transition_id;
             if (!link.source_terminal_state.empty()) item["from_terminal_state"] = link.source_terminal_state;
@@ -170,6 +173,7 @@ common_plan_workflow_definition parse_workflow_definition(const json & definitio
         link.source_terminal_state = item.value("from_terminal_state", std::string{});
         link.target_workflow_revision = item.value("workflow_revision", std::string{});
         link.optional = item.value("optional", false);
+        link.returns_to_caller = item.value("returns_to_caller", false);
         link.max_uses = item.value("max_uses", size_t{0});
         for (const auto & binding : item.value("bindings", json::array())) link.argument_bindings.push_back({
             binding.value("transition", std::string{}),
@@ -288,8 +292,11 @@ json serialize_plan(const common_plan_state & plan) {
         {"source_terminal_state", item.source_terminal_state},
         {"target_workflow_ref", item.target_workflow_ref},
         {"target_workflow_revision", item.target_workflow_revision}, {"source_observation_id", item.source_observation_id}});
+    json call_stack = json::array();
+    for (const auto & frame : plan.workflow_call_stack)
+        call_stack.push_back(common_plan_workflow_call_to_json(frame, serialize_workflow_definition));
     json procedures = plan.procedure_refs;
-    json value = {{"id", plan.id}, {"namespace_id", plan.namespace_id}, {"session_id", plan.session_id}, {"project_id", plan.project_id}, {"turn_id", plan.turn_id}, {"source_revision", plan.source_revision}, {"selection_description", plan.selection_description}, {"phase_review_required", plan.phase_review_required}, {"supersedes_blueprints", plan.supersedes_blueprints}, {"kind", kind_name(plan.kind)}, {"derived_from_plan_id", plan.derived_from_plan_id}, {"scope", scope_name(plan.scope)}, {"status", status_name(plan.status)}, {"purpose", plan.purpose}, {"goal", plan.goal}, {"success_criteria", plan.success_criteria}, {"required_capabilities", plan.required_capabilities}, {"workflow_policy", workflow_policy_name(plan.workflow_policy)}, {"procedure_refs", procedures}, {"steps", steps}, {"constraints", constraints}, {"assumptions", assumptions}, {"observations", observations}, {"workflow_bindings", bindings}, {"workflow_continuation_history", continuation_history}, {"active_step_id", plan.active_step_id}, {"next_action", plan.next_action}, {"version", plan.version}, {"created_at", plan.created_at}, {"updated_at", plan.updated_at}};
+    json value = {{"workflow_call_stack", call_stack}, {"id", plan.id}, {"namespace_id", plan.namespace_id}, {"session_id", plan.session_id}, {"project_id", plan.project_id}, {"turn_id", plan.turn_id}, {"source_revision", plan.source_revision}, {"selection_description", plan.selection_description}, {"phase_review_required", plan.phase_review_required}, {"supersedes_blueprints", plan.supersedes_blueprints}, {"kind", kind_name(plan.kind)}, {"derived_from_plan_id", plan.derived_from_plan_id}, {"scope", scope_name(plan.scope)}, {"status", status_name(plan.status)}, {"purpose", plan.purpose}, {"goal", plan.goal}, {"success_criteria", plan.success_criteria}, {"required_capabilities", plan.required_capabilities}, {"workflow_policy", workflow_policy_name(plan.workflow_policy)}, {"procedure_refs", procedures}, {"steps", steps}, {"constraints", constraints}, {"assumptions", assumptions}, {"observations", observations}, {"workflow_bindings", bindings}, {"workflow_continuation_history", continuation_history}, {"active_step_id", plan.active_step_id}, {"next_action", plan.next_action}, {"version", plan.version}, {"created_at", plan.created_at}, {"updated_at", plan.updated_at}};
     if (plan.selected_workflow) value["selected_workflow"] = common_plan_workflow_binding_to_json(*plan.selected_workflow);
     if (plan.workflow_definition) value["workflow_definition"] = serialize_workflow_definition(*plan.workflow_definition);
     if (plan.route_binding) value["route_binding"] = {
@@ -336,6 +343,8 @@ bool deserialize_plan(const std::string & text, common_plan_state & plan) {
         item.value("source_workflow_ref", std::string{}), item.value("source_workflow_revision", std::string{}),
         item.value("source_terminal_state", std::string{}), item.value("target_workflow_ref", std::string{}),
         item.value("target_workflow_revision", std::string{}), item.value("source_observation_id", std::string{})});
+    for (const auto & frame : value.value("workflow_call_stack", json::array()))
+        plan.workflow_call_stack.push_back(common_plan_workflow_call_from_json(frame, parse_workflow_definition));
     if (value.contains("selected_workflow") && value["selected_workflow"].is_object()) plan.selected_workflow = common_plan_workflow_binding_from_json(value["selected_workflow"]);
     if (value.contains("workflow_definition") && value["workflow_definition"].is_object()) plan.workflow_definition = parse_workflow_definition(value["workflow_definition"]);
     if (value.contains("route_binding") && value["route_binding"].is_object()) { const auto & binding = value["route_binding"]; plan.route_binding = common_plan_route_binding{binding.value("route_id", std::string{}), binding.value("blueprint_ref", std::string{}), binding.value("blueprint_revision", std::string{}), binding.value("workflow_ref", std::string{}), binding.value("workflow_revision", std::string{}), binding.value("graph_revision", std::string{}), binding.value("execution_envelope_fingerprint", std::string{}), binding.value("policy_revision", std::string{}), binding.value("continuation_link_id", std::string{}), binding.value("continuation_source_fingerprint", std::string{}), binding.value("workflow_step_start_index", size_t(0))}; }
@@ -395,6 +404,8 @@ json serialize_event(const common_plan_event & event, const common_plan_operatio
     json result = {{"sequence", event.sequence}, {"prior_version", event.prior_version}, {"new_version", event.new_version}, {"accepted", event.accepted}, {"reason_summary", event.reason_summary}, {"created_at", event.created_at}, {"operation", common_plan_operation_kind_name(operation.kind)}, {"plan_id", operation.plan_id}, {"expected_version", operation.expected_version}, {"step_id", operation.step_id}, {"target_id", operation.target_id}, {"value", operation.value}, {"evidence_ids", operation.evidence_ids}, {"host_authorized", operation.host_authorized}};
     if (operation.route_binding) result["route_binding"] = {{"route_id", operation.route_binding->route_id}, {"blueprint_ref", operation.route_binding->blueprint_ref}, {"blueprint_revision", operation.route_binding->blueprint_revision}, {"workflow_ref", operation.route_binding->workflow_ref}, {"workflow_revision", operation.route_binding->workflow_revision}, {"graph_revision", operation.route_binding->graph_revision}, {"execution_envelope_fingerprint", operation.route_binding->execution_envelope_fingerprint}, {"policy_revision", operation.route_binding->policy_revision}, {"continuation_link_id", operation.route_binding->continuation_link_id}, {"continuation_source_fingerprint", operation.route_binding->continuation_source_fingerprint}, {"workflow_step_start_index", operation.route_binding->workflow_step_start_index}};
     if (operation.workflow_definition) result["workflow_definition"] = serialize_workflow_definition(*operation.workflow_definition);
+    if (operation.workflow_call_frame) result["workflow_call_frame"] =
+        common_plan_workflow_call_to_json(*operation.workflow_call_frame, serialize_workflow_definition);
     if (!operation.route_required_capabilities.empty()) result["route_required_capabilities"] = operation.route_required_capabilities;
     if (!operation.route_procedure_refs.empty()) result["route_procedure_refs"] = operation.route_procedure_refs;
     if (!operation.route_steps.empty() || operation.route_handoff) {
@@ -455,6 +466,9 @@ bool common_plan_sqlite_store::load_cache(std::string & error) {
         event.operation.host_authorized = value.value("host_authorized", false);
         if (value.contains("route_binding") && value["route_binding"].is_object()) { const auto & binding = value["route_binding"]; event.operation.route_binding = common_plan_route_binding{binding.value("route_id", std::string{}), binding.value("blueprint_ref", std::string{}), binding.value("blueprint_revision", std::string{}), binding.value("workflow_ref", std::string{}), binding.value("workflow_revision", std::string{}), binding.value("graph_revision", std::string{}), binding.value("execution_envelope_fingerprint", std::string{}), binding.value("policy_revision", std::string{}), binding.value("continuation_link_id", std::string{}), binding.value("continuation_source_fingerprint", std::string{}), binding.value("workflow_step_start_index", size_t(0))}; }
         if (value.contains("workflow_definition") && value["workflow_definition"].is_object()) event.operation.workflow_definition = parse_workflow_definition(value["workflow_definition"]);
+        if (value.contains("workflow_call_frame") && value["workflow_call_frame"].is_object())
+            event.operation.workflow_call_frame = common_plan_workflow_call_from_json(
+                value["workflow_call_frame"], parse_workflow_definition);
         event.operation.route_required_capabilities = value.value("route_required_capabilities", std::vector<std::string>{});
         event.operation.route_procedure_refs = value.value("route_procedure_refs", std::vector<std::string>{});
         if (value.contains("route_entry")) {

@@ -404,6 +404,17 @@ selected route and candidate without repeating model selection. A handled
 failure remains a satisfied dependency across route changes only when its exact
 host observation is recorded in the durable continuation history.
 
+A continuation link may set `returns_to_caller: true` to call a bounded child
+graph. The route transition then records a host-owned return frame in the same
+plan operation as the child entry. It retains the caller's exact route,
+workflow revision, capabilities and procedures. The child uses the same plan,
+scope and remaining runtime budget; nested calls are rejected in this first
+version. Once the child reaches a declared terminal state, a host-only return
+operation restores the caller route. The continuation record prevents a
+returned call from being replayed. A return does not convert an underlying
+failed build or test into a successful verification result. Ordinary links
+remain one-way and keep their existing behavior.
+
 Host argument bindings carry an explicit lifetime. Execution constraints remain
 applicable across routes; static entry arguments, selected candidate identities
 and generated entry arguments belong to the current workflow route. A route

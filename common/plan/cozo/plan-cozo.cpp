@@ -1,4 +1,5 @@
 #include "plan/plan-workflow-binding.h"
+#include "plan/plan-workflow-call.h"
 #include "plan/cozo/plan-cozo.h"
 #include "plan/plan-workflow-verification.h"
 #include "plan/plan-resource-provenance-json.h"
@@ -77,6 +78,7 @@ static json serialize_workflow_definition(const common_plan_workflow_definition 
         for (const auto & link : definition.continuation_links) {
             json item = {{"workflow_ref", link.target_workflow_ref}, {"workflow_revision", link.target_workflow_revision}, {"bindings", json::array()}};
             if (link.optional) item["optional"] = true;
+            if (link.returns_to_caller) item["returns_to_caller"] = true;
             if (link.max_uses) item["max_uses"] = link.max_uses;
             if (!link.source_transition_id.empty()) item["from_transition"] = link.source_transition_id;
             if (!link.source_terminal_state.empty()) item["from_terminal_state"] = link.source_terminal_state;
@@ -155,6 +157,7 @@ static common_plan_workflow_definition parse_workflow_definition(const json & de
         link.source_terminal_state = item.value("from_terminal_state", std::string{});
         link.target_workflow_revision = item.value("workflow_revision", std::string{});
         link.optional = item.value("optional", false);
+        link.returns_to_caller = item.value("returns_to_caller", false);
         link.max_uses = item.value("max_uses", size_t{0});
         for (const auto & binding : item.value("bindings", json::array())) link.argument_bindings.push_back({
             binding.value("transition", std::string{}),
@@ -256,6 +259,9 @@ static json serialize_with_route_fields(const common_plan_state & p) {
         {"continuation_source_fingerprint", p.route_binding->continuation_source_fingerprint},
         {"workflow_step_start_index", p.route_binding->workflow_step_start_index},
     };
+    value["workflow_call_stack"] = json::array();
+    for (const auto & frame : p.workflow_call_stack)
+        value["workflow_call_stack"].push_back(common_plan_workflow_call_to_json(frame, serialize_workflow_definition));
     value["workflow_continuation_history"] = json::array();
     for (const auto & item : p.workflow_continuation_history) value["workflow_continuation_history"].push_back({
         {"link_id", item.link_id}, {"source_fingerprint", item.source_fingerprint},
@@ -292,6 +298,8 @@ static bool deserialize(const std::string & text, common_plan_state & p) {
     p.workflow_policy = parse_workflow_policy(j.value("workflow_policy", std::string("preferred")));
     p.procedure_refs = j.value("procedure_refs", std::vector<std::string>{});
     for (const auto & binding : j.value("workflow_bindings", json::array())) p.workflow_bindings.push_back(common_plan_workflow_binding_from_json(binding));
+    for (const auto & frame : j.value("workflow_call_stack", json::array()))
+        p.workflow_call_stack.push_back(common_plan_workflow_call_from_json(frame, parse_workflow_definition));
     if (j.contains("selected_workflow") && j["selected_workflow"].is_object()) p.selected_workflow = common_plan_workflow_binding_from_json(j["selected_workflow"]);
     if (j.contains("workflow_definition") && j["workflow_definition"].is_object()) p.workflow_definition=parse_workflow_definition(j["workflow_definition"]);
     if (j.contains("route_binding") && j["route_binding"].is_object()) { const auto & binding=j["route_binding"]; p.route_binding=common_plan_route_binding{binding.value("route_id",std::string{}),binding.value("blueprint_ref",std::string{}),binding.value("blueprint_revision",std::string{}),binding.value("workflow_ref",std::string{}),binding.value("workflow_revision",std::string{}),binding.value("graph_revision",std::string{}),binding.value("execution_envelope_fingerprint",std::string{}),binding.value("policy_revision",std::string{}),binding.value("continuation_link_id",std::string{}),binding.value("continuation_source_fingerprint",std::string{}),binding.value("workflow_step_start_index",size_t(0))}; }

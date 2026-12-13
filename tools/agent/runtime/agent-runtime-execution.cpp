@@ -2302,9 +2302,35 @@ static bool transition_to_workflow(
                 {"target_revision", selected.workflow_definition->workflow_revision}}.dump(),
             1.0f, {trigger_observation->id}, trigger_observation->resource_refs, 0, trigger_observation->dataset_refs};
     }
+    std::optional<common_plan_workflow_call_frame> call_frame;
+    if (selected_link != nullptr && selected_link->returns_to_caller) {
+        if (!selected.workflow_definition->continuation_links.empty() ||
+                !selected.workflow_definition->continuation_workflow_targets.empty()) {
+            error = "called workflow cannot declare further continuations in this version";
+            return false;
+        }
+        // The current graph-state reader scans retained plan steps. Reject
+        // ambiguous aliases until graph segments have explicit end bounds.
+        for (const auto & caller_transition : plan.workflow_definition->transitions)
+            if (std::any_of(selected.workflow_definition->transitions.begin(),
+                    selected.workflow_definition->transitions.end(), [&](const auto & child_transition) {
+                        return child_transition.id == caller_transition.id;
+                    })) {
+                error = "workflow call has overlapping caller and child transition ids";
+                return false;
+            }
+        call_frame = common_plan_workflow_call_frame{};
+        call_frame->call_id = continuation_link_identity(*selected_link);
+        call_frame->caller_workflow = plan.selected_workflow;
+        call_frame->caller_definition = plan.workflow_definition;
+        call_frame->caller_route = plan.route_binding;
+        call_frame->caller_required_capabilities = plan.required_capabilities;
+        call_frame->caller_procedure_refs = plan.procedure_refs;
+        call_frame->child_step_start_index = plan.steps.size();
+    }
     if (!common_plan_request_route_transition(execution.plan_store, plan.id, binding,
             *selected.workflow_definition, selected.required_capabilities,
-            selected.procedure_refs, reason, transitioned, error, continuation_record, dataset_steps, handoff, plan.version)) {
+            selected.procedure_refs, reason, transitioned, error, continuation_record, dataset_steps, handoff, plan.version, call_frame)) {
         error = "workflow route transition failed: " + error;
         return false;
     }
@@ -2938,7 +2964,41 @@ bool run_agent_runtime_driver(
             if (!prepare_resource_chunk_observations(execution, error)) return fail_with_partial_result(error);
             continue;
         }
+        if (slice.workflow_return_requested) {
+            if (slice.remaining_continuation_budget) carried_budget = slice.remaining_continuation_budget;
+            std::string plan_error;
+            const auto plan = execution.plan_store.get(
+                slice.plan_id.value_or(execution.current_plan_id), plan_error);
+            if (!plan || plan->workflow_call_stack.empty())
+                return fail_with_partial_result(plan_error.empty()
+                    ? "workflow return lost its durable call frame" : plan_error);
+            common_plan_operation returned;
+            returned.kind = common_plan_operation_kind::return_from_workflow;
+            returned.plan_id = plan->id;
+            returned.expected_version = plan->version;
+            returned.value = plan->workflow_call_stack.back().call_id;
+            returned.reason_summary = "terminal child workflow returned to saved caller";
+            returned.host_authorized = true;
+            common_plan_state restored;
+            if (!execution.plan_store.apply(returned, restored, error))
+                return fail_with_partial_result("workflow return failed: " + error);
+            execution.tool_argument_bindings.erase(std::remove_if(
+                execution.tool_argument_bindings.begin(), execution.tool_argument_bindings.end(),
+                [](const auto & binding) {
+                    return binding.lifetime == common_agent_tool_argument_binding_lifetime::workflow_route;
+                }), execution.tool_argument_bindings.end());
+            execution.model_tools.clear();
+            execution.model_tools_selected = false;
+            execution.route_selected = false;
+            execution.selected_route = {};
+            execution.execution_envelope_ready = false;
+            execution.orchestration_config.prompt = original_prompt;
+            if (!restore_and_validate_bound_route(execution, error))
+                return fail_with_partial_result(error);
+            continue;
+        }
         if (slice.workflow_handoff_requested) {
+            if (slice.remaining_continuation_budget) carried_budget = slice.remaining_continuation_budget;
             std::string plan_error;
             const auto plan = execution.plan_store.get(
                 slice.plan_id.value_or(execution.current_plan_id), plan_error);
@@ -2946,7 +3006,9 @@ bool run_agent_runtime_driver(
                 ? "dataset workflow handoff could not load the active plan" : plan_error);
             auto resolution = common_agent_continuation_outcome::failed;
             if (!transition_to_workflow(execution, *plan, original_prompt,
-                    continuation_count < execution.runtime_config.max_continuations, resolution, error)) {
+                    continuation_count < execution.runtime_config.max_continuations &&
+                    (!carried_budget || (carried_budget->executions_remaining &&
+                        carried_budget->tool_calls_remaining)), resolution, error)) {
                 return fail_with_partial_result(error);
             }
             if (resolution==common_agent_continuation_outcome::transitioned) ++continuation_count;

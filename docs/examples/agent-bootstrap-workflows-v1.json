@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v69",
+  "version": "v70",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -2013,11 +2013,11 @@
     },
     {
       "id": "development-failure-diagnosis-path-v1",
-      "source_revision": "agent-workflows-starter@v62",
+      "source_revision": "agent-workflows-starter@v70",
       "workflow_ref": "workflow://development/failure-diagnosis",
       "workflow_revision": "v1",
       "family": "diagnostics",
-      "graph_revision": "development-failure-diagnosis-graph@v1",
+      "graph_revision": "development-failure-diagnosis-graph@v2",
       "required_capabilities": [
         "diagnostics.failure_summary"
       ],
@@ -2043,6 +2043,7 @@
           "workflow_ref": "workflow://development/debug",
           "workflow_revision": "v1",
           "optional": true,
+          "returns_to_caller": true,
           "max_uses": 1,
           "bindings": [
             {

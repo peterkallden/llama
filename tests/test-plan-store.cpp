@@ -98,6 +98,65 @@ int main() {
         route_plan.required_capabilities == std::vector<std::string>{"dataset.inspect"} &&
         route_plan.procedure_refs == std::vector<std::string>{"data-understanding-v1"});
 
+    // A called graph retains the exact caller route and authority envelope.
+    // The model cannot forge a return, and the host cannot return before the
+    // child reaches its terminal state.
+    common_plan_workflow_call_frame call_frame;
+    call_frame.call_id = "diagnose@done->debug";
+    call_frame.caller_workflow = route_plan.selected_workflow;
+    call_frame.caller_definition = route_plan.workflow_definition;
+    call_frame.caller_route = route_plan.route_binding;
+    call_frame.caller_required_capabilities = route_plan.required_capabilities;
+    call_frame.caller_procedure_refs = route_plan.procedure_refs;
+    call_frame.child_step_start_index = route_plan.steps.size();
+    common_plan_route_binding child_route = migrated;
+    child_route.route_id = "route:debug";
+    child_route.workflow_ref = "workflow://development/debug";
+    child_route.continuation_link_id = call_frame.call_id;
+    common_plan_workflow_definition child_definition;
+    child_definition.workflow_ref = child_route.workflow_ref;
+    child_definition.workflow_revision = child_route.workflow_revision;
+    child_definition.graph_revision = child_route.graph_revision;
+    child_definition.terminal_states = {"done"};
+    common_plan_step child_step;
+    child_step.id = "debug-start";
+    child_step.title = "Start debugger";
+    child_step.objective = "Inspect failure";
+    child_step.mode = common_plan_step_mode::tool;
+    child_step.tool_call = common_plan_tool_call{"debug.start", "{}"};
+    common_plan_workflow_continuation_record call_record;
+    call_record.link_id = call_frame.call_id;
+    auto model_call = op(common_plan_operation_kind::request_route_transition, route_plan);
+    model_call.route_binding = child_route;
+    model_call.workflow_definition = child_definition;
+    model_call.workflow_continuation_record = call_record;
+    model_call.workflow_call_frame = call_frame;
+    model_call.route_steps = {child_step};
+    assert(!store.apply(model_call, route_plan, error));
+    assert(common_plan_request_route_transition(store, route_plan.id, child_route,
+        child_definition, {"debug.start"}, {}, "host called debugger", route_plan, error,
+        call_record, {child_step}, std::nullopt, route_plan.version, call_frame));
+    assert(route_plan.workflow_call_stack.size() == 1 && route_plan.route_binding->route_id == "route:debug");
+    auto child_activate = op(common_plan_operation_kind::activate_step, route_plan, child_step.id);
+    assert(store.apply(child_activate, route_plan, error));
+    auto return_child = op(common_plan_operation_kind::return_from_workflow, route_plan);
+    return_child.host_authorized = true;
+    return_child.value = call_frame.call_id;
+    assert(!store.apply(return_child, route_plan, error));
+    auto child_result = op(common_plan_operation_kind::record_observation, route_plan);
+    child_result.observation = common_plan_observation{"tool:debug-start:done", "debug.start", R"({"ok":true})", 1.0f};
+    assert(store.apply(child_result, route_plan, error));
+    auto child_complete = op(common_plan_operation_kind::complete_step, route_plan, child_step.id);
+    child_complete.evidence_ids = {child_result.observation->id};
+    assert(store.apply(child_complete, route_plan, error));
+    return_child = op(common_plan_operation_kind::return_from_workflow, route_plan);
+    return_child.value = call_frame.call_id;
+    assert(!store.apply(return_child, route_plan, error));
+    return_child.host_authorized = true;
+    assert(store.apply(return_child, route_plan, error));
+    assert(route_plan.workflow_call_stack.empty() && route_plan.route_binding->route_id == "route:v2" &&
+        route_plan.required_capabilities == std::vector<std::string>{"dataset.inspect"});
+
     common_plan_state repairable; repairable.id = "repairable"; repairable.goal = "repair"; repairable.status = common_plan_status::active;
     common_plan_step failed; failed.id = "fetch"; failed.title = "Fetch"; failed.objective = "Fetch evidence"; failed.status = common_plan_step_status::failed; failed.selected_tool = "lookup"; failed.tool_call = common_plan_tool_call{"lookup", R"({"id":"old"})"};
     repairable.steps = {failed}; assert(store.create(repairable, error));

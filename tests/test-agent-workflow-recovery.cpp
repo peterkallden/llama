@@ -65,6 +65,31 @@ const char * package_json = R"({
    "steps":[{"id":"inspect","title":"Inspect","objective":"Inspect the selected evidence"}]}
  ]})";
 
+const char * call_package_json = R"({
+ "schema_version":2,"name":"workflow-call-contract","version":"v1",
+ "workflows":[
+  {"id":"caller","workflow_ref":"workflow://test/caller","workflow_revision":"v1",
+   "graph_revision":"caller-v1","family":"openapi","allowed_tools":["catalog.list"],
+   "start_state":"start","terminal_states":["listed"],
+   "transitions":[{"id":"list-items","from":"start","to":"listed","tool":"catalog.list","arguments":"{\"query\":\"green space\"}"}],
+   "continuation_links":[{"from_transition":"list-items","from_terminal_state":"listed",
+    "workflow_ref":"workflow://test/child","workflow_revision":"v1","returns_to_caller":true,"max_uses":1,
+    "bindings":[{"transition":"get-item","tool":"catalog.get","target":"/id",
+      "source":"/result/host_item_candidates","candidate_id":"/id"}]}]},
+  {"id":"child","workflow_ref":"workflow://test/child","workflow_revision":"v1",
+   "graph_revision":"child-v1","family":"openapi","allowed_tools":["catalog.get"],
+   "start_state":"start","terminal_states":["done"],
+   "transitions":[{"id":"get-item","from":"start","to":"done","tool":"catalog.get","arguments":"{}"}]}
+ ],
+ "blueprints":[
+  {"id":"caller","goal":"List and inspect a work","success_criteria":"The inspected result is retained",
+   "workflow_policy":"required","workflow_bindings":[{"workflow_ref":"workflow://test/caller","workflow_revision":"v1"}],
+   "steps":[{"id":"list","title":"List","objective":"Discover works"}]},
+  {"id":"child","goal":"Inspect the selected work","success_criteria":"Result is retained",
+   "workflow_policy":"required","workflow_bindings":[{"workflow_ref":"workflow://test/child","workflow_revision":"v1"}],
+   "steps":[{"id":"get","title":"Get","objective":"Inspect work"}]}
+ ]})";
+
 class source_view final : public agent_tool_view {
 public:
     std::vector<common_chat_tool> tools = {
@@ -77,6 +102,7 @@ public:
     std::vector<std::string> lookups, fetched;
     size_t searches = 0, inspections = 0, reads = 0;
     bool second_blocked = false, singleton = false;
+    bool call_case = false;
     size_t missing_urls = 0;
     common_runtime_resource_ref full_text;
     std::string text;
@@ -186,25 +212,26 @@ public:
                 "status: findings\nevidence: " + paragraph.substr(0,end+1);
         } else if (request.purpose == common_agent_generation_purpose::reflection) {
             ++review_calls;
-            check(view.lookups.size() == (view.singleton ? 1u : 2u), "reflection ran before the required fallback");
+            check(view.lookups.size() == (view.singleton || view.call_case ? 1u : 2u), "reflection ran before the required fallback");
             std::string context;
             for(const auto & message:request.messages) context+=message.content;
             check(context.find("\"mandatory_remaining\":false")!=std::string::npos,
                 "review did not receive host continuation closure");
-            if(view.second_blocked || view.singleton)
+            if((view.second_blocked || view.singleton) && !view.call_case)
                 check(context.find("\"partial_allowed\":true")!=std::string::npos,
                     "bounded source failure was not presented as an allowed qualified partial answer");
             result.content = R"({"decision":"accept","assurance_action":"accept","ready_to_answer":true})";
         } else if (request.purpose == common_agent_generation_purpose::draft) {
             ++draft_calls;
-            check(view.lookups.size() == (view.singleton ? 1u : 2u), "draft bypassed required candidate recovery");
-            if (!view.second_blocked && !view.singleton) {
+            check(view.lookups.size() == (view.singleton || view.call_case ? 1u : 2u), "draft bypassed required candidate recovery");
+            if (!view.second_blocked && !view.singleton && !view.call_case) {
                 check(view.inspections && view.reads && extraction_calls > 1,
                     "draft preceded chunked full-text analysis (inspections=" + std::to_string(view.inspections) +
                     ", reads=" + std::to_string(view.reads) + ", extractions=" + std::to_string(extraction_calls) +
                     ", source_bytes=" + std::to_string(view.full_text.size_bytes) + ")");
             }
-            result.content = view.second_blocked || view.singleton ? "Abstract evidence retained; full-text attempts were blocked." :
+            result.content = view.call_case ? "The selected work was inspected." :
+                view.second_blocked || view.singleton ? "Abstract evidence retained; full-text attempts were blocked." :
                 "The second work was read and analyzed from the retrieved full text.";
         } else throw std::runtime_error("unexpected inference purpose in workflow recovery contract");
         return true;
@@ -339,6 +366,86 @@ void run_recovery(common_plan_store & backend, const std::string & path, bool bl
     }
     plans.close();
 }
+
+void run_workflow_call_return(bool restart) {
+    common_plan_in_memory_store backend;
+    observing_store plans(backend);
+    common_memory_in_memory_store memories;
+    std::string error;
+    check(memories.open("", error) && plans.open("", error), error);
+    common_agent_bootstrap_package package;
+    check(common_agent_package_parse_json(call_package_json, package, error), error);
+    common_agent_bootstrap_config bootstrap;
+    bootstrap.namespace_id = "local";
+    bootstrap.session_id = "default";
+    bootstrap.install_procedures = false;
+    common_agent_bootstrap_result installed;
+    check(common_agent_install_bootstrap_package(memories, plans, bootstrap, package, {}, installed, error), error);
+    std::vector<common_blueprint_candidate> blueprints;
+    for (const auto & id : installed.installed_blueprint_ids) {
+        const auto definition = plans.get(id, error);
+        check(definition.has_value(), error);
+        blueprints.push_back(common_agent_template_candidate(id.substr(id.rfind(':') + 1), *definition));
+    }
+    source_view view;
+    view.call_case = true;
+    view.singleton = true;
+    model inference(view);
+    common_agent_runtime_tooling tooling;
+    tooling.tools = view.tools;
+    tooling.tool_view = &view;
+    tooling.profile_tools_active = true;
+    common_agent_scope scope;
+    scope.namespace_id = "local";
+    scope.session_id = "default";
+    scope.turn_id = "call-return";
+    scope.plan_scope = common_plan_scope::turn;
+    std::string plan_id;
+    std::vector<common_memory_hit> hits;
+    common_agent_runtime_policy policy;
+    policy.max_iterations = 16;
+    policy.max_tool_rounds = 16;
+    policy.enable_reflection = true;
+    policy.max_reflection_rounds = 2;
+    common_agent_runtime_config config;
+    config.max_continuations = 2;
+    config.generation_config.n_predict = 256;
+    common_agent_orchestration_config orchestration;
+    orchestration.agent_plan = "off";
+    orchestration.agent_blueprint = "caller";
+    orchestration.prompt = "List and inspect the selected work.";
+    const auto make_execution = [&]() {
+        common_agent_runtime_driver_execution execution{memories, plans, inference, policy, config, orchestration,
+            plan_id, scope, blueprints, std::nullopt, hits, common_memory_scope::session, false, tooling};
+        execution.tool_output_format = common_agent_tool_output_format::native;
+        execution.tool_argument_bindings.push_back({"catalog.get", R"({"language":"en"})", "host-configuration", false});
+        return execution;
+    };
+    auto execution = make_execution();
+    auto cancellation = std::make_shared<common_agent_runtime_cancellation_state>();
+    if (restart) {
+        execution.execution_control.cancellation = cancellation;
+        plans.after_commit = [&](const common_plan_operation & operation) {
+            if (operation.workflow_call_frame) cancellation->request_cancel("stop after atomic workflow call");
+        };
+    }
+    common_agent_result result;
+    const bool first_ok = run_agent_runtime_driver(execution, result, error);
+    if (restart) {
+        check(!first_ok && cancellation->is_cancelled() && view.searches == 1 && view.lookups.empty(),
+            "call checkpoint did not stop before child execution: " + error);
+        plans.after_commit = {};
+        auto resumed = make_execution();
+        check(run_agent_runtime_driver(resumed, result, error), error);
+    } else check(first_ok, error);
+    check(result.response == "The selected work was inspected." && view.searches == 1 &&
+        view.lookups == std::vector<std::string>{"W1"}, "workflow call did not return to caller synthesis");
+    const auto saved = plans.get(plan_id, error);
+    check(saved && saved->workflow_call_stack.empty() && saved->workflow_continuation_history.size() == 1 &&
+        saved->route_binding && saved->route_binding->workflow_ref == "workflow://test/caller",
+        "called workflow did not restore its original route exactly once");
+    plans.close();
+}
 } // namespace
 
 
@@ -435,6 +542,8 @@ void run_capacity_rollover(size_t tool_budget = 4, bool reject_partial = false, 
 }
 
 int main() {
+    run_workflow_call_return(false);
+    run_workflow_call_return(true);
     run_capacity_rollover();
     run_capacity_rollover(1);
     run_capacity_rollover(1,true);

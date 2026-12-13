@@ -2069,6 +2069,17 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
     };
     // Finalization uses only the reserved answer-review allowance, never tools.
     for (size_t iteration = 0; iteration < runtime_iteration_limit + request.max_reflection_rounds; ++iteration) {
+        const auto retain_workflow_budget = [&]() {
+            const size_t revision_limit = request.carried_continuation_budget
+                ? request.carried_continuation_budget->revisions_remaining
+                : static_cast<size_t>(std::max(0, request.deliberation_policy.max_plan_revisions)) + method_continuation_limit;
+            const size_t used_revisions = plan_revision_count + method_continuations;
+            result.remaining_continuation_budget = common_agent_continuation_budget{
+                runtime_iteration_limit > iteration + 1 ? runtime_iteration_limit - iteration - 1 : 0,
+                request.max_tool_batches > tool_batches ? request.max_tool_batches - tool_batches : 0,
+                revision_limit > used_revisions ? revision_limit - used_revisions : 0,
+                common_plan_remaining_capacity(plan, store.policy_limits()).steps};
+        };
         if (iteration >= runtime_iteration_limit && !budget_finalization &&
                 !begin_budget_finalization("execution iteration budget exhausted")) break;
         if (request.cognitive_state.mode != common_agent_cognitive_mode::execute &&
@@ -2779,7 +2790,9 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
                     append_trace(result, common_runtime_trace_stage::plan, common_runtime_trace_kind::decided,
                         "declared workflow failure outcome accepted; tool remains failed",
                         plan.id, tool_step_id, tool_call->name, failure_observation_id);
-                    if (yield_workflow_handoff(handled_failure, tool_step_id, tool_call->name)) return result;
+                    if (yield_workflow_handoff(handled_failure, tool_step_id, tool_call->name)) {
+                        retain_workflow_budget(); return result;
+                    }
                     const auto activation = activate_next_ready_step();
                     if (activation == activation_outcome::failed) {
                         if (result.error.empty()) result.error = error.empty() ? "workflow failure scheduling failed" : error;
@@ -3073,7 +3086,9 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
             // processing. Let chunked reads reach that processor first; the
             // continuation resolver then decides whether this exact terminal
             // observation has an applicable route.
-            if (yield_workflow_handoff(*observed.observation, tool_step_id, tool_call->name)) return result;
+            if (yield_workflow_handoff(*observed.observation, tool_step_id, tool_call->name)) {
+                retain_workflow_budget(); return result;
+            }
         }
 
         if (!common_agent_refresh_investigation_context(request, &plan, error)) {
@@ -3293,6 +3308,19 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
         if(!budget_finalization && result.research_result) common_agent_apply_research_synthesis_state(request,*result.research_result);
         request.synthesis_state=common_agent_resolve_synthesis_state(plan,request.synthesis_state);
         request.review_checklist=checklist;
+        if (!plan.workflow_call_stack.empty() && plan.workflow_definition &&
+                common_plan_workflow_is_terminal(plan, *plan.workflow_definition)) {
+            result.workflow_return_requested = true;
+            result.plan_id = plan.id;
+            result.plan_version = plan.version;
+            result.limit_reached = true;
+            result.response_generation_status = common_agent_generation_status::completed;
+            result.response_stop_reason = common_agent_generation_stop_reason::limit;
+            append_trace(result, common_runtime_trace_stage::plan, common_runtime_trace_kind::decided,
+                "return terminal child workflow to saved caller", plan.id);
+            retain_workflow_budget();
+            return result;
+        }
         if(!budget_finalization && !draft_deferred_for_tool_repair && request.synthesis_state->mandatory_remaining &&
             plan.workflow_definition && !plan.workflow_definition->continuation_links.empty() &&
             common_plan_workflow_is_terminal(plan,*plan.workflow_definition)) {
@@ -3301,6 +3329,7 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
             result.response_stop_reason=common_agent_generation_stop_reason::limit;
             append_trace(result,common_runtime_trace_stage::plan,common_runtime_trace_kind::decided,
                 "resolve terminal continuation before synthesis, including restored plans",plan.id);
+            retain_workflow_budget();
             return result;
         }
         append_trace(result,common_runtime_trace_stage::response,common_runtime_trace_kind::decided,

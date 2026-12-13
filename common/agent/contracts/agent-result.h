@@ -52,6 +52,9 @@ struct common_agent_result {
     // Host handoff requested after a workflow produced one or more typed
     // datasets and declared eligible downstream workflow targets.
     bool workflow_handoff_requested = false;
+    // The active graph is a called child. The driver restores the saved caller
+    // only after the child has reached a verified terminal state.
+    bool workflow_return_requested = false;
     std::vector<common_agent_event> events;
     std::vector<common_runtime_trace_entry> trace;
     std::optional<common_agent_unverified_draft> unverified_draft;

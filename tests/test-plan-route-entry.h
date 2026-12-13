@@ -46,6 +46,11 @@ inline void write_atomic_route_entry(common_plan_store & store) {
     op.workflow_continuation_record = common_plan_workflow_continuation_record{
         "search@done->workflow://test/evidence@v1", "fingerprint", "workflow://test/search", "v1", "done",
         workflow.workflow_ref, workflow.workflow_revision, observed.id};
+    common_plan_workflow_call_frame call;
+    call.call_id = op.workflow_continuation_record->link_id;
+    call.child_step_start_index = plan.steps.size();
+    op.workflow_call_frame = call;
+    op.route_binding->continuation_link_id = call.call_id;
     common_plan_step entry;
     entry.id = "entry"; entry.title = "Get W2";
     entry.mode = common_plan_step_mode::tool;
@@ -85,6 +90,9 @@ inline void verify_atomic_route_entry(common_plan_store & store) {
     const auto plan = store.get("atomic-route-entry", error);
     require_route_entry(plan && plan->steps.size() == 3 && plan->route_binding &&
         plan->route_binding->workflow_step_start_index == 2 && plan->observations.size() == 2 &&
+        plan->workflow_call_stack.size() == 1 &&
+        plan->workflow_call_stack.front().call_id == "search@done->workflow://test/evidence@v1" &&
+        plan->workflow_call_stack.front().child_step_start_index == 2 &&
         plan->workflow_continuation_history.size() == 1 &&
         plan->workflow_continuation_history.front().source_observation_id == "tool:source:catalog.search",
         "atomic route entry did not survive store reopen");

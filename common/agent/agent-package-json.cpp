@@ -670,6 +670,7 @@ bool common_agent_package_parse_json(const std::string & text, common_agent_boot
                         link.source_terminal_state = link_json.value("from_terminal_state", std::string{});
                         link.target_workflow_revision = link_json.value("workflow_revision", std::string{});
                         link.optional = link_json.value("optional", false);
+                        link.returns_to_caller = link_json.value("returns_to_caller", false);
                         if (link_json.contains("max_uses")) {
                             if (!link_json["max_uses"].is_number_integer() ||
                                     link_json["max_uses"].get<int64_t>() <= 0 ||
@@ -745,6 +746,7 @@ bool common_agent_package_to_json(const common_agent_bootstrap_package & package
             for (const auto & link : workflow.definition.continuation_links) {
                 json item = {{"workflow_ref", link.target_workflow_ref}};
                 if (link.optional) item["optional"] = true;
+                if (link.returns_to_caller) item["returns_to_caller"] = true;
                 if (link.max_uses) item["max_uses"] = link.max_uses;
                 if (!link.source_transition_id.empty()) item["from_transition"] = link.source_transition_id;
                 if (!link.source_terminal_state.empty()) item["from_terminal_state"] = link.source_terminal_state;

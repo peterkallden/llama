@@ -299,6 +299,9 @@ struct common_plan_workflow_continuation_link {
     std::string target_workflow_revision;
     std::vector<argument_binding> argument_bindings;
     bool optional = false;
+    // A call returns to the source route after the target reaches a terminal.
+    // Ordinary continuation links remain one-way for compatibility.
+    bool returns_to_caller = false;
     // Zero means no link-specific limit; the host continuation budget still applies.
     size_t max_uses = 0;
 };
@@ -404,6 +407,18 @@ struct common_plan_workflow_continuation_record {
     std::string target_workflow_revision;
     std::string source_observation_id;
 };
+// Host-owned return point for a workflow invoked by another method. Keep the
+// caller's exact route and authority envelope: a child may spend the remaining
+// budget, but may neither widen capabilities nor replace the caller's method.
+struct common_plan_workflow_call_frame {
+    std::string call_id;
+    std::optional<common_plan_workflow_binding> caller_workflow;
+    std::optional<common_plan_workflow_definition> caller_definition;
+    std::optional<common_plan_route_binding> caller_route;
+    std::vector<std::string> caller_required_capabilities;
+    std::vector<std::string> caller_procedure_refs;
+    size_t child_step_start_index = 0;
+};
 struct common_plan_step {
     std::string id, title, objective, intended_contribution;
     common_plan_step_status status = common_plan_step_status::pending;
@@ -477,6 +492,7 @@ struct common_plan_state {
     std::optional<common_plan_workflow_definition> workflow_definition;
     std::optional<common_plan_route_binding> route_binding;
     std::vector<common_plan_workflow_continuation_record> workflow_continuation_history;
+    std::vector<common_plan_workflow_call_frame> workflow_call_stack;
     std::vector<common_plan_observation> observations;
     std::optional<std::string> active_step_id, next_action;
     uint64_t version = 0;
@@ -530,7 +546,7 @@ inline common_agent_state_descriptor describe_common_plan(
     descriptor.source_of_truth = "plan store";
     return descriptor;
 }
-enum class common_plan_operation_kind { create_plan, revise_goal, add_step, revise_step, replace_step, remove_step, activate_step, reset_step, complete_step, block_step, unblock_step, fail_step, skip_step, add_dependency, remove_dependency, add_constraint, add_assumption, invalidate_assumption, record_observation, set_next_action, request_replan, request_route_transition, complete_plan, fail_plan };
+enum class common_plan_operation_kind { create_plan, revise_goal, add_step, revise_step, replace_step, remove_step, activate_step, reset_step, complete_step, block_step, unblock_step, fail_step, skip_step, add_dependency, remove_dependency, add_constraint, add_assumption, invalidate_assumption, record_observation, set_next_action, request_replan, request_route_transition, return_from_workflow, complete_plan, fail_plan };
 struct common_plan_operation {
     common_plan_operation_kind kind = common_plan_operation_kind::add_step;
     std::string plan_id;
@@ -546,6 +562,7 @@ struct common_plan_operation {
     // this flag; the plan store policy requires it for rebinding.
     std::optional<common_plan_route_binding> route_binding;
     std::optional<common_plan_workflow_continuation_record> workflow_continuation_record;
+    std::optional<common_plan_workflow_call_frame> workflow_call_frame;
     std::optional<common_plan_workflow_definition> workflow_definition;
     std::vector<std::string> route_required_capabilities;
     std::vector<std::string> route_procedure_refs;
