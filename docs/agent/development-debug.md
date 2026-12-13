@@ -218,3 +218,11 @@ argument bindings for inspect/control/breakpoints. Its latest successful state
 supplies generation while stopped. Closed sessions are excluded and multiple
 open sessions require explicit selection; explicit host bindings are preserved.
 This covers method phases as well as the fixed workflow argument materializer.
+
+
+Starter v71 adds `development-debug-inspection-v1`, bound to the existing debug
+graph, for retained execution receipts. The broader `development-debug-v1`
+method can still establish a reproduction first. Continuation route compilation
+needs the bound inspection blueprint: installing the graph alone does not make
+it a selectable target. The package contract checks both graph routes and
+preserves diagnosis when debugging is unavailable.

@@ -264,6 +264,14 @@ bool validate(const common_agent_bootstrap_package & package, std::string & erro
                 error = "workflow continuation link must name a declared source terminal state";
                 return false;
             }
+            if (!link.return_state.empty() && (!link.returns_to_caller || link.return_state.size() > 64 ||
+                    (std::find(definition.terminal_states.begin(), definition.terminal_states.end(), link.return_state) == definition.terminal_states.end() &&
+                     std::none_of(definition.transitions.begin(), definition.transitions.end(), [&](const auto & transition) {
+                         return transition.from_state == link.return_state;
+                     })))) {
+                error = "workflow return_state must name a caller state on a returning link";
+                return false;
+            }
             std::set<std::pair<std::string, std::string>> link_fields;
             for (const auto & binding : link.argument_bindings) {
                 if ((binding.target_transition_id.empty() && binding.target_tool_name.empty()) ||
@@ -671,6 +679,7 @@ bool common_agent_package_parse_json(const std::string & text, common_agent_boot
                         link.target_workflow_revision = link_json.value("workflow_revision", std::string{});
                         link.optional = link_json.value("optional", false);
                         link.returns_to_caller = link_json.value("returns_to_caller", false);
+                        link.return_state = link_json.value("return_state", std::string{});
                         if (link_json.contains("max_uses")) {
                             if (!link_json["max_uses"].is_number_integer() ||
                                     link_json["max_uses"].get<int64_t>() <= 0 ||
@@ -747,6 +756,7 @@ bool common_agent_package_to_json(const common_agent_bootstrap_package & package
                 json item = {{"workflow_ref", link.target_workflow_ref}};
                 if (link.optional) item["optional"] = true;
                 if (link.returns_to_caller) item["returns_to_caller"] = true;
+            if (!link.return_state.empty()) item["return_state"] = link.return_state;
                 if (link.max_uses) item["max_uses"] = link.max_uses;
                 if (!link.source_transition_id.empty()) item["from_transition"] = link.source_transition_id;
                 if (!link.source_terminal_state.empty()) item["from_terminal_state"] = link.source_terminal_state;

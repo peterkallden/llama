@@ -3309,6 +3309,7 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
         request.synthesis_state=common_agent_resolve_synthesis_state(plan,request.synthesis_state);
         request.review_checklist=checklist;
         if (!plan.workflow_call_stack.empty() && plan.workflow_definition &&
+                (plan.workflow_definition->continuation_links.empty() || !request.synthesis_state->mandatory_remaining) &&
                 common_plan_workflow_is_terminal(plan, *plan.workflow_definition)) {
             result.workflow_return_requested = true;
             result.plan_id = plan.id;

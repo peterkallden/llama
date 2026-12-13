@@ -1,0 +1,55 @@
+{
+  "ok": true,
+  "limit_reached": false,
+  "total_decoded_tokens": 166,
+  "response": "Diagnosed **`agent-resource://resource/resource-13`** using its declared debug workflow. The native adapter started the generated program `build/app`; the session stopped with reason **exception** (`SIGSTOP`, thread 69). I verified only the session status, then terminated the session; it is now **closed**.\n\nThe retained failure summary reports a failed CMake lifecycle run for target `cmake-lifecycle`, configuration `Debug`, bound to source snapshot `agent-resource://resource/resource-8` (manifest SHA-256 `da21b34e\u2026`). It retains no observations or artifacts, and explicitly cautions that retained output may be incomplete and stream order does not establish causality. **No root cause can be inferred from the available retained evidence.** I did not repair or rebuild the source.",
+  "fixture": "bounded-child: real diagnosis, discovery, sandbox debug start, status, terminate; deterministic child transitions",
+  "trace": [
+    {
+      "stage": "tool",
+      "kind": "started",
+      "detail": "tool call prepared args=receipt_ref family=diagnostics name_normalized=true defaults_applied=false",
+      "plan_id": "agent-blueprint:567b1891e91090e28fd9a513edd687f5342e56e5d857e422e6251b660af89cd8",
+      "step_id": "agent-blueprint:567b1891e91090e28fd9a513edd687f5342e56e5d857e422e6251b660af89cd8:workflow:action",
+      "tool_name": "diagnostics.failure_summary"
+    },
+    {
+      "stage": "tool",
+      "kind": "started",
+      "detail": "tool call prepared args=<none> family=development name_normalized=true defaults_applied=false",
+      "plan_id": "agent-blueprint:567b1891e91090e28fd9a513edd687f5342e56e5d857e422e6251b660af89cd8",
+      "step_id": "agent-blueprint:567b1891e91090e28fd9a513edd687f5342e56e5d857e422e6251b660af89cd8:workflow-link:workflow://development/debug:4",
+      "tool_name": "development.discover"
+    },
+    {
+      "stage": "tool",
+      "kind": "started",
+      "detail": "tool call prepared args=adapter,program,source_id,receipt_ref family=debug name_normalized=true defaults_applied=false",
+      "plan_id": "agent-blueprint:567b1891e91090e28fd9a513edd687f5342e56e5d857e422e6251b660af89cd8",
+      "step_id": "agent-blueprint:567b1891e91090e28fd9a513edd687f5342e56e5d857e422e6251b660af89cd8:workflow:start-session:e326d916727a",
+      "tool_name": "debug.start"
+    },
+    {
+      "stage": "tool",
+      "kind": "started",
+      "detail": "tool call prepared args=action,session_id,source_id family=debug name_normalized=true defaults_applied=false",
+      "plan_id": "agent-blueprint:567b1891e91090e28fd9a513edd687f5342e56e5d857e422e6251b660af89cd8",
+      "step_id": "agent-blueprint:567b1891e91090e28fd9a513edd687f5342e56e5d857e422e6251b660af89cd8:workflow:session-status:ccb884e87af8",
+      "tool_name": "debug.inspect"
+    },
+    {
+      "stage": "tool",
+      "kind": "started",
+      "detail": "tool call prepared args=action,session_id,source_id,stop_generation family=debug name_normalized=true defaults_applied=false",
+      "plan_id": "agent-blueprint:567b1891e91090e28fd9a513edd687f5342e56e5d857e422e6251b660af89cd8",
+      "step_id": "agent-blueprint:567b1891e91090e28fd9a513edd687f5342e56e5d857e422e6251b660af89cd8:workflow:close-session:f2efa8af4950",
+      "tool_name": "debug.control"
+    },
+    {
+      "stage": "plan",
+      "kind": "decided",
+      "detail": "return terminal child workflow to saved caller",
+      "plan_id": "agent-blueprint:567b1891e91090e28fd9a513edd687f5342e56e5d857e422e6251b660af89cd8"
+    }
+  ]
+}

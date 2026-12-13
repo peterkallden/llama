@@ -104,6 +104,7 @@ int main() {
     // child reaches its terminal state.
     common_plan_workflow_call_frame call_frame;
     call_frame.call_id = "diagnose@done->debug";
+    call_frame.return_state = "resumed";
     call_frame.caller_workflow = route_plan.selected_workflow;
     call_frame.caller_definition = route_plan.workflow_definition;
     call_frame.caller_route = route_plan.route_binding;
@@ -159,6 +160,7 @@ int main() {
         route_plan.required_capabilities == std::vector<std::string>{"dataset.inspect"});
 
     assert(!common_plan_workflow_owns_step(route_plan, call_frame.child_step_start_index));
+    assert(common_plan_workflow_completed_state(route_plan, *route_plan.workflow_definition) == "resumed");
     auto forged_return = op(common_plan_operation_kind::record_observation, route_plan);
     forged_return.observation = common_plan_observation{"forged-return", "workflow_return", "{}", 1.0f};
     assert(!store.apply(forged_return, route_plan, error));

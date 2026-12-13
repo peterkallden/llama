@@ -842,11 +842,12 @@ void debug_workflow_contracts() {
     std::vector<common_blueprint_candidate> candidates;
     for (const auto & id : installed.installed_blueprint_ids) {
         if (id.find(":blueprint:development-debug-v1") == std::string::npos &&
+            id.find(":blueprint:development-debug-inspection-v1") == std::string::npos &&
             id.find(":blueprint:development-failure-diagnosis-v1") == std::string::npos) continue;
         const auto definition = store.get(id, error); require(definition.has_value(), error);
         candidates.push_back(common_agent_template_candidate(id.substr(id.rfind(':') + 1), *definition));
     }
-    require(candidates.size() == 2, "debug or failure diagnosis blueprint was not installed");
+    require(candidates.size() == 3, "debug preparation, inspection or diagnosis blueprint was not installed");
     common_tool_catalog tool_catalog; common_tool_bootstrap_result tool_bootstrap;
     require(tool_catalog.bootstrap("memory", tool_bootstrap, error), error);
     common_agent_runtime_tooling tooling; tooling.profile_tools_active = true;
@@ -868,7 +869,7 @@ void debug_workflow_contracts() {
         return std::count_if(catalog.candidates.begin(), catalog.candidates.end(),
             [](const auto & item) { return item.workflow_definition.has_value(); });
     };
-    require(workflow_routes() == 1 && std::any_of(catalog.candidates.begin(),catalog.candidates.end(),
+    require(workflow_routes() == 2 && std::any_of(catalog.candidates.begin(),catalog.candidates.end(),
         [](const auto & item) { return item.blueprint_logical_id=="development-debug-v1" && !item.workflow_definition; }),
         "debug preparation method or retained-failure workflow missing: " + rejected);
     tooling.tools.erase(std::remove_if(tooling.tools.begin(), tooling.tools.end(),
@@ -895,7 +896,7 @@ void debug_workflow_contracts() {
     start.tool_call = common_plan_tool_call{"debug.start", R"({"receipt_ref":"resource://failure","adapter":"native","program":"build/app"})"};
     start.semantic_alias = "workflow-transition:choose-debug-preparation=launch,start-session"; plan.steps.push_back(start);
     common_plan_observation observation{"tool:start:debug.start", "debug.start",
-        R"({"ok":true,"result":{"session_id":"issued-session","state":"stopped","stop_generation":1}})", 1.0f};
+        R"({"ok":true,"result":{"session_id":"issued-session","state":"stopped","stop_generation":1,"project_source":{"source_id":"issued-source"}}})", 1.0f};
     plan.observations.push_back(observation);
     std::string choice = "inspect";
     std::string review_choice = "complete";
@@ -925,7 +926,7 @@ void debug_workflow_contracts() {
         require(json::parse(step.tool_call->arguments_json)["session_id"] == "issued-session", "debug identity changed");
         step.status = common_plan_step_status::completed; plan.steps.push_back(step);
         observation = {"tool:" + step.id + ":" + tool, tool,
-            R"({"ok":true,"result":{"session_id":"issued-session","state":"stopped","stop_generation":1}})", 1.0f};
+            R"({"ok":true,"result":{"session_id":"issued-session","state":"stopped","stop_generation":1,"project_source":{"source_id":"issued-source"}}})", 1.0f};
         plan.observations.push_back(observation);
     };
     advance("debug.inspect");

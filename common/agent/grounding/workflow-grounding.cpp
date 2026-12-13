@@ -36,7 +36,8 @@ bool resolve(const common_plan_verification_operand & operand, const common_agen
             bool found = false;
             const size_t begin = plan.route_binding ? plan.route_binding->workflow_step_start_index : 0;
             for (size_t index = begin; index < plan.steps.size(); ++index) {
-                const auto & step = plan.steps[index];
+                if (!common_plan_workflow_owns_step(plan, index)) continue;
+        const auto & step = plan.steps[index];
                 if (observed->id.rfind("tool:" + step.id + ":", 0) != 0) continue;
                 for (auto item = plan.observations.rbegin(); item != plan.observations.rend(); ++item) if (item->id == "workflow_arguments:" + step.id && item->source == "workflow_arguments") {
                     root = json::parse(item->summary, nullptr, false); evidence.push_back(item->id); found = true; break;
@@ -196,6 +197,7 @@ static const common_plan_observation * declared_operation_observation(const comm
     const size_t start = plan.route_binding
         ? std::min(plan.route_binding->workflow_step_start_index, plan.steps.size()) : 0;
     for (size_t index = plan.steps.size(); index > start; --index) {
+        if (!common_plan_workflow_owns_step(plan, index - 1)) continue;
         const auto & step = plan.steps[index - 1];
         if (!step.tool_call || step.status != common_plan_step_status::completed) continue;
         if (std::find(plan.workflow_definition->declared_claim_tools.begin(),
@@ -363,6 +365,7 @@ common_agent_grounding_result verify_result_contract(const common_agent_request 
     if (!plan.workflow_definition || plan.workflow_definition->result_contracts.empty()) return checked;
     const size_t first = plan.route_binding ? std::min(plan.route_binding->workflow_step_start_index, plan.steps.size()) : 0;
     for (size_t index = first; index < plan.steps.size(); ++index) {
+        if (!common_plan_workflow_owns_step(plan, index)) continue;
         const auto & step = plan.steps[index];
         if (!step.tool_call || (phase != common_plan_verification_phase::before_answer && step.id != step_id)) continue;
         const auto contract = plan.workflow_definition->result_contracts.find(step.tool_call->name);
@@ -513,7 +516,8 @@ json common_agent_workflow_claim_handles(const common_agent_request & request, c
         bool contracted = false;
         const size_t first = plan.route_binding ? std::min(plan.route_binding->workflow_step_start_index, plan.steps.size()) : 0;
         for (size_t index = first; index < plan.steps.size(); ++index) {
-            const auto & step = plan.steps[index];
+            if (!common_plan_workflow_owns_step(plan, index)) continue;
+        const auto & step = plan.steps[index];
             if (!step.tool_call || step.status != common_plan_step_status::completed || step.optional) continue;
             const auto profile = plan.workflow_definition->result_contracts.find(step.tool_call->name);
             if (profile == plan.workflow_definition->result_contracts.end()) continue;
@@ -787,6 +791,7 @@ std::string common_agent_render_result_requirements(const common_plan_state & pl
     std::string text;
     const size_t first = plan.route_binding ? std::min(plan.route_binding->workflow_step_start_index, plan.steps.size()) : 0;
     for (size_t index = first; index < plan.steps.size(); ++index) {
+        if (!common_plan_workflow_owns_step(plan, index)) continue;
         const auto & step = plan.steps[index];
         if (!step.tool_call || step.tool_call->result_requirement_json.empty()) continue;
         const auto envelope = json::parse(step.tool_call->result_requirement_json, nullptr, false);

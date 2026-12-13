@@ -294,7 +294,7 @@ int main() {
     assert(common_agent_package_parse_json(starter_file_text.str(), checked_in_starter, error));
     assert(error.empty());
     assert(checked_in_starter.name == "agent-workflows-starter" &&
-        checked_in_starter.version == "v70");
+        checked_in_starter.version == "v71");
     const auto has_workflow = [&](const std::string & ref) {
         return std::any_of(checked_in_starter.workflows.begin(), checked_in_starter.workflows.end(),
             [&](const auto & workflow) { return workflow.definition.workflow_ref == ref; });
@@ -321,7 +321,7 @@ int main() {
             assert(transition.to_state=="observe");
         for (const auto & choice : transition.choices) assert(choice.max_uses > 0);
         if (transition.tool_name.rfind("debug.", 0) != 0 || transition.tool_name == "debug.start") continue;
-        assert(transition.argument_bindings.size() == 1);
+        assert(transition.argument_bindings.size() == 2);
         assert(transition.argument_bindings.front().source_transition_id == "start-session");
     }
     const auto debug_blueprint = std::find_if(checked_in_starter.blueprints.begin(), checked_in_starter.blueprints.end(),
@@ -618,7 +618,7 @@ int main() {
     assert(!common_agent_package_parse_json(
         over_budget_package_json.dump(), over_budget_package, error));
     assert(checked_in_starter.procedures.size() == 39 &&
-        checked_in_starter.blueprints.size() == 31);
+        checked_in_starter.blueprints.size() == 32);
     assert(checked_in_starter.workflows.size() == 22);
     const auto code_overview_blueprint = std::find_if(checked_in_starter.blueprints.begin(),
         checked_in_starter.blueprints.end(), [](const auto & blueprint) {

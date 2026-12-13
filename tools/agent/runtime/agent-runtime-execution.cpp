@@ -1171,6 +1171,19 @@ common_agent_request make_agent_runtime_driver_request(
     request.memory_scope = execution.memory_scope;
     request.plan_scope = execution.scope.plan_scope;
     request.prompt = execution.orchestration_config.prompt;
+    if (!execution.current_plan_id.empty()) {
+        std::string scope_error;
+        const auto active = execution.plan_store.get(execution.current_plan_id, scope_error);
+        if (active && !active->workflow_call_stack.empty()) {
+            request.prompt += "\n[Host workflow call scope]\n"
+                "This is a called child workflow. Assess completion only for the observations and cleanup "
+                "assigned to this child. Returning to the caller, parent synthesis and subsequent repair "
+                "are host-controlled work after this child reaches its terminal state; they are not "
+                "missing child evidence and must not cause another child inspection. Preserve any "
+                "unresolved child-specific requirement or concrete limitation.";
+        }
+    }
+
     request.project_graph_context = execution.project_graph_context;
     request.input_resources = execution.input_resources;
     request.resource_read_binding = execution.resource_read_binding;
@@ -2319,6 +2332,7 @@ static bool transition_to_workflow(
         }
         call_frame = common_plan_workflow_call_frame{};
         call_frame->call_id = continuation_link_identity(*selected_link);
+        call_frame->return_state = selected_link->return_state;
         call_frame->caller_workflow = plan.selected_workflow;
         call_frame->caller_definition = plan.workflow_definition;
         call_frame->caller_route = plan.route_binding;

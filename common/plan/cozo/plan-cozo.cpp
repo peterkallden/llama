@@ -79,6 +79,7 @@ static json serialize_workflow_definition(const common_plan_workflow_definition 
             json item = {{"workflow_ref", link.target_workflow_ref}, {"workflow_revision", link.target_workflow_revision}, {"bindings", json::array()}};
             if (link.optional) item["optional"] = true;
             if (link.returns_to_caller) item["returns_to_caller"] = true;
+            if (!link.return_state.empty()) item["return_state"] = link.return_state;
             if (link.max_uses) item["max_uses"] = link.max_uses;
             if (!link.source_transition_id.empty()) item["from_transition"] = link.source_transition_id;
             if (!link.source_terminal_state.empty()) item["from_terminal_state"] = link.source_terminal_state;
@@ -158,6 +159,7 @@ static common_plan_workflow_definition parse_workflow_definition(const json & de
         link.target_workflow_revision = item.value("workflow_revision", std::string{});
         link.optional = item.value("optional", false);
         link.returns_to_caller = item.value("returns_to_caller", false);
+        link.return_state = item.value("return_state", std::string{});
         link.max_uses = item.value("max_uses", size_t{0});
         for (const auto & binding : item.value("bindings", json::array())) link.argument_bindings.push_back({
             binding.value("transition", std::string{}),

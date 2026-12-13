@@ -170,17 +170,28 @@ std::string common_plan_workflow_completed_state(
         const common_plan_workflow_definition & definition) {
     const size_t start_index = plan.route_binding
         ? std::min(plan.route_binding->workflow_step_start_index, plan.steps.size()) : 0;
+    std::string state = definition.start_state;
+    size_t replay_start = start_index;
+    for (const auto & observation : plan.observations) {
+        if (observation.source != "workflow_return") continue;
+        const auto value = nlohmann::ordered_json::parse(observation.summary, nullptr, false);
+        if (!value.is_object() || value.value("caller_start", size_t(-1)) != start_index) continue;
+        const auto returned_state = value.value("return_state", std::string{});
+        if (returned_state.empty()) continue;
+        state = returned_state;
+        replay_start = value.value("end", plan.steps.size());
+    }
     if (definition.transitions.empty()) {
         const bool has_completed_tool = std::any_of(
             plan.steps.begin() + start_index, plan.steps.end(), [&](const auto & step) {
                 return common_plan_workflow_owns_step(plan, &step - plan.steps.data()) && step.status == common_plan_step_status::completed && step.tool_call.has_value();
             });
+        if (replay_start != start_index) return state;
         return has_completed_tool && !definition.terminal_states.empty()
             ? definition.terminal_states.front() : std::string{};
     }
 
-    std::string state = definition.start_state;
-    for (size_t index = start_index; index < plan.steps.size(); ++index) {
+    for (size_t index = replay_start; index < plan.steps.size(); ++index) {
         if (!common_plan_workflow_owns_step(plan, index)) continue;
         const auto & step = plan.steps[index];
         const bool handled_failure = common_plan_workflow_failure_handled(plan, step);

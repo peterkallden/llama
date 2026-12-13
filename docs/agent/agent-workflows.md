@@ -415,8 +415,9 @@ failed build or test into a successful verification result. Ordinary links
 remain one-way and keep their existing behavior.
 
 Calls currently originate at a declared terminal continuation. Returning restores
-that terminal caller, which can finish synthesis or consider its remaining
-declared continuations. This does not resume an arbitrary method phase or a
+that caller. An optional `return_state` on a returning link resumes a declared
+caller state; when omitted, the caller retains its terminal state and can finish
+synthesis or consider its remaining declared continuations. This does not resume an arbitrary method phase or a
 nonterminal graph node. Automatic method selection can still choose a free
 method instead of this graph; configuring or selecting the graph is a separate
 route decision.
@@ -1608,3 +1609,24 @@ uses the shared flat DSL renderer and the existing plan-observation lane. Indexi
 status is evidence: missing relations during active/unknown coverage can justify
 source search or a later bounded query, never an unbounded host retry loop or a
 claim that no callers exist. No new workflow phase is required.
+
+
+### Workflow call validation
+
+`return_state` is valid only on a `returns_to_caller` link and must name a
+terminal state or a state with an outgoing transition in the caller definition.
+The host saves it in the call frame and emits it with the returned child segment.
+State replay starts at that return point and applies subsequent caller steps.
+The model does not reconstruct the stack or copy references to return.
+
+The isolated `scripts/agent-workflow-call-luna-smoke.py` fixture creates a failed
+CMake test, retains its receipt, then selects the diagnosis graph explicitly.
+It requires the local Luna environment, Cozo and the configured Podman debug
+image. Its result is model evidence only when the retained trace confirms the
+call and return; a successful answer alone does not establish that path.
+
+Called workflow requests include a host-owned completion-scope note derived from
+the durable call stack. Child review evaluates child observations and cleanup;
+returning and caller synthesis are subsequent host work, not missing child
+evidence. Free-method phases still require an explicit graph binding; a stack
+frame alone does not turn an arbitrary method phase into a graph call site.

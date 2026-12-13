@@ -23,7 +23,8 @@ common_tool_definition tool(
     if (common_tool_accepts_project_source(name)) {
         auto schema = nlohmann::ordered_json::parse(input);
         schema["properties"]["source_id"] = {{"type", "string"}, {"minLength", 1}, {"maxLength", 128}, {"x-agent-type", "project_source_id"}, {"description", "Authorized source ID from project.sources.list: default_source, or sources[index].source_id."}};
-        schema["properties"]["analysis_profile"] = {{"type", "string"}, {"minLength", 1}, {"maxLength", 64}};
+        if (std::string(name).rfind("debug.", 0) != 0)
+            schema["properties"]["analysis_profile"] = {{"type", "string"}, {"minLength", 1}, {"maxLength", 64}};
         definition.input_schema_json = schema.dump();
     }
     if (std::string(name) == "workspace.patch") {

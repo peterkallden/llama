@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v70",
+  "version": "v71",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -118,7 +118,7 @@
     {
       "id": "openalex-filtered-work-retrieval-v1",
       "summary": "bounded OpenAlex filtered work retrieval",
-      "content": "Use works search for text across titles, abstracts and other text fields. Use filter for structured constraints such as publication_year:2024, author.id:A…, institutions.id:I… and topics.id:T…. The topics filter matches assigned topics; primary_topic is the top-ranked topic. Request a bounded page and include display_name, publication_year and relevant topic metadata in the projection. A bounded result set is not exhaustive coverage or a quality judgment.",
+      "content": "Use works search for text across titles, abstracts and other text fields. Use filter for structured constraints such as publication_year:2024, author.id:A\u2026, institutions.id:I\u2026 and topics.id:T\u2026. The topics filter matches assigned topics; primary_topic is the top-ranked topic. Request a bounded page and include display_name, publication_year and relevant topic metadata in the projection. A bounded result set is not exhaustive coverage or a quality judgment.",
       "importance": 0.9,
       "confidence": 1.0
     },
@@ -188,7 +188,7 @@
     {
       "id": "development-diagnosis-v1",
       "summary": "evidence-led development diagnosis",
-      "content": "Preserve the observed failure, source state, environment and diagnostic outputs. Compare expected and observed behavior, distinguish facts from hypotheses, trace the relevant callers and boundaries, and choose a bounded observation or reproduction that discriminates plausible causes. Inspect local declarations, configuration and existing usage before researching an unresolved external contract. Do not claim a confirmed cause from a superficial error match. Follow related failures within the authorized scope; report what remains uncertain. After failure, reconsider relevant context against the actual failure and current source state. Refresh means checking affected references, not deleting knowledge or treating every note about a changed file as false. Use diagnostics.failure_summary on retained execution receipts to recover compiler evidence and a source-bound reproduction recipe; the recipe is not execution permission. Structured Rust compiler messages and SARIF/C# diagnostics are preferred to guessing from text. When logs and source do not discriminate causes, debug.start may rebuild that retained lifecycle receipt in an isolated DAP session. Select only a host-described adapter and a program inside the generated tree. A stopped launch may be an entry or loader stop before the requested source breakpoint. Inspect persistent stop reason and the stack; if not yet at the bound source breakpoint, continue with an issued thread rather than repeating the same inspection. Reuse unchanged stop-generation evidence. Inspect issued threads, stack, scopes and variables at the current stop generation; use source breakpoints and bounded stepping to test a hypothesis, then terminate the session. Debug observations establish runtime facts, not correctness or test coverage. Missing adapters are a capability limitation; do not attach to host processes or invent expression-evaluation commands. Use workflow://development/failure-diagnosis to summarize a retained failure and optionally continue to workflow://development/debug with the same receipt. The development-debug-v1 method establishes verified reproduction evidence through reviewed phases before debugger inspection; retained failures may use the dedicated debug graph. Existing continuation_links support workflow-to-workflow handoffs; this does not imply an arbitrary call/return stack. A debugger session is evidence gathering, not permission to repair or a passed verification.",
+      "content": "Preserve the observed failure, source state, environment and diagnostic outputs. Compare expected and observed behavior, distinguish facts from hypotheses, trace the relevant callers and boundaries, and choose a bounded observation or reproduction that discriminates plausible causes. Inspect local declarations, configuration and existing usage before researching an unresolved external contract. Do not claim a confirmed cause from a superficial error match. Follow related failures within the authorized scope; report what remains uncertain. After failure, reconsider relevant context against the actual failure and current source state. Refresh means checking affected references, not deleting knowledge or treating every note about a changed file as false. Use diagnostics.failure_summary on retained execution receipts to recover compiler evidence and a source-bound reproduction recipe; the recipe is not execution permission. Structured Rust compiler messages and SARIF/C# diagnostics are preferred to guessing from text. When logs and source do not discriminate causes, debug.start may rebuild that retained lifecycle receipt in an isolated DAP session. Select only a host-described adapter and a program inside the generated tree. A stopped launch may be an entry or loader stop before the requested source breakpoint. Inspect persistent stop reason and the stack; if not yet at the bound source breakpoint, continue with an issued thread rather than repeating the same inspection. Reuse unchanged stop-generation evidence. Acquire only the observations required by the original task. A request to verify session status is satisfied by a status observation and does not require stack or variables. When the task needs runtime values, inspect issued threads, stack, scopes and variables at the current stop generation; use source breakpoints and bounded stepping to test a hypothesis, then terminate the session. Debug observations establish runtime facts, not correctness or test coverage. Missing adapters are a capability limitation; do not attach to host processes or invent expression-evaluation commands. Use workflow://development/failure-diagnosis to summarize a retained failure and optionally continue to workflow://development/debug with the same receipt. The development-debug-v1 method establishes verified reproduction evidence through reviewed phases before debugger inspection; retained failures may use the dedicated debug graph. Existing continuation_links support workflow-to-workflow handoffs; this does not imply an arbitrary call/return stack. A debugger session is evidence gathering, not permission to repair or a passed verification.",
       "importance": 0.95,
       "confidence": 1.0
     },
@@ -1716,7 +1716,7 @@
     },
     {
       "id": "development-debug-path-v1",
-      "source_revision": "agent-workflows-starter@v67",
+      "source_revision": "agent-workflows-starter@v71",
       "workflow_ref": "workflow://development/debug",
       "workflow_revision": "v1",
       "family": "debug",
@@ -1797,6 +1797,11 @@
               "target": "/session_id",
               "from": "start-session",
               "source": "/result/session_id"
+            },
+            {
+              "target": "/source_id",
+              "from": "start-session",
+              "source": "/result/project_source/source_id"
             }
           ]
         },
@@ -1854,7 +1859,8 @@
               "to": "review-before-close",
               "max_uses": 8
             }
-          ]
+          ],
+          "model_instruction": "Choose only work needed by the original user request. A status-only task is complete once status is observed: choose finish and review before termination. Do not continue, step, or set breakpoints unless the task needs the program to advance. An initial loader stop alone does not require execution to advance."
         },
         {
           "id": "inspect",
@@ -1869,6 +1875,11 @@
               "target": "/session_id",
               "from": "start-session",
               "source": "/result/session_id"
+            },
+            {
+              "target": "/source_id",
+              "from": "start-session",
+              "source": "/result/project_source/source_id"
             }
           ]
         },
@@ -1885,6 +1896,11 @@
               "target": "/session_id",
               "from": "start-session",
               "source": "/result/session_id"
+            },
+            {
+              "target": "/source_id",
+              "from": "start-session",
+              "source": "/result/project_source/source_id"
             }
           ]
         },
@@ -1901,6 +1917,11 @@
               "target": "/session_id",
               "from": "start-session",
               "source": "/result/session_id"
+            },
+            {
+              "target": "/source_id",
+              "from": "start-session",
+              "source": "/result/project_source/source_id"
             }
           ]
         },
@@ -1917,6 +1938,11 @@
               "target": "/session_id",
               "from": "start-session",
               "source": "/result/session_id"
+            },
+            {
+              "target": "/source_id",
+              "from": "start-session",
+              "source": "/result/project_source/source_id"
             }
           ]
         },
@@ -1933,6 +1959,11 @@
               "target": "/session_id",
               "from": "start-session",
               "source": "/result/session_id"
+            },
+            {
+              "target": "/source_id",
+              "from": "start-session",
+              "source": "/result/project_source/source_id"
             }
           ]
         },
@@ -1949,6 +1980,11 @@
               "target": "/session_id",
               "from": "start-session",
               "source": "/result/session_id"
+            },
+            {
+              "target": "/source_id",
+              "from": "start-session",
+              "source": "/result/project_source/source_id"
             }
           ]
         },
@@ -1965,6 +2001,11 @@
               "target": "/session_id",
               "from": "start-session",
               "source": "/result/session_id"
+            },
+            {
+              "target": "/source_id",
+              "from": "start-session",
+              "source": "/result/project_source/source_id"
             }
           ]
         },
@@ -2006,6 +2047,11 @@
               "target": "/session_id",
               "from": "start-session",
               "source": "/result/session_id"
+            },
+            {
+              "target": "/source_id",
+              "from": "start-session",
+              "source": "/result/project_source/source_id"
             }
           ]
         }
@@ -4456,6 +4502,43 @@
           "id": "diagnose",
           "title": "Inspect retained failure",
           "objective": "Summarize and compare execution evidence, then optionally continue to debug only when it discriminates runtime hypotheses."
+        }
+      ]
+    },
+    {
+      "id": "development-debug-inspection-v1",
+      "source_revision": "agent-workflows-starter@v71",
+      "selection_description": "Inspect a retained failed execution receipt with the declared sandbox debug graph; use after reproduction evidence is available.",
+      "purpose": "Discriminate runtime hypotheses through scoped debugger observations.",
+      "goal": "Explain the failure from runtime evidence and close the debugger session.",
+      "success_criteria": "Observed stop, stack and variable evidence is separated from hypotheses; session is terminated; repair and verification remain separate authorized actions.",
+      "required_capabilities": [
+        "debug.start",
+        "debug.inspect",
+        "debug.control",
+        "development.discover",
+        "debug.breakpoints",
+        "repository.read"
+      ],
+      "workflow_policy": "required",
+      "procedure_refs": [
+        "development-diagnosis-v1",
+        "development-verification-authority-v1",
+        "code-phase-handoff-v1"
+      ],
+      "steps": [
+        {
+          "id": "inspect",
+          "title": "Inspect retained failure",
+          "objective": "Inspect the retained execution receipt through the debug graph and close the sandbox session."
+        }
+      ],
+      "phase_review_required": false,
+      "next_action": "reproduction",
+      "workflow_bindings": [
+        {
+          "workflow_ref": "workflow://development/debug",
+          "workflow_revision": "v1"
         }
       ]
     }

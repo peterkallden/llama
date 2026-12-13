@@ -1,0 +1,33 @@
+Test project /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna
+      Start 197: test-plan-cozo
+      Start 237: test-agent-flexible-workflow-package
+      Start 234: test-agent-flexible-workflow-dataset-handles
+      Start 221: test-agent-bootstrap
+ 1/11 Test #197: test-plan-cozo .................................   Passed    0.06 sec
+      Start 235: test-agent-flexible-workflow-continuation
+ 2/11 Test #234: test-agent-flexible-workflow-dataset-handles ...   Passed    0.12 sec
+      Start  95: test-agent-context-management
+ 3/11 Test #235: test-agent-flexible-workflow-continuation ......   Passed    0.08 sec
+      Start  87: test-agent-workflow-recovery
+ 4/11 Test  #95: test-agent-context-management ..................   Passed    0.02 sec
+      Start 233: test-agent-flexible-workflow-formats
+ 5/11 Test #233: test-agent-flexible-workflow-formats ...........   Passed    0.03 sec
+      Start 236: test-agent-flexible-workflow-blueprint
+ 6/11 Test #221: test-agent-bootstrap ...........................   Passed    0.18 sec
+      Start 201: test-tool-catalog
+ 7/11 Test #236: test-agent-flexible-workflow-blueprint .........   Passed    0.03 sec
+      Start 196: test-plan-store
+ 8/11 Test #237: test-agent-flexible-workflow-package ...........   Passed    0.21 sec
+ 9/11 Test #196: test-plan-store ................................   Passed    0.01 sec
+10/11 Test  #87: test-agent-workflow-recovery ...................   Passed    0.13 sec
+11/11 Test #201: test-tool-catalog ..............................   Passed    0.20 sec
+
+100% tests passed, 0 tests failed out of 11
+
+Label Time Summary:
+agent            =   1.07 sec*proc (11 tests)
+investigation    =   0.46 sec*proc (5 tests)
+model-free       =   0.46 sec*proc (5 tests)
+orchestration    =   0.46 sec*proc (5 tests)
+
+Total Test time (real) =   0.40 sec

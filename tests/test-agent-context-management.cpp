@@ -13,6 +13,12 @@
 
 int main() {
     using json = nlohmann::ordered_json;
+    json debug_receipt = {{"schema", "development-execution-receipt.v1"},
+        {"operation_id", "debug/start"}, {"workspace_id", "fixture"}, {"artifacts", json::array()},
+        {"project_source", {{"source_id", "issued-source"}}}, {"session_id", "issued-session"}};
+    const auto debug_projection = common_agent_project_observation_json(debug_receipt, 0, 4, 4, 2, 64);
+    assert(debug_projection["project_source"]["source_id"] == "issued-source");
+    assert(debug_projection["session_id"] == "issued-session");
     std::string error;
     auto blobs = std::make_shared<agent_in_memory_blob_store>();
     agent_catalogued_resource_store resources(blobs, std::make_unique<agent_in_memory_resource_catalog>());
