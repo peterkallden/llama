@@ -2867,7 +2867,9 @@ bool run_agent_runtime_driver(
                         const auto brief = common_agent_project_observation_json(result, 0, 3, 8, 2, 128);
                         actions.push_back({{"tool", item->source}, {"observation_id", item->id},
                             {"execution_status", "completed"},
-                            {"result_complete", !value.value("result_truncated", false) && brief == result},
+                            {"result_complete", !value.value("result_truncated", false)},
+                            {"projection_complete", brief == result},
+                            {"arguments", json::parse(step->tool_call->arguments_json, nullptr, false)},
                             {"result", brief}});
                     }
                     payload["host_completed_actions"] = std::move(actions);

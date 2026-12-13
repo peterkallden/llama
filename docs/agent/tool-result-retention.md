@@ -50,3 +50,16 @@ workflow-recovery CTests pass. The isolated Luna bounded-child composition smoke
 also passed through diagnosis, debug status, termination, host return and final
 synthesis. This does not claim a new model-summary quality evaluation or a
 passing full interactive debug graph.
+
+### Completion and projection completeness
+
+Workflow continuation distinguishes `result_complete` (the retained tool result
+was not truncated) from `projection_complete` (all retained fields fit in the
+compact model projection). A shortened projection does not invalidate a
+successfully acquired observation. Completed actions include canonical arguments
+so reviews can distinguish repeated reads from new questions.
+
+Debug completion review checks the called workflow's observation scope before
+cleanup. A status-only request is satisfied by recorded status; the subsequent
+terminate transition closes the session. Status remains a live read because
+process state may change asynchronously within a stop generation.

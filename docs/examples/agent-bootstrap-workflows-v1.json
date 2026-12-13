@@ -2014,7 +2014,7 @@
           "from": "review-before-close",
           "to": "close",
           "kind": "model_choice",
-          "model_instruction": "Review the task against retained verified observations before destroying the live session. Identify each requested observation and whether evidence supplies it. Select complete only when all required observations are evidenced. Select inspect when required evidence is missing and can still be obtained. Select bounded only for a concrete capability, authority, program-exit or budget limitation; wanting to finish is not a limitation. Never invent variable values. The session remains open until this review selects complete or bounded.",
+          "model_instruction": "Review only this workflow call's assigned observations before destroying the live session. Cleanup follows this review: an open session is not missing observation evidence. A shortened result projection does not mean the requested observation failed or is absent. Identify each requested observation and whether evidence supplies it. Select complete only when all required observations are evidenced. Select inspect only for a specific missing observation that a different read can obtain. An already observed status at the same stop generation satisfies a status-only request; select complete. Do not request the same status again. Select bounded only for a concrete capability, authority, program-exit or budget limitation; wanting to finish is not a limitation. Never invent variable values. The session remains open until this review selects complete or bounded.",
           "choices": [
             {
               "id": "inspect",
