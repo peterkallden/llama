@@ -57,3 +57,10 @@ completion. The recovery CTest passes after this change. A full-graph Luna run
 then selected no optional debug call and failed final evidence review because
 that graph has no declared evidence-review repair. This is a separate unresolved
 route/recovery behavior; it is not counted as a passing composition run.
+
+The `--require-child` fixture makes only the test diagnosis link mandatory while
+retaining the full interactive debug graph. After the child-scope correction,
+that run still repeated inspection and exhausted plan capacity before returning.
+This confirms that optional-call selection is not the only remaining behavior
+problem. The bounded-child result remains the only passing Luna composition
+check in this sweep. Do not treat either fixture switch as production behavior.

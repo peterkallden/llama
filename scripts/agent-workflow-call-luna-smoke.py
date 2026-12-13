@@ -23,6 +23,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--probe-debug', action='store_true')
     parser.add_argument('--inspect-locals', action='store_true')
+    parser.add_argument('--require-child', action='store_true', help='Make the diagnosis-to-debug call mandatory in the test package')
     parser.add_argument('--bounded-child', action='store_true', help='Use a deterministic status/close child to isolate engine composition from interactive debugger choices')
     parser.add_argument('--daemon', required=True)
     parser.add_argument('--web', required=True)
@@ -72,6 +73,13 @@ def main():
             'profiles': {'fixture': {'base': 'fixture', 'context_size': 8192, 'load': 'lazy'}}, 'routing': {'default_profile': 'fixture'}}}
     local = json.loads((Path.home() / 'scripts/llama-agent-web-config.json').read_text())
     config['models']['bases']['fixture'] = local['models']['bases']['openai-luna']
+    if args.require_child:
+        package = json.loads(Path(config['bootstrap']['package']).read_text())
+        diagnosis = next(item for item in package['workflows'] if item['workflow_ref'] == 'workflow://development/failure-diagnosis')
+        diagnosis['continuation_links'][0]['optional'] = False
+        required_package = root / 'required-child-package.json'
+        required_package.write_text(json.dumps(package))
+        config['bootstrap']['package'] = str(required_package)
     if args.bounded_child:
         package = json.loads(Path(config['bootstrap']['package']).read_text())
         child = next(item for item in package['workflows'] if item['workflow_ref'] == 'workflow://development/debug')
