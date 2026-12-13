@@ -524,7 +524,9 @@ int main() {
     if (!large_result || large_result->observations.size() != 1) return 202;
     const auto bounded_observation = nlohmann::json::parse(large_result->observations.front().summary, nullptr, false);
     if (bounded_observation.is_discarded()) return 203;
-    if (!bounded_observation.value("result_truncated", false)) return 204;
+    if (bounded_observation.value("result_truncated", false)) return 204;
+    const auto & retained_result = bounded_observation.contains("result") ? bounded_observation.at("result") : bounded_observation;
+    if (retained_result.at("results").at(0).at("display_name") != std::string(2048, 'x')) return 207;
 
     common_plan_in_memory_store continuation_store;
     assert(continuation_store.open("", error));

@@ -2807,24 +2807,9 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
                 break;
             }
             const auto full_tool_result = tool_observation_payload(execution);
-            const bool contracted_result = plan.workflow_definition &&
-                plan.workflow_definition->result_contracts.count(tool_call->name);
-            // Evidence retention and prompt projection are different budgets.
-            // A contracted result must survive resume without losing required
-            // cells to the optional model-context summarizer.
-            // Candidate identities are host bindings, not merely prompt text.
-            // Keep their bounded original observation intact so a later
-            // continuation never binds a byte-truncated identifier.
-            const bool continuation_candidates = plan.workflow_definition &&
-                std::any_of(plan.workflow_definition->continuation_links.begin(),
-                    plan.workflow_definition->continuation_links.end(), [](const auto & link) {
-                        return std::any_of(link.argument_bindings.begin(), link.argument_bindings.end(),
-                            [](const auto & binding) { return !binding.candidate_id_json_pointer.empty(); });
-                    });
-            // Resource and source reads already have host paging bounds. Preserve their exact
-            // returned range durably; prompt projection owns any smaller view.
-            std::string tool_result = (contracted_result || continuation_candidates || tool_call->name == "resource.read" ||
-                tool_call->name == "repository.read" || tool_call->name == "workspace.read") && full_tool_result.size() <= 65536
+            // Keep accepted bounded results intact across resume. The prompt
+            // renderer applies its own smaller context budget.
+            std::string tool_result = full_tool_result.size() <= 65536
                 ? full_tool_result : bounded_tool_observation_payload(
                     full_tool_result, context_budgets.tool_observation_chars);
             const std::string tool_observation_id = next_tool_observation_id(plan, tool_step_id, tool_call->name);
