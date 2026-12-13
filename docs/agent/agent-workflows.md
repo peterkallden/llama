@@ -1630,3 +1630,5 @@ the durable call stack. Child review evaluates child observations and cleanup;
 returning and caller synthesis are subsequent host work, not missing child
 evidence. Free-method phases still require an explicit graph binding; a stack
 frame alone does not turn an arbitrary method phase into a graph call site.
+
+Tool result storage and model views are described in [Tool result retention](tool-result-retention.md).

@@ -1,3 +1,4 @@
+#include "agent/context/observation-projection.h"
 #include "agent/interaction-native.h"
 #include "agent/interaction.h"
 #include "agent/investigation-context.h"
@@ -2861,10 +2862,13 @@ bool run_agent_runtime_driver(
                         if (!step || !step->tool_call || step->status != common_plan_step_status::completed ||
                                 item->source != step->tool_call->name || !common_plan_workflow_observation_is_usable(*item)) continue;
                         const auto value = json::parse(item->summary, nullptr, false);
-                        if (!value.is_object() || value.value("result_truncated", false)) continue;
+                        if (!value.is_object()) continue;
                         const auto result = value.contains("result") ? value["result"] : value;
-                        if (result.dump().size() > 2048) continue;
-                        actions.push_back({{"tool", item->source}, {"observation_id", item->id}, {"result", result}});
+                        const auto brief = common_agent_project_observation_json(result, 0, 3, 8, 2, 128);
+                        actions.push_back({{"tool", item->source}, {"observation_id", item->id},
+                            {"execution_status", "completed"},
+                            {"result_complete", !value.value("result_truncated", false) && brief == result},
+                            {"result", brief}});
                     }
                     payload["host_completed_actions"] = std::move(actions);
                     // Decisions must distinguish missing work from observations

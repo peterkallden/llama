@@ -9,6 +9,7 @@
 #include "agent/interaction.h"
 
 #include <cstdio>
+#include <nlohmann/json.hpp>
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
@@ -263,7 +264,7 @@ int main() {
 
                 common_runtime_resource_ref resource = descriptor;
                 return common_tool_execution_result::success(
-                    R"({"results":[{"title":"stub issue"}],"provider":"stub"})",
+                    nlohmann::ordered_json{{"results", nlohmann::ordered_json::array({{{"title","stub issue"}}})}, {"provider","stub"}, {"detail",std::string(5000, 'x')}}.dump(),
                     "Web search returned one stub candidate; the full result set was stored as a turn resource.",
                     {resource});
             };
@@ -380,6 +381,18 @@ int main() {
         std::fprintf(stderr, "web_search call failed: %s\n", search_result.content_json.c_str());
         return 1;
     }
+    const auto retained_envelope = nlohmann::ordered_json::parse(search_result.content_json);
+    if (!retained_envelope.contains("full_result_ref")) return 81;
+    agent_resource_read_authority result_authority;
+    result_authority.namespace_id = research_context.scope.namespace_id;
+    result_authority.project_id = research_context.scope.project_id;
+    result_authority.session_id = research_context.scope.session_id;
+    result_authority.turn_id = research_context.turn_id;
+    std::string full_result;
+    if (!g_resource_store.read_text(retained_envelope.at("full_result_ref"), result_authority, 65536, full_result, error)) return 82;
+    if (nlohmann::ordered_json::parse(full_result).at("detail") != std::string(5000, 'x')) return 83;
+    result_authority.namespace_id = "other-namespace";
+    if (g_resource_store.read_text(retained_envelope.at("full_result_ref"), result_authority, 65536, full_result, error)) return 84;
     if (search_result.resource_refs.empty()) {
         std::fprintf(stderr, "web_search did not materialize a resource reference for the full result set\n");
         return 1;

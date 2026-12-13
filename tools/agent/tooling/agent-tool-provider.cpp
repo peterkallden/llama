@@ -968,6 +968,33 @@ private:
                 error);
         }
         auto result = normalize_execution_result(execution_context, definition_it->second, call, execution);
+        // Retain original accepted bytes independently of the model projection.
+        if (call.name != "resource.read" && execution.output.size() > 4096 &&
+                execution.output.size() <= effective_result_limit(execution_context, definition_it->second)) {
+            auto payload = json::parse(result.content_json, nullptr, false);
+            if (payload.is_object() && active_bindings->resource_runtime.store) {
+                agent_resource_put_request put;
+                put.name = call.name + "-full-result";
+                put.mime_type = json::parse(execution.output, nullptr, false).is_discarded()
+                    ? "text/plain" : "application/json";
+                put.text = execution.output;
+                put.scope = active_bindings->resource_runtime.project_id.empty()
+                    ? common_runtime_resource_scope::session : common_runtime_resource_scope::project;
+                put.source_provider = "native";
+                put.source_tool = call.name;
+                apply_agent_resource_runtime(active_bindings->resource_runtime, put);
+                agent_resource_descriptor retained;
+                std::string retention_error;
+                if (active_bindings->resource_runtime.store->put_text(put, retained, retention_error)) {
+                    result.resource_refs.push_back({retained.uri, retained.name, retained.mime_type});
+                    payload["full_result_ref"] = retained.uri;
+                    payload["full_result_bytes"] = execution.output.size();
+                } else {
+                    payload["full_result_retention"] = "failed";
+                }
+                result.content_json = payload.dump();
+            }
+        }
         error = result.ok ? std::string() : result.raw_diagnostic;
         return result;
     }
