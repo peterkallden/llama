@@ -4,6 +4,18 @@
 #include <cmath>
 #include <nlohmann/json.hpp>
 
+bool common_plan_workflow_owns_step(const common_plan_state & plan, size_t index) {
+    const size_t start = plan.route_binding ? plan.route_binding->workflow_step_start_index : 0;
+    if (index < start || index >= plan.steps.size()) return false;
+    for (const auto & observation : plan.observations) {
+        if (observation.source != "workflow_return") continue;
+        const auto value = nlohmann::ordered_json::parse(observation.summary, nullptr, false);
+        if (!value.is_object() || value.value("caller_start", size_t(-1)) != start) continue;
+        if (index >= value.value("start", plan.steps.size()) && index < value.value("end", size_t(0))) return false;
+    }
+    return true;
+}
+
 namespace {
 // Both unavailable tool outcomes and model-selected terminal outcomes retain
 // the same host-verified entry frontier. Never reuse another route's handoff.
@@ -29,7 +41,7 @@ const common_plan_workflow_transition * declared_failure_transition(const common
     if (!plan.workflow_definition || !plan.route_binding || step.status != common_plan_step_status::failed ||
             !step.tool_call || !step.semantic_alias || step.semantic_alias->rfind("workflow-transition:", 0) != 0) return nullptr;
     const auto start = std::min(plan.route_binding->workflow_step_start_index, plan.steps.size());
-    if (std::none_of(plan.steps.begin() + start, plan.steps.end(), [&](const auto & item) { return item.id == step.id; })) return nullptr;
+    if (std::none_of(plan.steps.begin() + start, plan.steps.end(), [&](const auto & item) { return item.id == step.id && common_plan_workflow_owns_step(plan, &item - plan.steps.data()); })) return nullptr;
     const auto comma = step.semantic_alias->rfind(',');
     const auto transition_id = step.semantic_alias->substr(comma == std::string::npos
         ? std::string("workflow-transition:").size() : comma + 1);
@@ -62,7 +74,7 @@ bool terminal_choice_valid(const common_plan_state & plan,
         const std::string & source_step_id, const std::string & source_observation_id) {
     const size_t start = plan.route_binding ? std::min(plan.route_binding->workflow_step_start_index, plan.steps.size()) : 0;
     const auto step = std::find_if(plan.steps.begin() + start, plan.steps.end(), [&](const auto & item) {
-        return item.id == source_step_id && item.status == common_plan_step_status::completed && item.tool_call;
+        return common_plan_workflow_owns_step(plan, &item - plan.steps.data()) && item.id == source_step_id && item.status == common_plan_step_status::completed && item.tool_call;
     });
     if (step == plan.steps.end() || source_observation_id.rfind("tool:" + source_step_id + ":", 0) != 0) return false;
     const auto observation = std::find_if(plan.observations.begin(), plan.observations.end(), [&](const auto & item) {
@@ -95,6 +107,7 @@ const common_plan_observation * common_plan_workflow_observation(
     const size_t start = plan.route_binding
         ? std::min(plan.route_binding->workflow_step_start_index, plan.steps.size()) : 0;
     for (size_t index = plan.steps.size(); index > start; --index) {
+        if (!common_plan_workflow_owns_step(plan, index - 1)) continue;
         const auto & step = plan.steps[index - 1];
         if (step.status != common_plan_step_status::completed || !step.tool_call ||
                 (!tool_name.empty() && step.tool_call->name != tool_name)) continue;
@@ -159,8 +172,8 @@ std::string common_plan_workflow_completed_state(
         ? std::min(plan.route_binding->workflow_step_start_index, plan.steps.size()) : 0;
     if (definition.transitions.empty()) {
         const bool has_completed_tool = std::any_of(
-            plan.steps.begin() + start_index, plan.steps.end(), [](const auto & step) {
-                return step.status == common_plan_step_status::completed && step.tool_call.has_value();
+            plan.steps.begin() + start_index, plan.steps.end(), [&](const auto & step) {
+                return common_plan_workflow_owns_step(plan, &step - plan.steps.data()) && step.status == common_plan_step_status::completed && step.tool_call.has_value();
             });
         return has_completed_tool && !definition.terminal_states.empty()
             ? definition.terminal_states.front() : std::string{};
@@ -168,6 +181,7 @@ std::string common_plan_workflow_completed_state(
 
     std::string state = definition.start_state;
     for (size_t index = start_index; index < plan.steps.size(); ++index) {
+        if (!common_plan_workflow_owns_step(plan, index)) continue;
         const auto & step = plan.steps[index];
         const bool handled_failure = common_plan_workflow_failure_handled(plan, step);
         if ((step.status != common_plan_step_status::completed && !handled_failure) || !step.semantic_alias ||

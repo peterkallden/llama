@@ -44,3 +44,6 @@ const common_plan_observation * common_plan_workflow_observation(
 // Required observation pointers establish availability, not evidential truth.
 bool common_plan_workflow_choice_available(const common_plan_observation & observation,
     const common_plan_workflow_transition::choice & choice);
+
+// Excludes completed child instances from the restored caller graph.
+bool common_plan_workflow_owns_step(const common_plan_state & plan, size_t index);

@@ -408,12 +408,25 @@ A continuation link may set `returns_to_caller: true` to call a bounded child
 graph. The route transition then records a host-owned return frame in the same
 plan operation as the child entry. It retains the caller's exact route,
 workflow revision, capabilities and procedures. The child uses the same plan,
-scope and remaining runtime budget; nested calls are rejected in this first
-version. Once the child reaches a declared terminal state, a host-only return
+scope and remaining runtime budget; call depth is limited to eight active frames. Once the child reaches a declared terminal state, a host-only return
 operation restores the caller route. The continuation record prevents a
 returned call from being replayed. A return does not convert an underlying
 failed build or test into a successful verification result. Ordinary links
 remain one-way and keep their existing behavior.
+
+Calls currently originate at a declared terminal continuation. Returning restores
+that terminal caller, which can finish synthesis or consider its remaining
+declared continuations. This does not resume an arbitrary method phase or a
+nonterminal graph node. Automatic method selection can still choose a free
+method instead of this graph; configuring or selecting the graph is a separate
+route decision.
+
+The stack permits eight active calls. A called graph may declare further calls,
+but cannot abandon its return point through a one-way continuation. On return,
+the host records the child step interval and caller segment identity. Graph-state
+and observation lookup exclude that interval from the restored caller while
+retaining its evidence. Caller and child may therefore reuse transition names.
+These rules are checked before the atomic route transition.
 
 Host argument bindings carry an explicit lifetime. Execution constraints remain
 applicable across routes; static entry arguments, selected candidate identities

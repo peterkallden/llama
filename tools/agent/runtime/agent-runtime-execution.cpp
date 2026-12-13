@@ -1723,6 +1723,7 @@ static bool transition_to_workflow(
         const size_t start_index = plan.route_binding
             ? std::min(plan.route_binding->workflow_step_start_index, plan.steps.size()) : 0;
         for (size_t index = plan.steps.size(); index > start_index; --index) {
+            if (!common_plan_workflow_owns_step(plan, index - 1)) continue;
             const auto & step = plan.steps[index - 1];
             if ((step.status == common_plan_step_status::completed ||
                     common_plan_workflow_failure_handled(plan, step)) && step.tool_call) {
@@ -2304,21 +2305,18 @@ static bool transition_to_workflow(
     }
     std::optional<common_plan_workflow_call_frame> call_frame;
     if (selected_link != nullptr && selected_link->returns_to_caller) {
-        if (!selected.workflow_definition->continuation_links.empty() ||
-                !selected.workflow_definition->continuation_workflow_targets.empty()) {
-            error = "called workflow cannot declare further continuations in this version";
+        if (plan.workflow_call_stack.size() >= 8) {
+            error = "workflow call depth limit reached";
             return false;
         }
-        // The current graph-state reader scans retained plan steps. Reject
-        // ambiguous aliases until graph segments have explicit end bounds.
-        for (const auto & caller_transition : plan.workflow_definition->transitions)
-            if (std::any_of(selected.workflow_definition->transitions.begin(),
-                    selected.workflow_definition->transitions.end(), [&](const auto & child_transition) {
-                        return child_transition.id == caller_transition.id;
+        if (!selected.workflow_definition->continuation_workflow_targets.empty() ||
+                std::any_of(selected.workflow_definition->continuation_links.begin(),
+                    selected.workflow_definition->continuation_links.end(), [](const auto & link) {
+                        return !link.returns_to_caller;
                     })) {
-                error = "workflow call has overlapping caller and child transition ids";
-                return false;
-            }
+            error = "called workflow must return from its continuations";
+            return false;
+        }
         call_frame = common_plan_workflow_call_frame{};
         call_frame->call_id = continuation_link_identity(*selected_link);
         call_frame->caller_workflow = plan.selected_workflow;

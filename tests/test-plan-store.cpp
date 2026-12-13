@@ -1,5 +1,6 @@
 #include "plan/plan-in-memory.h"
 #include <cassert>
+#include "plan/plan-workflow-state.h"
 
 static common_plan_operation op(common_plan_operation_kind kind, const common_plan_state & plan, const std::string & step = {}) { common_plan_operation out; out.kind = kind; out.plan_id = plan.id; out.expected_version = plan.version; if (!step.empty()) out.step_id = step; out.reason_summary = "unit test"; return out; }
 int main() {
@@ -156,6 +157,11 @@ int main() {
     assert(store.apply(return_child, route_plan, error));
     assert(route_plan.workflow_call_stack.empty() && route_plan.route_binding->route_id == "route:v2" &&
         route_plan.required_capabilities == std::vector<std::string>{"dataset.inspect"});
+
+    assert(!common_plan_workflow_owns_step(route_plan, call_frame.child_step_start_index));
+    auto forged_return = op(common_plan_operation_kind::record_observation, route_plan);
+    forged_return.observation = common_plan_observation{"forged-return", "workflow_return", "{}", 1.0f};
+    assert(!store.apply(forged_return, route_plan, error));
 
     common_plan_state repairable; repairable.id = "repairable"; repairable.goal = "repair"; repairable.status = common_plan_status::active;
     common_plan_step failed; failed.id = "fetch"; failed.title = "Fetch"; failed.objective = "Fetch evidence"; failed.status = common_plan_step_status::failed; failed.selected_tool = "lookup"; failed.tool_call = common_plan_tool_call{"lookup", R"({"id":"old"})"};

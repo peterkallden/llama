@@ -27,6 +27,7 @@ size_t completed_choice_uses(const common_plan_state & plan,
     const size_t first = plan.route_binding ? plan.route_binding->workflow_step_start_index : 0;
     size_t uses = 0;
     for (size_t i = first; i < plan.steps.size(); ++i) {
+        if (!common_plan_workflow_owns_step(plan, i)) continue;
         const auto & step = plan.steps[i];
         if (step.status != common_plan_step_status::completed || !step.semantic_alias) continue;
         const auto & alias = *step.semantic_alias;

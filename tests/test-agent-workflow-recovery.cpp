@@ -74,12 +74,12 @@ const char * call_package_json = R"({
    "transitions":[{"id":"list-items","from":"start","to":"listed","tool":"catalog.list","arguments":"{\"query\":\"green space\"}"}],
    "continuation_links":[{"from_transition":"list-items","from_terminal_state":"listed",
     "workflow_ref":"workflow://test/child","workflow_revision":"v1","returns_to_caller":true,"max_uses":1,
-    "bindings":[{"transition":"get-item","tool":"catalog.get","target":"/id",
+    "bindings":[{"transition":"list-items","tool":"catalog.get","target":"/id",
       "source":"/result/host_item_candidates","candidate_id":"/id"}]}]},
   {"id":"child","workflow_ref":"workflow://test/child","workflow_revision":"v1",
    "graph_revision":"child-v1","family":"openapi","allowed_tools":["catalog.get"],
    "start_state":"start","terminal_states":["done"],
-   "transitions":[{"id":"get-item","from":"start","to":"done","tool":"catalog.get","arguments":"{}"}]}
+   "transitions":[{"id":"list-items","from":"start","to":"done","tool":"catalog.get","arguments":"{}"}]}
  ],
  "blueprints":[
   {"id":"caller","goal":"List and inspect a work","success_criteria":"The inspected result is retained",

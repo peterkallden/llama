@@ -272,6 +272,7 @@ common_plan_policy_result common_plan_policy::validate(const common_plan_state &
                 plan.workflow_definition && !plan.workflow_definition->result_contracts.empty()) {
             const size_t first = plan.route_binding ? std::min(plan.route_binding->workflow_step_start_index, plan.steps.size()) : 0;
             for (size_t index = first; index < plan.steps.size(); ++index) {
+                if (!common_plan_workflow_owns_step(plan, index)) continue;
                 const auto & analysis = plan.steps[index];
                 if (analysis.optional || !analysis.tool_call || analysis.status != common_plan_step_status::completed ||
                         !plan.workflow_definition->result_contracts.count(analysis.tool_call->name)) continue;
@@ -327,12 +328,12 @@ common_plan_policy_result common_plan_policy::validate(const common_plan_state &
              op.observation->source == "artifact_section" || op.observation->source == "artifact_publication" ||
              op.observation->source == "research_checkpoint" || op.observation->source == "artifact_continuation" ||
              op.observation->source == "workflow_terminal_choice" || op.observation->source == "workflow_handled_failure" ||
-             op.observation->source == "workflow_continuation_resolution" || op.observation->source == "unverified_draft"))
+             op.observation->source == "workflow_return" || op.observation->source == "workflow_continuation_resolution" || op.observation->source == "unverified_draft"))
         return deny("workflow grounding and artifact publication observations are host-authorized only");
     if (op.kind == common_plan_operation_kind::request_route_transition) {
         if (op.workflow_call_frame) {
             const auto & frame = *op.workflow_call_frame;
-            if (!op.host_authorized || !plan.workflow_call_stack.empty() || frame.call_id.empty() ||
+            if (!op.host_authorized || plan.workflow_call_stack.size() >= 8 || frame.call_id.empty() ||
                     frame.child_step_start_index != plan.steps.size() ||
                     frame.caller_workflow.has_value() != plan.selected_workflow.has_value() ||
                     (frame.caller_workflow && (frame.caller_workflow->workflow_ref != plan.selected_workflow->workflow_ref ||
@@ -395,7 +396,7 @@ common_plan_policy_result common_plan_policy::validate(const common_plan_state &
         }
     }
     if (op.kind == common_plan_operation_kind::return_from_workflow) {
-        if (!op.host_authorized || plan.workflow_call_stack.size() != 1 ||
+        if (!op.host_authorized || plan.workflow_call_stack.empty() ||
                 !op.value || *op.value != plan.workflow_call_stack.back().call_id ||
                 !plan.workflow_definition || !plan.route_binding ||
                 plan.route_binding->continuation_link_id != *op.value ||

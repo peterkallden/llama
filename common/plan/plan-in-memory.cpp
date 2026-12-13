@@ -1,6 +1,7 @@
 #include "plan/plan-in-memory.h"
 #include <algorithm>
 #include <utility>
+#include <nlohmann/json.hpp>
 
 namespace {
 
@@ -117,6 +118,9 @@ bool common_plan_in_memory_store::apply(const common_plan_operation & op, common
         case common_plan_operation_kind::return_from_workflow: {
             const auto frame = next.workflow_call_stack.back();
             next.workflow_call_stack.pop_back();
+            next.observations.push_back({"workflow-return:" + std::to_string(next.version), "workflow_return",
+                nlohmann::ordered_json{{"start", frame.child_step_start_index}, {"end", next.steps.size()},
+                    {"caller_start", frame.caller_route ? frame.caller_route->workflow_step_start_index : 0}}.dump(), 1.0f});
             next.selected_workflow = frame.caller_workflow;
             next.workflow_definition = frame.caller_definition;
             next.route_binding = frame.caller_route;
