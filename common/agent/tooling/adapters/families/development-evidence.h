@@ -3,6 +3,7 @@
 #include "agent/tooling/adapters/support/adapter-support.h"
 #include "agent/tooling/adapters/families/diagnostics-adapters.h"
 #include <ctime>
+#include <sstream>
 #include <set>
 #include <map>
 #include <algorithm>

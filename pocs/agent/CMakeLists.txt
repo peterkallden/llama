@@ -624,6 +624,7 @@ target_include_directories(${TARGET} PRIVATE
 )
 target_link_libraries(${TARGET} PRIVATE
     llama-common
+    llama-agent-interaction
 )
 target_compile_features(${TARGET} PRIVATE cxx_std_17)
 
