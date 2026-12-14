@@ -863,10 +863,10 @@ bool common_try_register_code_tool_adapter(
             if (!requested.empty() && std::filesystem::is_regular_file(requested, language_error) && !language_error &&
                     provider_status.is_object() && provider_status.contains("supported_file_extensions") &&
                     provider_status["supported_file_extensions"].is_array()) {
-                const auto extension = requested.extension().string();
+                const std::string file_extension = requested.extension().string();
                 const auto & extensions = provider_status["supported_file_extensions"];
-                source_language_supported = std::any_of(extensions.begin(), extensions.end(), [&](const auto & value) {
-                    return value.is_string() && value.template get<std::string>() == extension;
+                source_language_supported = std::any_of(extensions.begin(), extensions.end(), [file_extension](const json & value) {
+                    return value.is_string() && value.get<std::string>() == file_extension;
                 });
             }
             const bool unsupported = source_language_supported.is_boolean() && !source_language_supported.get<bool>();
