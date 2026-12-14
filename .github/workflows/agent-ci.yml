@@ -124,6 +124,12 @@ jobs:
             deployment/local-path-provisioner --timeout=120s
           kubectl get storageclass
 
+      - name: Provision Rust analysis toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component rust-analyzer --component rust-src
+          echo "RUSTUP_TOOLCHAIN=stable" >> "$GITHUB_ENV"
+          rustup run stable rust-analyzer --version
+
       - name: Configure agent build
         shell: bash
         run: |

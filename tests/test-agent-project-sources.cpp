@@ -211,7 +211,7 @@ int main(int argc, char ** argv) {
         {{"tool", "repository.read"}, {"arguments", {{"path", "file.txt"}, {"source_id", id_b}}}}})}}.dump()});
     require(!mixed.ok && mixed.failure_code == "tool.project.composite_source_mismatch", "mixed-source composite");
     auto build = tools.execute({"development.test", json{{"target", "unapproved"}, {"source_id", id_b}}.dump()});
-    require(!build.ok && build.failure_code == "tool.project.development_profile_denied", "development target approval");
+    require(!build.ok && build.failure_code == "tool.development.unknown_target" && build.retryable, "unknown target must request discovery");
     agent_resource_read_authority ordinary;
     ordinary.namespace_id = scope.namespace_id; ordinary.project_id = scope.project_id;
     std::vector<agent_resource_descriptor> visible;

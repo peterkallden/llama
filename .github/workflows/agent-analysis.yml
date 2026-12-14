@@ -83,6 +83,12 @@ jobs:
             zlib1g-dev
           clang --version
 
+      - name: Provision Rust analysis toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component rust-analyzer --component rust-src
+          echo "RUSTUP_TOOLCHAIN=stable" >> "$GITHUB_ENV"
+          rustup run stable rust-analyzer --version
+
       - name: Configure sanitizer build
         shell: bash
         run: |

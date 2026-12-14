@@ -1042,8 +1042,11 @@ target_include_directories(llama-agent-mcp-server
         ${PROJECT_SOURCE_DIR}/tools/server
 )
 target_compile_features(llama-agent-mcp-server PUBLIC cxx_std_17)
+# Public HTTP headers expose httplib types; propagate its layout-affecting
+# compile definitions (including OpenSSL) to every consumer.
 target_link_libraries(llama-agent-mcp-server
     PUBLIC
+        cpp-httplib
         llama-common
         Threads::Threads
         llama-agent-dataset-contracts
@@ -1052,7 +1055,6 @@ target_link_libraries(llama-agent-mcp-server
         llama-agent-core
     PRIVATE
         vendor::hash
-        cpp-httplib
 )
 target_link_libraries(llama-agent-runtime-support PUBLIC llama-agent-mcp-server)
 if (BUILD_SHARED_LIBS)

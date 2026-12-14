@@ -59,7 +59,10 @@ def main():
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 generations.append(body)
                 schema = body.get("response_format", {}).get("json_schema", {}).get("schema", {})
-                props = schema.get("properties", {})
+                wrapped = "value" in schema.get("properties", {})
+                value_schema = schema["properties"]["value"] if wrapped else schema
+                branches = value_schema.get("oneOf", [value_schema])
+                props = branches[0].get("properties", {})
                 prompt = "\n".join(message.get("content", "") for message in body["messages"])
                 if "goal" in props and "steps" in props:
                     value = plan
@@ -83,6 +86,8 @@ def main():
                     raise AssertionError("Unexpected model schema: " + json.dumps(schema)[:500])
                 else:
                     value = "The setting was processed; report is based on the native readback."
+                if wrapped:
+                    value = {"value": value}
                 content = value if isinstance(value, str) else json.dumps(value)
                 reply = json.dumps({"choices": [{"message": {"role": "assistant", "content": content}, "finish_reason": "stop"}],
                                     "usage": {"completion_tokens": 30}}).encode()
