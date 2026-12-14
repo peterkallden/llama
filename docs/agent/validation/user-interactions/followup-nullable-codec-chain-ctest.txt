@@ -13,13 +13,13 @@ To make this setting permanent, add 'set debuginfod enabled off' to .gdbinit.
 [Thread debugging using libthread_db enabled]
 Using host libthread_db library "/usr/lib/x86_64-linux-gnu/libthread_db.so.1".
 __internal_syscall_cancel (a1=310499, a2=0, a3=0, a4=0, a5=0, a6=0, nr=61) at ./nptl/cancellation.c:40
-⚠️ warning: 40	./nptl/cancellation.c: No such file or directory
+⚠️ warning: 40  ./nptl/cancellation.c: No such file or directory
 #0  __internal_syscall_cancel (a1=310499, a2=0, a3=0, a4=0, a5=0, a6=0, nr=61) at ./nptl/cancellation.c:40
-40	in ./nptl/cancellation.c
+40  in ./nptl/cancellation.c
 #1  __syscall_cancel (a1=310499, a2=0, a3=0, a4=0, a5=a5@entry=0, a6=a6@entry=0, nr=61) at ./nptl/cancellation.c:75
-75	in ./nptl/cancellation.c
+75  in ./nptl/cancellation.c
 #2  0x000074952791ca8f in __GI___wait4 (pid=<optimized out>, stat_loc=<optimized out>, options=<optimized out>, usage=<optimized out>) at ../sysdeps/unix/sysv/linux/wait4.c:30
-⚠️ warning: 30	../sysdeps/unix/sysv/linux/wait4.c: No such file or directory
+⚠️ warning: 30  ../sysdeps/unix/sysv/linux/wait4.c: No such file or directory
 #3  0x00007495220d5623 in ggml_print_backtrace () from /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/bin/libggml-base.so.1
 #4  0x00007495220ea89f in ggml_uncaught_exception() () from /home/prbm/Documents/Codex/2026-11-21/llama-upstream-merge/build-agent-cpu-luna/bin/libggml-base.so.1
 #5  0x0000749527cc364a in ?? () from /usr/lib/x86_64-linux-gnu/libstdc++.so.6
@@ -46,5 +46,5 @@ web            =  49.43 sec*proc (1 test)
 Total Test time (real) =  51.32 sec
 
 The following tests FAILED:
-	210 - test-agent-project-sources (Subprocess aborted)   agent
+    210 - test-agent-project-sources (Subprocess aborted)   agent
 Errors while running CTest

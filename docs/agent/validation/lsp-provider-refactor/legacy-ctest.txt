@@ -15,5 +15,5 @@ agent    =   2.82 sec*proc (2 tests)
 Total Test time (real) =   2.84 sec
 
 The following tests FAILED:
-	332 - llama-agent-daemon-mcp-config-ctest (Failed)      agent
+    332 - llama-agent-daemon-mcp-config-ctest (Failed)      agent
 Errors while running CTest

@@ -28,7 +28,7 @@ test 302
 1/1 Test #302: llama-agent-runtime-session-manager-ctest ...   Passed    0.69 sec
 
 The following tests passed:
-	llama-agent-runtime-session-manager-ctest
+    llama-agent-runtime-session-manager-ctest
 
 100% tests passed, 0 tests failed out of 1
 

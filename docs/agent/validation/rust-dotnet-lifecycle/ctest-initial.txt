@@ -28,5 +28,5 @@ orchestration    =   0.15 sec*proc (1 test)
 Total Test time (real) =   5.17 sec
 
 The following tests FAILED:
-	339 - llama-agent-daemon-mcp-config-ctest (Failed)      agent
+    339 - llama-agent-daemon-mcp-config-ctest (Failed)      agent
 Errors while running CTest

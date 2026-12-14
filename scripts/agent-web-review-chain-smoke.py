@@ -65,6 +65,8 @@ def main():
                     value = plan
                 elif "route_id" in props:
                     value = {"route_id": "normal-plan", "confidence": 1.0}
+                elif "assurance_action" in props:
+                    value = {"assurance_action": "accept", "task_outcome": "satisfied"}
                 elif "decision" in props:
                     value = {"decision": "accept", "ready_to_answer": True}
                     if "task_outcome" in props:
@@ -105,7 +107,7 @@ def main():
     env.pop("OPENAI_API_KEY", None)
     config = {
         "model": {"backend": "http", "profile": "fixture"},
-        "runtime": {"default_mode": "agent", "thinking_mode": "reflective", "context_size": 8192,
+        "runtime": {"default_mode": "agent", "thinking_mode": "reflective", "context_size": 32768,
                     "n_predict": 1024, "max_reflection_rounds": 1, "max_plan_revisions": 1, "memory_learn": "off", "agent_trace": True},
         "stores": {name: {"backend": "cozo", "path": str(root / (name + ".db"))} for name in ("memory", "plan", "data")},
         "resources": {"blob_backend": "fs", "blob_root": str(root / "blobs"), "metadata_backend": "cozo", "metadata_db": str(root / "resources.db")},
@@ -121,7 +123,7 @@ def main():
             "kind": "generation", "backend": "http", "endpoint": "http://127.0.0.1:" + str(model.server_port), "model_id": "fixture",
             "supports_json_schema": True, "supports_native_tool_calls": True, "load": "lazy",
             "generation": {"token_limit_parameter": "max_completion_tokens", "strict_json_schema": False}}},
-            "profiles": {"fixture": {"base": "fixture", "context_size": 8192, "tool_output_format": "native", "load": "lazy"}},
+            "profiles": {"fixture": {"base": "fixture", "context_size": 32768, "tool_output_format": "native", "load": "lazy"}},
             "routing": {"default_profile": "fixture"}},
     }
     (root / "config.json").write_text(json.dumps(config))

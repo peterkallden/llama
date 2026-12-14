@@ -16,7 +16,7 @@ test 208
 1/1 Test #208: test-agent-clangd-protocol .......   Passed    6.28 sec
 
 The following tests passed:
-	test-agent-clangd-protocol
+    test-agent-clangd-protocol
 
 100% tests passed, 0 tests failed out of 1
 

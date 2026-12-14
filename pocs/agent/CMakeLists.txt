@@ -2217,6 +2217,14 @@ list(APPEND AGENT_TEST_PACK_CTEST_TARGETS
     test-agent-workflow-grounding
     test-agent-workflow-recovery
 )
+# Include new agent contract executables automatically in clean CI builds.
+get_property(AGENT_CONTRACT_TARGETS DIRECTORY ${PROJECT_SOURCE_DIR}/tests PROPERTY BUILDSYSTEM_TARGETS)
+foreach(CONTRACT_TARGET IN LISTS AGENT_CONTRACT_TARGETS)
+    if (CONTRACT_TARGET MATCHES "^test-agent-")
+        list(APPEND AGENT_TEST_PACK_CTEST_TARGETS ${CONTRACT_TARGET})
+    endif()
+endforeach()
+list(REMOVE_DUPLICATES AGENT_TEST_PACK_CTEST_TARGETS)
 set(AGENT_TEST_PACK_AVAILABLE_TARGETS)
 foreach(TARGET ${AGENT_TEST_PACK_CTEST_TARGETS})
     if (TARGET ${TARGET})

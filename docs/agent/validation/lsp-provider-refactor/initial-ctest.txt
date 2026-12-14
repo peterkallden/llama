@@ -31,5 +31,5 @@ smoke            =  46.26 sec*proc (3 tests)
 Total Test time (real) =  63.59 sec
 
 The following tests FAILED:
-	272 - test-agent-csharp-ls-smoke (Failed)               agent code-analysis model-free smoke
+    272 - test-agent-csharp-ls-smoke (Failed)               agent code-analysis model-free smoke
 Errors while running CTest

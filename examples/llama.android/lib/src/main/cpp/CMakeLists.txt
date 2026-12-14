@@ -89,6 +89,9 @@ add_library(llama-agent-android-runtime STATIC
         ${LLAMA_SRC}/tools/agent/tooling/agent-selection-contracts.cpp
         ${LLAMA_SRC}/tools/agent/tooling/agent-tool-result-json-contracts.cpp
         ${LLAMA_SRC}/tools/agent/tooling/agent-tool-runtime-adapter.cpp
+        ${LLAMA_SRC}/tools/agent/mcp/agent-mcp-response.cpp
+        ${LLAMA_SRC}/tools/agent/mcp/agent-mcp-peer.cpp
+        ${LLAMA_SRC}/tools/agent/mcp/agent-mcp-stream.cpp
         ${LLAMA_SRC}/tools/agent/mcp/agent-mcp-protocol.cpp
         ${LLAMA_SRC}/tools/agent/mcp/agent-mcp-http-client.cpp
         ${LLAMA_SRC}/tools/agent/mcp/agent-mcp-resource-materializer.cpp

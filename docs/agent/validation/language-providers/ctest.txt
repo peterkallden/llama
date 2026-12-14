@@ -108,19 +108,19 @@ test 273
 13/13 Test #273: llama-agent-code-evidence-transport-smoke .....   Passed    1.82 sec
 
 The following tests passed:
-	test-tool-adapters
-	test-tool-catalog
-	test-agent-clangd-protocol
-	test-agent-project-file-watch
-	test-agent-project-sources
-	test-agent-code-projection
-	test-agent-mcp-app-bridge
-	test-agent-mcp-modern
-	test-agent-rust-analyzer-smoke
-	test-agent-csharp-ls-smoke
-	test-agent-clangd-reference-smoke
-	llama-agent-context-resolve-transport-smoke
-	llama-agent-code-evidence-transport-smoke
+    test-tool-adapters
+    test-tool-catalog
+    test-agent-clangd-protocol
+    test-agent-project-file-watch
+    test-agent-project-sources
+    test-agent-code-projection
+    test-agent-mcp-app-bridge
+    test-agent-mcp-modern
+    test-agent-rust-analyzer-smoke
+    test-agent-csharp-ls-smoke
+    test-agent-clangd-reference-smoke
+    llama-agent-context-resolve-transport-smoke
+    llama-agent-code-evidence-transport-smoke
 
 100% tests passed, 0 tests failed out of 13
 

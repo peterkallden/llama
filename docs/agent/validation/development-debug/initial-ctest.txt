@@ -27,6 +27,6 @@ model-free    =   0.22 sec*proc (1 test)
 Total Test time (real) =   6.51 sec
 
 The following tests FAILED:
-	210 - test-agent-project-sources (Subprocess aborted)   agent
-	340 - llama-agent-daemon-mcp-config-ctest (SEGFAULT)    agent
+    210 - test-agent-project-sources (Subprocess aborted)   agent
+    340 - llama-agent-daemon-mcp-config-ctest (SEGFAULT)    agent
 Errors while running CTest

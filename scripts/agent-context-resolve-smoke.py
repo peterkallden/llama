@@ -30,7 +30,7 @@ def main():
                   "stores": {"data": {"backend": "cozo", "path": str(root / "data.cozo")}},
                   "diagnostics": {"semantic_backend": "text"},
                   "tools": {"profile": "context-smoke",
-                            "capabilities": {"context-smoke": ["context.resolve", "repository.read", "memory.search", "plan.get"]},
+                            "capabilities": {"context-smoke": ["context.resolve", "repository.read", "memory.search"]},
                             "profiles": {"context-smoke": {"include_capabilities": ["context-smoke"]}}}}
         config_path = root / "config.json"
         config_path.write_text(json.dumps(config))
