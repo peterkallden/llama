@@ -485,7 +485,7 @@ target_include_directories(llama-agent-code PUBLIC
     ${PROJECT_SOURCE_DIR}/tools/agent/code
 )
 target_compile_features(llama-agent-code PUBLIC cxx_std_17)
-target_link_libraries(llama-agent-code PRIVATE llama-agent-code-syntax)
+target_link_libraries(llama-agent-code PRIVATE llama-agent-code-syntax vendor::hash)
 target_link_libraries(llama-agent-code PUBLIC
     llama-common
     llama-agent-core
@@ -506,6 +506,7 @@ target_include_directories(llama-agent-diagnostics PUBLIC
     ${PROJECT_SOURCE_DIR}/tools/agent/diagnostics
 )
 target_compile_features(llama-agent-diagnostics PUBLIC cxx_std_17)
+target_link_libraries(llama-agent-diagnostics PRIVATE vendor::hash)
 target_link_libraries(llama-agent-diagnostics PUBLIC
     llama-common
     llama-agent-core
