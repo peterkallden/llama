@@ -99,6 +99,11 @@ int main() {
             const auto uri = agent_lsp_file_uri(root / "source.cpp");
             const auto scope = agent_lsp_enclosing_function(symbols, 0, 5, uri, root.string(), backend);
             require(scope["function_extent"]["provider"] == backend + ".documentSymbol", "incorrect server provenance");
+            const auto alias_uri = uri.substr(0, uri.find_last_of('/') + 1) + "./source.cpp";
+            const auto alias_scope = agent_lsp_enclosing_function(symbols, 0, 5, alias_uri, root.string(), backend);
+            require(!alias_scope.is_null() && alias_scope["function_extent"]["provider"] == backend + ".documentSymbol",
+                "equivalent URI spelling lost function scope");
+            require(agent_lsp_file_uri(root / "." / "source.cpp") == uri, "file URI is not canonical");
             const auto compatible = agent_clangd_enclosing_function(symbols, 0, 5, uri, root.string());
             require(compatible["function_extent"]["provider"] == "clangd.documentSymbol", "legacy provenance changed");
         }

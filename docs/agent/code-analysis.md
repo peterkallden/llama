@@ -479,7 +479,11 @@ alias from the host repository root. Repository containment compares directory
 identities on Windows and reconstructs the authorized relative path under the
 host root. It does not authorize paths through a case-folded string prefix;
 existing case-sensitive directories and links outside the root remain subject
-to the same identity checks. Source line projections omit CRLF terminators;
+to the same identity checks. Generated file URIs use canonical filesystem paths,
+and enclosing-function lookup compares authorized relative locations rather than
+raw URI spellings. Controlled compilation-database fixtures use canonical source
+roots so clangd can match its document paths to compilation entries.
+Source line projections omit CRLF terminators;
 retained resources and source hashes still refer to the original file bytes.
 
 Transport smoke tests receive their binary directory from CMake target generator

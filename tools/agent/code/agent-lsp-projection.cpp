@@ -156,7 +156,10 @@ bool agent_lsp_project_call(const json & input, const json & selected, bool inco
 
 agent_lsp_json agent_lsp_enclosing_function(const agent_lsp_json & symbols,
         int64_t line, int64_t column, const std::string & uri, const std::string & repository_root, const std::string & backend) {
-    json selected = nullptr;
+    json selected = nullptr, target;
+    std::string target_error;
+    if (!agent_lsp_project_location({{"uri", uri}, {"range", {{"start", {{"line", 0}, {"character", 0}}}}}},
+            repository_root, target, target_error)) return selected;
     auto visit = [&](auto && self, const json & entries, const std::string & container) -> void {
         if (!entries.is_array()) return;
         for (const auto & entry : entries) {
@@ -175,7 +178,7 @@ agent_lsp_json agent_lsp_enclosing_function(const agent_lsp_json & symbols,
             if ((kind == 6 || kind == 9 || kind == 12) && !name.empty() && name.size() <= 1024 && (entry.contains("selectionRange") || flat)) {
                 std::string error;
                 json projected;
-                if (agent_lsp_project_location(flat ? entry["location"] : json{{"uri", uri}, {"range", entry["selectionRange"]}}, repository_root, projected, error) && projected.value("uri", std::string{}) == uri) {
+                if (agent_lsp_project_location(flat ? entry["location"] : json{{"uri", uri}, {"range", entry["selectionRange"]}}, repository_root, projected, error) && projected.value("path", std::string{}) == target.value("path", std::string{})) {
                     projected["name"] = name; projected["kind"] = kind;
                     if (flat) projected["position_kind"] = "range_start";
                     if (!container.empty()) projected["container_name"] = container;

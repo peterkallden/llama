@@ -1823,7 +1823,7 @@ int main() {
         const auto created_read = foundation_registry.execute({"repository.read", R"({"path":"created-project/src/lib.rs"})"});
         assert(created_read.ok && created_read.output.find("source") != std::string::npos);
         std::filesystem::remove_all(new_project);
-        for(const auto * name:{"group-a.txt","group-b.txt"}) std::ofstream(repository / name) << "old\n";
+        for(const auto * name:{"group-a.txt","group-b.txt"}) std::ofstream(repository / name, std::ios::binary) << "old\n";
         const auto old_hash="sha256:"+hash_sha256_hex("old\n",4);
         nlohmann::json changes=nlohmann::json::array();
         for(const auto * name:{"group-a.txt","group-b.txt"}) changes.push_back({{"path",name},{"expected_hash",old_hash},
@@ -1838,13 +1838,13 @@ int main() {
         auto wrong_file = referenced;
         wrong_file[1]["based_on"] = referenced[0]["based_on"];
         assert(!foundation_registry.execute({"workspace.patch", nlohmann::json{{"changes", wrong_file}}.dump()}).ok);
-        std::ofstream(repository / "group-b.txt") << "changed externally\n";
+        std::ofstream(repository / "group-b.txt", std::ios::binary) << "changed externally\n";
         assert(!foundation_registry.execute({"workspace.patch", nlohmann::json{{"changes", referenced}}.dump()}).ok);
-        std::ofstream(repository / "group-b.txt") << "old\n";
+        std::ofstream(repository / "group-b.txt", std::ios::binary) << "old\n";
         const auto referenced_result = foundation_registry.execute({"workspace.patch", nlohmann::json{{"changes", referenced}}.dump()});
         if (!referenced_result.ok) std::fprintf(stderr, "read reference patch failed: %s\n", referenced_result.raw_diagnostic.c_str());
         assert(referenced_result.ok);
-        for (const auto * name : {"group-a.txt", "group-b.txt"}) std::ofstream(repository / name) << "old\n";
+        for (const auto * name : {"group-a.txt", "group-b.txt"}) std::ofstream(repository / name, std::ios::binary) << "old\n";
         auto bad=changes;bad[1]["expected_hash"]="sha256:wrong";
         auto group=foundation_registry.execute({"workspace.patch",nlohmann::json{{"changes",bad}}.dump()});
         assert(!group.ok);
@@ -1864,7 +1864,7 @@ int main() {
         };
         const auto resolve=[&](const std::string & path,std::filesystem::path & resolved,std::string &) {resolved=group_root/path;return true;};
         for(bool external:{false,true}) {
-            for(const auto * name:{"group-a.txt","group-b.txt"}) std::ofstream(repository / name) << "old\n";
+            for(const auto * name:{"group-a.txt","group-b.txt"}) std::ofstream(repository / name, std::ios::binary) << "old\n";
             const auto write=[&](const std::filesystem::path & path,const std::string & content,std::string & error) {
                 if(path.filename()=="group-b.txt") {
                     if(external) std::ofstream(repository / "group-a.txt") << "external\n";
@@ -1910,7 +1910,7 @@ int main() {
     crlf_file.close();
     {
         const auto reviewed_path = repository / "src" / "reviewed.txt";
-        { std::ofstream output(reviewed_path); output << "before\n"; }
+        { std::ofstream output(reviewed_path, std::ios::binary); output << "before\n"; }
         // Direct registration must preserve catalogue review policy even when
         // a caller has not populated the optional native review bindings.
         auto configured_profiles = foundation_profiles;
@@ -1946,10 +1946,10 @@ int main() {
         const nlohmann::ordered_json reply = {{id, {{"action", "accept"}, {"content", {{"confirm", true}}}}}};
         assert(!review_state->apply(pending->revision, reply, error));
         assert(review_state->apply(pending->revision, reply, error, common_agent_interaction_reply_authority::first_party_user));
-        { std::ofstream output(reviewed_path); output << "changed outside the proposal\n"; }
+        { std::ofstream output(reviewed_path, std::ios::binary); output << "changed outside the proposal\n"; }
         reviewed = reviewed_registry.execute({"workspace.patch", arguments});
         assert(!reviewed.ok && reviewed.failure_code == "tool.workspace.patch.conflict");
-        { std::ofstream output(reviewed_path); output << "before\n"; }
+        { std::ofstream output(reviewed_path, std::ios::binary); output << "before\n"; }
         reviewed = reviewed_registry.execute({"workspace.patch", arguments});
         assert(reviewed.ok && read_file() == "after\n");
         const auto summary = nlohmann::json::parse(reviewed.output);
@@ -1957,7 +1957,7 @@ int main() {
         assert(summary.contains("approval") && summary["approval"] == receipt["approval"]);
         assert(receipt.contains("approval"));
         assert(receipt["approval"]["authority"] == "first_party_user" && !receipt["approval"]["fingerprint"].get<std::string>().empty());
-        { std::ofstream output(reviewed_path); output << "before\n"; }
+        { std::ofstream output(reviewed_path, std::ios::binary); output << "before\n"; }
         reviewed = reviewed_registry.execute({"workspace.patch", arguments});
         assert(!reviewed.ok && reviewed.failure_code == "tool.workspace.patch.review_denied" && read_file() == "before\n");
         review_bindings.operation_reviews["workspace.patch"] = "deny";

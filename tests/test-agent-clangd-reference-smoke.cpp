@@ -25,7 +25,7 @@ void environment(const char * value) {
 int run(int argc, char ** argv) {
     if (argc != 2) { std::cout << "clangd unavailable; reference smoke skipped\n"; return 77; }
     namespace fs = std::filesystem;
-    const auto root = fs::temp_directory_path() / ("llama-clangd-references-" +
+    const auto root = fs::canonical(fs::temp_directory_path()) / ("llama-clangd-references-" +
         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     const char * prior = std::getenv("LLAMA_CACHE");
     const bool had_prior = prior != nullptr;

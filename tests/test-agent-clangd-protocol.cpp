@@ -11,6 +11,7 @@
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <chrono>
 #include <fstream>
 #include <sstream>
@@ -157,7 +158,7 @@ static int fake_clangd() {
     }
 }
 
-int main(int argc, char ** argv) {
+int main(int argc, char ** argv) try {
     if (argc > 1 && (std::string(argv[1]) == "--offset-encoding=utf-16" || std::string(argv[1]) == "--fake-lsp")) return fake_clangd();
     const auto request = agent_clangd_request(7, "textDocument/definition", {{"textDocument", {{"uri", "file:///workspace/main.cpp"}}}});
     const auto encoded = agent_clangd_encode_message(request);
@@ -493,4 +494,7 @@ int main(int argc, char ** argv) {
         }
     }
     return 0;
+} catch (const std::exception & error) {
+    std::fprintf(stderr, "clangd protocol test failed: %s\n", error.what());
+    return 1;
 }

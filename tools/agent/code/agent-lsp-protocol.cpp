@@ -84,7 +84,9 @@ agent_lsp_json agent_lsp_notification(const std::string & method, const agent_ls
 }
 
 std::string agent_lsp_file_uri(const std::filesystem::path & path) {
-    const auto generic = path.generic_u8string();
+    std::error_code error;
+    const auto canonical = std::filesystem::weakly_canonical(path, error);
+    const auto generic = (error ? path : canonical).generic_u8string();
     std::string result = "file://";
     if (!generic.empty() && generic.front() != '/') result.push_back('/');
     for (const unsigned char c : generic) {
