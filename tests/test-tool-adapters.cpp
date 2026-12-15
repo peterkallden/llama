@@ -1867,10 +1867,10 @@ int main() {
             for(const auto * name:{"group-a.txt","group-b.txt"}) std::ofstream(repository / name, std::ios::binary) << "old\n";
             const auto write=[&](const std::filesystem::path & path,const std::string & content,std::string & error) {
                 if(path.filename()=="group-b.txt") {
-                    if(external) std::ofstream(repository / "group-a.txt") << "external\n";
+                    if(external) std::ofstream(repository / "group-a.txt", std::ios::binary) << "external\n";
                     error="injected publication failure";return false;
                 }
-                std::ofstream f(path);f<<content;return bool(f);
+                std::ofstream f(path, std::ios::binary);f<<content;return bool(f);
             };
             const auto failed=common_workspace_patch_group(bindings,nlohmann::ordered_json{{"changes",changes}},prepare,resolve,write);
             assert(!failed.ok);
