@@ -14,8 +14,10 @@ import threading
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("build", type=Path)
+    parser.add_argument("--binary-dir", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    binaries = (args.binary_dir or args.build / "bin").resolve()
     clangd = shutil.which("clangd")
     if not clangd:
         print("clangd unavailable; code evidence smoke skipped")
@@ -46,7 +48,7 @@ def main():
                       "profiles": {"evidence-smoke": {"include_capabilities": ["evidence-smoke"]}}}}
         config_path = root / "config.json"
         config_path.write_text(json.dumps(config))
-        command = [str(args.build.resolve() / "bin/llama-agent-mcp-stdio-server"),
+        command = [str(binaries / "llama-agent-mcp-stdio-server"),
                    "--config", str(config_path), "--tool-profile", "evidence-smoke",
                    "--repository-root", str(source), "--memory-scope", "project",
                    "--memory-namespace", "evidence-smoke", "--memory-project", "isolated",

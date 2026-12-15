@@ -5,6 +5,7 @@ GDB generates the fixture core under its own inferior. This deliberately does
 not depend on kernel core_pattern, and does not change host crash settings.
 """
 import argparse
+import sys
 import hashlib
 import json
 from pathlib import Path
@@ -16,7 +17,7 @@ from agent_development_evidence import capture
 parser = argparse.ArgumentParser()
 parser.add_argument('--output')
 args = parser.parse_args()
-if not shutil.which('gdb') or not shutil.which('cc'):
+if sys.platform != 'linux' or not shutil.which('gdb') or not shutil.which('cc'):
     raise SystemExit(77)
 root = Path(args.output) if args.output else Path(tempfile.mkdtemp(prefix='agent-crash-evidence-'))
 root.mkdir(parents=True, exist_ok=True, mode=0o700)

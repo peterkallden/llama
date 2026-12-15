@@ -104,6 +104,14 @@ jobs:
           "COZO_INCLUDE_DIR=$cozoRoot\cozo-lib-c" | Out-File $env:GITHUB_ENV -Append
           "COZO_LIBRARY=$cozoLibrary" | Out-File $env:GITHUB_ENV -Append
 
+      - name: Provision Rust analysis toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal --component rust-analyzer --component rust-src
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "RUSTUP_TOOLCHAIN=stable" | Out-File $env:GITHUB_ENV -Append
+          rustup run stable rust-analyzer --version
+
       - name: Configure agent build and CPack
         shell: pwsh
         run: |

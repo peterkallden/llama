@@ -59,9 +59,11 @@ int run(int argc, char ** argv) {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(25);
         bool found = false;
         size_t count = 0;
+        std::string last_response;
         do {
             const auto response = provider.references(R"({"symbol":"lookup","definition_path":"definition.cpp","definition_line":2,"definition_column":5,"max_results":32})");
             require(response.ok, "real clangd reference request failed");
+            last_response = response.output;
             const auto result = json::parse(response.output);
             std::set<std::string> paths;
             for (const auto & item : result["results"]) {
@@ -73,7 +75,7 @@ int run(int argc, char ** argv) {
             if (found) break;
             std::this_thread::sleep_for(std::chrono::milliseconds(200));
         } while (std::chrono::steady_clock::now() < deadline);
-        require(found, "background index did not return both cross-file callers");
+        require(found, "background index did not return both cross-file callers: " + provider.status_snapshot().dump() + " response=" + last_response);
         const auto status = provider.status_snapshot();
         require(status["reader_running"] == true, "continuous reader stopped: " + status.dump());
         std::cout << "pass=" << pass << " semantic_references=" << count << " both_callers=true overload_isolated=true\n";

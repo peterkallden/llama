@@ -729,6 +729,11 @@ int main() {
         const auto context = nlohmann::json::parse(contextual.output)["matches"][0]["context"];
         assert(context["start_line"] == 1 && context["end_line"] == 2 && context["lines"][0]["text"] == "alpha");
         assert(!repository_registry.execute({"repository.search", R"({"query":"needle","context_lines":6})"}).ok);
+        const auto crlf_path = repository / "src/crlf-context.txt";
+        { std::ofstream file(crlf_path, std::ios::binary); file << "alpha\r\nneedle\r\n"; }
+        std::vector<std::string> crlf_lines;
+        assert(common_source_read_lines(crlf_path, crlf_lines));
+        assert(crlf_lines == std::vector<std::string>({"alpha", "needle"}));
         const std::string utf8 = std::string(255, 'x') + "\xc3\xa5";
         const auto excerpt = common_source_context({utf8, "next"}, 1, 2);
         assert(excerpt["lines"][0]["text"].get<std::string>().size() == 255 && excerpt["truncated"] == true);

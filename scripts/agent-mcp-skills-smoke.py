@@ -7,7 +7,7 @@ import json
 import os
 from pathlib import Path
 import socket
-import select
+from agent_smoke_support import readline_with_timeout
 import subprocess
 import tempfile
 import time
@@ -18,9 +18,10 @@ import urllib.request
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("build", type=Path)
+    parser.add_argument("--binary-dir", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    binaries = args.build.resolve() / "bin"
+    binaries = (args.binary_dir or args.build / "bin").resolve()
     args.output.mkdir(parents=True, exist_ok=True)
     checks = []
     with tempfile.TemporaryDirectory(prefix="mcp-skills-smoke-") as temporary:
@@ -55,8 +56,7 @@ def main():
                 def stdio(method, params=None, modern=True):
                     process.stdin.write(json.dumps(message(method, params, modern)) + "\n")
                     process.stdin.flush()
-                    assert select.select([process.stdout], [], [], 30)[0], "stdio response timed out"
-                    reply = json.loads(process.stdout.readline())
+                    reply = json.loads(readline_with_timeout(process.stdout))
                     assert "error" not in reply, reply
                     return reply["result"]
                 try:

@@ -1135,7 +1135,7 @@ endif()
 if (LLAMA_AGENT_RUNTIME AND LLAMA_MEMORY_COZO AND LLAMA_PLAN_COZO)
     add_test(NAME llama-agent-mcp-skills-transport-smoke
         COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/scripts/agent-mcp-skills-smoke.py
-            ${CMAKE_BINARY_DIR} --output ${CMAKE_BINARY_DIR}/mcp-skills-smoke)
+            ${CMAKE_BINARY_DIR} --binary-dir $<TARGET_FILE_DIR:llama-agent-mcp-stdio-server> --output ${CMAKE_BINARY_DIR}/mcp-skills-smoke)
     set_tests_properties(llama-agent-mcp-skills-transport-smoke PROPERTIES LABELS "agent;model-free;mcp;smoke" TIMEOUT 180 RUN_SERIAL TRUE)
 endif()
 
@@ -1153,7 +1153,7 @@ endif()
 if (LLAMA_AGENT_RUNTIME AND LLAMA_MEMORY_COZO AND LLAMA_PLAN_COZO)
     add_test(NAME llama-agent-mcp-tasks-transport-smoke
         COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/scripts/agent-mcp-tasks-smoke.py
-            ${CMAKE_BINARY_DIR} --output ${CMAKE_BINARY_DIR}/mcp-tasks-smoke)
+            ${CMAKE_BINARY_DIR} --binary-dir $<TARGET_FILE_DIR:llama-agent-mcp-stdio-server> --output ${CMAKE_BINARY_DIR}/mcp-tasks-smoke)
     set_tests_properties(llama-agent-mcp-tasks-transport-smoke PROPERTIES LABELS "agent;model-free;mcp;smoke" TIMEOUT 180 RUN_SERIAL TRUE)
 endif()
 
@@ -1233,6 +1233,15 @@ if (LLAMA_AGENT_RUNTIME)
     target_include_directories(test-agent-language-smoke PRIVATE ${PROJECT_SOURCE_DIR})
     target_link_libraries(test-agent-language-smoke PRIVATE llama-agent-code)
     find_program(LLAMA_TEST_RUST_ANALYZER NAMES rust-analyzer)
+    # rustup can provide a shim even when the analyzer component is absent.
+    if (LLAMA_TEST_RUST_ANALYZER)
+        execute_process(COMMAND ${LLAMA_TEST_RUST_ANALYZER} --version
+            RESULT_VARIABLE AGENT_RUST_ANALYZER_STATUS
+            OUTPUT_QUIET ERROR_QUIET TIMEOUT 20)
+        if (NOT AGENT_RUST_ANALYZER_STATUS STREQUAL "0")
+            set(LLAMA_TEST_RUST_ANALYZER "")
+        endif()
+    endif()
     find_program(LLAMA_TEST_CSHARP_LS NAMES csharp-ls)
     foreach(language rust-analyzer csharp-ls)
         if(language STREQUAL "rust-analyzer")
@@ -1262,14 +1271,14 @@ endif()
 if (LLAMA_AGENT_RUNTIME AND LLAMA_MEMORY_COZO AND LLAMA_PLAN_COZO)
     add_test(NAME llama-agent-context-resolve-transport-smoke
         COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/scripts/agent-context-resolve-smoke.py
-            ${CMAKE_BINARY_DIR} --output ${CMAKE_BINARY_DIR}/context-resolve-smoke)
+            ${CMAKE_BINARY_DIR} --binary-dir $<TARGET_FILE_DIR:llama-agent-mcp-stdio-server> --output ${CMAKE_BINARY_DIR}/context-resolve-smoke)
     set_tests_properties(llama-agent-context-resolve-transport-smoke PROPERTIES LABELS "agent;model-free;mcp;context;smoke" TIMEOUT 90 RUN_SERIAL TRUE)
 endif()
 
 if (LLAMA_AGENT_RUNTIME AND LLAMA_MEMORY_COZO AND LLAMA_PLAN_COZO)
     add_test(NAME llama-agent-code-evidence-transport-smoke
         COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/scripts/agent-code-evidence-smoke.py
-            ${CMAKE_BINARY_DIR} --output ${CMAKE_BINARY_DIR}/code-evidence-smoke)
+            ${CMAKE_BINARY_DIR} --binary-dir $<TARGET_FILE_DIR:llama-agent-mcp-stdio-server> --output ${CMAKE_BINARY_DIR}/code-evidence-smoke)
     set_tests_properties(llama-agent-code-evidence-transport-smoke PROPERTIES LABELS "agent;model-free;mcp;code-analysis;smoke" TIMEOUT 180 RUN_SERIAL TRUE SKIP_RETURN_CODE 77)
 endif()
 

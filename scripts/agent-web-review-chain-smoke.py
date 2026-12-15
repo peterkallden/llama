@@ -184,9 +184,9 @@ def main():
             fixture = root / scenario
             fixture.mkdir()
             target = fixture / "settings.txt"
-            target.write_text("language=unset\n")
+            target.write_bytes(b"language=unset\n")
             if args.group:
-                (fixture / "second.txt").write_text("language=unset\n")
+                (fixture / "second.txt").write_bytes(b"language=unset\n")
             project = ok("/api/v1/projects", {"name": scenario})["project"]["id"]
             sources = "/api/v1/projects/" + project + "/sources"
             proposal = ok(sources, {"operation": "propose", "source": {"name": scenario, "kind": "directory", "root": str(fixture), "writable": True}})

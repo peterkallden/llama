@@ -53,7 +53,17 @@ int main() {
         require(clang_project.update_metadata(changed, error) && changed, "database publication failed");
         require(clang_project.has_valid_cached_metadata(), "published database invalid");
         const auto seed = clang_project.index_seed();
-        require(seed && seed->path == root / "source.cpp" && seed->language == "cpp", "authorized index seed missing");
+        require(seed && fs::equivalent(seed->path, root / "source.cpp") && seed->language == "cpp", "authorized index seed missing");
+#ifdef _WIN32
+        auto alternate_drive = seed->path.generic_string();
+        if (alternate_drive.size() > 2 && alternate_drive[1] == ':') {
+            alternate_drive[0] = alternate_drive[0] >= 'a' && alternate_drive[0] <= 'z'
+                ? char(alternate_drive[0] - 'a' + 'A') : char(alternate_drive[0] - 'A' + 'a');
+            fs::path resolved;
+            require(agent_lsp_repository_path(root.string(), alternate_drive, resolved, error) &&
+                fs::equivalent(resolved, seed->path), "drive spelling changed repository authority");
+        }
+#endif
         const auto launch = agent_lsp_prepare_server_config(clang_project.config());
         require(launch.arguments.size() == 2, "Clang launch flags missing");
         require(clang_project.metadata_changed({agent_project_file_change_kind::changed, database.string()}), "database change missed");

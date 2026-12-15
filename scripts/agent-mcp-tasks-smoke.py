@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 import socket
-import select
+from agent_smoke_support import readline_with_timeout
 from contextlib import contextmanager, ExitStack
 import subprocess
 import tempfile
@@ -25,12 +25,13 @@ def unused_port():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("build", type=Path)
+    parser.add_argument("--binary-dir", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--task", default="Return a short readiness message.")
     parser.add_argument("--inference-config", type=Path,
                         help="Copy only model definitions; credentials remain environment references")
     args = parser.parse_args()
-    binaries = args.build.resolve() / "bin"
+    binaries = (args.binary_dir or args.build / "bin").resolve()
     args.output.mkdir(parents=True, exist_ok=True)
     environment = os.environ.copy()
     environment["TASK_SMOKE_A"] = "fixture-a"
@@ -111,8 +112,7 @@ def main():
                             "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}} if extension else {}}
                     child.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 71, "method": method, "params": params}) + "\n")
                     child.stdin.flush()
-                    assert select.select([child.stdout], [], [], 30)[0], "stdio timeout"
-                    line = child.stdout.readline()
+                    line = readline_with_timeout(child.stdout)
                     assert line, "stdio exited; inspect diagnostic log"
                     response = json.loads(line)
                     assert response["id"] == 71

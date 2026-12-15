@@ -13,9 +13,11 @@ import threading
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("build", type=Path)
+    parser.add_argument("--binary-dir", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--fixture-builder", type=Path)
     args = parser.parse_args()
+    binaries = (args.binary_dir or args.build / "bin").resolve()
     args.output.mkdir(parents=True, exist_ok=True)
     repository = Path(__file__).resolve().parents[1]
     configured = json.loads((repository / "docs/examples/agent-host-config-codex-mcp-tools.json").read_text())
@@ -34,8 +36,8 @@ def main():
                             "profiles": {"context-smoke": {"include_capabilities": ["context-smoke"]}}}}
         config_path = root / "config.json"
         config_path.write_text(json.dumps(config))
-        subprocess.run([str((args.fixture_builder or args.build / "bin/test-memory-retrieval").resolve()), "--seed-mcp-fixture", str(root / "memory.cozo")], check=True)
-        command = [str(args.build.resolve() / "bin/llama-agent-mcp-stdio-server"),
+        subprocess.run([str((args.fixture_builder or binaries / "test-memory-retrieval").resolve()), "--seed-mcp-fixture", str(root / "memory.cozo")], check=True)
+        command = [str(binaries / "llama-agent-mcp-stdio-server"),
                    "--config", str(config_path), "--tool-profile", "context-smoke",
                    "--repository-root", str(source), "--memory-scope", "project",
                    "--memory-namespace", "context-smoke", "--memory-project", "isolated",

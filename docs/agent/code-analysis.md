@@ -470,3 +470,23 @@ DocumentSymbol function extents identify the actual server (`clangd.documentSymb
 `test-agent-code-provider-seams` checks construction, binding, metadata isolation, bounded index seeding and provenance without launching a language server. Its `-no-clang` companion compiles the actual host seam without Clang's feature macro and links only the shared LSP library, proving Rust/C# selection does not require the Clang host gate. This is a focused feature-gate check, not a complete separate build with every Clang option disabled. Real Rust/C# smokes check caller and symbol scope provenance, and the project-source HTTP/stdio/Cozo-restart smoke checks it through both host entry points.
 
 Verification for this responsibility split is recorded in [the refactor report](validation/lsp-provider-refactor/README.md).
+
+
+### Windows paths and source projections
+
+Windows LSP locations can use a different drive-letter spelling or directory
+alias from the host repository root. Repository containment compares directory
+identities on Windows and reconstructs the authorized relative path under the
+host root. It does not authorize paths through a case-folded string prefix;
+existing case-sensitive directories and links outside the root remain subject
+to the same identity checks. Source line projections omit CRLF terminators;
+retained resources and source hashes still refer to the original file bytes.
+
+Transport smoke tests receive their binary directory from CMake target generator
+expressions, including the selected Visual Studio configuration. Their stdio
+reads use bounded pipe readers that also work on Windows, where `select` accepts
+sockets rather than ordinary process pipes. Rust smoke discovery checks that
+`rust-analyzer --version` works, since a rustup shim may exist without the actual
+component. The Windows package workflow provisions stable Rust, rust-analyzer
+and rust-src for the language smoke. The GDB ELF-core capture smoke is Linux-only;
+Windows native-crash/CDB contracts remain separate tests.

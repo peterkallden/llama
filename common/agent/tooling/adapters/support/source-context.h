@@ -34,7 +34,11 @@ inline bool common_source_read_lines(const std::filesystem::path & path, std::ve
     if (!common_source_read_text(path, text)) return false;
     std::istringstream stream(text);
     std::string line;
-    while (std::getline(stream, line)) lines.push_back(std::move(line));
+    while (std::getline(stream, line)) {
+        // Line views omit CRLF terminators; retained file bytes stay unchanged.
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        lines.push_back(std::move(line));
+    }
     return true;
 }
 

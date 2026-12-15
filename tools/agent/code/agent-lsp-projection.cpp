@@ -69,12 +69,33 @@ bool agent_lsp_repository_path(const std::string & repository_root, const std::f
     if (fs_error) { error = "repository root is unavailable"; return false; }
     const auto candidate = std::filesystem::weakly_canonical(input.is_absolute() ? input : root / input, fs_error);
     if (fs_error) { error = "semantic path could not be resolved"; return false; }
-    const auto relative = candidate.lexically_relative(root);
+    auto relative = candidate.lexically_relative(root);
+#ifdef _WIN32
+    // LSP servers may spell drive letters or short directory aliases differently.
+    // Compare directory identities instead of weakening containment to a folded
+    // string prefix (Windows also supports case-sensitive directories).
+    std::filesystem::path suffix;
+    auto ancestor = candidate;
+    bool inside = false;
+    while (!ancestor.empty()) {
+        std::error_code identity_error;
+        if (std::filesystem::equivalent(ancestor, root, identity_error) && !identity_error) {
+            relative = suffix.empty() ? std::filesystem::path(".") : suffix;
+            inside = true;
+            break;
+        }
+        const auto parent = ancestor.parent_path();
+        if (parent == ancestor) break;
+        suffix = suffix.empty() ? ancestor.filename() : ancestor.filename() / suffix;
+        ancestor = parent;
+    }
+    if (!inside) { error = "semantic path is outside the host repository"; return false; }
+#endif
     if ((relative.empty() && candidate != root) || relative.is_absolute() ||
             (!relative.empty() && *relative.begin() == "..")) {
         error = "semantic path is outside the host repository"; return false;
     }
-    output = candidate;
+    output = (root / relative).lexically_normal();
     error.clear(); return true;
 }
 
