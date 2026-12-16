@@ -2182,6 +2182,8 @@ int main() {
         bool scoped_installed = false;
         assert(common_try_register_code_tool_adapter(*foundation_catalog.find_definition("code.contracts"), scoped_bindings, scoped_registry, scoped_installed, error) && scoped_installed);
         auto scoped = scoped_registry.execute({"code.contracts", R"({"path":"src/contract.cpp","symbol":"needle","line":2,"column":5})"});
+        if (!scoped.ok) std::fprintf(stderr, "code.contracts failed: %s: %s\n",
+            scoped.failure_code.c_str(), scoped.raw_diagnostic.c_str());
         assert(scoped.ok);
         const auto scoped_output = nlohmann::json::parse(scoped.output);
         {
