@@ -106,6 +106,7 @@ inline void common_code_contract_evidence(common_adapter_json & brief, const com
             {"interpretation", "Lexical source candidate; active compilation, macro expansion and behavioral invariants are not established."}});
     };
     bool collected_source = false;
+    json validation_scan = nullptr;
     for (const auto & entry : brief["evidence"]) {
         if (entry["tool"] == "code.symbols") {
             for (const auto & item : entry["observation"].value("items", json::array())) {
@@ -141,8 +142,10 @@ inline void common_code_contract_evidence(common_adapter_json & brief, const com
             validation.back()["source_lines"] = json::array();
             for (size_t i = span.first; i <= span.second; ++i) validation.back()["source_lines"].push_back(lines[i]);
         }
-        brief["validation_scan"] = {{"method", "bounded_lexical_guards"}, {"complete", false}, {"limit_reached", limited}, {"max_guard_lines", 16}, {"max_guard_bytes", 4096}};
+        validation_scan = {{"method", "bounded_lexical_guards"}, {"complete", false}, {"limit_reached", limited}, {"max_guard_lines", 16}, {"max_guard_bytes", 4096}};
     }
+    // Adding an ordered_json key can invalidate the evidence iterators.
+    if (!validation_scan.is_null()) brief["validation_scan"] = std::move(validation_scan);
     const auto documentation = brief.value("documentation", json::object());
     json documentation_sources = documentation.value("sources", json::array());
     if (documentation_sources.empty() && documentation.contains("observation")) documentation_sources.push_back({

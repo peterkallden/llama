@@ -4,6 +4,7 @@
 #include "agent/tooling/adapters/tool-adapters.h"
 #include "agent/interaction.h"
 #include "agent/tooling/adapters/families/code-adapters.h"
+#include "agent/tooling/adapters/families/code-contract-evidence.h"
 #include "agent/tooling/adapters/families/change-impact-presentation.h"
 #include "agent/tooling/contracts/code-index-status.h"
 #include "agent/tooling/adapters/support/source-context.h"
@@ -2167,6 +2168,21 @@ int main() {
         for (const auto & section : contract_output["sections"]) {
             assert(section.contains("elapsed_ms"));
             assert(section["tool"] == "code.symbols" || section["tool"] == "repository.read");
+        }
+
+        {
+            using json = common_adapter_json;
+            json evidence = {{"evidence", json::array({
+                {{"id", "e1"}, {"tool", "repository.read"}, {"observation", {{"lines", json::array({
+                    {{"line", 1}, {"text", "assert(value);"}}})}}}},
+                {{"id", "e2"}, {"tool", "repository.read"}, {"observation", {{"lines", json::array()}}}}
+            })}};
+            // Force key insertion to relocate the object that owns the evidence array.
+            evidence.get_ref<json::object_t &>().shrink_to_fit();
+            common_code_contract_evidence(evidence, {{"path", "test.cpp"}});
+            assert(evidence["assertion_candidates"].size() == 1);
+            assert(evidence["validation_scan"]["method"] == "bounded_lexical_guards");
+            assert(evidence["evidence"].size() == 2);
         }
 
         // A provider extent reaches assertions beyond the old fixed snippet.

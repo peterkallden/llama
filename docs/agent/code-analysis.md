@@ -486,6 +486,12 @@ roots so clangd can match its document paths to compilation entries.
 Source line projections omit CRLF terminators;
 retained resources and source hashes still refer to the original file bytes.
 
+Contract evidence collection publishes new top-level fields after traversing the
+evidence array. Inserting a key into an `ordered_json` object during that traversal
+can relocate the owning object and invalidate its iterators. The adapter regression
+test forces object capacity exhaustion before collection, independently of platform
+allocation behavior, and checks that all evidence and assertion candidates survive.
+
 Transport smoke tests receive their binary directory from CMake target generator
 expressions, including the selected Visual Studio configuration. Their stdio
 reads use bounded pipe readers that also work on Windows, where `select` accepts
