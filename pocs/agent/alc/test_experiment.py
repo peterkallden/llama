@@ -21,6 +21,7 @@ from test_functional_condensation_math import MetricLearning
 from test_pareto import ParetoTests, RepresentationEvaluationTests
 from test_balanced_measurement import BalancedBasisTests, BalancedControlTests
 from test_refactor_contracts import RefactorContracts
+from test_continual import ContinualTests
 
 
 class ExperimentTests(unittest.TestCase):

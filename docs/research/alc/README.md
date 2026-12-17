@@ -60,3 +60,5 @@ The [offline scalar-context compression comparison](results/2026-12-17-context-c
 The [actual context-weighted downstream confirmation](results/2026-12-17-context-downstream.md) evaluates the saved offline predictors at identical bytes with cached references. [ADR 0011](decisions/0011-context-downstream-confirmation.md) records actual KL/task tradeoffs and the updated measured Pareto frontiers; prior forecast improvements are not assumed to be actual behavior improvements.
 
 The [responsibility refactor](decisions/0012-responsibility-refactor.md) preserves numerical and measured outputs while extracting shared artifact, numerical, runtime and evaluation components. See [code ownership and stable entry points](code-structure.md).
+
+The first [continual sideband component](continual-sideband.md) learns from original-reference observations using bounded replay and versioned updates of existing predictors. [ADR 0013](decisions/0013-continual-sideband-learning.md) records request pinning, restart/rollback, exact artifact import, unchanged budgets and the remaining production/generalization work.

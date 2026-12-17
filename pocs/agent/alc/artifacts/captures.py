@@ -100,8 +100,7 @@ def source_run(root):
     manifest, groups, _ = load(root / "observed.jsonl")
     return provenance, manifest, groups
 
-@lru_cache(maxsize=2)
-def capture_rows(root):
+def _capture_rows(root):
     provenance, manifest, groups = source_run(root)
     endpoints = {}
     for (layer, op), rows in groups.items():
@@ -112,6 +111,11 @@ def capture_rows(root):
                     endpoints[key] = row
     return provenance, manifest, groups, endpoints
 
+@lru_cache(maxsize=2)
+def capture_rows(root):
+    return _capture_rows(root)
+
+
 
 @dataclass(frozen=True)
 class ReferenceCapture:
@@ -119,8 +123,8 @@ class ReferenceCapture:
     records: dict
 
 
-def read_reference_capture(capture_root, layer, model_sha256):
-    provenance, manifest, groups, endpoints = capture_rows(capture_root)
+def read_reference_capture(capture_root, layer, model_sha256, *, fresh=False):
+    provenance, manifest, groups, endpoints = (_capture_rows(capture_root) if fresh else capture_rows(capture_root))
     if provenance['model_sha256'] != model_sha256:
         raise ValueError('capture model mismatch')
     records = {}

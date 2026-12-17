@@ -1,0 +1,35 @@
+"""Proximal updates of existing linear predictors with fixed representation axes."""
+import numpy as np
+from .linear import ridge
+from functional_condensation_math import functional_latent_fit
+
+
+def update_predictor(parameters, before, after, weights, penalty):
+    """Minimize weighted output error + penalty * ||new - previous||_F^2.
+
+    Update only the encoder/full regression matrix. Reuse decoder, means and
+    scale exactly. The existing predictor is the prior, never a random restart.
+    """
+    before, after, w = [np.asarray(v, dtype=float) for v in (before, after, weights)]
+    if (before.ndim != 2 or not before.size or after.shape != before.shape or w.shape != (len(before),)
+            or not np.isfinite(before).all() or not np.isfinite(after).all()
+            or not np.isfinite(w).all() or np.any(w <= 0) or not np.isfinite(penalty) or penalty <= 0):
+        raise ValueError('invalid incremental observations or penalty')
+    w = w / w.mean()
+    x = np.c_[(before-parameters['input_mean'])/parameters['input_scale'],np.ones(len(before))]
+    y = after-before-parameters['target_mean']
+    result = {k:np.array(v,copy=True) for k,v in parameters.items()}
+    if 'raw' in parameters:
+        previous = parameters['raw'].astype(float); error = y-x @ previous
+        root = np.sqrt(w)[:,None]; delta = ridge(x*root,error*root,penalty)
+        result['raw'] = (previous+delta).astype(np.float32)
+    else:
+        previous = parameters['encoder'].astype(float); decoder = parameters['decoder'].astype(float)
+        error = y-(x @ previous) @ decoder
+        # An empty basis with outside=1 is the existing Euclidean output metric.
+        basis = np.empty((0,y.shape[1])); empty_weights = np.empty((len(x),0))
+        root = np.sqrt(w)[:,None]
+        delta, _ = functional_latent_fit(x*root,error*root,decoder,basis,empty_weights,1.,penalty)
+        result['encoder'] = (previous+delta).astype(np.float32)
+    if any(not np.isfinite(v).all() for v in result.values()):raise ValueError('nonfinite incremental predictor')
+    return result

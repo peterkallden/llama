@@ -49,3 +49,7 @@ Refitting the saved offline slice is compared with all eighteen original FP32 pr
 Because native lifecycle ownership changed, bounded model-backed checks reuse the original downstream probes and a retired four-frame sensitivity profile per model. The rebuild-prefix mode is also checked against the checkpoint path on a retired Qwen3 context. This is refactor equivalence verification, not new research evidence or a repeated sensitivity sweep. Full historical source/result bindings remain unchanged.
 
 The first cleanup intentionally does not rewrite every historical driver, introduce a universal workflow framework, replace verified model-capability checks, or build production knowledge persistence. Root studies can be migrated as their responsibilities change. General numerical code remains independent of models, benchmark identities and expected answers.
+
+## Continual-learning extension
+
+`numerics/incremental.py` reuses existing solvers for proximal updates. `learning/sideband.py` and `learning/replay.py` own the learning/version workflow and bounded replay; `artifacts/sideband_store.py` owns JSON/NPZ publication and retention. `runtime/reference_learning.py` adapts verified original-reference captures. `continual_sideband.py` exposes the same component through a CLI. See [the lifecycle contract](continual-sideband.md).
