@@ -23,6 +23,7 @@ from test_balanced_measurement import BalancedBasisTests, BalancedControlTests
 from test_refactor_contracts import RefactorContracts
 from test_continual import ContinualTests
 from test_learning_material import LearningMaterialTests
+from test_material_training import MaterialTrainingTests
 
 
 class ExperimentTests(unittest.TestCase):

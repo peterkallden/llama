@@ -31,6 +31,10 @@ def main():
     parser.add_argument("--seeds", type=int, nargs="+", default=[11, 23, 47])
     parser.add_argument("--future-layer", type=int)
     parser.add_argument("--capture-only", action="store_true")
+    parser.add_argument("--endpoint-only", action="store_true")
+    parser.add_argument("--chat", action="store_true")
+    parser.add_argument("--max-prompt-tokens", type=int, default=64)
+    parser.add_argument("--context-size", type=int, default=128)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
     root = Path(__file__).resolve().parents[3]
@@ -45,10 +49,13 @@ def main():
     provenance_path = args.output / "provenance.json"
     provenance_path.write_text(json.dumps(provenance, indent=2) + "\n")
     for mode in ("disabled", "observed"):
-        cmd = [str(args.binary.resolve()), "-m", str(args.model.resolve()), "-t", "8", "-c", "128",
+        cmd = [str(args.binary.resolve()), "-m", str(args.model.resolve()), "-t", "8", "-c", str(args.context_size),
                "-ngl", args.gpu_layers, "-ctk", args.cache_type_k, "-ctv", args.cache_type_v,
                "--log-verbosity", "3", "--alc-cases", str(args.cases.resolve()),
                "--alc-output", str((args.output / f"{mode}.jsonl").resolve())]
+        if args.endpoint_only: cmd.append('--alc-endpoint-only')
+        if args.chat: cmd.append('--alc-chat')
+        if args.max_prompt_tokens != 64: cmd += ['--alc-max-prompt-tokens', str(args.max_prompt_tokens)]
         if mode == "disabled":
             cmd.append("--alc-disabled")
         provenance["commands"].append(cmd)

@@ -56,3 +56,7 @@ Do not activate approximations in the daemon as a continuation of this backlog w
 The residual follow-up uses generic matrix fitting and sideband prediction, with fixture generation and calibration selection kept in the experimental driver. General numerical code must not branch on known cases or answer labels. Production-oriented reuse means preserving these responsibilities and compatibility checks, not promoting experimental selection rules into the daemon.
 
 The [residual follow-up results](results/2026-12-16-residual-conditioning.md) record the new held-out comparison. Lower calibration vector error alone does not establish lower functional error. The next representation study should address that distinction, using genuine equivalent views or functional sensitivity where justified, rather than assuming a different linear solver proves a JEPA advantage.
+
+## Imported-material learning slice
+
+The [warm training driver](imported-residual-training.md) implements full-context reference collection and continued residual learning with the existing replay/version machinery. Next validate downstream behavior of the resulting checkpoints on contexts not used for updates. Broader independent data, growth and positive/negative objectives remain open. Do not equate geometric residual MSE or version publication with answer quality.

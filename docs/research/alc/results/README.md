@@ -19,3 +19,5 @@ See the [2026-12-15 initial PoC results](2026-12-15-initial-poc.md) for complete
 Record completed runs with source revision/diff, binary/model/case hashes, exact commands, backend, dimensions/seeds, sample counts, uncertainty and negative results. Keep full captures/logs/sidebands in their run directories. Do not equate synthetic contract tests, real-model capture, residual prediction quality and functional approximation evidence.
 
 The initial Phase 1a fixture is an engineering probe. Its reports declare `functional_approximation_evaluated=false`. Phase 1b separately evaluates bounded shadow approximations; cross-model transfer remains untested. All artifacts remain ineligible for production.
+
+- [2026-12-17 imported-material warm training](2026-12-17-imported-residual-training.md): six fixed-capacity shared-sideband updates using fresh frozen-model FFN references; geometric metrics only.

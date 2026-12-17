@@ -22,12 +22,15 @@ def load(path):
                 manifest = row
                 if row["schema"] != "alc-observations.v1" or not row["reference_execution"]:
                     raise ValueError("unsupported observation contract")
-                if (row.get("layout") != "qwen2-qwen3-single-token-reference.v1" or
+                if (row.get("layout") not in ("qwen2-qwen3-single-token-reference.v1", "qwen2-qwen3-endpoint-reference.v1") or
                         not isinstance(row.get("disabled"), bool) or
                         type(row.get("width")) is not int or not 1 <= row["width"] <= 65536 or
                         not row.get("layers") or len(set(row["layers"])) != len(row["layers"]) or
                         any(type(layer) is not int or layer < 0 for layer in row["layers"])):
                     raise ValueError("invalid capture manifest")
+                maximum = row.get("max_prompt_tokens", 64)
+                if type(maximum) is not int or not 1 <= maximum <= 4096:
+                    raise ValueError("invalid prompt token bound")
             elif manifest is None:
                 raise ValueError("manifest required first")
             elif kind in ("observation", "logits"):
@@ -68,16 +71,17 @@ def load(path):
     expected_groups = {(layer, op) for layer in manifest["layers"] for op in ("attention", "ffn")}
     expected_positions = set()
     for scenario, (last, _) in logits.items():
-        if type(last) is not int or not 0 <= last < 64:
+        if type(last) is not int or not 0 <= last < manifest.get("max_prompt_tokens", 64):
             raise ValueError("invalid endpoint position")
-        expected_positions.update((scenario, pos) for pos in range(last + 1))
+        positions = [last] if manifest['layout'] == 'qwen2-qwen3-endpoint-reference.v1' else range(last + 1)
+        expected_positions.update((scenario, pos) for pos in positions)
     if manifest["disabled"]:
         if groups:
             raise ValueError("disabled capture contains activations")
     else:
         if set(groups) != expected_groups:
             raise ValueError("missing capture boundary")
-        tokens = {}
+        tokens = {}; prefixes = {}
         for rows in groups.values():
             if {(r["scenario"], r["position"]) for r in rows} != expected_positions:
                 raise ValueError("missing capture position")
@@ -86,6 +90,13 @@ def load(path):
                 if type(row["token"]) is not int or row["token"] < 0 or tokens.get(key, row["token"]) != row["token"]:
                     raise ValueError("unaligned token identity")
                 tokens[key] = row["token"]
+                if manifest['layout'] == 'qwen2-qwen3-endpoint-reference.v1':
+                    prefix = row.get('prefix_tokens')
+                    if (not isinstance(prefix, list) or len(prefix) != row['position'] + 1 or
+                            any(type(token) is not int or token < 0 for token in prefix) or prefix[-1] != row['token'] or
+                            (row['scenario'] in prefixes and prefixes[row['scenario']] != prefix)):
+                        raise ValueError('invalid endpoint prefix identity')
+                    prefixes[row['scenario']] = prefix
         for layer in manifest["layers"]:
             before_ffn = {(r["scenario"], r["position"]): r["before"] for r in groups[layer, "ffn"]}
             for row in groups[layer, "attention"]:
@@ -132,5 +143,5 @@ def read_reference_capture(capture_root, layer, model_sha256, *, fresh=False):
         if observed_layer != layer:
             continue
         records[scenario] = {'row': row, 'state': np.array(row['after']),
-            'tokens': [r['token'] for r in sorted(groups[layer, 'ffn'], key=lambda r: r['position']) if r['scenario'] == scenario]}
+            'tokens': row['prefix_tokens'] if 'prefix_tokens' in row else [r['token'] for r in sorted(groups[layer, 'ffn'], key=lambda r: r['position']) if r['scenario'] == scenario]}
     return ReferenceCapture(manifest, records)

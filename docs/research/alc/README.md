@@ -68,3 +68,5 @@ The [continual stream diagnostics](results/2026-12-17-continual-stream.md) compa
 - [Longer continual stream registration and execution](continual-long-stream-protocol.md): completed; see [measured twelve-update results](results/2026-12-17-continual-long-stream.md).
 
 - [Shared learning-data import](learning-data-import.md): one ALC across namespaces; existing FlyDelta/offline formats, first historical-data import and explicit target/readiness boundaries.
+
+The [imported-material training driver](imported-residual-training.md) now connects full source contexts to frozen-model FFN references and warm continual updates with replay. It uses one shared learner, explicit source-family holdout and immutable versions; preference objectives and capacity growth remain separate.
