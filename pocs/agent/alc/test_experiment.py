@@ -22,6 +22,7 @@ from test_pareto import ParetoTests, RepresentationEvaluationTests
 from test_balanced_measurement import BalancedBasisTests, BalancedControlTests
 from test_refactor_contracts import RefactorContracts
 from test_continual import ContinualTests
+from test_learning_material import LearningMaterialTests
 
 
 class ExperimentTests(unittest.TestCase):

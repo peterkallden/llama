@@ -1,0 +1,57 @@
+# Shared ALC learning-data import
+
+The first data-ingestion slice stages material for **one shared ALC**, regardless of source namespace. Namespaces, projects and sessions are provenance fields; the importer never creates per-namespace learners, filters families by namespace or assigns evaluation partitions from namespace. This is an operator-invoked offline import of explicitly selected local sources, not a change to daemon resource authorization.
+
+## Existing sources and responsibilities
+
+- `runtime/material_sources.py` reads the existing offline worker bundle (`corpus.jsonl`, `corpus-manifest.json`, optional `job.json`) and the existing Cozo-backed resource catalogue and content-addressed blobs. Cozo SQLite sources are opened read-only for a consistent SQLite online backup. The supplied Cozo library reads the owned copy using immutable queries; no schema or source-store writes are issued.
+- `artifacts/learning_material.py` normalizes source records, preserves approval/objective/partition/provenance, resolves context and verifier references within their source catalogue, and reports blocked material. Resource URI counters from different catalogues are never implicitly joined. Missing references are not guessed. One semantic family remains global across namespaces.
+- `import_learning_data.py` atomically publishes a bounded immutable material dataset and manifest, with source snapshots, input bindings and an inventory. It refuses to overwrite an existing output. No numerical primitive, sideband trainer, growth mechanism or production inference path is changed.
+
+The corpus reader verifies the producer's existing FNV identity, corpus/job binding, candidate coverage, split counts, replay and held-out exclusions. SHA-256 bindings independently identify the bytes read. Source candidate approval remains **producer-declared approval**, not a new independent verifier decision. SFT/DPO text is preserved as text; these rows are not silently converted to ALC residual observations. A family or exact prompt crossing producer train/evaluation partitions is rejected.
+
+The resource reader verifies content-addressed blob hashes and expiry and bounds files, snapshots, catalogue rows, payloads and output. It imports the existing `flydelta_teaching_relation`, `flydelta_concept_trajectory` and `flydelta_positive_capture` resource purposes. Metadata differences between legacy resource descriptors and payload scopes are retained for diagnosis, not used as namespace gates in this shared importer. Unknown/unresolved material remains unavailable with a reason; the importer does not rewrite provenance to make it eligible.
+
+## Output contract
+
+`material.jsonl` contains `alc-learning-material.v1` records with source identity/reference, the original source payload, source scope, semantic group, producer partition/status, resolved text contexts and verifier where available, model identities, issues and explicit remaining requirements. Types distinguish text SFT/DPO, teaching relations, layer-input contrasts and positive layer-input observations.
+
+`manifest.json` binds the output and source receipts, records `alc_topology=single_shared`, and summarizes records, kinds, source namespaces and semantic groups. `available_for_study` means readable source material with its required referenced payloads, **not approval to train**. Positive-only records retain their original semantics and require explicit admission for any later learning objective. Fields absent in legacy model identities stay absent.
+
+FlyDelta trajectories are different-context layer-input states. They cannot be relabeled as before/after the same FFN operation. The current continual trainer needs original-reference same-execution FFN captures; semantic teacher/student pairs need a separate explicit target contract. Consequently this first import does not claim `residual_training_ready`, execute training or create an active learner. Resource material without producer partitions remains `unassigned`; no random split, acceptance limit or automatic selection is invented.
+
+## CLI
+
+```sh
+python3 pocs/agent/alc/import_learning_data.py OUTPUT \
+  --offline-bundle EXISTING_JOB_BUNDLE
+
+python3 pocs/agent/alc/import_learning_data.py OUTPUT \
+  --cozo-library /path/to/libcozo_c.so \
+  --resource-catalogue /path/to/resources.cozo /path/to/resource_blob_root
+```
+
+Both source options may repeat in a single import. Defaults bound rows to 10,000 and file/output bytes to 64 MiB, with 4 MiB per resource. These are configurable operational bounds, not behavioral acceptance thresholds. No model or NumPy dependency is needed for the importer.
+
+## First actual import
+
+Two existing agent resource catalogues were inspected through owned snapshots. The older catalogue has 2,058 resources and supplies 276 selected FlyDelta material records; the other has five resources and supplies no matching material. The combined pool contains:
+
+| Material | Imported records | Readable for study |
+|---|---:|---:|
+| Teaching relations | 161 | 147 |
+| Layer-input contrast trajectories | 106 | 106 |
+| Positive layer-input captures | 9 | 9 |
+| Total | 276 | 262 |
+
+The 147 readable relations comprise 138 baseline/conditioned/control context triples and nine positive-only conditioned contexts. Fourteen relations retain an unavailable verifier reference and are explicitly blocked. All numeric trajectories/captures have width 1,536. The pool spans eleven declared semantic groups and both `concept-synthesis-smoke` (256 records) and `local` (20 records) source namespaces. None is filtered or given a separate ALC instance on that basis.
+
+This is historical model/smoke material, not 276 independent natural user examples or a new generalization dataset. All 276 records retain `unassigned` partitions. No existing offline worker corpus was found in the inspected agent roots; offline import interoperability was instead verified using clearly separate C++ producer fixtures for SFT and DPO, including UTF-8 input. Those fixture rows are not included in the actual dataset.
+
+The imported dataset is saved as `alc-learning-data` in the chat's outputs, with a matching downloadable archive and summary. Original catalogues and blobs remain source inputs. No original model weights or model execution are involved.
+
+## Verification and next boundary
+
+Twelve new model-free contract tests cover import/source integrity, native bundle bindings, atomic failure, duplicate handling, grouping/split leakage, preserved source status, missing/expired/corrupt resources, bounded reading, namespace-independent reference resolution and one shared family across namespaces. Python discovery passes 147 test executions (including pre-existing imported test classes), both ALC CTest targets pass and type checking passes. The actual catalogue import and C++ SFT/DPO producer interoperability also complete.
+
+Next consume this material through a correctly typed teacher-data adapter: explicitly select study partitions, bind an exact frozen teacher execution and produce same-operation residual targets or an explicitly defined semantic target. Do not treat staged data as already trained knowledge. Capacity growth remains a separate activity.
