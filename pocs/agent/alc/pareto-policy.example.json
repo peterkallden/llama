@@ -1,0 +1,14 @@
+{
+  "schema": "alc-pareto-policy.v1",
+  "objectives": [
+    {"metric": "endpoint_kl", "direction": "min"},
+    {"metric": "continuation_kl", "direction": "min"}
+  ],
+  "limits": {
+    "endpoint_kl": {"upper": 0.002},
+    "continuation_kl": {"upper": 0.003}
+  },
+  "tie_break": [
+    {"metric": "continuation_kl", "direction": "min"}
+  ]
+}

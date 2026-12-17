@@ -1,0 +1,28 @@
+{"scenario": "alc-scenario-00", "split": "discovery", "text": "Explain why a mutex is needed when two threads update one counter."}
+{"scenario": "alc-scenario-01", "split": "discovery", "text": "What causes a stack overflow in an unbounded recursive function?"}
+{"scenario": "alc-scenario-02", "split": "discovery", "text": "Describe how a compiler resolves the type of a variable."}
+{"scenario": "alc-scenario-03", "split": "discovery", "text": "Why does a database transaction need an isolation level?"}
+{"scenario": "alc-scenario-04", "split": "train", "text": "Explain the difference between a queue and a stack."}
+{"scenario": "alc-scenario-05", "split": "train", "text": "How does a hash table handle two keys with the same hash?"}
+{"scenario": "alc-scenario-06", "split": "train", "text": "What does a TCP receiver do with packets received out of order?"}
+{"scenario": "alc-scenario-07", "split": "train", "text": "Why can a greedy search fail to find the shortest path?"}
+{"scenario": "alc-scenario-08", "split": "train", "text": "Describe how binary search narrows its search interval."}
+{"scenario": "alc-scenario-09", "split": "train", "text": "Explain how a reader can detect an incomplete file write."}
+{"scenario": "alc-scenario-10", "split": "train", "text": "Why should a tensor be checked for shape before multiplication?"}
+{"scenario": "alc-scenario-11", "split": "train", "text": "How can an integer multiplication overflow a buffer size?"}
+{"scenario": "alc-scenario-12", "split": "train", "text": "Describe what happens to water when it freezes."}
+{"scenario": "alc-scenario-13", "split": "train", "text": "Explain why a pendulum slows down in air."}
+{"scenario": "alc-scenario-14", "split": "train", "text": "What determines the seasons on Earth?"}
+{"scenario": "alc-scenario-15", "split": "train", "text": "How do plants convert sunlight into stored energy?"}
+{"scenario": "alc-scenario-16", "split": "calibration", "text": "Why does a metal spoon feel colder than a wooden spoon?"}
+{"scenario": "alc-scenario-17", "split": "calibration", "text": "Explain how a bicycle changes direction when steering."}
+{"scenario": "alc-scenario-18", "split": "calibration", "text": "Why does salt dissolve in water?"}
+{"scenario": "alc-scenario-19", "split": "calibration", "text": "How does a lens focus a distant source of light?"}
+{"scenario": "alc-scenario-20", "split": "validation", "text": "Explain how a proof by contradiction establishes a result."}
+{"scenario": "alc-scenario-21", "split": "validation", "text": "What is the difference between correlation and causation?"}
+{"scenario": "alc-scenario-22", "split": "validation", "text": "How can a negative control expose an experimental confounder?"}
+{"scenario": "alc-scenario-23", "split": "validation", "text": "Why should a test set be separated from a training set?"}
+{"scenario": "alc-scenario-24", "split": "evaluation", "text": "Explain why averaging independent measurements can reduce noise."}
+{"scenario": "alc-scenario-25", "split": "evaluation", "text": "How does compound interest differ from simple interest?"}
+{"scenario": "alc-scenario-26", "split": "evaluation", "text": "What is a counterexample to a universal claim?"}
+{"scenario": "alc-scenario-27", "split": "evaluation", "text": "Why is an observed speedup different from fewer arithmetic operations?"}

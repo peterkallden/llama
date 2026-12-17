@@ -1,0 +1,45 @@
+"""Producer and analysis source identity, snapshots and bounded JSON records."""
+import hashlib
+import json
+from pathlib import Path
+import shutil
+
+SOURCE_ROOT = Path(__file__).resolve().parents[1]
+
+def digest(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def write(path, value):
+    path.write_text(json.dumps(value, indent=2, allow_nan=False) + "\n")
+
+
+def source_hashes():
+    return {str(p.relative_to(SOURCE_ROOT)): digest(p) for p in sorted(SOURCE_ROOT.rglob('*'))
+            if p.is_file() and '__pycache__' not in p.parts and p.suffix != '.pyc'
+            and not any(part.startswith('.') for part in p.relative_to(SOURCE_ROOT).parts)}
+
+
+def snapshot_sources(output):
+    snapshot = output / 'sources'
+    snapshot.mkdir()
+    hashes = source_hashes()
+    for name in hashes:
+        destination = snapshot / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(SOURCE_ROOT / name, destination)
+    return hashes
+
+
+def verify_bindings(bindings):
+    for path, expected in bindings.items():
+        if digest(Path(path)) != expected:
+            raise ValueError(f'bound input changed: {path}')
+
+
+def verify_sources(sources, root=SOURCE_ROOT):
+    verify_bindings({str(root / name): value for name, value in sources.items()})

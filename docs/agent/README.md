@@ -217,6 +217,9 @@ remote MCP providers, status/readiness, and Docker usage.
   FlyDelta policy reuse are not yet connected. Quality benefit remains under
   evaluation. See the
   [PoC contract and commands](../../pocs/agent/recirculation/README.md).
+- **Adaptive Latent Computation (experimental)** - opt-in dense-Qwen residual
+  observation and offline latent dynamics experiments with frozen model weights.
+  See the [research architecture and protocol](../research/alc/README.md).
 - **FlyDelta sideband learning (experimental)** — resident-model capture,
   bounded counterfactual search and steering overlays for a frozen model,
   with host verification and lifecycle gates. Historical outcome guidance

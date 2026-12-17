@@ -1,0 +1,1 @@
+"""ALC evaluation responsibilities."""

@@ -2,6 +2,10 @@
 # tools/agent and are consumed here only as dependencies.
 
 option(LLAMA_RECIRCULATION_POC "Build experimental recirculation PoC" OFF)
+option(LLAMA_ALC_POC "Build experimental ALC observer" OFF)
+if (LLAMA_ALC_POC)
+    add_subdirectory(alc)
+endif()
 if (LLAMA_RECIRCULATION_POC)
     add_subdirectory(recirculation)
 endif()
