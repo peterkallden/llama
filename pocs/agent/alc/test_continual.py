@@ -169,3 +169,12 @@ class ContinualTests(unittest.TestCase):
             self.assertNotIn(remembered['key'],replay['recent_keys'])
             self.assertEqual(learner.observe([remembered]),0)
             self.assertEqual(learner.status()['reference_observations_seen'],100)
+
+    def test_explicit_no_replay_control_keeps_memory_but_trains_only_fresh_rows(self):
+        with tempfile.TemporaryDirectory() as name:
+            learner=self.make(Path(name),replay_sample=0)
+            learner.observe([observation('new',[1.,1.],[1.,0.])]);version=learner.update()
+            manifest=json.loads((learner.store.root/'versions'/version/'manifest.json').read_text())
+            self.assertEqual(manifest['diagnostics']['replay_observations'],0)
+            self.assertEqual(manifest['diagnostics']['fresh_observations'],1)
+            self.assertEqual(learner.status()['replay_observations'],2)

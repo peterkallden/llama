@@ -72,7 +72,7 @@ class ContinualSideband:
         config: dict[str, Any] = {**DEFAULTS,**options}
         if set(config) != set(DEFAULTS):raise ValueError('unknown continual-learning option')
         for key in ('replay_capacity','replay_sample','max_pending','max_versions'):
-            if isinstance(config[key],bool) or not isinstance(config[key],int) or config[key] < (2 if key=='max_versions' else 1):
+            if isinstance(config[key],bool) or not isinstance(config[key],int) or config[key] < (2 if key=='max_versions' else 0 if key=='replay_sample' else 1):
                 raise ValueError('invalid learning capacity')
         if isinstance(config['seed'],bool) or not isinstance(config['seed'],int) or config['seed'] < 0:raise ValueError('invalid replay seed')
         if config['replay_sample'] > config['replay_capacity'] or not np.isfinite(config['penalty']) or config['penalty'] <= 0:
