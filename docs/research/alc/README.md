@@ -65,4 +65,4 @@ The first [continual sideband component](continual-sideband.md) learns from orig
 
 The [continual stream diagnostics](results/2026-12-17-continual-stream.md) compare frozen/no-replay/replay sidebands at unchanged bytes over three updates. [ADR 0014](decisions/0014-continual-stream-diagnostics.md) separates geometric retention, actual distributional error, answer changes and replay/history cost.
 
-- [Longer continual stream registration and execution](continual-long-stream-protocol.md): implemented; new model measurements pending.
+- [Longer continual stream registration and execution](continual-long-stream-protocol.md): completed; see [measured twelve-update results](results/2026-12-17-continual-long-stream.md).

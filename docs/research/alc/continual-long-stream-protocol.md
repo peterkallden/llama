@@ -1,6 +1,6 @@
 # Longer continual stream: registered implementation
 
-Status: implemented and lifecycle-tested; new model captures and downstream measurements have not run. This follows the completed short reused-data stream study, not a production integration.
+Status: measured study complete; see [results](results/2026-12-17-continual-long-stream.md) and [decision 0015](decisions/0015-twelve-update-stream.md). This follows the completed short reused-data stream study, not a production integration.
 
 ## Fixed design
 
@@ -24,7 +24,7 @@ Results retain every checkpoint, native report, concrete A/B answer audit, geome
 
 Temporal summaries pool shards without counting repeated frozen controls more than once. At each stage they report old fitting contexts, ingested stream prefix, future stream suffix, the next batch before exposure, and untouched evaluation32. Full coverage is required. Next-batch outcomes at adjacent stages provide before/after exposure comparisons. Aggregate correctness and KL remain separate; exact prompts, expected answers, selected answers, corrections and regressions are retained in answer audits. These are forced A/B choices and one boundary replacement with reference-forced continuation, not free-running responses, repeated approximation or autonomous knowledge acquisition.
 
-The implementation validates experiment mechanics. Longer-run forgetting, learning, generalization and costs remain unmeasured until `run` completes. No semantic knowledge-base claim follows from the synthetic lifecycle tests.
+The completed run validates the registered bounded stream with mixed/transient output outcomes. It does not establish broader nonstationary or task-family generalization. No semantic knowledge-base claim follows from the synthetic lifecycle tests.
 
 ## Commands
 
