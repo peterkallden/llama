@@ -8,7 +8,7 @@ Status: implemented and lifecycle-tested; new model captures and downstream meas
 
 Defaults are twelve updates of eight references (96 total), 32 evaluation contexts, the previous fitting 16 as seed/retention cohort, reservoir 16, replay sample eight, four operational versions, and seed 113. Rank-8 predictors, decoder, normalization and parameter budgets remain fixed. The original model weights are frozen. No replay uses sample zero; proximal sum-loss penalties scale with training row count to match mean-loss prior strength 0.00125. Registration permits 4–64 updates and batch sizes 1–16; no outcome-driven configuration change is allowed within a registered study.
 
-Fresh authored contexts use numeric ranges beginning at 10000 (stream) and 20000 (evaluation) in the existing eight task families. Registration checks prompt disjointness against supplied previous train/calibration/evaluation cases. These are new numeric contexts, not independent task families or a comprehensive audit of every historical run. Base700 remains reserved. The learner receives only reference activations, provenance and uniform weights, never expected answers. All stream order and splits are fixed before observation; evaluation32 is never ingested.
+Fresh authored contexts use numeric ranges beginning at 2000 (stream) and 5000 (evaluation) in the existing eight task families. Registration checks prompt disjointness against supplied previous train/calibration/evaluation cases. These are new numeric contexts, not independent task families or a comprehensive audit of every historical run. Base700 remains reserved. The learner receives only reference activations, provenance and uniform weights, never expected answers. All stream order and splits are fixed before observation; evaluation32 is never ingested.
 
 ## Execution and lifecycle
 
@@ -36,3 +36,5 @@ python3 pocs/agent/alc/continual_long_stream.py run OUTPUT
 ```
 
 `MEASUREMENTS` is the balanced measurement study; `LEARNERS` is the context-compression artifact study. Use absolute paths for external data. Registration is read-only toward prior studies. The native run collects genuinely new references for this study and executes serially on the configured model backend; it is substantially larger than the earlier three-update diagnostic.
+
+The first execution stopped during disabled capture: five-digit sorting fixtures exceeded the observer’s 64-token bound. No learning or downstream measurement occurred. The failed registration remains preserved. Four-digit ranges above replace those inputs in a new registration, keeping the design, case families, ordering and evaluation rules unchanged.

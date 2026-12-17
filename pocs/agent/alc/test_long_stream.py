@@ -17,6 +17,8 @@ class LongStreamTests(unittest.TestCase):
         self.assertFalse({r['text'] for r in groups['train']} & {r['text'] for r in groups['evaluation']})
         self.assertFalse({r['scenario'] for r in groups['train']} & {r['scenario'] for r in groups['evaluation']})
         self.assertEqual(groups, study_cases())
+        # Five-digit sorting prompts exceed the native 64-token capture budget.
+        self.assertTrue(all(1000 <= r['task']['n'] < 9990 for rows in groups.values() for r in rows))
         for updates in (4, 5, 12, 64):
             waves = native_waves(updates)
             self.assertEqual([step for wave in waves for step in wave], list(range(1, updates + 1)))

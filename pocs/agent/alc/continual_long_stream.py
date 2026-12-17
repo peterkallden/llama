@@ -28,7 +28,7 @@ def study_cases(updates=12, batch_size=8):
     if type(batch_size) is not int or not 1 <= batch_size <= 16:
         raise ValueError('batch size must be between 1 and 16')
     # Separate numeric ranges; reuse authored task families, never learner logic.
-    groups = fixtures((('train', updates * batch_size, 10000), ('evaluation', 32, 20000)))
+    groups = fixtures((('train', updates * batch_size, 2000), ('evaluation', 32, 5000)))
     for role, cases in groups.items():
         for case in cases:
             case['scenario'] = 'long-stream-' + case['scenario']
