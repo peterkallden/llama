@@ -14,8 +14,10 @@ struct patch_scope {
 };
 }
 
-replay_session::replay_session(llama_context * ctx, int layer, std::vector<llama_token> tokens) :
-    ctx_(ctx), layer_(layer), tokens_(std::move(tokens)), batch_(ctx) {}
+replay_session::replay_session(llama_context * ctx, int layer, std::vector<llama_token> tokens, size_t prefill_batch) :
+    ctx_(ctx), layer_(layer), prefill_batch_(prefill_batch), tokens_(std::move(tokens)), batch_(ctx) {
+    if (!prefill_batch || prefill_batch > 128) throw std::invalid_argument("invalid replay prefill batch");
+}
 
 replay_session::~replay_session() { llama_set_residual_patch(ctx_, nullptr); }
 
@@ -34,7 +36,17 @@ std::vector<float> replay_session::logits() const {
 void replay_session::replay_prefix(size_t count) {
     llama_set_residual_patch(ctx_, nullptr);
     llama_memory_clear(llama_get_memory(ctx_), true);
-    for (size_t i = 0; i < count; ++i) decode(tokens_[i], int(i));
+    if (prefill_batch_ == 1) {
+        for (size_t i = 0; i < count; ++i) decode(tokens_[i], int(i));
+    } else {
+        for (size_t i = 0; i < count;) {
+            batch_.clear();
+            const size_t end = std::min(count, i + prefill_batch_);
+            for (; i < end; ++i) batch_.add(tokens_[i], int(i), 0, false);
+            if (llama_process(ctx_, LLAMA_PROCESS_TYPE_DECODE, batch_.get())) throw std::runtime_error("functional prefill failed");
+        }
+        llama_synchronize(ctx_);
+    }
 }
 
 void replay_session::restore_prefix() {
@@ -81,6 +93,11 @@ void replay_session::prepare_reference(int horizon, bool checkpoint_replay) {
         replay_ = logits();
         require_replay_match(reference_.front(), replay_);
     }
+}
+
+void replay_session::restore_reference() {
+    restore_prefix();
+    decode(tokens_.back(), int(tokens_.size()-1));
 }
 
 void replay_session::apply_patch(const std::vector<float> & values, const std::vector<float> & expected_input) {

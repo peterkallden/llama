@@ -24,6 +24,7 @@ from test_refactor_contracts import RefactorContracts
 from test_continual import ContinualTests
 from test_learning_material import LearningMaterialTests
 from test_material_training import MaterialTrainingTests
+from test_material_downstream import MaterialDownstreamTests
 
 
 class ExperimentTests(unittest.TestCase):

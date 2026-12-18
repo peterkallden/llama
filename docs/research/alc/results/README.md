@@ -21,3 +21,5 @@ Record completed runs with source revision/diff, binary/model/case hashes, exact
 The initial Phase 1a fixture is an engineering probe. Its reports declare `functional_approximation_evaluated=false`. Phase 1b separately evaluates bounded shadow approximations; cross-model transfer remains untested. All artifacts remain ineligible for production.
 
 - [2026-12-17 imported-material warm training](2026-12-17-imported-residual-training.md): six fixed-capacity shared-sideband updates using fresh frozen-model FFN references; geometric metrics only.
+
+- [2026-12-18 imported-context downstream comparison](2026-12-18-imported-downstream.md): equal-size v12/v18; lower mean endpoint KL, mixed continuation, unchanged canonical tool-payload matches and one strict-format regression toward the original model.

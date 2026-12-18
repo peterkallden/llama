@@ -7,6 +7,7 @@
 #include "functional-metrics.h"
 #include "functional-calibration.h"
 #include "native/replay-session.h"
+#include "native/reference-input.h"
 #include <nlohmann/json.hpp>
 
 #include <chrono>
@@ -60,13 +61,21 @@ int main(int argc, char ** argv) {
         if (profile_horizon < 0 || profile_horizon > horizon || (profile_horizon && !profile_export)) {
             throw std::runtime_error("invalid response profile horizon");
         }
+        const bool chat = manifest.value("chat", false);
+        const int maximum = manifest.value("max_prompt_tokens", 64);
+        const int prefill_batch = manifest.value("prefill_batch", 1);
+        const int response_tokens = manifest.value("response_tokens", 0);
+        if (maximum < 1 || maximum > 4096 || prefill_batch < 1 || prefill_batch > 128 ||
+                response_tokens < 0 || response_tokens > 256 || (prefill_batch > 1 && prefix_replay != "state_seq")) {
+            throw std::runtime_error("invalid full-context probe budget");
+        }
         common_init();
         common_params params;
         if (!common_params_parse(int(args.size()), args.data(), params, LLAMA_EXAMPLE_COMMON)) return 1;
         if (!params.lora_adapters.empty() || !params.control_vectors.empty() || params.model.path != manifest.at("model_path")) {
             throw std::runtime_error("functional model binding or reference configuration mismatch");
         }
-        params.n_batch = params.n_ubatch = 1;
+        params.n_batch = params.n_ubatch = prefill_batch;
         params.warmup = false;
         llama_backend_init();
         auto init = common_init_from_params(params);
@@ -84,6 +93,7 @@ int main(int argc, char ** argv) {
                 !llama_memory_supports_rewind_last(llama_get_memory(ctx))) {
             throw std::runtime_error("unsupported functional dimensions or replay memory");
         }
+        auto templates = chat ? common_chat_templates_init(model, "") : common_chat_templates_ptr{};
         llama_set_embeddings_layer_inp(ctx, uint32_t(layer), true);
         std::vector<std::string> layer_devices;
         for (int i = 0; i < depth; ++i) {
@@ -101,21 +111,25 @@ int main(int argc, char ** argv) {
         std::set<std::string> scenarios;
         const auto start = std::chrono::steady_clock::now();
         while (std::getline(input, line)) {
-            if (line.size() > 2U * 1024U * 1024U || scenarios.size() >= 32) throw std::runtime_error("functional input budget exceeded");
+            if (line.size() > 4U * 1024U * 1024U || scenarios.size() >= 32) throw std::runtime_error("functional input budget exceeded");
             const auto probe = json::parse(line);
             const auto scenario = probe.at("scenario").get<std::string>();
             if (scenario.empty() || scenario.size() > 256 || !scenarios.insert(scenario).second) throw std::runtime_error("invalid probe scenario");
-            const auto tokens = common_tokenize(ctx, probe.at("text").get<std::string>(), true, false);
-            if (tokens.empty() || tokens.size() > 64 || tokens.size() + horizon > llama_n_ctx(ctx) ||
+            std::vector<llama_token> tokens;
+            if (chat) {
+                common_chat_session conversation(templates.get(), llama_model_get_vocab(model), alc::reference_chat_inputs(probe.at("chat")));
+                tokens = common_chat_tokenize_prompt(llama_model_get_vocab(model), conversation.prompt());
+            } else tokens = common_tokenize(ctx, probe.at("text").get<std::string>(), true, false);
+            if (tokens.empty() || tokens.size() > size_t(maximum) || tokens.size() + std::max(horizon, response_tokens) > llama_n_ctx(ctx) ||
                     tokens != probe.at("tokens").get<std::vector<llama_token>>()) throw std::runtime_error("functional prefix token mismatch");
             const auto choices = probe.at("choice_tokens").get<std::vector<int>>();
-            if (choices.size() != 2) throw std::runtime_error("requires two answer choices");
+            if (choices.size() != 2 && !(choices.empty() && manifest.value("unlabeled", false))) throw std::runtime_error("requires two answer choices");
             for (size_t i = 0; i < choices.size(); ++i) {
                 const auto ids = common_tokenize(ctx, probe.at("choices_text").at(i).get<std::string>(), false, false);
                 if (ids.size() != 1 || ids.front() != choices[i]) throw std::runtime_error("functional answer token mismatch");
             }
             const int position = int(tokens.size() - 1);
-            alc::replay_session session(ctx, layer, tokens);
+            alc::replay_session session(ctx, layer, tokens, size_t(prefill_batch));
             session.prepare_reference(horizon, prefix_replay == "state_seq");
             const auto & reference = session.reference();
             const auto & continuation = session.continuation();
@@ -124,6 +138,31 @@ int main(int argc, char ** argv) {
             if (prefix_replay == "state_seq") {
                 output << json({{"kind", "checkpoint_check"}, {"scenario", scenario}, {"bytes", session.checkpoint_bytes()},
                     {"prefix_positions", position}, {"logit_max_abs", alc::compare_logits(reference.front(), session.checkpoint_replay_logits()).max_abs}}).dump() << '\n';
+            }
+            if (manifest.value("export_reference_logits", false)) {
+                output << json({{"kind", "reference_logits"}, {"scenario", scenario}, {"values", reference.front()}}).dump() << '\n';
+            }
+            // Greedy completions use each arm's own tokens after one prompt-boundary intervention.
+            // They are separate from the reference-forced KL trajectory above.
+            auto generate = [&]() {
+                std::vector<llama_token> generated;
+                std::string text, stop = "length";
+                for (int step = 0; step < response_tokens; ++step) {
+                    const auto token = llama_token(alc::top_indices(session.logits(), 1).front());
+                    generated.push_back(token);
+                    if (llama_vocab_is_eog(llama_model_get_vocab(model), token)) { stop = "eog"; break; }
+                    text += common_token_to_piece(ctx, token, true);
+                    if (step + 1 < response_tokens) session.decode(token, position + step + 1);
+                }
+                return json({{"tokens", generated}, {"text", text}, {"stop", stop}});
+            };
+            json original_response;
+            if (response_tokens) {
+                session.restore_reference();
+                if (session.logits() != reference.front()) throw std::runtime_error("response reference replay differs");
+                original_response = generate();
+                original_response.update(json({{"kind", "response"}, {"scenario", scenario}, {"split", probe.at("split")}, {"arm", "original"}}));
+                output << original_response.dump(-1, ' ', false, json::error_handler_t::replace) << '\n';
             }
             const auto expected_input = probe.at("reference_after").get<std::vector<float>>();
             if (expected_input.size() != size_t(width)) throw std::runtime_error("functional reference input dimension mismatch");
@@ -150,6 +189,18 @@ int main(int argc, char ** argv) {
                         {"arm", name}, {"step", step}, {"patch_applied", true}}));
                     output << row.dump() << '\n';
                     if (step < horizon) session.decode(continuation[step], position + step + 1);
+                }
+            }
+            if (response_tokens) {
+                for (const auto & arm : arms) {
+                    const auto name = arm.at("name").get<std::string>();
+                    session.apply_patch(arm.at("values").get<std::vector<float>>(), expected_input);
+                    auto response = generate();
+                    if (name == "identity" && response.at("tokens") != original_response.at("tokens")) {
+                        throw std::runtime_error("identity free response differs from original");
+                    }
+                    response.update(json({{"kind", "response"}, {"scenario", scenario}, {"split", probe.at("split")}, {"arm", name}}));
+                    output << response.dump(-1, ' ', false, json::error_handler_t::replace) << '\n';
                 }
             }
             if (!names.count("identity")) throw std::runtime_error("identity arm required");
@@ -275,6 +326,8 @@ int main(int argc, char ** argv) {
                     }
                 }
             }
+            output.flush();
+            if (!output) throw std::runtime_error("functional scenario write failed");
         }
         if (scenarios.size() != manifest.at("scenarios")) throw std::runtime_error("incomplete functional input");
         output << json({{"kind", "completion"}, {"scenarios", scenarios.size()},

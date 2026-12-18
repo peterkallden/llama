@@ -60,3 +60,5 @@ The [residual follow-up results](results/2026-12-16-residual-conditioning.md) re
 ## Imported-material learning slice
 
 The [warm training driver](imported-residual-training.md) implements full-context reference collection and continued residual learning with the existing replay/version machinery. Next validate downstream behavior of the resulting checkpoints on contexts not used for updates. Broader independent data, growth and positive/negative objectives remain open. Do not equate geometric residual MSE or version publication with answer quality.
+
+The [imported-context downstream comparison](results/2026-12-18-imported-downstream.md) is complete for one prompt-end intervention: mean endpoint KL falls at equal size, continuation is mixed, and canonical tool-payload matches remain unchanged. A format regression reproduces an original-model mistake. Keep teacher fidelity and task/format quality distinct. Continuous per-token application, broader independently novel contexts, downstream retention and later preference objectives remain open.
