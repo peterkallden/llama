@@ -25,6 +25,8 @@ from test_continual import ContinualTests
 from test_learning_material import LearningMaterialTests
 from test_material_training import MaterialTrainingTests
 from test_material_downstream import MaterialDownstreamTests
+from test_contract_learning import ContractStudyTests
+from test_positive_state import PositiveStateTests
 
 
 class ExperimentTests(unittest.TestCase):
