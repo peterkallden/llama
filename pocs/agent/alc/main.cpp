@@ -216,7 +216,18 @@ int main(int argc, char ** argv) {
                 throw std::runtime_error("case exceeds registered prompt/context token budget");
             }
             if (preflight) {
-                output << json({{"kind", "tokenization"}, {"scenario", scenario}, {"tokens", tokens.size()}}).dump() << '\n';
+                auto receipt = json({{"kind", "tokenization"}, {"scenario", scenario}, {"tokens", tokens.size()}});
+                if (chat) {
+                    const auto prepared = alc::reference_chat_inputs(c.at("chat"));
+                    const auto raw = alc::reference_chat_inputs(c.at("chat"), false);
+                    receipt["model_messages"] = json::array();
+                    receipt["model_tools"] = json::array();
+                    receipt["native_tool_count"] = prepared.tools.size();
+                    for (const auto & message : prepared.messages) receipt["model_messages"].push_back({{"role", message.role}, {"content", message.content}});
+                    for (const auto & tool : raw.tools) receipt["model_tools"].push_back({{"name", tool.name}, {"description", tool.description},
+                        {"parameters", json::parse(tool.parameters)}, {"result_schema", tool.result_schema}});
+                }
+                output << receipt.dump() << '\n';
                 continue;
             }
             llama_memory_clear(llama_get_memory(ctx), true);

@@ -23,3 +23,5 @@ The initial Phase 1a fixture is an engineering probe. Its reports declare `funct
 - [2026-12-17 imported-material warm training](2026-12-17-imported-residual-training.md): six fixed-capacity shared-sideband updates using fresh frozen-model FFN references; geometric metrics only.
 
 - [2026-12-18 imported-context downstream comparison](2026-12-18-imported-downstream.md): equal-size v12/v18; lower mean endpoint KL, mixed continuation, unchanged canonical tool-payload matches and one strict-format regression toward the original model.
+
+- [2026-12-18 shared agent DSL path](2026-12-18-shared-dsl.md): common preparation/projection/parser, corrected directive-alias filtering, v18-to-v19 integration run; 3/4 DSL parses and identical before/after answers in this small study.

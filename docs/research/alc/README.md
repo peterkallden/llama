@@ -72,3 +72,5 @@ The [continual stream diagnostics](results/2026-12-17-continual-stream.md) compa
 The [imported-material training driver](imported-residual-training.md) now connects full source contexts to frozen-model FFN references and warm continual updates with replay. It uses one shared learner, explicit source-family holdout and immutable versions; preference objectives and capacity growth remain separate.
 
 The [frozen imported-context downstream comparison](imported-downstream.md) reuses the saved before/after checkpoints and original captures. It separates reference-forced distribution measurements from independent greedy answers after a single prompt-boundary intervention.
+
+The [shared agent DSL integration](shared-agent-dsl.md) supersedes JSON fixtures as the intended model-facing learning path. Agent and ALC reuse the same tool-presentation and catalog projection helpers; historical JSON results remain scoped to their original inputs.

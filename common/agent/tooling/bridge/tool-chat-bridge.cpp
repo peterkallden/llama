@@ -20,22 +20,9 @@ bool common_tool_profile_to_chat_tools(const common_tool_catalog & catalog, cons
         const bool session_state = definition.risk_class == common_tool_risk_class::session_state &&
             !registry.is_read_only(definition.name) && !registry.is_policy_gated(definition.name);
         if (!read_only && !session_state && !proposal && !artifact_write && !sandbox) continue;
-        std::string compact_error;
-        const auto model_description = common_render_compact_tool_description(
-            definition.name,
-            definition.description,
-            common_tool_model_input_schema(definition),
-            common_tool_model_result_schema(definition),
-            compact_error);
-        if (!compact_error.empty()) {
-            error = compact_error;
-            return false;
-        }
-        tools.push_back({definition.name, model_description,
-            common_tool_model_input_schema(definition),
-            common_tool_model_result_schema(definition),
-            definition.result_schema_json});
-        tools.back().host_input_schema = definition.input_schema_json;
+        common_chat_tool projected;
+        if (!common_tool_definition_to_chat_tool(definition, projected, error)) return false;
+        tools.push_back(std::move(projected));
     }
     error.clear();
     return true;
@@ -86,5 +73,16 @@ bool common_tool_dispatch_chat_calls(common_chat_msg & assistant_message, const 
         result.tool_messages.push_back(std::move(tool_message));
     }
     error.clear();
+    return true;
+}
+
+bool common_tool_definition_to_chat_tool(const common_tool_definition & definition,
+        common_chat_tool & tool, std::string & error) {
+    const auto description = common_render_compact_tool_description(definition.name, definition.description,
+        common_tool_model_input_schema(definition), common_tool_model_result_schema(definition), error);
+    if (!error.empty()) return false;
+    tool = {definition.name, description, common_tool_model_input_schema(definition),
+        common_tool_model_result_schema(definition), definition.result_schema_json};
+    tool.host_input_schema = definition.input_schema_json;
     return true;
 }

@@ -78,3 +78,12 @@ std::string common_render_model_tool_output_instructions(
         const std::vector<common_chat_tool> & tools,
         std::vector<std::string> * unsupported_names,
         std::string & error);
+
+// Prepare the model-facing dialect once, shared by runtime and reference capture.
+// On failure leave the supplied request fields unchanged.
+bool common_prepare_model_tool_output(
+    common_agent_tool_output_format format,
+    std::vector<common_chat_msg> & messages,
+    std::vector<common_chat_tool> & tools,
+    common_chat_tool_choice & tool_choice,
+    std::string & error);

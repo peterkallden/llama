@@ -7,12 +7,13 @@ import subprocess
 import numpy as np
 from artifacts.captures import read_reference_capture
 from artifacts.predictors import load_predictor, predict, verify_artifact
-from artifacts.provenance import digest, snapshot_sources, verify_bindings, verify_sources, write
+from artifacts.provenance import digest, snapshot_sources, verify_bindings, verify_sources, write, snapshot_model_presentation, execution_libraries
 from evaluation.material_downstream import summarize_material
 
 
 def register(args):
     source = args.training
+    if (source/"invalid-study.json").exists(): raise ValueError("invalid diagnostic study cannot be evaluated as an accepted run")
     result = json.loads((source/'results.json').read_text()); parent = json.loads((source/'protocol.json').read_text())
     if result['protocol_sha256'] != digest(source/'protocol.json'): raise ValueError('training protocol changed')
     if digest(source/'capture/observed.jsonl') != result['capture']['observed_sha256']: raise ValueError('training capture changed')
@@ -43,6 +44,8 @@ def register(args):
                 'arms':[{'name':a,'values':v.tolist()} for a,v in values.items()],'sensitivity_pairs':[]},allow_nan=False)+'\n')
     bindings = {str(source/name):digest(source/name) for name in ('protocol.json','results.json','cases.jsonl','capture/observed.jsonl','capture/provenance.json')}
     bindings.update({item['path']:item['sha256'] for item in candidates.values()})
+    bindings.update(snapshot_model_presentation(root))
+    bindings.update(execution_libraries(args.binary))
     write(root/'protocol.json', {'schema':'alc-material-downstream.v1','sources':snapshot_sources(root),'training':str(source),
         'input_bindings':bindings,'model':parent['model'],'model_sha256':parent['model_sha256'],
         'binary':str(args.binary),'binary_sha256':digest(args.binary),'probes_sha256':digest(root/'probes.jsonl'),

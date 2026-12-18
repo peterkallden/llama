@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <algorithm>
 #include <ctime>
+#include <stdexcept>
 #include "agent/input-resources.h"
 #include "plan/plan-context.h"
 
@@ -49,25 +50,14 @@ common_agent_generation_request make_generation_request(
         const std::vector<common_chat_tool> & tools,
         common_chat_tool_choice tool_choice,
         const common_agent_runtime_tooling & execution_tooling) {
-    const bool textual_tool_output = is_textual_tool_output_format(request.tool_output_format) &&
-        !tools.empty();
     std::vector<common_chat_msg> model_messages = messages;
     append_agent_native_input_context(request, model_messages);
     std::vector<common_chat_tool> model_tools = tools;
     common_chat_tool_choice model_tool_choice = tool_choice;
-    if (textual_tool_output) {
-        std::vector<std::string> unsupported;
-        std::string format_error;
-        const auto instructions = common_render_model_tool_output_instructions(
-            request.tool_output_format, tools, &unsupported, format_error);
-        if (!instructions.empty()) {
-            model_messages.insert(model_messages.begin(), {"system", instructions});
-        }
-        // Textual output is parsed by the shared model-output codec below;
-        // passing native tools here would activate the chat-template parser
-        // and make the two model-facing dialects impossible to distinguish.
-        model_tools.clear();
-        model_tool_choice = COMMON_CHAT_TOOL_CHOICE_NONE;
+    std::string format_error;
+    if (!common_prepare_model_tool_output(request.tool_output_format,
+            model_messages, model_tools, model_tool_choice, format_error)) {
+        throw std::runtime_error("invalid model tool output presentation: " + format_error);
     }
     auto generation = common_agent_make_generation_request(
         purpose,

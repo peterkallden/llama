@@ -54,3 +54,14 @@ class MaterialDownstreamTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'after completion'): self.check(rows+[rows[1]])
         rows[1]['kind']='sensitivity_metric'
         with self.assertRaisesRegex(ValueError,'unexpected'): self.check(rows)
+
+    def test_dsl_parser_receipts_have_explicit_denominators(self):
+        rows = self.fixture()
+        for row in rows:
+            if row['kind']=='response':
+                row.update(tool_parse_valid=True,tool_parse_error='',tool_call={'name':'example','arguments':{}})
+        result = self.check(rows)
+        self.assertEqual(result['cohorts']['evaluation']['after']['dsl_parser']['checked'],1)
+        self.assertEqual(result['cohorts']['evaluation']['after']['dsl_parser']['valid'],1)
+        next(row for row in rows if row['kind']=='response')['tool_parse_valid']='yes'
+        with self.assertRaisesRegex(ValueError,'invalid DSL parser receipt'):self.check(rows)

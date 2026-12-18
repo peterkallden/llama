@@ -43,3 +43,29 @@ def verify_bindings(bindings):
 
 def verify_sources(sources, root=SOURCE_ROOT):
     verify_bindings({str(root / name): value for name, value in sources.items()})
+
+
+def snapshot_model_presentation(output):
+    """Bind the shared runtime dialect implementation outside the ALC source tree."""
+    repository = SOURCE_ROOT.parents[2]
+    names = ['common/agent/tooling/schema/tool-output-codec.h',
+        'common/agent/tooling/schema/tool-output-codec.cpp',
+        'common/agent/tooling/schema/tool-schema-compact.h',
+        'common/agent/tooling/schema/tool-schema-compact.cpp',
+        'tools/agent/runtime/agent-runtime-chat-driver.cpp',
+        'common/agent/tooling/bridge/tool-chat-bridge.h',
+        'common/agent/tooling/bridge/tool-chat-bridge.cpp',
+        'common/agent/tooling/catalog/tool-catalog.cpp',
+        'common/agent/tooling/catalog/model-projection.cpp']
+    bindings = {}
+    for name in names:
+        source = repository/name; target = output/'presentation-sources'/name
+        target.parent.mkdir(parents=True,exist_ok=True); shutil.copyfile(source,target)
+        bindings[str(source)] = digest(source)
+    return bindings
+
+
+def execution_libraries(binary):
+    """Bind adjacent shared objects as well as the executable itself."""
+    return {str(p.resolve()):digest(p) for pattern in ('*.so*','*.dylib','*.dll')
+            for p in sorted(binary.parent.glob(pattern)) if p.is_file()}

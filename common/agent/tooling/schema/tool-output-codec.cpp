@@ -849,6 +849,7 @@ bool common_compact_dsl_schema_supported(const std::string & schema_json, std::s
         reason = "compact DSL requires object properties";
         return false;
     }
+    std::set<std::string> directives;
     for (const auto & item : properties.items()) {
         if (item.key().empty()) {
             reason = "compact DSL property name is empty";
@@ -866,12 +867,15 @@ bool common_compact_dsl_schema_supported(const std::string & schema_json, std::s
             const auto & annotation = property["x-agent-flat"];
             const auto item_schema = property.value("items", json::object());
             const auto item_properties = item_schema.value("properties", json::object());
+            const auto directive = annotation.is_object() && annotation.contains("directive") && annotation["directive"].is_string()
+                ? annotation["directive"].get<std::string>() : std::string{};
             if (property.value("type", std::string{}) != "array" || !annotation.is_object() ||
-                    annotation.value("directive", std::string{}) != item.key() ||
+                    directive.empty() || !std::all_of(directive.begin(), directive.end(), identifier_char) ||
+                    (properties.contains(directive) && directive != item.key()) || !directives.insert(directive).second ||
                     !annotation.contains("positional") || !annotation["positional"].is_array() ||
                     annotation["positional"].empty() || !item_schema.is_object() ||
                     item_schema.value("type", std::string{}) != "object" || !item_properties.is_object()) {
-                reason = "flat DSL directive annotation must name an object array and declare positional slots: " + item.key();
+                reason = "flat DSL directive annotation needs a unique identifier, object array and positional slots: " + item.key();
                 return false;
             }
             std::set<std::string> slots;
@@ -1142,4 +1146,24 @@ std::string common_render_model_tool_output_instructions(
         return {};
     }
     return out.str();
+}
+
+bool common_prepare_model_tool_output(
+        common_agent_tool_output_format format,
+        std::vector<common_chat_msg> & messages,
+        std::vector<common_chat_tool> & tools,
+        common_chat_tool_choice & tool_choice,
+        std::string & error) {
+    error.clear();
+    if (format == common_agent_tool_output_format::native || tools.empty()) return true;
+    std::vector<std::string> unsupported;
+    const auto instructions = common_render_model_tool_output_instructions(format, tools, &unsupported, error);
+    if (instructions.empty() || !error.empty()) return false;
+    common_chat_msg instruction;
+    instruction.role = "system";
+    instruction.content = instructions;
+    messages.insert(messages.begin(), instruction);
+    tools.clear();
+    tool_choice = COMMON_CHAT_TOOL_CHOICE_NONE;
+    return true;
 }

@@ -33,3 +33,7 @@ bool common_tool_dispatch_chat_calls(
     common_tool_chat_dispatch_result & result,
     std::string & error,
     bool allow_policy_gated_writes = false);
+
+// Pure model-facing projection; this grants no registration or execution authority.
+bool common_tool_definition_to_chat_tool(const common_tool_definition & definition,
+    common_chat_tool & tool, std::string & error);

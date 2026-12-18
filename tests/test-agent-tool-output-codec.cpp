@@ -118,6 +118,16 @@ void test_jsonl_normalization() {
 void test_v1_schema_boundary_and_rendering() {
     std::string reason;
     assert(common_compact_dsl_schema_supported(list_works_tool().parameters, reason));
+    // The model directive aliases the host array: measure -> measures.
+    assert(common_compact_dsl_schema_supported(aggregate_tool().parameters, reason));
+    auto aliased = nlohmann::json::parse(aggregate_tool().parameters);
+    aliased["properties"]["measures"]["x-agent-flat"]["directive"] = "bad name";
+    assert(!common_compact_dsl_schema_supported(aliased.dump(), reason));
+    aliased["properties"]["measures"]["x-agent-flat"]["directive"] = "group_by";
+    assert(!common_compact_dsl_schema_supported(aliased.dump(), reason));
+    aliased["properties"]["measures"]["x-agent-flat"]["directive"] = "measure";
+    aliased["properties"]["other"] = aliased["properties"]["measures"];
+    assert(!common_compact_dsl_schema_supported(aliased.dump(), reason));
     assert(common_compact_dsl_schema_supported(
         R"json({"type":"object","properties":{"filters":{"type":"array","items":{"type":"object","properties":{"field":{"type":"string"},"op":{"type":"string"}}}}}})json",
         reason));
@@ -126,13 +136,15 @@ void test_v1_schema_boundary_and_rendering() {
     std::string error;
     const auto instructions = common_render_model_tool_output_instructions(
         common_agent_tool_output_format::compact_dsl,
-        {list_works_tool(), {"complex", "Complex", R"json({"type":"object","properties":{"x":{"type":"object","properties":{"a":{"type":"string"}}}}})json", "{}"}},
+        {list_works_tool(), aggregate_tool(), {"complex", "Complex", R"json({"type":"object","properties":{"x":{"type":"object","properties":{"a":{"type":"string"}}}}})json", "{}"}},
         &unsupported,
         error);
     assert(!instructions.empty());
     assert(unsupported.empty());
     assert(instructions.find("openalex.listWorks") != std::string::npos);
     assert(instructions.find("complex") != std::string::npos);
+    assert(instructions.find("data.aggregate") != std::string::npos);
+    assert(instructions.find("measure") != std::string::npos);
     assert(instructions.find("one `field: value` per line") != std::string::npos);
     assert(instructions.find("comma-separated values such as `columns: region, amount`") != std::string::npos);
     assert(instructions.find("bracketed list such as `columns: [region, amount]`") != std::string::npos);

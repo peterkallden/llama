@@ -80,3 +80,31 @@ class MaterialTrainingTests(unittest.TestCase):
             invalid = copy.deepcopy(records); invalid[2]['position'] = 98
             save(invalid)
             with self.assertRaisesRegex(ValueError, 'capture position'): load(path)
+
+    def test_explicit_dsl_selection_preserves_text_and_source_identity(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            material(root, [row('a', 'train', 'question'), row('b', 'held', 'other')])
+            cases, _ = reference_cases(root, {'train':'train','held':'evaluation'})
+            with self.assertRaisesRegex(ValueError, 'explicit source-case selection'):
+                reference_cases(root, {'train':'train','held':'evaluation'}, tool_output_format='dsl')
+            selected, _ = reference_cases(root, {'train':'train','held':'evaluation'},
+                tool_output_format='dsl', case_selection=[c['scenario'] for c in cases])
+            for new in selected:
+                old = next(c for c in cases if c['scenario']==new['source_scenario'])
+                self.assertEqual(new['chat']['prompt'], old['chat']['prompt'])
+                self.assertNotEqual(new['scenario'], old['scenario'])
+                self.assertEqual(new['chat']['tool_output_format'], 'dsl')
+            with self.assertRaisesRegex(ValueError, 'invalid explicit source-case selection'):
+                reference_cases(root, {'train':'train','held':'evaluation'}, case_selection=['absent'])
+
+    def test_explicit_case_partitions_respect_all_producer_aliases(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            rows = [row('a','train','same'), row('b','train','same'), row('c','held','other')]
+            rows[1]['split'] = 'train'
+            material(root, rows)
+            cases, _ = reference_cases(root, {'train':'train','held':'evaluation'})
+            selection = {c['scenario']:'evaluation' for c in cases}
+            with self.assertRaisesRegex(ValueError,'producer partition cannot be reassigned'):
+                reference_cases(root, {'train':'train','held':'evaluation'}, case_selection=selection)

@@ -154,7 +154,20 @@ int main(int argc, char ** argv) {
                     text += common_token_to_piece(ctx, token, true);
                     if (step + 1 < response_tokens) session.decode(token, position + step + 1);
                 }
-                return json({{"tokens", generated}, {"text", text}, {"stop", stop}});
+                auto response = json({{"tokens", generated}, {"text", text}, {"stop", stop}});
+                if (chat && (probe.at("chat").value("tool_output_format", std::string{}) == "dsl" ||
+                        probe.at("chat").value("tool_output_format", std::string{}) == "compact_dsl")) {
+                    const auto raw = alc::reference_chat_inputs(probe.at("chat"), false);
+                    if (!raw.tools.empty()) {
+                        common_agent_tool_call call;
+                        std::string error;
+                        const bool valid = common_parse_model_tool_call(common_agent_tool_output_format::compact_dsl, text, raw.tools, call, error);
+                        response["tool_parse_valid"] = valid;
+                        response["tool_parse_error"] = error;
+                        if (valid) response["tool_call"] = {{"name", call.name}, {"arguments", json::parse(call.arguments_json)}};
+                    }
+                }
+                return response;
             };
             json original_response;
             if (response_tokens) {

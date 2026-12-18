@@ -20,7 +20,13 @@ def summarize_material(path, cases, cached_logits, arms, horizon):
         if scenario not in expected: raise ValueError('unknown scenario')
         if 'split' in row and row['split'] != expected[scenario]: raise ValueError('changed partition')
         if kind == 'comparison': target = comparisons; key = (scenario, row['arm'], row['step'])
-        elif kind == 'response': target = responses; key = (scenario, row['arm'])
+        elif kind == 'response':
+            target = responses; key = (scenario, row['arm'])
+            if 'tool_parse_valid' in row:
+                if (type(row['tool_parse_valid']) is not bool or not isinstance(row.get('tool_parse_error'), str) or
+                        (row['tool_parse_valid'] and not isinstance(row.get('tool_call'), dict)) or
+                        (not row['tool_parse_valid'] and not row['tool_parse_error'])):
+                    raise ValueError('invalid DSL parser receipt')
         elif kind == 'reference_logits': target = references; key = scenario
         elif kind == 'replay_check': target = replay; key = scenario
         elif kind == 'checkpoint_check': target = checkpoint; key = scenario
@@ -51,7 +57,10 @@ def summarize_material(path, cases, cached_logits, arms, horizon):
                     ('kl_reference_to_candidate','logit_rmse','logit_max_abs','top1_agreement','top10_overlap')}})
             groups[split][arm] = {'contexts':len(ids), 'steps':steps,
                 'responses_identical_to_original':sum(responses[s,arm]['tokens'] == responses[s,'original']['tokens'] for s in ids),
-                'response_stops':dict(Counter(responses[s,arm]['stop'] for s in ids))}
+                'response_stops':dict(Counter(responses[s,arm]['stop'] for s in ids)),
+                'dsl_parser':{'checked':sum('tool_parse_valid' in responses[s,arm] for s in ids),
+                    'valid':sum(responses[s,arm].get('tool_parse_valid') is True for s in ids),
+                    'meaning':'shared model-output codec acceptance; no task correctness or tool execution'}}
     return {'cohorts':groups, 'responses':list(responses.values()), 'comparisons':list(comparisons.values()),
         'cached_original_logits_identical':True, 'identity_replay_and_responses_identical':True,
         'execution':manifest, 'elapsed_native_seconds':completion['elapsed_seconds']}

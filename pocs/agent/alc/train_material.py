@@ -9,7 +9,7 @@ import sys
 import time
 import numpy as np
 from artifacts.predictors import export_model, predict
-from artifacts.provenance import digest, snapshot_sources, verify_bindings, verify_sources, write
+from artifacts.provenance import digest, snapshot_sources, verify_bindings, verify_sources, write, snapshot_model_presentation, execution_libraries
 from learning.sideband import ContinualSideband
 from runtime.material_training import reference_cases
 from runtime.reference_learning import observations_from_capture
@@ -20,11 +20,14 @@ def files(root):
 
 
 def register(args):
+    if any((folder/"invalid-study.json").exists() for folder in (args.prior,args.prior.parent)):
+        raise ValueError("invalid diagnostic study cannot seed learning")
     if not 1 <= args.max_prompt_tokens <= 4096:
         raise ValueError("max_prompt_tokens must be in 1..4096")
     if set(args.train_group) & set(args.evaluation_group): raise ValueError('source families overlap')
     partitions = {**{group: 'train' for group in args.train_group}, **{group: 'evaluation' for group in args.evaluation_group}}
-    cases, coverage = reference_cases(args.material, partitions)
+    selection = None if args.case_selection is None else json.loads(args.case_selection.read_text())
+    cases, coverage = reference_cases(args.material, partitions, tool_output_format=args.tool_output_format, case_selection=selection, tool_schema_source=args.tool_schema_source)
     prior = ContinualSideband(args.prior); state = prior.store.state(); config = prior.store.config()
     snapshot = prior.open_request()
     if digest(args.model) != config['binding']['model_sha256']: raise ValueError('teacher differs from existing sideband')
@@ -33,6 +36,9 @@ def register(args):
     (root / 'cases.jsonl').write_text(''.join(json.dumps(case, allow_nan=False) + '\n' for case in cases))
     bindings = {str(args.material / name): digest(args.material / name) for name in ('manifest.json', 'material.jsonl')}
     bindings.update(files(args.prior))
+    bindings.update(snapshot_model_presentation(root))
+    bindings.update(execution_libraries(args.binary))
+    if args.case_selection is not None: bindings[str(args.case_selection)] = digest(args.case_selection)
     sources = snapshot_sources(root)
     write(root / 'protocol.json', {'schema': 'alc-material-residual-training.v1', 'sources': sources,
         'material': str(args.material), 'prior': str(args.prior), 'prior_version': snapshot.version,
@@ -43,7 +49,7 @@ def register(args):
         'batch_size': args.batch_size, 'max_prompt_tokens': args.max_prompt_tokens, 'context_size': args.max_prompt_tokens,
         'gpu_layers': args.gpu_layers, 'cache_type': 'f16',
         'learning': 'clone one prior learner with its exact replay/RNG; one pass over source-sorted train contexts; same-execution FFN residual targets',
-        'capture': 'full model chat template and native tools; fixed template time; thinking disabled; endpoint activations; unmodified frozen teacher',
+        'capture': 'shared agent tool presentation and full model chat template; fixed template time; thinking disabled; endpoint activations; unmodified frozen teacher',
         'evaluation': 'geometric residual MSE only; source-family held-out contexts never ingested; no semantic/functional gain claim',
         'later_work': ['positive-only objectives', 'positive-negative objectives', 'capacity growth', 'downstream functional evaluation'],
         'alc_topology': 'single_shared', 'production_eligible': False})
@@ -143,6 +149,9 @@ if __name__ == '__main__':
     registration.add_argument('--batch-size', type=int, default=4)
     registration.add_argument('--max-prompt-tokens', type=int, default=2048)
     registration.add_argument('--gpu-layers', default='auto')
+    registration.add_argument('--tool-output-format', choices=['dsl'])
+    registration.add_argument('--tool-schema-source', choices=['builtin_catalog'])
+    registration.add_argument('--case-selection', type=lambda s: Path(s).resolve())
     execution = commands.add_parser('run'); execution.add_argument('output', type=lambda s: Path(s).resolve())
     args = parser.parse_args()
     if args.command == 'register': register(args)
