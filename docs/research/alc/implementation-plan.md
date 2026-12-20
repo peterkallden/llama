@@ -82,3 +82,11 @@ ALC's existing importer now supports immutable incremental refreshes via
 training/activation is not established by an import. Next obtain independent
 natural repairs and run the already implemented multi-update replay/growth study
 with calibration/Pareto choice and locked held-out evaluation.
+
+Automatic passive collection is now wired through the existing offline adaptation
+worker's watch loop and the existing FlyDelta resource catalogue. The collector
+publishes immutable import versions behind a restartable atomic pointer, retries
+late/failed sources, retains source provenance and does not create per-namespace
+learners or training jobs. This closes the manual-to-automatic ingestion step.
+Natural repair qualification, independent model studies and eventual production
+background training/publication remain separate activities.

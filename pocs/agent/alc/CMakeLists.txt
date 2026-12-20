@@ -42,6 +42,13 @@ if (BUILD_TESTING)
         add_test(NAME llama-agent-alc-repair-oracle-ctest
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test-repair-verify.py $<TARGET_FILE:llama-alc-repair-verify>)
         set_tests_properties(llama-agent-alc-repair-oracle-ctest PROPERTIES LABELS "agent;alc;model-free")
+        if (TARGET llama-agent-adaptation-worker)
+            add_test(NAME llama-agent-alc-material-collection-ctest
+                COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_material_collection_native.py
+                    --worker $<TARGET_FILE:llama-agent-adaptation-worker>)
+            set_tests_properties(llama-agent-alc-material-collection-ctest PROPERTIES
+                LABELS "agent;alc;model-free;integration" TIMEOUT 90)
+        endif()
         add_test(NAME llama-agent-alc-experiment-ctest
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_experiment.py)
         set_tests_properties(llama-agent-alc-experiment-ctest PROPERTIES

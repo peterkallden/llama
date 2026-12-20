@@ -1,4 +1,5 @@
 #include "agent-learning-worker.h"
+#include "agent-learning-collection.h"
 
 #include <chrono>
 #include <cstdlib>
@@ -13,6 +14,7 @@ void usage(const char * executable) {
     std::cerr << "usage: " << executable << " --queue PATH [--max-job-bytes N] [--max-artifact-bytes N] [--max-corpus-bytes N] [--max-manifest-bytes N] [--max-result-bytes N] [--max-runtime-seconds N] [--worker-id ID]\n"
               << "       " << executable << " --queue PATH --watch [--poll-seconds N] [--max-jobs N] [worker options]\n"
               << "       " << executable << " --queue PATH --trainer-command KIND EXECUTABLE [--trainer-argument KIND VALUE ...]\n"
+              << "       " << executable << " --queue PATH --collection-command EXECUTABLE [--collection-argument VALUE ...] [--collection-timeout-seconds N] [--watch]\n"
               << "       " << executable << " --capabilities\n";
 }
 
@@ -30,6 +32,7 @@ bool parse_size(const char * text, size_t & value) {
 int main(int argc, char ** argv) {
     std::filesystem::path queue_root;
     agent_learning_worker_limits limits;
+    agent_learning_collection_options collection;
     bool show_capabilities = false;
     bool watch = false;
     size_t poll_seconds = 5;
@@ -84,6 +87,15 @@ int main(int argc, char ** argv) {
                 usage(argv[0]);
                 return 2;
             }
+        } else if (argument == "--collection-command" && index + 1 < argc) {
+            if (!collection.command.empty()) { usage(argv[0]); return 2; }
+            collection.command.push_back(argv[++index]);
+        } else if (argument == "--collection-argument" && index + 1 < argc) {
+            if (collection.command.empty()) { usage(argv[0]); return 2; }
+            collection.command.push_back(argv[++index]);
+        } else if (argument == "--collection-timeout-seconds" && index + 1 < argc) {
+            if (!parse_size(argv[++index], collection.timeout_seconds) || collection.timeout_seconds > 86400 ||
+                    collection.timeout_seconds == 0) { usage(argv[0]); return 2; }
         } else if (argument == "--trainer-command" && index + 2 < argc) {
             const std::string kind = argv[++index];
             const std::string executable = argv[++index];
@@ -107,7 +119,7 @@ int main(int argc, char ** argv) {
         }
     }
     if (show_capabilities) {
-        if (!queue_root.empty() || watch || max_jobs != 0) {
+        if (!queue_root.empty() || watch || max_jobs != 0 || !collection.command.empty()) {
             usage(argv[0]);
             return 2;
         }
@@ -120,7 +132,20 @@ int main(int argc, char ** argv) {
     }
 
     size_t completed_jobs = 0;
+    auto next_collection = std::chrono::steady_clock::now();
     for (;;) {
+        if (!collection.command.empty() && std::chrono::steady_clock::now() >= next_collection) {
+            std::string collection_error;
+            const bool collected = agent_learning_collect_once(queue_root, collection, collection_error);
+            next_collection = std::chrono::steady_clock::now() + std::chrono::seconds(poll_seconds);
+            if (!collected) {
+                std::cerr << "collection error: " << collection_error << '\n';
+                // A failed collection tick must not starve already queued jobs.
+                // Watch mode retries; the collector's atomic state retains the
+                // last complete material version.
+                if (!watch) return 1;
+            }
+        }
         agent_learning_worker_report report;
         std::string error;
         if (!agent_learning_worker_run_once(queue_root, limits, report, error)) {

@@ -1,4 +1,5 @@
 """Read-only snapshots, including hot rollback journals, and bounded inventory."""
+from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
@@ -16,7 +17,7 @@ class SourceAuditTests(unittest.TestCase):
     def test_hot_journal_recovers_only_owned_copy(self):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder);source=root/'source.sqlite';target=root/'copy.sqlite'
-            with sqlite3.connect(source) as db:
+            with closing(sqlite3.connect(source)) as db, db:
                 db.execute('CREATE TABLE data(id INTEGER PRIMARY KEY,payload TEXT)')
                 db.executemany('INSERT INTO data VALUES(?,?)',[(i,'before'*3000) for i in range(24)])
             script="""import sqlite3,os,sys
@@ -26,13 +27,26 @@ c=sqlite3.connect(sys.argv[1]);c.execute('PRAGMA cache_size=1');c.execute('BEGIN
             journal=Path(str(source)+'-journal');self.assertTrue(journal.exists())
             hashes={p:digest(p) for p in (source,journal)}
             sqlite_snapshot(source,target,2*1024*1024)
-            with sqlite3.connect(target) as db:self.assertEqual(db.execute('SELECT payload FROM data LIMIT 1').fetchone()[0],'before'*3000)
+            with closing(sqlite3.connect(target)) as db, db:self.assertEqual(db.execute('SELECT payload FROM data LIMIT 1').fetchone()[0],'before'*3000)
             for path,sha in hashes.items():self.assertEqual(digest(path),sha)
+
+    def test_snapshot_closes_source_and_destination_connections(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);source=root/'source.sqlite';target=root/'copy.sqlite'
+            with closing(sqlite3.connect(source)) as db, db:db.execute('CREATE TABLE data(x INTEGER)')
+            connect=sqlite3.connect;connections=[]
+            def tracked(*args,**kwargs):
+                connection=connect(*args,**kwargs);connections.append(connection);return connection
+            with patch('runtime.material_sources.sqlite3.connect',side_effect=tracked):
+                sqlite_snapshot(source,target)
+            self.assertEqual(len(connections),2)
+            for connection in connections:
+                with self.assertRaises(sqlite3.ProgrammingError):connection.execute('SELECT 1')
 
     def test_snapshot_bounds_existing_destination_and_missing_root(self):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder);source=root/'source.sqlite';target=root/'copy.sqlite'
-            with sqlite3.connect(source) as db:db.execute('CREATE TABLE data(x INTEGER)')
+            with closing(sqlite3.connect(source)) as db, db:db.execute('CREATE TABLE data(x INTEGER)')
             with self.assertRaises(ValueError):sqlite_snapshot(source,target,1)
             target.write_bytes(b'keep')
             with self.assertRaises(ValueError):sqlite_snapshot(source,target)

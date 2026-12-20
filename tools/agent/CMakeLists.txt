@@ -1166,6 +1166,7 @@ target_compile_features(${TARGET} PRIVATE cxx_std_17)
 set(TARGET llama-agent-adaptation-worker)
 add_executable(${TARGET}
     ${PROJECT_SOURCE_DIR}/tools/agent/adaptation/agent-learning-worker-main.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/adaptation/agent-learning-collection.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/adaptation/agent-learning-worker.cpp
 )
 target_include_directories(${TARGET} PRIVATE

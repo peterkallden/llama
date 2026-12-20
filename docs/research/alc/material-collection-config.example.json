@@ -1,0 +1,17 @@
+{
+  "schema": "alc-material-collection-config.v1",
+  "output_root": "../../../var/agent/alc-material",
+  "catalogues": [
+    {
+      "catalogue": "../../../var/agent/resources.cozo",
+      "blobs": "../../../var/agent/resources"
+    }
+  ],
+  "bundles": [],
+  "cozo_library": "/operator/selected/libcozo_c.so",
+  "max_rows": 10000,
+  "max_bytes": 67108864,
+  "max_snapshots": 64,
+  "max_storage_bytes": 536870912,
+  "retry_seconds": 300
+}

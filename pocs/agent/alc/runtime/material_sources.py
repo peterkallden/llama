@@ -1,5 +1,6 @@
 """Operator-selected offline sources for one shared ALC; namespaces are provenance."""
 import ctypes
+from contextlib import closing
 import hashlib
 import json
 import math
@@ -88,8 +89,8 @@ def sqlite_snapshot(source, destination, max_bytes=64 * 1024 * 1024):
     if source.is_symlink() or not source.is_file() or source.stat().st_size>max_bytes:
         raise ValueError('invalid or oversized SQLite source')
     try:
-        with sqlite3.connect(source.as_uri()+'?mode=ro',uri=True) as original:
-            with sqlite3.connect(destination) as copy:original.backup(copy)
+        with closing(sqlite3.connect(source.as_uri()+'?mode=ro',uri=True)) as original:
+            with closing(sqlite3.connect(destination)) as copy:original.backup(copy)
     except sqlite3.OperationalError as error:
         destination.unlink(missing_ok=True)
         journal=Path(str(source)+'-journal')
@@ -101,9 +102,9 @@ def sqlite_snapshot(source, destination, max_bytes=64 * 1024 * 1024):
             owned=Path(folder)/'database.sqlite'
             shutil.copyfile(source,owned);shutil.copyfile(journal,str(owned)+'-journal')
             if any(digest(Path(path))!=sha for path,sha in hashes.items()):raise ValueError('SQLite source changed during owned recovery')
-            with sqlite3.connect(owned) as recovered:
+            with closing(sqlite3.connect(owned)) as recovered:
                 recovered.execute('SELECT count(*) FROM sqlite_master').fetchone()
-                with sqlite3.connect(destination) as copy:recovered.backup(copy)
+                with closing(sqlite3.connect(destination)) as copy:recovered.backup(copy)
         if any(digest(Path(path))!=sha for path,sha in hashes.items()):raise ValueError('SQLite source changed during recovery')
     if destination.stat().st_size>max_bytes:
         destination.unlink();raise ValueError('snapshot byte limit exceeded')

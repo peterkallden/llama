@@ -78,3 +78,59 @@ bounded representation growth, calibration/Pareto choice and version publication
 remain separate stages. A new import alone never admits a repair or activates a
 predictor. Natural source classification cannot be inferred from namespace or
 host approval.
+
+## Automatic collection through the existing worker
+
+`llama-agent-adaptation-worker --watch` can invoke a configured material collector
+before processing queued training jobs. This reuses the existing offline worker,
+subprocess wrapper and polling loop. There is no second daemon, event database or
+namespace-specific learner. The daemon already persists FlyDelta source relations
+in the existing resource catalogue; committed catalogue changes are the durable
+input feed. The collector does not need to hold an inference context or model.
+
+Copy `material-collection-config.example.json` and select explicit source paths,
+the existing Cozo library, an owned output directory and storage bounds. Relative
+paths resolve against the configuration file. Then start the existing worker:
+
+```sh
+llama-agent-adaptation-worker --queue /operator/selected/worker-queue \
+  --watch --poll-seconds 5 \
+  --collection-command /operator/selected/python3 \
+  --collection-argument /checkout/pocs/agent/alc/collect_learning_data.py \
+  --collection-argument --config \
+  --collection-argument /operator/selected/collection.json \
+  --collection-timeout-seconds 60
+```
+
+The command and every argument are operator configuration, passed as argv without
+shell expansion. No source text controls the command. Collection log output is
+bounded to 64 KiB and each invocation has a deadline. Watch mode retries failed
+ticks while retaining the current material and continuing normal queued work.
+No collection command means unchanged worker behavior.
+
+The collector follows changes to the explicit databases, SQLite WAL/rollback
+journals and offline bundle files. File hashes are change hints, not substitutes
+for consistent snapshots. It uses the existing importer and its cache merge.
+Periodic retries handle late blobs or references even without a database change.
+Unrelated changes and repeated snapshots do not publish duplicate material.
+
+An OS-owned single-writer lock is released on process death. Completed imports
+are immutable `vNNNNNNNN` directories; an atomic `STATE.json` binds the current
+manifest. `runtime.material_collection.current_import(root)` resolves that pinned
+import for existing qualification/study consumers. An interrupted scan or version
+rename is recovered without advancing the last complete pointer. Configuration
+identity is fixed for the collection root; changes require explicit migration or
+a new root. Source and output directories must be separate.
+
+History is retained because prior-import hashes bind earlier evidence. Configured
+history/storage bounds stop publication with an explicit error and keep the last
+complete version; this slice does not silently prune provenance. The retry period
+is not an event count or a training threshold. Current material remains unassigned
+until the separate study/admission steps qualify it. Collection never enqueues
+training, changes model weights, selects a predictor or activates an approximation.
+
+A small `PREPARE.json` publication intent distinguishes a known interrupted rename
+from missing/corrupt state. Only the exact unpublished version recorded there can
+be cleaned automatically. Unaccounted versions require explicit recovery and are
+never erased just because `STATE.json` is missing. SQLite snapshot connections
+are explicitly closed each tick, including the owned hot-journal recovery path.
