@@ -70,9 +70,10 @@ def native(root,folder,p,parent,reference,cases,replacements=None,cached=None,ar
     e=p['execution'];cmd=[p['functional'],'-m',p['model'],'-t','8','-c',str(e['context_size']),'-ngl',e['gpu_layers'],
         '-ctk',e['cache_type'],'-ctv',e['cache_type'],'--log-verbosity','3','--alc-probes',str(folder/'probes.jsonl'),'--alc-output',str(folder/'native.jsonl')]
     write(folder/'command.json',cmd)
-    with (folder/'runtime.log').open('w') as log:subprocess.run(cmd,check=True,stdout=log,stderr=subprocess.STDOUT,env=os.environ.copy())
+    with (folder/'runtime.log').open('w') as log:subprocess.run(cmd,check=True,stdout=log,stderr=subprocess.STDOUT,env=os.environ.copy(),timeout=p.get('timeout_seconds'))
     report=summarize_material(folder/'native.jsonl',cases,cached,manifest['arm_names'],0)
-    baseline=json.loads((Path(p['baseline'])/'results.json').read_text())['report']['execution']
+    baseline=p.get('reference_execution')
+    if baseline is None:baseline=json.loads((Path(p['baseline'])/'results.json').read_text())['report']['execution']
     for key in ('cache_type_k','cache_type_v','layer_devices','effective_n_gpu_layers'):
         if report['execution'][key]!=baseline[key]:raise ValueError('reference execution differs')
     write(folder/'report.json',report)

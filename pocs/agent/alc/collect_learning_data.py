@@ -9,11 +9,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', type=Path, required=True)
     parser.add_argument('--qualification-config', type=Path)
+    parser.add_argument('--learning-config', type=Path)
     args = parser.parse_args()
     result=collect(args.config)
     if args.qualification_config is not None:
         from runtime.qualification_session import run
         result['qualification']=run(Path(result['current']),args.qualification_config)
+    if args.learning_config is not None:
+        from runtime.learning_cycle import tick
+        result['learning']=tick(args.learning_config)
     print(json.dumps(result, allow_nan=False))
 
 

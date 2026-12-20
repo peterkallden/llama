@@ -52,6 +52,21 @@ class RepairStreamTests(unittest.TestCase):
         self.assertEqual(len(result['final']),5)
         for k in p:np.testing.assert_array_equal(p[k],parent[k])
 
+    def test_repair_replay_continues_across_sessions_and_cannot_enter_held_out_tasks(self):
+        p,b,s,c=setup()
+        def evaluate(models,subjects,phase):
+            if phase=='calibration':return {i:observations() for i in models}
+            return {i:[{'case_id':'final','split':'evaluation'}] for i in models}
+        first=run_repair_stream(p,s,[['first'],['second']],[],b,c,policy(),evaluate,lambda *a:None)
+        second=run_repair_stream(p,s,[['first'],['second']],[],b,c,policy(),evaluate,lambda *a:None,initial_replay=first['repair_replay'])
+        self.assertEqual(second['repair_replay_seen'],4)
+        self.assertEqual(len({p['base_scenario'] for p in second['repair_replay']['observations']}),len(second['repair_replay']['observations']))
+        s[2]['task_key']='first'
+        # A previous training task cannot become held out even after changing its new ID.
+        s[0]['task_key']='renamed-train'
+        with self.assertRaisesRegex(ValueError,'overlaps'):
+            run_repair_stream(p,s,[['first'],['second']],[],b,c,policy(),evaluate,lambda *a:None,initial_replay=first['repair_replay'])
+
     def test_no_feasible_candidate_keeps_parent_and_reports_rejection(self):
         p,b,s,c=setup();saved=[]
         def evaluate(models,subjects,phase):

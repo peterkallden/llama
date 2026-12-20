@@ -74,7 +74,7 @@ def dataset_oracle_verifier(protocol):
     covered={s for link in supported['links'] for s in link['roles'].values()}
     def verify(folder,report,arm,subjects):
         requested={s['case']['scenario'] for s in subjects}
-        verdicts=scores(folder,supported,report,arm,'oracle-'+arm.replace('/','_')) if covered & requested else {}
+        verdicts=scores(folder,supported,report,arm,'oracle-'+arm.replace('/','_'),timeout=protocol.get('timeout_seconds')) if covered & requested else {}
         responses={(r['scenario'],r['arm']):r for r in report['responses']}
         result={}
         for subject in subjects:

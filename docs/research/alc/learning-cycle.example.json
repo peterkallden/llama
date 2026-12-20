@@ -1,0 +1,10 @@
+{
+  "schema": "alc-learning-cycle.v1",
+  "store": "/operator/existing-sideband-store",
+  "jobs": [],
+  "automatic_publication": false,
+  "max_jobs_per_tick": 1,
+  "max_jobs": 64,
+  "max_storage_bytes": 1073741824,
+  "study_timeout_seconds": 3600
+}

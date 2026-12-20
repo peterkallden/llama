@@ -19,7 +19,7 @@ For frozen normalization and decoder D, the compact update is:
 
 X contains normalized reference inputs and the existing regularized bias coordinate. Y is the reference FFN residual minus the fixed target mean. Weights have mean one. The solver fits a correction to the current encoder with the existing numerical primitive; previous parameters are the prior. Full regression uses the analogous ridge correction. Export and prediction remain FP32-compatible with existing artifacts. Callers may provide positive observation weights; functional weights or sensitivity measurements are not automatically regenerated.
 
-The fixed decoder keeps the same latent axes and parameter budget. A new component of behavior outside its output span cannot be learned by this update alone. Decoder/rank growth and representation migration remain future work; silently changing capacity or normalization is not part of this first step.
+The fixed decoder keeps the same latent axes and parameter budget. A new component of behavior outside its output span cannot be learned by this update alone. The initial reference-only updater keeps capacity fixed. The later [registered repair lifecycle](background-learning.md) permits explicitly budgeted append-only decoder/rank growth; normalization stays fixed.
 
 ## Lifecycle
 

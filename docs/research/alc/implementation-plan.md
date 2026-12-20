@@ -98,3 +98,19 @@ schedule bounded fresh frozen-reference checks. Model inputs, source verifiers,
 execution libraries, numerical boundaries and producer partitions remain explicit.
 Source classification is an auditable attestation, never inferred from namespace.
 No training/publication or automatic study partitioning is introduced by this slice.
+
+
+The [registered background learning path](background-learning.md) now connects
+multi-update fixed/adaptive studies, native evaluation, calibrated Pareto choice,
+locked final validation and optional publication in the existing research sideband
+store. Repair replay persists across studies; request snapshots remain pinned.
+The existing worker drives bounded ticks, with restart and interrupted-publication
+recovery. This implements the study/selection/lifecycle wiring before completing
+the source-data adapters. Natural study execution still awaits qualified independent
+subjects and explicit partitions; the production C++ observer/consumer connection
+and inference activation remain separate.
+
+The [background integration checks](results/2026-12-20-background-learning.md)
+separate the numerical end-to-end lifecycle simulation, actual worker readiness
+check and one reused frozen-model native adapter check. They establish executable
+wiring, not an independent natural-repair learning result.

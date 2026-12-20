@@ -120,6 +120,23 @@ class NativeCollectionTests(unittest.TestCase):
             self.assertEqual((root / 'collected/STATE.json').read_bytes(), before)
             self.assertLessEqual((root / 'queue/collection.log').stat().st_size, 65536)
 
+    def test_native_worker_continues_into_learning_readiness_without_missing_data_training(self):
+        try: import numpy
+        except ImportError: self.skipTest('learning uses existing NumPy numerics')
+        from test_learning_cycle import fixture
+        with tempfile.TemporaryDirectory() as name:
+            root=Path(name);bundle(root/'source');settings=config(root)
+            learner,learning,job,_,_=fixture(root)
+            data=json.loads(job.read_text());data['config']['requirements']['require_natural']=True
+            job.write_text(json.dumps(data))
+            result=subprocess.run([*command(root/'queue',settings),'--collection-argument','--learning-config',
+                '--collection-argument',str(learning)],capture_output=True,timeout=25)
+            self.assertEqual(result.returncode,0,result.stderr.decode())
+            state=json.loads((learner.store.root/'learning/STATE.json').read_text())
+            self.assertEqual(next(iter(state['jobs'].values()))['status'],'blocked')
+            self.assertEqual(learner.status()['current'],'v00000000')
+            self.assertFalse(list((learner.store.root/'learning').glob('*/measurements')))
+
     def test_native_collection_continues_into_persisted_qualification(self):
         try: import numpy
         except ImportError: self.skipTest('qualification requires the existing NumPy numerics')

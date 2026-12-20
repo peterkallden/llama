@@ -9,4 +9,7 @@ except ImportError:
     sys.exit(77)
 
 suite=unittest.defaultTestLoader.discover(str(Path(__file__).parent),pattern='test*qualification*.py')
+suite.addTests(unittest.defaultTestLoader.discover(str(Path(__file__).parent),pattern='test_learning_cycle.py'))
+suite.addTests(unittest.defaultTestLoader.discover(str(Path(__file__).parent),pattern='test_repair_session.py'))
+suite.addTests(unittest.defaultTestLoader.discover(str(Path(__file__).parent),pattern='test_repair_stream.py'))
 sys.exit(0 if unittest.TextTestRunner(verbosity=1).run(suite).wasSuccessful() else 1)

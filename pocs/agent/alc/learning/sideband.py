@@ -109,7 +109,9 @@ class ContinualSideband:
         root = self.store.root;temporary = root/('.prepare-'+uuid.uuid4().hex);temporary.mkdir()
         try:
             receipt, _ = export_model(temporary,'parameters',parameters);receipt['path'] = 'parameters.npz'
-            if receipt['parameter_bytes'] != self.store.config()['parameter_bytes']:raise ValueError('sideband size budget changed')
+            budget=diagnostics.get('max_parameter_bytes',self.store.config()['parameter_bytes'])
+            if receipt['parameter_bytes'] > budget:raise ValueError('sideband size budget exceeded')
+            if 'max_parameter_bytes' not in diagnostics and receipt['parameter_bytes'] != budget:raise ValueError('sideband size budget changed')
             atomic_json(temporary/'replay.json',replay)
             manifest = {'schema':'alc-sideband-version.v1','version':name,'parent':parent,'artifact':receipt,
                 'config_sha256':digest(root/'config.json'),'replay_sha256':digest(temporary/'replay.json'),
@@ -146,11 +148,12 @@ class ContinualSideband:
         validate_parameters(candidate)
         memory, seen = reservoir(replay['observations'],replay['seen'],fresh,config['replay_capacity'],rng)
         limit = 4*config['replay_capacity']+config['max_pending']
-        next_replay = {'observations':memory,'seen':seen,'rng_state':rng.bit_generator.state,
+        next_replay = {**copy.deepcopy(replay),'observations':memory,'seen':seen,'rng_state':rng.bit_generator.state,
                        'recent_keys':(replay['recent_keys']+[r['key'] for r in fresh])[-limit:]}
         diagnostics = {'kind':'proximal_update','fresh_observations':len(fresh),'replay_observations':len(old),
             'penalty':config['penalty'],'training_seconds':time.perf_counter()-start,
-            'updated_parameter':'raw' if 'raw' in parameters else 'encoder','decoder_and_normalization_frozen':True}
+            'updated_parameter':'raw' if 'raw' in parameters else 'encoder','decoder_and_normalization_frozen':True,
+            'max_parameter_bytes':sum(v.nbytes for v in parameters.values())}
         with self.store.locked():
             state = self.store.state()
             if state['current'] != parent['version']:raise ValueError('active version changed during training')
@@ -160,6 +163,51 @@ class ContinualSideband:
             name = f"v{state['next_version']:08d}";state['next_version']+=1
             self._write_version(name,parent['version'],candidate,next_replay,keys,diagnostics)
             state['versions'][name] = digest(self.store.root/'versions'/name/'manifest.json')
+            self.store.save_and_collect(state)
+            return name
+
+    def prepare_validated(self, parameters, *, expected_parent, max_parameter_bytes,
+                          validation, repair_replay, original_observations=()):
+        """Stage a host-validated repair result; publication is still a separate CAS.
+
+        Validation is a host receipt, not a numerical/task oracle in this class.
+        Existing decoder axes and normalization stay fixed; capacity can only append.
+        """
+        if validation.get('accepted') is not True or not validation.get('receipt_sha256'):
+            raise ValueError('bound successful validation required')
+        if type(max_parameter_bytes) is not int or max_parameter_bytes<1:
+            raise ValueError('explicit parameter budget required')
+        candidate={k:np.asarray(v).copy() for k,v in parameters.items()}
+        width,rank=validate_parameters(candidate)
+        if any(v.dtype!=np.float32 for v in candidate.values()) or sum(v.nbytes for v in candidate.values())>max_parameter_bytes:
+            raise ValueError('invalid validated parameter budget/precision')
+        with self.store.locked():
+            state=self.store.state();config=self.store.config()
+            if state['current']!=expected_parent:raise ValueError('active version changed during validation')
+            parent,_,replay=self._version(state)
+            if width!=config['binding']['width'] or set(candidate)!=set(parent):raise ValueError('validated predictor boundary changed')
+            for name in ('input_mean','input_scale','target_mean'):
+                if not np.array_equal(candidate[name],parent[name]):raise ValueError('validated normalization changed')
+            if 'decoder' in parent:
+                n=len(parent['decoder'])
+                if rank<n or not np.array_equal(candidate['decoder'][:n],parent['decoder']):raise ValueError('growth must retain existing decoder axes')
+            elif candidate['raw'].shape!=parent['raw'].shape:raise ValueError('full predictor dimensions changed')
+            rows=[normalize_observation(row,config['binding']) for row in original_observations]
+            rng=np.random.default_rng();rng.bit_generator.state=copy.deepcopy(replay['rng_state'])
+            known=set(replay['recent_keys'])|{r['key'] for r in replay['observations']}
+            fresh=[]
+            for row in rows:
+                if row['key'] not in known:fresh.append(row);known.add(row['key'])
+            memory,seen=reservoir(replay['observations'],replay['seen'],fresh,config['replay_capacity'],rng)
+            limit=4*config['replay_capacity']+config['max_pending']
+            next_replay={**copy.deepcopy(replay),'observations':memory,'seen':seen,'rng_state':rng.bit_generator.state,
+                'recent_keys':(replay['recent_keys']+[r['key'] for r in fresh])[-limit:],
+                'repairs':copy.deepcopy(repair_replay)}
+            while (self.store.root/'versions'/f"v{state['next_version']:08d}").exists():state['next_version']+=1
+            name=f"v{state['next_version']:08d}";state['next_version']+=1
+            self._write_version(name,expected_parent,candidate,next_replay,[],
+                {'kind':'validated_repair_stream','max_parameter_bytes':max_parameter_bytes,'validation':copy.deepcopy(validation)})
+            state['versions'][name]=digest(self.store.root/'versions'/name/'manifest.json')
             self.store.save_and_collect(state)
             return name
 

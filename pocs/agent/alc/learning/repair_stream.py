@@ -28,7 +28,7 @@ def stream_candidates(parameters,pairs,original_replay,binding,penalty,dimension
     return results
 
 
-def run_repair_stream(parameters,subjects,batches,original_replay,binding,config,policy,evaluate,retain_checkpoint):
+def run_repair_stream(parameters,subjects,batches,original_replay,binding,config,policy,evaluate,retain_checkpoint,initial_replay=None):
     """Lock updates using calibration, then evaluate the complete frozen trajectory.
 
     evaluate receives parameter dictionaries, explicit subjects and phase, and
@@ -46,13 +46,26 @@ def run_repair_stream(parameters,subjects,batches,original_replay,binding,config
     final=[s for s in subjects if s['split']=='evaluation']
     if not calibration or not final:raise ValueError('calibration and final evaluation required')
     rng=np.random.default_rng(config['seed']);memory=[];seen=0;history=[]
+    if initial_replay is not None:
+        memory=copy.deepcopy(initial_replay['observations']);seen=initial_replay['seen']
+        if len(memory)>config['repair_replay_capacity'] or seen<len(memory):raise ValueError('invalid retained repair replay')
+        rng.bit_generator.state=copy.deepcopy(initial_replay['rng_state'])
+        # Revalidate typed replay before it can enter any update.
+        if memory:
+            held_tasks={s['task_key'] for s in subjects if s['split'] in ('calibration','evaluation')}
+            held_families={s['family'] for s in subjects if s['split'] in ('calibration','evaluation')}
+            if any(not p.get('_study_task') or p['_study_task'] in held_tasks or (config['requirements']['split_unit']=='family' and p.get('_study_family') in held_families) for p in memory):
+                raise ValueError('repair replay overlaps held-out study subjects or lacks lineage')
+            fit_repairs(parameters,memory,[],binding,config['penalty'],'positive_state')
+    locked_calibration={}
     branches={name:{k:v.copy() for k,v in parameters.items()} for name in ('fixed','adaptive')}
     acquired={b:set() for b in branches}
     checkpoints={'frozen':{k:v.copy() for k,v in parameters.items()}}
     def fingerprint(p):return key({k:{'shape':v.shape,'dtype':str(v.dtype),'values':v.tolist()} for k,v in p.items()})
     for step,ids in enumerate(batches,1):
-        fresh=[copy.deepcopy(by_id[i]['pair']) for i in ids]
-        replay=sample(memory,config['repair_replay_sample'],rng)
+        fresh=[{**copy.deepcopy(by_id[i]['pair']),'_study_task':by_id[i]['task_key'],'_study_family':by_id[i]['family']} for i in ids]
+        fresh_scenarios={p['base_scenario'] for p in fresh}
+        replay=sample([p for p in memory if p['base_scenario'] not in fresh_scenarios],config['repair_replay_sample'],rng)
         fitting=fresh+replay
         candidates={};branch_ids={};aliases={};fingerprints={}
         for branch,parent in branches.items():
@@ -78,6 +91,7 @@ def run_repair_stream(parameters,subjects,batches,original_replay,binding,config
             rows={i:copy.deepcopy(measured[aliases[i]]) for i in identities}
             selection=select_growth(sizes,rows,[s['id'] for s in calibration],policy)
             selected=selection['selected'];reports[branch]=selection
+            locked_calibration[branch]=None if selected is None else copy.deepcopy(rows[selected])
             if selected is not None:branches[branch]={k:v.copy() for k,v in candidates[selected]['parameters'].items()}
             checkpoint=f'{branch}/step-{step}';checkpoints[checkpoint]={k:v.copy() for k,v in branches[branch].items()}
             locked=fingerprint(checkpoints[checkpoint])
@@ -97,6 +111,7 @@ def run_repair_stream(parameters,subjects,batches,original_replay,binding,config
                     'unknown':sum(r['case_id'] in acquired[branch] and not r['known'] for r in rows),
                     'seen_repairs':len(rows),'currently_passed':sum(r['known'] and r['passed'] for r in rows)}
                 acquired[branch].update(r['case_id'] for r in rows if r['known'] and r['passed'])
+        memory=[p for p in memory if p['base_scenario'] not in fresh_scenarios]
         memory,seen=reservoir(memory,seen,fresh,config['repair_replay_capacity'],rng)
         history.append({'step':step,'fresh_ids':ids,'repair_replay_count':len(replay),'selection':reports,'training_diagnostic':diagnostic,'acquired_repair_retention':forgetting,
             'candidates':{i:{'parameter_fingerprint':fingerprint(v['parameters']),'parameter_bytes':sum(a.nbytes for a in v['parameters'].values()),
@@ -109,4 +124,6 @@ def run_repair_stream(parameters,subjects,batches,original_replay,binding,config
     for rows in final_report.values():
         if {r['case_id'] for r in rows}!={s['id'] for s in final} or any(r['split']!='evaluation' for r in rows):raise ValueError('final subject coverage differs')
     return {'readiness':readiness,'updates':history,'final':final_report,'checkpoints':list(checkpoints),
-        'evaluation_started':True,'repair_replay_seen':seen,'production_eligible':False}
+        'evaluation_started':True,'repair_replay_seen':seen,'production_eligible':False,
+        'locked_calibration':locked_calibration,
+        'repair_replay':{'observations':memory,'seen':seen,'rng_state':copy.deepcopy(rng.bit_generator.state)}}

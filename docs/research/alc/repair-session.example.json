@@ -1,0 +1,59 @@
+{
+  "schema": "alc-repair-session.v1",
+  "subjects": [],
+  "batches": [],
+  "config": {
+    "schema": "alc-repair-study-config.v1",
+    "requirements": {
+      "split_unit": "task",
+      "require_natural": true,
+      "minimum_tasks": {
+        "train": 3,
+        "calibration": 2,
+        "evaluation": 2,
+        "retention": 2
+      },
+      "minimum_train_families": 2
+    },
+    "minimum_updates": 3,
+    "seed": 113,
+    "repair_replay_capacity": 64,
+    "repair_replay_sample": 16,
+    "penalty": 0.02,
+    "growth_dimensions": [
+      0,
+      1,
+      2,
+      4
+    ],
+    "max_parameter_bytes": 160000,
+    "acceptance_policy": {
+      "schema": "alc-pareto-policy.v1",
+      "objectives": [
+        {
+          "metric": "repair_failure_rate",
+          "direction": "min"
+        },
+        {
+          "metric": "retention_regression_rate",
+          "direction": "min"
+        }
+      ],
+      "limits": {
+        "repair_failure_rate": {
+          "upper": 0.0
+        },
+        "retention_regression_rate": {
+          "upper": 0.0
+        },
+        "format_failure_rate": {
+          "upper": 0.0
+        }
+      },
+      "max_size": 160000,
+      "tie_break": []
+    },
+    "measure_seen_training": true
+  },
+  "input_bindings": {}
+}
