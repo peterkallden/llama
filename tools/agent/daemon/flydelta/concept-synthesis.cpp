@@ -1,4 +1,5 @@
 #include "agent-daemon-flydelta-internal.h"
+#include "agent/adaptation/flydelta/flydelta-material-pool.h"
 
 #include "agent/agent-residual-patch.h"
 
@@ -22,6 +23,7 @@ static bool daemon_flydelta_run_concept_synthesis_at_layer(
         return false;
     }
     if (!daemon_flydelta_validate_concept_admission(*provider, job, error)) return false;
+    provider->learning_material_group_ref = job.teaching_material_group_ref;
     common_flydelta_teaching_material_group group;
     const bool challenge = !job.concept_localization.layers.empty();
     const auto & material_store = *provider->teaching_material_runtime;
@@ -33,7 +35,7 @@ static bool daemon_flydelta_run_concept_synthesis_at_layer(
         bool available = false;
         if (!material_store.resolve_group_for_family(group.teaching_key, group.behavior_key,
                 selected, available, error, common_flydelta_teaching_material_mode::automatic, &job.seed.scope)) return false;
-        if (!available || selected.group_ref != group.group_ref) {
+        if (!available || !flydelta_material_pool::contains_group(selected,group.group_ref)) {
             error = "FlyDelta automatic concept material selection changed";
             return false;
         }
@@ -44,8 +46,7 @@ static bool daemon_flydelta_run_concept_synthesis_at_layer(
         return false;
     }
     if (challenge || group.positive_only) {
-        if (group.compatibility_key != common_flydelta_teaching_material_compatibility_key(
-                provider->teaching_material_runtime->identity())) {
+        if (!flydelta_material_pool::compatible(group, provider->teaching_material_runtime->identity())) {
             error = "FlyDelta localization synthesis material has an incompatible host identity";
             return false;
         }
@@ -65,11 +66,8 @@ static bool daemon_flydelta_run_concept_synthesis_at_layer(
             if (!daemon_flydelta_parse_teaching_relation(*provider, ref, source, error)) return false;
             if (!source.relation.host_approved || source.relation.teaching_key != group.teaching_key ||
                     source.relation.behavior_key != group.behavior_key ||
-                    source.relation.scope.namespace_id != job.seed.scope.namespace_id ||
-                    source.relation.scope.project_id != job.seed.scope.project_id ||
-                    source.relation.scope.session_id != job.seed.scope.session_id ||
                     !relation_ids.insert(source.relation.id).second) {
-                error = "FlyDelta localization relation is not approved in the job scope";
+                error = "FlyDelta localization relation is not approved in the registered learning group";
                 return false;
             }
         }
@@ -77,11 +75,8 @@ static bool daemon_flydelta_run_concept_synthesis_at_layer(
     daemon_flydelta_concept_relation_material material;
     if (!daemon_flydelta_parse_teaching_relation(
             *provider, group.relation_refs.front(), material, error)) return false;
-    if (challenge && (!material.relation.host_approved ||
-            material.relation.scope.namespace_id != job.seed.scope.namespace_id ||
-            material.relation.scope.project_id != job.seed.scope.project_id ||
-            material.relation.scope.session_id != job.seed.scope.session_id)) {
-        error = "FlyDelta localization source relation is not approved in the job scope";
+    if (challenge && !material.relation.host_approved) {
+        error = "FlyDelta localization source relation is not approved in the registered learning group";
         return false;
     }
     daemon_flydelta_concept_target target;
@@ -137,13 +132,10 @@ static bool daemon_flydelta_run_concept_synthesis_at_layer(
                 }
                 if (!source.relation.positive_only || !source.relation.host_approved ||
                         source.relation.teaching_key != group.teaching_key || source.relation.behavior_key != group.behavior_key ||
-                        source.relation.scope.namespace_id != job.seed.scope.namespace_id ||
-                        source.relation.scope.project_id != job.seed.scope.project_id ||
-                        source.relation.scope.session_id != job.seed.scope.session_id ||
                         !tasks.insert(source.relation.task_fingerprint).second ||
                         value.value("schema_version", 0) != 2 || !value.value("positive_only", false) ||
                         !value.value("host_authorized", false) || !value.value("experimental_only", false) ||
-                        value.value("learning_eligible", true) || value.value("group_ref", "") != group.group_ref ||
+                        value.value("learning_eligible", true) || !flydelta_material_pool::contains_group(group,value.value("group_ref", "")) ||
                         value.value("source_relation_id", "") != source.relation.id ||
                         value.value("task_fingerprint", "") != source.relation.task_fingerprint ||
                         value.value("execution_context_fingerprint", "") != group.identity.execution_context_fingerprint ||
@@ -176,7 +168,9 @@ static bool daemon_flydelta_run_concept_synthesis_at_layer(
                 sample.model_profile_fingerprint = value.value("model_profile_fingerprint", "");
                 sample.tokenizer_fingerprint = value.value("tokenizer_fingerprint", "");
                 sample.template_fingerprint = value.value("template_fingerprint", "");
-                sample.scope_fingerprint = value.value("scope_fingerprint", "");
+                // Source scope is retained by its immutable resource and registered
+                // origin. The numerical sample binds to this learning proposal.
+                sample.scope_fingerprint = spec.scope_fingerprint;
                 sample.capture_layout_revision = value.value("capture_layout_revision", "");
                 sample.verifier_ref = source.relation.verifier_ref;
                 sample.layer_index = value.value("layer_index", -1);
@@ -253,7 +247,7 @@ static bool daemon_flydelta_run_concept_synthesis_at_layer(
                             entry.capture_set_ref == common_flydelta_concept_localization_material_key(job);
                     });
                 if (binding == group.layer_trajectories.end() ||
-                        value.value("group_ref", "") != group.group_ref ||
+                        !flydelta_material_pool::contains_group(group,value.value("group_ref", "")) ||
                         value.value("capture_set_ref", "") != common_flydelta_concept_localization_material_key(job) ||
                         value.value("model_profile_fingerprint", "") != spec.model_profile_fingerprint ||
                         value.value("model_n_embd", size_t{0}) != provider->model_n_embd ||
@@ -261,7 +255,6 @@ static bool daemon_flydelta_run_concept_synthesis_at_layer(
                         value.value("tokenizer_fingerprint", "") != group.identity.tokenizer_fingerprint ||
                         value.value("template_fingerprint", "") != group.identity.template_fingerprint ||
                         value.value("execution_context_fingerprint", "") != group.identity.execution_context_fingerprint ||
-                        value.value("scope_fingerprint", "") != group.identity.scope_fingerprint ||
                         value.value("verifier_revision", "") != group.identity.verifier_revision ||
                         value.value("capture_layout_revision", "") != spec.capture_layout_revision ||
                         !value.contains("layer_index")) {

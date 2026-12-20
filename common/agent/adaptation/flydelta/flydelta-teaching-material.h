@@ -48,8 +48,17 @@ struct common_flydelta_layer_trajectory {
     std::string capture_set_ref;
 };
 
+struct common_flydelta_material_source_scope {
+    std::string reference;
+    std::string owner_relation_ref;
+    common_agent_scope scope;
+};
+
 struct common_flydelta_teaching_material_group {
     std::string group_ref;
+    bool model_wide = true;
+    std::vector<std::string> legacy_group_refs;
+    std::vector<common_flydelta_material_source_scope> source_scopes;
     std::string teaching_key;
     std::string behavior_key;
     std::string compatibility_key;
@@ -129,6 +138,7 @@ public:
 private:
     friend bool common_flydelta_teaching_material_store_from_json(
             const std::string &, common_flydelta_teaching_material_store &, std::string &);
+    friend class common_flydelta_teaching_material_runtime;
     std::vector<common_flydelta_teaching_material_group> groups_;
 };
 
@@ -192,11 +202,11 @@ public:
     bool observe_trajectory(
             const std::string & group_ref,
             const std::string & trajectory_ref,
-            std::string & error);
+            std::string & error, const common_agent_scope * origin = nullptr);
 
     bool observe_layer_trajectory(const std::string & group_ref, int32_t layer_index,
             const std::string & relation_ref, const std::string & trajectory_ref,
-            std::string & error, const std::string & capture_set_ref = {});
+            std::string & error, const std::string & capture_set_ref = {}, const common_agent_scope * origin = nullptr);
 
     bool resolve_relation_set(const std::string & group_ref,
             common_flydelta_teaching_material_group & group, std::string & error) const;
@@ -205,6 +215,12 @@ public:
     bool resolve_layer_group(const std::string & group_ref, int32_t layer_index,
             common_flydelta_teaching_material_group & group, std::string & error,
             const std::string & capture_set_ref = {}) const;
+
+    std::vector<common_agent_scope> source_scopes(const std::string & group_ref,
+            const std::string & reference) const;
+    bool source_scope(const std::string & group_ref,const std::string & reference,common_agent_scope & scope) const;
+    bool authorize_source_relation(const std::string & group_ref,const std::string & reference,
+            const common_flydelta_teaching_relation & relation,std::string & error);
 
     const common_flydelta_teaching_material_identity & identity() const {
         return identity_;

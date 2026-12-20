@@ -816,8 +816,9 @@ test-agent-flydelta-alpha-response-search.cpp
             target_include_directories(${TEST_NAME} PRIVATE
                 ${PROJECT_SOURCE_DIR}/tools/agent/daemon)
             target_sources(${TEST_NAME} PRIVATE
-                ${PROJECT_SOURCE_DIR}/tools/agent/adaptation/flydelta/resource-scope.cpp)
-            target_link_libraries(${TEST_NAME} PRIVATE llama-agent-flydelta)
+                ${PROJECT_SOURCE_DIR}/tools/agent/adaptation/flydelta/resource-scope.cpp
+                ${PROJECT_SOURCE_DIR}/tools/agent/adaptation/flydelta/resource-json.cpp)
+            target_link_libraries(${TEST_NAME} PRIVATE llama-agent-flydelta llama-agent-resource)
         endif()
         if (TEST_NAME STREQUAL "test-agent-flydelta-state-codec")
             target_include_directories(${TEST_NAME} PRIVATE ${PROJECT_SOURCE_DIR})
@@ -1030,6 +1031,7 @@ test-agent-flydelta-alpha-response-search.cpp
 
     if (LLAMA_MEMORY_COZO)
         llama_build_and_test(test-agent-flydelta-teaching-material-cozo.cpp)
+        llama_link_cozo(test-agent-flydelta-teaching-material-cozo)
         target_link_libraries(test-agent-flydelta-teaching-material-cozo PRIVATE
             llama-agent-core llama-agent-adaptation-storage)
         target_include_directories(test-agent-flydelta-teaching-material-cozo PRIVATE

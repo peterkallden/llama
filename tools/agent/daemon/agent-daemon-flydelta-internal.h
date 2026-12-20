@@ -88,6 +88,8 @@ struct daemon_flydelta_resource_provider {
     agent_resource_read_authority authority;
     std::string model_profile_fingerprint;
     std::string capture_layout_revision;
+    // Set only on a host-admitted concept worker; never widens ordinary resource.read.
+    std::string learning_material_group_ref;
     std::shared_ptr<common_flydelta_teaching_material_runtime> teaching_material_runtime;
     int n_predict = 0;
     int n_threads = 0;

@@ -1,6 +1,7 @@
 #include "agent/adaptation/flydelta/flydelta-teaching-material.h"
 
 #include "hash/hash.h"
+#include "agent/adaptation/flydelta/flydelta-material-pool.h"
 
 #include <nlohmann/json.hpp>
 
@@ -66,25 +67,12 @@ bool common_flydelta_teaching_material_execution_matches(
 
 std::string common_flydelta_teaching_material_compatibility_key(
         const common_flydelta_teaching_material_identity & identity) {
-    std::string key;
-    if (!append_key_part(key, identity.model_profile_fingerprint) ||
-            !append_key_part(key, identity.tokenizer_fingerprint) ||
-            !append_key_part(key, identity.template_fingerprint) ||
-            !append_key_part(key, identity.capture_layout_revision) ||
-            !append_key_part(key, identity.execution_context_fingerprint) ||
-            !append_key_part(key, identity.scope_fingerprint) ||
-            !append_key_part(key, identity.verifier_revision)) {
-        return {};
-    }
-    return key;
+    return flydelta_material_pool::compatibility_key(identity);
 }
 
 namespace {
 std::string material_family_ref(const common_flydelta_teaching_material_group & group) {
-    const auto key = group.compatibility_key + "\n" + group.teaching_key + "\n" + group.behavior_key +
-        (group.positive_only ? "\npositive_only" : "") + "\nscope-v2\n" + group.scope.namespace_id +
-        "\n" + group.scope.project_id + "\n" + group.scope.session_id;
-    return "flydelta://teaching-material/" + hash_sha256_hex(key.data(), key.size());
+    return flydelta_material_pool::family_ref(group);
 }
 }
 
@@ -118,9 +106,7 @@ bool common_flydelta_teaching_material_store::observe(
         return false;
     }
     const auto same_group = [&](const common_flydelta_teaching_material_group & group) {
-        return group.scope.namespace_id == relation.scope.namespace_id &&
-            group.scope.project_id == relation.scope.project_id && group.scope.session_id == relation.scope.session_id &&
-            group.positive_only == relation.positive_only &&
+        return group.model_wide && group.positive_only == relation.positive_only &&
             group.teaching_key == relation.teaching_key &&
             group.behavior_key == relation.behavior_key &&
             group.compatibility_key == compatibility_key;
@@ -128,8 +114,7 @@ bool common_flydelta_teaching_material_store::observe(
     auto it = std::find_if(groups_.begin(), groups_.end(), same_group);
     if (it == groups_.end()) {
         common_flydelta_teaching_material_group group;
-        group.scope = relation.scope;
-        group.scope.turn_id.clear(); // Independent turns may contribute within the authorized session.
+        group.scope = flydelta_material_pool::learning_scope(identity);
         group.positive_only = relation.positive_only;
         if (group.positive_only) group.minimum_relations = group.minimum_trajectories = 3;
         group.teaching_key = relation.teaching_key;
@@ -139,6 +124,7 @@ bool common_flydelta_teaching_material_store::observe(
         group.group_ref = material_family_ref(group);
         it = groups_.insert(groups_.end(), std::move(group));
     }
+    if (!flydelta_material_pool::bind_relation(*it,relation.id,relation,error)) return false;
     // A completed source supersedes its pending entry under the same identity.
     // Never leave the same reference in both collections after reassessment.
     if (!relation.positive_only && !relation.control_ref.empty()) {
@@ -174,7 +160,7 @@ bool common_flydelta_teaching_material_store::group_ready(
     // An incomplete group must not hide a ready group of the other kind.
     const common_flydelta_teaching_material_group * match = nullptr;
     for (const auto & candidate : groups_) {
-        if (candidate.teaching_key != teaching_key || candidate.behavior_key != behavior_key ||
+        if (!candidate.model_wide || candidate.teaching_key != teaching_key || candidate.behavior_key != behavior_key ||
                 candidate.compatibility_key != key ||
                 candidate.relation_refs.size() < std::max(minimum_relations, candidate.minimum_relations)) continue;
         if (!match || (match->positive_only && !candidate.positive_only)) match = &candidate;
@@ -207,7 +193,7 @@ bool common_flydelta_teaching_material_store::observe_trajectory(
         error = "FlyDelta teaching material group was not found";
         return false;
     }
-    if (it->compatibility_key != compatibility_key) {
+    if (!flydelta_material_pool::compatible(*it,identity)) {
         error = "FlyDelta teaching trajectory compatibility does not match group";
         return false;
     }
@@ -233,7 +219,7 @@ bool common_flydelta_teaching_material_store::observe_layer_trajectory(
         return false;
     }
     auto it = std::find_if(groups_.begin(), groups_.end(), [&](const auto & g) { return g.group_ref == group_ref; });
-    if (it == groups_.end() || it->compatibility_key != common_flydelta_teaching_material_compatibility_key(identity) ||
+    if (it == groups_.end() || !flydelta_material_pool::compatible(*it,identity) ||
             std::find(it->relation_refs.begin(), it->relation_refs.end(), relation_ref) == it->relation_refs.end()) {
         error = "FlyDelta layer trajectory group, compatibility, or relation is invalid";
         return false;
@@ -285,14 +271,57 @@ bool common_flydelta_teaching_material_store::resolve_layer_group(
 
 bool common_flydelta_teaching_material_runtime::observe_layer_trajectory(
         const std::string & group_ref, int32_t layer_index, const std::string & relation_ref,
-        const std::string & trajectory_ref, std::string & error, const std::string & capture_set_ref) {
+        const std::string & trajectory_ref, std::string & error, const std::string & capture_set_ref,
+        const common_agent_scope * origin) {
     std::lock_guard<std::mutex> lock(mutex_);
     common_flydelta_teaching_material_store next = store_;
     if (!next.observe_layer_trajectory(group_ref, layer_index, relation_ref, trajectory_ref,
             identity_, error, capture_set_ref)) return false;
-    if (!persist(next, error)) return false;
+    for (auto & g:next.groups_) if (g.group_ref==group_ref) {
+        if (!flydelta_material_pool::bind(g,trajectory_ref,origin?*origin:g.scope,relation_ref,error)) return false;
+    }
+    if (!flydelta_material_pool::merge(next.groups_,error) || !persist(next, error)) return false;
     store_ = std::move(next);
     return true;
+}
+
+std::vector<common_agent_scope> common_flydelta_teaching_material_runtime::source_scopes(
+        const std::string & group_ref, const std::string & reference) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<common_agent_scope> origins;
+    for (const auto & group : store_.groups()) if (group.group_ref == group_ref) {
+        for (const auto & source : group.source_scopes) if (source.reference == reference &&
+                std::none_of(origins.begin(), origins.end(), [&](const auto & origin) {
+                    return flydelta_material_pool::same_scope(origin, source.scope);
+                })) origins.push_back(source.scope);
+    }
+    return origins;
+}
+
+bool common_flydelta_teaching_material_runtime::source_scope(const std::string & group_ref,const std::string & reference,common_agent_scope & scope) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (const auto & group:store_.groups()) if (group.group_ref==group_ref) return flydelta_material_pool::source_scope(group,reference,scope);
+    return false;
+}
+
+bool common_flydelta_teaching_material_runtime::authorize_source_relation(const std::string & group_ref,const std::string & reference,
+        const common_flydelta_teaching_relation & relation,std::string & error) {
+    std::lock_guard<std::mutex> lock(mutex_);auto next=store_;
+    for (auto & group:next.groups_) if (group.group_ref==group_ref) {
+        common_agent_scope recorded;
+        if (!common_flydelta_teaching_relation_validate(relation,error) || !relation.host_approved ||
+                std::find(group.relation_refs.begin(),group.relation_refs.end(),reference)==group.relation_refs.end() ||
+                relation.positive_only!=group.positive_only || !flydelta_material_pool::source_scope(group,reference,recorded) ||
+                recorded.namespace_id!=relation.scope.namespace_id || recorded.project_id!=relation.scope.project_id ||
+                recorded.session_id!=relation.scope.session_id || (!recorded.turn_id.empty() && recorded.turn_id!=relation.scope.turn_id) ||
+                relation.teaching_key!=group.teaching_key || relation.behavior_key!=group.behavior_key) {
+            error="FlyDelta source relation does not match registered learning provenance";return false;
+        }
+        for (auto & source:group.source_scopes) if (source.reference==reference && source.owner_relation_ref==reference && source.scope.turn_id.empty()) source.scope.turn_id=relation.scope.turn_id;
+        if (!flydelta_material_pool::bind_relation(group,reference,relation,error) || !persist(next,error)) return false;
+        store_=std::move(next);return true;
+    }
+    error="FlyDelta source relation is outside the authorized learning group";return false;
 }
 
 std::string common_flydelta_teaching_material_revision(const common_flydelta_teaching_material_group & group) {
@@ -300,9 +329,10 @@ std::string common_flydelta_teaching_material_revision(const common_flydelta_tea
     auto pending = group.pending_relation_refs;
     std::sort(refs.begin(), refs.end());
     std::sort(pending.begin(), pending.end());
-    const auto bytes = nlohmann::ordered_json{{"schema_version", 1},
+    auto value = nlohmann::ordered_json{{"schema_version", 1},
         {"group_ref", group.group_ref}, {"identity", group.compatibility_key},
-        {"verifier_revision", group.identity.verifier_revision}, {"relation_refs", refs}, {"pending_relation_refs", pending}}.dump();
+        {"verifier_revision", group.identity.verifier_revision}, {"relation_refs", refs}, {"pending_relation_refs", pending}};
+    const auto bytes=value.dump();
     return "sha256:" + hash_sha256_hex(bytes.data(), bytes.size());
 }
 
@@ -425,7 +455,23 @@ bool common_flydelta_teaching_material_runtime::contrast_admissible_locked(
             }
             if (!latest || record.registration_order > latest->registration_order) latest = &record;
         }
-        if (!latest) return true;
+        if (!latest) {
+            for (const auto & legacy : store_.groups()) {
+                if (legacy.model_wide) continue;
+                auto contrast = legacy;
+                if (contrast.positive_only) {
+                    // A rejected source may only exist in the journal. Recover
+                    // its old contrast family from the retained positive scope.
+                    contrast.positive_only = false;
+                    contrast.group_ref = flydelta_material_pool::family_ref(contrast, true);
+                    contrast.relation_refs.clear();
+                    contrast.pending_relation_refs.clear();
+                }
+                if (flydelta_material_pool::family_ref(contrast) == group.group_ref &&
+                        !contrast_admissible_locked(contrast, error, verifier_revision)) return false;
+            }
+            return true;
+        }
         const auto value = nlohmann::ordered_json::parse(latest->payload_json, nullptr, false);
         // A revision change alone never clears a rejection. The host must append
         // an explicit assessment of the new material with its verifier/evidence.
@@ -468,8 +514,8 @@ bool common_flydelta_teaching_material_runtime::observe_relation(
             return false;
         }
         common_flydelta_teaching_material_group rejected;
-        rejected.scope = relation.scope;
-        rejected.scope.turn_id.clear();
+        rejected.scope = flydelta_material_pool::learning_scope(identity_);
+        flydelta_material_pool::bind_relation(rejected,relation.id,relation,error);
         rejected.teaching_key = relation.teaching_key;
         rejected.behavior_key = relation.behavior_key;
         rejected.identity = identity_;
@@ -482,7 +528,7 @@ bool common_flydelta_teaching_material_runtime::observe_relation(
     }
     common_flydelta_teaching_material_store next = store_;
     if (!next.observe(relation, identity_, error)) return false;
-    if (!persist(next, error)) return false;
+    if (!flydelta_material_pool::merge(next.groups_,error) || !persist(next, error)) return false;
     store_ = std::move(next);
     return true;
 }
@@ -546,8 +592,8 @@ bool common_flydelta_teaching_material_runtime::resolve_group_for_behavior(
     }
     const common_flydelta_teaching_material_group * match = nullptr;
     for (const auto & candidate : store_.groups()) {
-        if (scope && (candidate.scope.namespace_id != scope->namespace_id ||
-                candidate.scope.project_id != scope->project_id || candidate.scope.session_id != scope->session_id)) continue;
+        (void) scope; // Caller scope is provenance, not a model-learning partition.
+        if (!candidate.model_wide) continue;
         if (mode == common_flydelta_teaching_material_mode::automatic && candidate.positive_only &&
                 candidate.behavior_key == behavior_key && candidate.compatibility_key == compatibility_key) {
             auto contrast = candidate;
@@ -607,8 +653,8 @@ bool common_flydelta_teaching_material_runtime::resolve_group_for_family(
     }
     const common_flydelta_teaching_material_group * match = nullptr;
     for (const auto & candidate : store_.groups()) {
-        if (scope && (candidate.scope.namespace_id != scope->namespace_id ||
-                candidate.scope.project_id != scope->project_id || candidate.scope.session_id != scope->session_id)) continue;
+        (void) scope; // Caller scope is provenance, not a model-learning partition.
+        if (!candidate.model_wide) continue;
         if (mode == common_flydelta_teaching_material_mode::automatic && candidate.positive_only &&
                 candidate.teaching_key == teaching_key && candidate.behavior_key == behavior_key && candidate.compatibility_key == compatibility_key) {
             auto contrast = candidate;
@@ -637,11 +683,14 @@ bool common_flydelta_teaching_material_runtime::resolve_group_for_family(
 bool common_flydelta_teaching_material_runtime::observe_trajectory(
         const std::string & group_ref,
         const std::string & trajectory_ref,
-        std::string & error) {
+        std::string & error, const common_agent_scope * origin) {
     std::lock_guard<std::mutex> lock(mutex_);
     common_flydelta_teaching_material_store next = store_;
     if (!next.observe_trajectory(group_ref, trajectory_ref, identity_, error)) return false;
-    if (!persist(next, error)) return false;
+    for (auto & g:next.groups_) if (g.group_ref==group_ref) {
+        if (!flydelta_material_pool::bind(g,trajectory_ref,origin?*origin:g.scope,trajectory_ref,error)) return false;
+    }
+    if (!flydelta_material_pool::merge(next.groups_,error) || !persist(next, error)) return false;
     store_ = std::move(next);
     return true;
 }
@@ -712,7 +761,11 @@ std::string common_flydelta_teaching_material_store_to_json(
             layer_trajectories.push_back({{"layer_index", entry.layer_index}, {"relation_ref", entry.relation_ref},
                 {"trajectory_ref", entry.trajectory_ref}, {"capture_set_ref", entry.capture_set_ref}});
         }
+        json sources=json::array();
+        for (const auto & source:group.source_scopes) sources.push_back({{"reference",source.reference},{"owner_relation_ref",source.owner_relation_ref},
+            {"scope",{{"namespace_id",source.scope.namespace_id},{"project_id",source.scope.project_id},{"session_id",source.scope.session_id},{"turn_id",source.scope.turn_id}}}});
         groups.push_back({
+            {"model_wide",group.model_wide},{"legacy_group_refs",group.legacy_group_refs},{"source_scopes",std::move(sources)},
             {"group_ref", group.group_ref},
             {"scope", {{"namespace_id", group.scope.namespace_id}, {"project_id", group.scope.project_id},
                 {"session_id", group.scope.session_id}}},
@@ -741,7 +794,7 @@ std::string common_flydelta_teaching_material_store_to_json(
         });
     }
     return json{{"kind", "flydelta_teaching_material_store"},
-        {"schema_version", 1}, {"groups", std::move(groups)}}.dump();
+        {"schema_version", 2}, {"groups", std::move(groups)}}.dump();
 }
 
 bool common_flydelta_teaching_material_store_from_json(
@@ -752,7 +805,7 @@ bool common_flydelta_teaching_material_store_from_json(
     try {
         const auto value = json::parse(text);
         if (value.value("kind", "") != "flydelta_teaching_material_store" ||
-                value.value("schema_version", 0) != 1 ||
+                (value.value("schema_version", 0) != 1 && value.value("schema_version", 0) != 2) ||
                 !value.at("groups").is_array()) {
             error = "FlyDelta teaching material store JSON identity is invalid";
             return false;
@@ -761,6 +814,11 @@ bool common_flydelta_teaching_material_store_from_json(
         for (const auto & item : value.at("groups")) {
             common_flydelta_teaching_material_group group;
             group.group_ref = item.value("group_ref", "");
+            if (value.value("schema_version",0)==2 && (!item.contains("model_wide") || !item.at("model_wide").is_boolean())) {
+                error="FlyDelta v2 material group has no explicit learning scope mode";return false;
+            }
+            group.model_wide=value.value("schema_version",0)>=2 && item.value("model_wide",false);
+            group.legacy_group_refs=item.value("legacy_group_refs",std::vector<std::string>{});
             const auto scope = item.value("scope", json::object());
             group.scope.namespace_id = scope.value("namespace_id", "");
             group.scope.project_id = scope.value("project_id", "");
@@ -809,7 +867,9 @@ bool common_flydelta_teaching_material_store_from_json(
                 if (error.empty()) error = "FlyDelta teaching material store group is invalid";
                 return false;
             }
-            if (group.compatibility_key != common_flydelta_teaching_material_compatibility_key(group.identity)) {
+            if (!flydelta_material_pool::compatible(group,group.identity) ||
+                    (group.model_wide && group.group_ref!=flydelta_material_pool::family_ref(group)) ||
+                    std::any_of(decoded.groups_.begin(),decoded.groups_.end(),[&](const auto & existing) {return existing.group_ref==group.group_ref;})) {
                 error = "FlyDelta teaching material store compatibility key differs from its identity";
                 return false;
             }
@@ -831,6 +891,16 @@ bool common_flydelta_teaching_material_store_from_json(
                     return false;
                 }
             }
+            for (const auto & source:item.value("source_scopes",json::array())) {
+                common_agent_scope origin;const auto & scope=source.at("scope");
+                origin.namespace_id=scope.value("namespace_id","");origin.project_id=scope.value("project_id","");
+                origin.session_id=scope.value("session_id","");origin.turn_id=scope.value("turn_id","");
+                if (!flydelta_material_pool::bind(group,source.at("reference").get<std::string>(),origin,source.at("owner_relation_ref").get<std::string>(),error)) return false;
+            }
+            if (!group.model_wide) {
+                for (const auto * refs:{&group.relation_refs,&group.pending_relation_refs,&group.trajectory_refs})
+                    for (const auto & ref:*refs) if (!flydelta_material_pool::bind(group,ref,group.scope,ref,error)) return false;
+            }
             const auto layer_entries = item.value("layer_trajectories", json::array());
             if (!layer_entries.is_array() || layer_entries.size() > 4096) {
                 error = "FlyDelta layer trajectory snapshot is invalid";
@@ -846,6 +916,7 @@ bool common_flydelta_teaching_material_store_from_json(
                         error, entry.value("capture_set_ref", ""))) return false;
             }
         }
+        if (!flydelta_material_pool::merge(decoded.groups_,error)) return false;
         store = std::move(decoded);
         return true;
     } catch (const std::exception & exception) {

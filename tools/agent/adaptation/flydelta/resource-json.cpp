@@ -23,7 +23,23 @@ bool daemon_flydelta_read_json_bounded(
         return false;
     }
     std::string text;
-    if (!provider.resources->read_text(reference, provider.authority, max_bytes, text, error)) {
+    bool readable = provider.resources->read_text(reference, provider.authority, max_bytes, text, error);
+    if (!readable && provider.teaching_material_runtime && !provider.learning_material_group_ref.empty()) {
+        // A session context can be referenced by several turns. Try only
+        // registered origins; the resource store still validates its own scope.
+        for (const auto & origin : provider.teaching_material_runtime->source_scopes(
+                provider.learning_material_group_ref, reference)) {
+            auto authority = provider.authority;
+            authority.namespace_id = origin.namespace_id;
+            authority.project_id = origin.project_id;
+            authority.session_id = origin.session_id;
+            authority.turn_id = origin.turn_id;
+            error.clear();
+            readable = provider.resources->read_text(reference, authority, max_bytes, text, error);
+            if (readable) break;
+        }
+    }
+    if (!readable) {
         error = "FlyDelta resource read failed reference=" + reference +
             " scope=" + provider.authority.namespace_id + "/" +
             provider.authority.project_id + "/" + provider.authority.session_id +

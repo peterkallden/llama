@@ -3,6 +3,7 @@
 #include "agent/adaptation/flydelta/flydelta-evaluator.h"
 #include "agent/adaptation/flydelta/flydelta-representation-augmentation.h"
 #include "agent/adaptation/flydelta/flydelta-teaching-material.h"
+#include "agent/adaptation/flydelta/flydelta-material-pool.h"
 
 #include <nlohmann/json.hpp>
 
@@ -10,8 +11,9 @@
 #include <filesystem>
 #include <chrono>
 #include <thread>
+#include <cstdio>
 
-#define CHECK(condition) do { if (!(condition)) return __LINE__; } while (false)
+#define CHECK(condition) do { if (!(condition)) { std::fprintf(stderr, "check failed at line %d: %s\n", __LINE__, #condition); return __LINE__; } } while (false)
 
 static common_flydelta_teaching_relation relation(const std::string & id) {
     common_flydelta_teaching_relation value;
@@ -48,7 +50,99 @@ static common_flydelta_teaching_material_identity identity() {
     return value;
 }
 
+static int shared_material_test() {
+    std::string error;
+    auto profile = identity();
+    common_flydelta_teaching_material_runtime runtime(profile);
+    auto first = relation("relation:shared-one");
+    auto second = relation("relation:shared-two");
+    second.scope.namespace_id="other-namespace";
+    second.scope.project_id="other-project";
+    second.scope.session_id="other-session";
+    second.scope.turn_id="other-turn";
+    CHECK(runtime.observe_relation(first,error));
+    CHECK(runtime.observe_relation(second,error));
+    common_flydelta_teaching_material_group group;
+    bool available=false;
+    CHECK(runtime.resolve_group_for_family(first.teaching_key,first.behavior_key,group,available,error,
+        common_flydelta_teaching_material_mode::contrast,&first.scope));
+    CHECK(available && group.model_wide && group.relation_refs.size()==2);
+    common_agent_scope origin;
+    CHECK(runtime.source_scope(group.group_ref,second.id,origin));
+    CHECK(flydelta_material_pool::same_scope(origin,second.scope));
+    CHECK(runtime.source_scope(group.group_ref,second.conditioned_ref,origin));
+    CHECK(!runtime.source_scope(group.group_ref,"resource:unrelated",origin));
+    CHECK(runtime.authorize_source_relation(group.group_ref,second.id,second,error));
+    auto forged=second;forged.scope.namespace_id=first.scope.namespace_id;
+    CHECK(!runtime.authorize_source_relation(group.group_ref,second.id,forged,error));
+    CHECK(!runtime.authorize_source_relation(group.group_ref,second.conditioned_ref,second,error));
+    auto other=profile;other.scope_fingerprint="another-source-scope";
+    CHECK(flydelta_material_pool::legacy_store_key_matches(flydelta_material_pool::compatibility_key(other,true),profile));
+    CHECK(!flydelta_material_pool::legacy_store_key_matches("malformed",profile));
+    CHECK(common_flydelta_teaching_material_compatibility_key(other)==group.compatibility_key);
+    for (auto field : {&other.model_profile_fingerprint,&other.tokenizer_fingerprint,&other.template_fingerprint,
+            &other.capture_layout_revision,&other.execution_context_fingerprint,&other.verifier_revision}) {
+        const auto saved=*field;*field="incompatible";
+        CHECK(common_flydelta_teaching_material_compatibility_key(other)!=group.compatibility_key);
+        CHECK(!flydelta_material_pool::legacy_store_key_matches(flydelta_material_pool::compatibility_key(other,true),profile));
+        *field=saved;
+    }
+    common_flydelta_teaching_material_store store;
+    CHECK(store.observe(first,profile,error));
+    auto legacy=nlohmann::ordered_json::parse(common_flydelta_teaching_material_store_to_json(store));
+    legacy["schema_version"]=1;
+    auto old=store.groups().front();old.model_wide=false;old.scope=first.scope;
+    old.compatibility_key=flydelta_material_pool::compatibility_key(profile,true);
+    old.group_ref=flydelta_material_pool::family_ref(old,true);
+    legacy["groups"][0]["group_ref"]=old.group_ref;
+    legacy["groups"][0]["compatibility_key"]=old.compatibility_key;
+    legacy["groups"][0]["scope"]={{"namespace_id",first.scope.namespace_id},{"project_id",first.scope.project_id},{"session_id",first.scope.session_id}};
+    legacy["groups"][0].erase("source_scopes");
+    CHECK(common_flydelta_teaching_material_store_from_json(legacy.dump(),store,error));
+    CHECK(store.groups().size()==2 && !store.groups().front().model_wide && store.groups().back().model_wide);
+    CHECK(store.groups().front().group_ref==old.group_ref);
+    CHECK(store.groups().back().legacy_group_refs==std::vector<std::string>{old.group_ref});
+    CHECK(flydelta_material_pool::source_scope(store.groups().back(),first.id,origin));
+    CHECK(origin.namespace_id==first.scope.namespace_id && origin.session_id==first.scope.session_id);
+    common_flydelta_teaching_material_store restored;
+    CHECK(common_flydelta_teaching_material_store_from_json(common_flydelta_teaching_material_store_to_json(store),restored,error));
+    CHECK(restored.groups().size()==2);
+    // Migration must never clear a host rejection recorded against an old group.
+    common_flydelta_teaching_material_runtime migrated(profile);
+    CHECK(common_flydelta_teaching_material_store_from_json(legacy.dump(),migrated.store(),error));
+    const auto journal_path=std::filesystem::temp_directory_path()/
+        ("flydelta-shared-assessment-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+".jsonl");
+    auto journal=std::make_shared<common_learning_jsonl_lifecycle_store>();
+    CHECK(journal->open(journal_path.string(),error));
+    migrated.bind_assessment_journal(journal);
+    CHECK(migrated.assess_contrast(old.group_ref,"verifier:legacy",{"evidence:legacy"},true,error,
+        common_flydelta_teaching_material_revision(migrated.store().groups().front()),profile.verifier_revision));
+    CHECK(!migrated.resolve_group_for_family(first.teaching_key,first.behavior_key,group,available,error));
+    CHECK(error.find("rejected")!=std::string::npos);
+    // A legacy rejection can outlive its contrast group. Positive material
+    // must not silently bypass that journal-only decision after migration.
+    auto only_positive=legacy;
+    auto positive_group=old;positive_group.positive_only=true;
+    only_positive["groups"][0]["positive_only"]=true;
+    only_positive["groups"][0]["group_ref"]=flydelta_material_pool::family_ref(positive_group,true);
+    only_positive["groups"][0]["minimum_relations"]=3;
+    only_positive["groups"][0]["minimum_trajectories"]=3;
+    only_positive["groups"][0]["relation_refs"]={"positive:one","positive:two","positive:three"};
+    only_positive["groups"][0]["relation_set_ready"]=true;
+    common_flydelta_teaching_material_runtime positive_migration(profile);
+    CHECK(common_flydelta_teaching_material_store_from_json(only_positive.dump(),positive_migration.store(),error));
+    positive_migration.bind_assessment_journal(journal);
+    CHECK(!positive_migration.resolve_group_for_family(first.teaching_key,first.behavior_key,group,available,error));
+    CHECK(positive_migration.resolve_group_for_family(first.teaching_key,first.behavior_key,group,available,error,
+        common_flydelta_teaching_material_mode::positive_only));
+    CHECK(available && group.positive_only);
+    std::error_code cleanup;
+    std::filesystem::remove(journal_path,cleanup);
+    return 0;
+}
+
 int main() {
+    if (const int result=shared_material_test()) return result;
     std::string error;
     common_flydelta_teaching_material_store store;
     const auto material_identity = identity();

@@ -273,6 +273,7 @@ adaptation/flydelta/flydelta-scale-search.cpp adaptation/flydelta/flydelta-scale
     adaptation/flydelta/oracles/workflow-proposal.cpp adaptation/flydelta/oracles/workflow-proposal.h
     adaptation/flydelta/oracles/blueprint-workflow.cpp adaptation/flydelta/oracles/blueprint-workflow.h
     adaptation/flydelta/flydelta-teaching-relation.cpp adaptation/flydelta/flydelta-teaching-relation.h
+    adaptation/flydelta/flydelta-material-pool.cpp adaptation/flydelta/flydelta-material-pool.h
     adaptation/flydelta/flydelta-teaching-material.cpp adaptation/flydelta/flydelta-teaching-material.h
     adaptation/flydelta/flydelta-concept-capture.cpp adaptation/flydelta/flydelta-concept-capture.h
     adaptation/semantic-teaching.cpp adaptation/semantic-teaching.h

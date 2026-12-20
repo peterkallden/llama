@@ -176,6 +176,9 @@ bool daemon_flydelta_parse_teaching_relation(
         if (error.empty()) error = "FlyDelta teaching relation material has no semantic anchor";
         return false;
     }
+    if (!provider.learning_material_group_ref.empty() && (!provider.teaching_material_runtime ||
+            !provider.teaching_material_runtime->authorize_source_relation(provider.learning_material_group_ref,
+                reference, material.relation, error))) return false;
     if (source_invalid) *source_invalid = false;
     return true;
 }

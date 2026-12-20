@@ -1,4 +1,5 @@
 #include "agent-daemon-flydelta-internal.h"
+#include "agent/adaptation/flydelta/flydelta-material-pool.h"
 
 #include "agent/agent-residual-patch.h"
 #include "agent/adaptation/flydelta/flydelta-search-budget.h"
@@ -57,7 +58,7 @@ bool daemon_flydelta_validate_concept_admission(
                 : common_flydelta_teaching_material_mode::contrast;
             if (!provider.teaching_material_runtime->resolve_group_for_family(job.seed.teaching_key,
                     job.seed.behavior_key, selected, available, error, mode, &job.seed.scope)) return false;
-            if (!available || selected.group_ref != job.teaching_material_group_ref) {
+            if (!available || !flydelta_material_pool::contains_group(selected,job.teaching_material_group_ref)) {
                 error = "FlyDelta concept material selection changed; a new host admission is required";
                 return false;
             }
@@ -81,9 +82,7 @@ bool daemon_flydelta_validate_concept_admission(
                 admission.at("baseline_ref") != job.seed.baseline_ref || admission.at("verifier_ref") != job.seed.verifier_ref ||
                 admission.at("verifier_revision") != job.seed.verifier_contract_revision ||
                 scope.at("namespace_id") != job.seed.scope.namespace_id || scope.at("project_id") != job.seed.scope.project_id ||
-                scope.at("session_id") != job.seed.scope.session_id || scope.at("turn_id") != job.seed.scope.turn_id ||
-                group.scope.namespace_id != job.seed.scope.namespace_id || group.scope.project_id != job.seed.scope.project_id ||
-                group.scope.session_id != job.seed.scope.session_id) {
+                scope.at("session_id") != job.seed.scope.session_id || scope.at("turn_id") != job.seed.scope.turn_id) {
             error = "FlyDelta concept admission does not match the immutable evaluation or material identity";
             return false;
         }
@@ -246,6 +245,7 @@ static bool daemon_flydelta_run_concept_capture_at_layer(
         return false;
     }
     if (!daemon_flydelta_validate_concept_admission(*provider, job, error)) return false;
+    provider->learning_material_group_ref = job.teaching_material_group_ref;
     common_flydelta_teaching_material_group group;
     if (!provider->teaching_material_runtime->resolve_relation_set(
             job.teaching_material_group_ref, group, error)) return false;
@@ -254,14 +254,13 @@ static bool daemon_flydelta_run_concept_capture_at_layer(
         bool available = false;
         if (!provider->teaching_material_runtime->resolve_group_for_family(group.teaching_key, group.behavior_key,
                 selected, available, error, common_flydelta_teaching_material_mode::automatic, &job.seed.scope)) return false;
-        if (!available || selected.group_ref != group.group_ref) {
+        if (!available || !flydelta_material_pool::contains_group(selected,group.group_ref)) {
             error = "FlyDelta automatic concept material selection changed";
             return false;
         }
     }
     if (group.positive_only) {
-        if (group.compatibility_key != common_flydelta_teaching_material_compatibility_key(
-                provider->teaching_material_runtime->identity())) {
+        if (!flydelta_material_pool::compatible(group, provider->teaching_material_runtime->identity())) {
             error = "FlyDelta positive capture material has an incompatible host identity";
             return false;
         }
@@ -313,10 +312,7 @@ static bool daemon_flydelta_run_concept_capture_at_layer(
         if (material.relation.behavior_key != group.behavior_key ||
                 material.relation.teaching_key != group.teaching_key ||
                 material.relation.positive_only != group.positive_only ||
-                (!group.positive_only && material.relation.control_ref.empty()) || !material.relation.host_approved ||
-                ((challenge || group.positive_only) && (material.relation.scope.namespace_id != job.seed.scope.namespace_id ||
-                    material.relation.scope.project_id != job.seed.scope.project_id ||
-                    material.relation.scope.session_id != job.seed.scope.session_id))) {
+                (!group.positive_only && material.relation.control_ref.empty()) || !material.relation.host_approved) {
             const std::string diagnostic = "FlyDelta concept relation is incompatible with its material group";
             if (!group.positive_only && provider->lifecycle_store) {
                 if (!provider->teaching_material_runtime->assess_contrast(group.group_ref,
@@ -478,8 +474,8 @@ static bool daemon_flydelta_run_concept_capture_at_layer(
             }
             if (challenge ? !provider->teaching_material_runtime->observe_layer_trajectory(
                     group.group_ref, material.layer_index, material.relation_resource_ref,
-                    reference, error, material.capture_set_ref)
-                : !provider->teaching_material_runtime->observe_trajectory(group.group_ref, reference, error)) return false;
+                    reference, error, material.capture_set_ref, &job.seed.scope)
+                : !provider->teaching_material_runtime->observe_trajectory(group.group_ref, reference, error, &job.seed.scope)) return false;
             trajectory_refs.push_back(std::move(reference));
             continue;
         }
@@ -534,8 +530,8 @@ static bool daemon_flydelta_run_concept_capture_at_layer(
                 trajectory_ref, error)) return false;
         if (challenge ? !provider->teaching_material_runtime->observe_layer_trajectory(
                 job.teaching_material_group_ref, material.layer_index, material.relation_resource_ref,
-                trajectory_ref, error, material.capture_set_ref)
-            : !provider->teaching_material_runtime->observe_trajectory(group.group_ref, trajectory_ref, error)) return false;
+                trajectory_ref, error, material.capture_set_ref, &job.seed.scope)
+            : !provider->teaching_material_runtime->observe_trajectory(group.group_ref, trajectory_ref, error, &job.seed.scope)) return false;
         trajectory_refs.push_back(std::move(trajectory_ref));
     }
     return !trajectory_refs.empty();
@@ -555,12 +551,13 @@ bool daemon_flydelta_run_concept_capture(
         error = "FlyDelta localization requires a teaching-material runtime";
         return false;
     }
+    if (!daemon_flydelta_validate_concept_admission(*provider, job, error)) return false;
+    provider->learning_material_group_ref = job.teaching_material_group_ref;
     common_flydelta_teaching_material_group group;
     if (!provider->teaching_material_runtime->resolve_relation_set(
             job.teaching_material_group_ref, group, error)) return false;
     if (!group.relation_set_ready || group.relation_refs.size() > 64 ||
-            group.compatibility_key != common_flydelta_teaching_material_compatibility_key(
-                provider->teaching_material_runtime->identity()) ||
+            !flydelta_material_pool::compatible(group, provider->teaching_material_runtime->identity()) ||
             group.identity.model_profile_fingerprint != job.seed.model_profile_fingerprint ||
             group.identity.tokenizer_fingerprint != job.seed.tokenizer_fingerprint ||
             group.identity.template_fingerprint != job.seed.template_fingerprint ||
@@ -577,11 +574,8 @@ bool daemon_flydelta_run_concept_capture(
         if (!daemon_flydelta_parse_teaching_relation(*provider, ref, material, error)) return false;
         if (!material.relation.host_approved || material.relation.teaching_key != group.teaching_key ||
                 material.relation.behavior_key != group.behavior_key ||
-                material.relation.scope.namespace_id != job.seed.scope.namespace_id ||
-                material.relation.scope.project_id != job.seed.scope.project_id ||
-                material.relation.scope.session_id != job.seed.scope.session_id ||
                 !relation_ids.insert(material.relation.id).second) {
-            error = "FlyDelta localization requires distinct approved relations in its job scope";
+            error = "FlyDelta localization requires distinct approved relations in its learning group";
             return false;
         }
     }

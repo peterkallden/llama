@@ -306,6 +306,12 @@ int main() {
         input.behavior_key = "behavior:seams";
         input.source = common_adaptation_evidence_source::user_taught_concept;
         input.scope = job_scope;
+        if (index == 1) {
+            input.scope.namespace_id = "other-learning-source";
+            input.scope.project_id = "other-project";
+            input.scope.session_id = "other-session";
+        }
+        auto source_provider = daemon_flydelta_provider_for_scope(provider, input.scope);
         input.task_fingerprint = "task:relation:" + std::to_string(index);
         input.baseline_ref = "baseline:relation";
         input.conditioned_ref = "conditioned:relation";
@@ -319,12 +325,18 @@ int main() {
         input.confidence = 1.0f;
         input.host_approved = true;
         common_flydelta_teaching_relation stored;
-        CHECK(daemon_flydelta_persist_teaching_relation(&resources, provider->authority, input, stored, error));
+        CHECK(daemon_flydelta_persist_teaching_relation(&resources, source_provider->authority, input, stored, error));
         CHECK(stored.id != input.id);
         CHECK(provider->teaching_material_runtime->observe_relation(stored, error));
         relation_refs.push_back(stored.id);
     }
     const auto material_group = provider->teaching_material_runtime->store().groups().front();
+    CHECK(provider->teaching_material_runtime->store().groups().size() == 1);
+    CHECK(material_group.relation_refs.size() == 2);
+    daemon_flydelta_concept_relation_material unrelated_scope_source;
+    CHECK(!daemon_flydelta_parse_teaching_relation(*provider, relation_refs.back(), unrelated_scope_source, error));
+    // Host fixture setup uses the exact registered pool, as the admitted worker does.
+    provider->learning_material_group_ref = material_group.group_ref;
     common_flydelta_experiment_job localization_job;
     localization_job.id = "job:localization";
     localization_job.kind = common_flydelta_experiment_job_kind::concept_synthesis;
@@ -371,6 +383,7 @@ int main() {
                 layer, relation_ref, trajectory_ref, error, material_key));
         }
     }
+    provider->learning_material_group_ref.clear();
     auto snapshot = common_flydelta_teaching_material_store_to_json(provider->teaching_material_runtime->store());
     common_flydelta_teaching_material_store reloaded_material;
     CHECK(common_flydelta_teaching_material_store_from_json(snapshot, reloaded_material, error));

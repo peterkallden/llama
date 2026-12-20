@@ -1,4 +1,5 @@
 #include "flydelta-teaching-material-store.h"
+#include "agent/adaptation/flydelta/flydelta-material-pool.h"
 
 #ifdef LLAMA_AGENT_ADAPTATION_USE_COZO
 extern "C" {
@@ -93,6 +94,39 @@ public:
         return true;
     }
 
+    bool load_legacy(const common_flydelta_teaching_material_identity & identity,
+            std::string & snapshot, std::string & error) const {
+        std::string result;
+        if (!run("?[store_id,payload_json] := *agent_flydelta_teaching_material{store_id,payload_json} :limit 4097",
+                "{}",result,error)) return false;
+        const auto value=json::parse(result,nullptr,false);
+        if (!value.is_object() || !value.contains("rows") || !value["rows"].is_array() || value["rows"].size()>4096 ||
+                result.size()>128U*1024U*1024U) {
+            error="Cozo legacy material inventory is invalid or exceeds its migration budget";return false;
+        }
+        json combined={{"kind","flydelta_teaching_material_store"},{"schema_version",2},{"groups",json::array()}};
+        for (const auto & row:value["rows"]) {
+            if (!row.is_array() || row.size()!=2 || !row[0].is_string() || !row[1].is_string()) {
+                error="Cozo legacy material row is invalid";return false;
+            }
+            if (!flydelta_material_pool::legacy_store_key_matches(row[0].get<std::string>(),identity)) continue;
+            common_flydelta_teaching_material_store decoded;
+            if (!common_flydelta_teaching_material_store_from_json(row[1].get<std::string>(),decoded,error)) return false;
+            for (const auto & group:decoded.groups()) if (flydelta_material_pool::compatibility_key(group.identity)!=
+                    common_flydelta_teaching_material_compatibility_key(identity)) {
+                error="Cozo legacy material differs from its stored model identity";return false;
+            }
+            // from_json has already synthesized the shared family. Preserve its
+            // original groups here and merge all source scopes together once.
+            const auto normalized=json::parse(common_flydelta_teaching_material_store_to_json(decoded));
+            for (const auto & group:normalized.at("groups")) if (!group.at("model_wide").get<bool>()) {
+                combined["groups"].push_back(group);
+            }
+        }
+        if (!combined["groups"].empty()) snapshot=combined.dump();
+        return true;
+    }
+
     bool save(const std::string & key, const std::string & snapshot, std::string & error) const {
         const json params = {{"store_id", key}, {"payload_json", snapshot}};
         std::string result;
@@ -167,8 +201,9 @@ make_agent_flydelta_teaching_material_runtime(
         return {};
     }
     common_flydelta_teaching_material_persistence persistence;
-    persistence.load = [backend_store, store_key](std::string & snapshot, std::string & load_error) {
-        return backend_store->load(store_key, snapshot, load_error);
+    persistence.load = [backend_store, store_key, identity](std::string & snapshot, std::string & load_error) {
+        if (!backend_store->load(store_key,snapshot,load_error)) return false;
+        return !snapshot.empty() || backend_store->load_legacy(identity,snapshot,load_error);
     };
     persistence.save = [backend_store, store_key](const std::string & snapshot, std::string & save_error) {
         return backend_store->save(store_key, snapshot, save_error);
