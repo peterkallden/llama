@@ -3,6 +3,9 @@ import ctypes
 import hashlib
 import json
 import math
+import re
+import shutil
+import tempfile
 from pathlib import Path
 import sqlite3
 from artifacts.provenance import digest
@@ -78,6 +81,34 @@ def offline_bundle(root, max_bytes=64 * 1024 * 1024, max_rows=10000):
     return manifest, rows, bindings
 
 
+def sqlite_snapshot(source, destination, max_bytes=64 * 1024 * 1024):
+    """Recover a hot rollback journal only in an owned stable copy."""
+    source=Path(source).resolve();destination=Path(destination)
+    if destination.exists():raise ValueError('snapshot already exists')
+    if source.is_symlink() or not source.is_file() or source.stat().st_size>max_bytes:
+        raise ValueError('invalid or oversized SQLite source')
+    try:
+        with sqlite3.connect(source.as_uri()+'?mode=ro',uri=True) as original:
+            with sqlite3.connect(destination) as copy:original.backup(copy)
+    except sqlite3.OperationalError as error:
+        destination.unlink(missing_ok=True)
+        journal=Path(str(source)+'-journal')
+        if 'readonly' not in str(error).replace(' ','').lower() or not journal.is_file() or Path(str(source)+'-wal').exists():raise
+        inputs=[source,journal]
+        if sum(p.stat().st_size for p in inputs)>max_bytes:raise ValueError('recovery input byte limit exceeded') from error
+        hashes={str(p):digest(p) for p in inputs}
+        with tempfile.TemporaryDirectory(prefix='alc-recover-',dir=destination.parent) as folder:
+            owned=Path(folder)/'database.sqlite'
+            shutil.copyfile(source,owned);shutil.copyfile(journal,str(owned)+'-journal')
+            if any(digest(Path(path))!=sha for path,sha in hashes.items()):raise ValueError('SQLite source changed during owned recovery')
+            with sqlite3.connect(owned) as recovered:
+                recovered.execute('SELECT count(*) FROM sqlite_master').fetchone()
+                with sqlite3.connect(destination) as copy:recovered.backup(copy)
+        if any(digest(Path(path))!=sha for path,sha in hashes.items()):raise ValueError('SQLite source changed during recovery')
+    if destination.stat().st_size>max_bytes:
+        destination.unlink();raise ValueError('snapshot byte limit exceeded')
+
+
 class CozoSnapshot:
     """SQLite online backup from a read-only source; query only the owned copy."""
     def __init__(self, source, destination, library, max_bytes=64 * 1024 * 1024):
@@ -85,10 +116,7 @@ class CozoSnapshot:
         if not self.source.is_file() or self.source.stat().st_size > max_bytes:
             raise ValueError('Cozo source is missing or exceeds snapshot byte limit')
         if self.destination.exists(): raise ValueError('snapshot already exists')
-        with sqlite3.connect(self.source.as_uri() + '?mode=ro', uri=True) as original:
-            with sqlite3.connect(self.destination) as copy:
-                original.backup(copy)
-        if self.destination.stat().st_size > max_bytes: raise ValueError('snapshot byte limit exceeded')
+        sqlite_snapshot(self.source,self.destination,max_bytes)
         self.snapshot_sha256 = digest(self.destination)
         self.library = ctypes.CDLL(str(Path(library).resolve()))
         self.library.cozo_open_db.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_int32)]
@@ -110,6 +138,17 @@ class CozoSnapshot:
         value = json_object(self._string(self.library.cozo_run_query(self.handle, script.encode(), b'{}', True)))
         if value.get('ok') is not True: raise ValueError('read-only Cozo query failed: ' + str(value.get('message', value.get('display', 'unknown'))))
         return value
+
+    def relation_names(self):
+        return [row[0] for row in self._query('::relations')['rows']]
+
+    def relation_rows(self, name, limit):
+        if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*',name) or type(limit) is not int or not 1<=limit<=10000:
+            raise ValueError('invalid relation name or row limit')
+        columns=[row[0] for row in self._query('::columns '+name)['rows']]
+        if not columns or any(not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*',c) for c in columns):raise ValueError('unsupported relation columns')
+        fields=','.join(columns)
+        return self._query(f'?[{fields}] := *{name}{{{fields}}} :limit {limit+1}')
 
     def resources(self, max_rows):
         relations = self._query('::relations')

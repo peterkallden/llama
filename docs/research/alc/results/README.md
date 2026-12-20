@@ -32,3 +32,5 @@ The initial Phase 1a fixture is an engineering probe. Its reports declare `funct
 
 - [2026-12-20: verified repair contrast growth](2026-12-20-verified-repair-growth.md): fresh native verification and typed pairs; growth fits the change but retains parent error.
 - [2026-12-20: positive-target repair growth](2026-12-20-positive-repair-growth.md): cached-capture follow-up, one added axis, 1/1 training repair and 5/5 original-response retention; independent generalization remains open.
+
+- [2026-12-20: natural-study source readiness](2026-12-20-natural-study-readiness.md): complete scoped source audit and tested orchestration/selection; natural multi-update model study remains unrun because qualified source data are absent.

@@ -80,3 +80,5 @@ The [positive contract controls](positive-contract-study.md) and [positive state
 [Cross-context contrast correction](contrast-state-learning.md) adds a separate typed learning objective with original-reference replay. The [measured pilot](results/2026-12-20-contrast-state-learning.md) records near-equivalence to the absolute-state learner in the fixed basis and no DSL repair.
 
 [Verified FlyDelta repairs and bounded encoder/decoder growth](verified-repair-learning.md) now have a [measured positive-target pilot](results/2026-12-20-positive-repair-growth.md): one training repair learned after appending one axis, with separate fixed-size, contrast and exact-state controls. This does not establish independent repair generalization or production activation.
+
+[Natural repair study and continual growth selection](natural-repair-study.md) adds source readiness, task/family partitions, native evaluation wiring and observed-behavior size selection. The scoped source audit found no qualified natural study population; model-free orchestration verification is separate from the still-unrun independent model experiment.

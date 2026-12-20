@@ -29,6 +29,10 @@ from test_contract_learning import ContractStudyTests
 from test_positive_state import PositiveStateTests
 from test_contrast_state import ContrastStateTests
 from test_growth import GrowthTests
+from test_growth_selection import GrowthSelectionTests
+from test_repair_stream import RepairStreamTests
+from test_source_audit import SourceAuditTests
+from test_stream_evaluation import StreamEvaluationTests
 from test_repair_learning import RepairLearningTests
 
 
