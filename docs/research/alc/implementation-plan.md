@@ -72,3 +72,13 @@ The [shared DSL integration](results/2026-12-18-shared-dsl.md) is validated with
 The [positive-contract experiment and positive-state learning pilot](results/2026-12-18-positive-contract-learning.md) are complete. Positive demonstrations improve the frozen reference and their exact state carries the correction into ordinary prefixes. A separate typed positive-state objective, using the existing numerical update, fixed capacity and original replay, produces three measured candidates but does not condense the correction. Next locate the loss between exact state transfer, the chosen representation/approximation and learned prediction; keep broader independent data and direct functional-loss learning open. Do not equate state-MSE reduction with learned contract compliance or automatically enlarge the sideband.
 
 The [contrast correction pilot](results/2026-12-20-contrast-state-learning.md) is complete. A typed paired-difference objective reuses the updater, fixed representation, replay and native evaluator. Its three equal-byte candidates retain the prior 1/2 evaluation result and token-identical answers; their encoder parameters differ from absolute-state learners by at most 2.54e-7 because the parent error is almost orthogonal to the decoder. Both training controls are already valid, so this is not verified repair training. Next bind genuine repair/preference material, group-aware splits and model/boundary compatibility, then test a functionally different loss or adaptive representation with independent retention coverage. The 106 imported trajectories have two stored group keys and unassigned partitions; they are not 106 independent tasks.
+
+The [model-wide material pool](decisions/0025-model-wide-material-pool.md) removes
+namespace/project/session partitioning from compatible FlyDelta learning material,
+preserves registered source origins and legacy rejection/admission contracts,
+and connects internal concept readers to exact approved source references.
+ALC's existing importer now supports immutable incremental refreshes via
+`--previous-import`. This advances passive collection; automatic production
+training/activation is not established by an import. Next obtain independent
+natural repairs and run the already implemented multi-update replay/growth study
+with calibration/Pareto choice and locked held-out evaluation.

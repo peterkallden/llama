@@ -55,3 +55,26 @@ The imported dataset is saved as `alc-learning-data` in the chat's outputs, with
 Twelve new model-free contract tests cover import/source integrity, native bundle bindings, atomic failure, duplicate handling, grouping/split leakage, preserved source status, missing/expired/corrupt resources, bounded reading, namespace-independent reference resolution and one shared family across namespaces. Python discovery passes 147 test executions (including pre-existing imported test classes), both ALC CTest targets pass and type checking passes. The actual catalogue import and C++ SFT/DPO producer interoperability also complete.
 
 Next consume this material through a correctly typed teacher-data adapter: explicitly select study partitions, bind an exact frozen teacher execution and produce same-operation residual targets or an explicitly defined semantic target. Do not treat staged data as already trained knowledge. Capacity growth remains a separate activity.
+
+## Repeated collection
+
+Use `--previous-import PATH` when publishing a refreshed immutable import from
+current catalogues. The existing importer and material format are reused; there
+is no additional database or namespace-specific learner. Prior manifest/material
+hashes bind the retained snapshot. Original producer partitions stay unchanged.
+
+Resource examples are identified by their source catalogue, resource reference
+and original scope, rather than the changing SQLite backup hash. Repeated
+snapshots retain observation receipts and count the source once. Separate source
+catalogues are never joined by coincident resource counters. Previously captured
+complete material survives later resource expiry; late contexts can complete an
+incomplete observation. Conflicting immutable payloads, contexts, verifier data,
+model identity or partitions fail the refresh. Combined row/byte bounds still
+apply, and publication uses the existing atomic import directory rename.
+
+This is incremental collection, not continuous production training. Existing
+repair qualification, explicit study partitions, native verification, replay,
+bounded representation growth, calibration/Pareto choice and version publication
+remain separate stages. A new import alone never admits a repair or activates a
+predictor. Natural source classification cannot be inferred from namespace or
+host approval.
