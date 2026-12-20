@@ -49,6 +49,10 @@ if (BUILD_TESTING)
             set_tests_properties(llama-agent-alc-material-collection-ctest PROPERTIES
                 LABELS "agent;alc;model-free;integration" TIMEOUT 90)
         endif()
+        add_test(NAME llama-agent-alc-source-qualification-ctest
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test-qualification.py)
+        set_tests_properties(llama-agent-alc-source-qualification-ctest PROPERTIES
+            LABELS "agent;alc;model-free;qualification" SKIP_RETURN_CODE 77)
         add_test(NAME llama-agent-alc-experiment-ctest
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_experiment.py)
         set_tests_properties(llama-agent-alc-experiment-ctest PROPERTIES

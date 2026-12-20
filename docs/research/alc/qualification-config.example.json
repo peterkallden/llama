@@ -1,0 +1,37 @@
+{
+  "schema": "alc-qualification-config.v1",
+  "output_root": "../../../var/agent/alc-qualified-material",
+  "model_identity": {
+    "model_profile_fingerprint": "<registered model profile>",
+    "tokenizer_fingerprint": "<registered tokenizer fingerprint>",
+    "template_fingerprint": "<registered template fingerprint>",
+    "capture_layout_revision": "<registered capture layout>"
+  },
+  "binding": {
+    "model_sha256": "<frozen GGUF SHA-256>",
+    "architecture": "qwen2",
+    "layer": 14,
+    "operation": "ffn_residual",
+    "width": 1536
+  },
+  "execution": {
+    "model": "/operator/selected/model.gguf",
+    "observer": "../../../build/bin/llama-alc-observe",
+    "functional": "../../../build/bin/llama-alc-functional",
+    "oracle": "../../../build/bin/llama-alc-repair-verify",
+    "gpu_layers": "auto",
+    "cache_type": "f16",
+    "context_size": 2048,
+    "max_prompt_tokens": 2048,
+    "response_tokens": 128,
+    "timeout_seconds": 180
+  },
+  "cached_runs": [],
+  "reference_captures": [],
+  "source_classes": {},
+  "max_fresh_per_tick": 0,
+  "max_records": 10000,
+  "max_bytes": 67108864,
+  "max_storage_bytes": 536870912,
+  "max_reports": 64
+}

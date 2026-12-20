@@ -39,6 +39,13 @@ def prepare_repairs(material, plan):
     return list(cases.values()), links
 
 
+def repair_verdicts_eligible(verdicts):
+    return (set(verdicts)==set(ROLES) and all(v.get('stop')=='eog' and v.get('oracle_known') is True for v in verdicts.values())
+        and verdicts['baseline'].get('parser_valid') is True and verdicts['baseline'].get('intent_fields_match') is False
+        and verdicts['conditioned'].get('parser_valid') is True and verdicts['conditioned'].get('intent_fields_match') is True
+        and verdicts['control'].get('intent_fields_match') is False)
+
+
 def verified_pairs(links, reference, scores, binding, capture_sha256, evidence_sha256):
     manifest = reference.manifest
     if (manifest['width'] != binding['width'] or manifest['architecture'] != binding['architecture']
@@ -48,10 +55,7 @@ def verified_pairs(links, reference, scores, binding, capture_sha256, evidence_s
     for link in links:
         if link['split'] != 'train': continue
         ids = link['roles']; verdicts = {role:scores[ids[role]] for role in ROLES}
-        eligible = (all(v['stop']=='eog' and v.get('oracle_known') is True for v in verdicts.values())
-            and verdicts['baseline']['parser_valid'] is True and verdicts['baseline']['intent_fields_match'] is False
-            and verdicts['conditioned']['parser_valid'] is True and verdicts['conditioned']['intent_fields_match'] is True
-            and verdicts['control']['intent_fields_match'] is False)
+        eligible = repair_verdicts_eligible(verdicts)
         if not eligible:
             rejected.append({'material_id':link['material_id'],'reason':'current baseline-fail/conditioned-pass/control-fail not established'})
             continue

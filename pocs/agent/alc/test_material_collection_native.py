@@ -120,6 +120,24 @@ class NativeCollectionTests(unittest.TestCase):
             self.assertEqual((root / 'collected/STATE.json').read_bytes(), before)
             self.assertLessEqual((root / 'queue/collection.log').stat().st_size, 65536)
 
+    def test_native_collection_continues_into_persisted_qualification(self):
+        try: import numpy
+        except ImportError: self.skipTest('qualification requires the existing NumPy numerics')
+        from test_material_qualification import IDENTITY, BINDING
+        with tempfile.TemporaryDirectory() as name:
+            root=Path(name);bundle(root/'source');settings=config(root)
+            qualification=root/'qualification.json'
+            qualification.write_text(json.dumps({'schema':'alc-qualification-config.v1','output_root':str(root/'qualified'),
+                'model_identity':IDENTITY,'binding':BINDING}))
+            result=subprocess.run([*command(root/'queue',settings), '--collection-argument','--qualification-config',
+                '--collection-argument',str(qualification)],capture_output=True,timeout=25)
+            self.assertEqual(result.returncode,0,result.stderr.decode())
+            state=json.loads((root/'qualified/STATE.json').read_text())
+            decisions=(root/'qualified'/state['current']/'decisions.jsonl').read_text().splitlines()
+            self.assertEqual(len(decisions),1)
+            row=json.loads(decisions[0]);self.assertEqual(row['route'],'positive')
+            self.assertEqual(row['status'],'pending');self.assertFalse(row['training_ready'])
+
     def test_log_and_runtime_are_bounded(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)

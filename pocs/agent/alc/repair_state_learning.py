@@ -86,7 +86,7 @@ def register_reuse(args):
     print('Registered cached-capture repair follow-up; objective:',args.objective,flush=True)
 
 
-def scores(root,p,report,arm='original',name='reference'):
+def scores(root,p,report,arm='original',name='reference',timeout=None):
     responses={(r['scenario'],r['arm']):r for r in report['responses']}
     specs={}
     for link in p['links']:
@@ -96,7 +96,7 @@ def scores(root,p,report,arm='original',name='reference'):
     rows=[{'scenario':s,'verifier':v,'parser_valid':responses[s,arm].get('tool_parse_valid',False),
         'tool_call':responses[s,arm].get('tool_call')} for s,v in specs.items() if (s,arm) in responses]
     input_path=root/(name+'-oracle-input.json');output_path=root/(name+'-oracle-output.json');write(input_path,rows)
-    subprocess.run([p['verifier_binary'],str(input_path),str(output_path)],check=True)
+    subprocess.run([p['verifier_binary'],str(input_path),str(output_path)],check=True,timeout=timeout)
     verdicts=json.loads(output_path.read_text());result={}
     if {r['scenario'] for r in verdicts}!={r['scenario'] for r in rows}:raise ValueError('oracle coverage differs')
     for verdict in verdicts:

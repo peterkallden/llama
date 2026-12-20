@@ -31,11 +31,13 @@ def main():
     parser.add_argument("--seeds", type=int, nargs="+", default=[11, 23, 47])
     parser.add_argument("--future-layer", type=int)
     parser.add_argument("--capture-only", action="store_true")
+    parser.add_argument("--timeout-seconds", type=int)
     parser.add_argument("--endpoint-only", action="store_true")
     parser.add_argument("--chat", action="store_true")
     parser.add_argument("--max-prompt-tokens", type=int, default=64)
     parser.add_argument("--context-size", type=int, default=128)
     args = parser.parse_args()
+    if args.timeout_seconds is not None and args.timeout_seconds < 1: parser.error("timeout must be positive")
     args.output.mkdir(parents=True, exist_ok=False)
     root = Path(__file__).resolve().parents[3]
     provenance = {"schema": "alc-run.v1", "model_sha256": sha256(args.model),
@@ -61,7 +63,7 @@ def main():
         provenance["commands"].append(cmd)
         provenance_path.write_text(json.dumps(provenance, indent=2) + "\n")
         with open(args.output / f"{mode}.log", "w") as log:
-            subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, check=True)
+            subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=args.timeout_seconds)
     if sha256(args.model) != provenance["model_sha256"]:
         raise ValueError("model changed during capture")
     if sha256(args.binary) != provenance["binary_sha256"]:

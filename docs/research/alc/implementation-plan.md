@@ -90,3 +90,11 @@ late/failed sources, retains source provenance and does not create per-namespace
 learners or training jobs. This closes the manual-to-automatic ingestion step.
 Natural repair qualification, independent model studies and eventual production
 background training/publication remain separate activities.
+
+The [source qualification stage](source-qualification.md) follows automatic collection
+through the same worker command. It persists approved/rejected/pending decisions,
+selects repair/positive/original-reference routes, reuses bound verification and can
+schedule bounded fresh frozen-reference checks. Model inputs, source verifiers,
+execution libraries, numerical boundaries and producer partitions remain explicit.
+Source classification is an auditable attestation, never inferred from namespace.
+No training/publication or automatic study partitioning is introduced by this slice.
