@@ -11,12 +11,14 @@ from artifacts.provenance import digest,write,snapshot_sources,verify_sources,ve
 from contract_learning import read_jsonl,logits,native,unchanged
 from evaluation.contract_learning import summarize_candidates
 from learning.positive_state import fit_positive_states
+from learning.contrast_state import fit_contrast_states
 from learning.replay import sample
 from runtime.positive_contract import CONDITIONS
 from train_material import files
 
 
 def register(args):
+    objective=args.objective
     study=args.study;parent=json.loads((study/'protocol.json').read_text());result=json.loads((study/'results.json').read_text())
     if result['protocol_sha256']!=digest(study/'protocol.json'):raise ValueError('positive study identity differs')
     verify_sources(parent['sources'],study/'sources')
@@ -36,11 +38,13 @@ def register(args):
         if {r['base_scenario'] for r in rows}!=train_ids or len(rows)!=len(train_ids):raise ValueError('positive training pair coverage differs')
         for r in rows:
             if (r['view_scenario']!=views[r['base_scenario'],condition] or r['base_capture_sha256']!=digest(source/'capture/observed.jsonl') or r['target_capture_sha256']!=digest(study/'capture/observed.jsonl') or
-                    r['base_before']!=base.records[r['base_scenario']]['row']['before'] or r['target_after']!=target.records[r['view_scenario']]['state'].tolist()):
+                    r['base_before']!=base.records[r['base_scenario']]['row']['before'] or r['base_after']!=base.records[r['base_scenario']]['state'].tolist() or r['target_after']!=target.records[r['view_scenario']]['state'].tolist()):
                 raise ValueError('positive state values differ from captured sources')
             r['partition']='train'
         if any(not verdicts[s][kind+condition]['intent_fields_match'] or verdicts[s][kind+condition]['stop']!='eog' for s in train_ids for kind in ('prompt_','state_')):
             skipped[condition]='training-source reference/causal control did not verify requested behavior';continue
+        if objective=='contrast_delta':
+            for row in rows:row['kind']='cross_context_state_contrast'
         groups[condition]=rows
     if not groups:raise ValueError('no verified training target sets')
     root=args.output;root.mkdir(parents=True,exist_ok=False)
@@ -52,14 +56,14 @@ def register(args):
     bindings.update({str(study/name):sha for name,sha in result['outputs'].items()})
     bindings.update({artifact['path']:artifact['sha256'],str(replay_path):digest(replay_path)})
     bindings.update(snapshot_model_presentation(root));bindings.update(execution_libraries(Path(parent['functional'])))
-    write(root/'protocol.json',{'schema':'alc-positive-state-learning.v1','sources':snapshot_sources(root),'input_bindings':bindings,
+    write(root/'protocol.json',{'schema':'alc-positive-state-learning.v1','objective_type':objective,'sources':snapshot_sources(root),'input_bindings':bindings,
         **{k:parent[k] for k in ('training','baseline','model','model_sha256','observer','observer_sha256','functional','functional_sha256','execution','response_tokens','base_cases','expectations')},
         'cases_sha256':digest(root/'cases.jsonl'),'target_sha256':digest(root/'targets.json'),'replay_sha256':digest(root/'replay.json'),
         'parent_artifact':artifact,'binding':config['binding'],'penalty':config['penalty'],'conditions':list(groups),'skipped':skipped,
         'replay_sample':len(retained),'parameter_bytes':artifact['parameter_bytes'],
-        'objective':'positive conditioned after-state minus (base input + predicted residual), historical original-state replay and proximal parameter prior',
+        'objective':('conditioned minus control state as a correction to frozen parent prediction' if objective=='contrast_delta' else 'positive conditioned after-state minus (base input + predicted residual)')+', historical original-state replay and proximal parameter prior',
         'selection':'training-source eligibility only; all eligible conditions fitted once; no held-out selection/tuning',
-        'limitations':'consumed historical diagnostic cases; not independently novel generalization; not a token-level loss or JEPA proof',
+        'limitations':'consumed historical diagnostic cases; not independently novel generalization; not a token-level loss or JEPA proof; contrast controls are not verified negative examples',
         'publication':'immutable experiment candidate versions; does not alter the original-reference continual store or production inference',
         'production_eligible':False})
     write(root/'registration.json',{'protocol_sha256':digest(root/'protocol.json')})
@@ -72,8 +76,9 @@ def run(root):
     (root/'execution-started').mkdir(exist_ok=False)
     parameters=load_predictor(p['parent_artifact']);frozen={k:v.copy() for k,v in parameters.items()}
     targets=json.loads((root/'targets.json').read_text());replay=json.loads((root/'replay.json').read_text());candidates={'frozen':p['parent_artifact']};fits={}
+    fit=fit_contrast_states if p.get('objective_type')=='contrast_delta' else fit_positive_states
     for condition in p['conditions']:
-        start=time.perf_counter();updated,metrics=fit_positive_states(parameters,targets[condition],replay,p['binding'],p['penalty'])
+        start=time.perf_counter();updated,metrics=fit(parameters,targets[condition],replay,p['binding'],p['penalty'])
         folder=root/'versions'/condition;folder.mkdir(parents=True)
         artifact,_=export_model(folder,'parameters',updated)
         if artifact['parameter_bytes']!=p['parameter_bytes']:raise ValueError('candidate budget differs')
@@ -112,6 +117,7 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__);commands=parser.add_subparsers(dest='command',required=True)
     register_parser=commands.add_parser('register')
     for name in ('study','output'):register_parser.add_argument(name,type=lambda s:Path(s).resolve())
+    register_parser.add_argument('--objective',choices=('positive_state','contrast_delta'),default='positive_state')
     run_parser=commands.add_parser('run');run_parser.add_argument('output',type=lambda s:Path(s).resolve())
     args=parser.parse_args()
     if args.command=='register':register(args)

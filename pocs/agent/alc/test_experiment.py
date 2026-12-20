@@ -27,6 +27,7 @@ from test_material_training import MaterialTrainingTests
 from test_material_downstream import MaterialDownstreamTests
 from test_contract_learning import ContractStudyTests
 from test_positive_state import PositiveStateTests
+from test_contrast_state import ContrastStateTests
 
 
 class ExperimentTests(unittest.TestCase):

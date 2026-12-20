@@ -76,3 +76,5 @@ The [frozen imported-context downstream comparison](imported-downstream.md) reus
 The [shared agent DSL integration](shared-agent-dsl.md) supersedes JSON fixtures as the intended model-facing learning path. Agent and ALC reuse the same tool-presentation and catalog projection helpers; historical JSON results remain scoped to their original inputs.
 
 The [positive contract controls](positive-contract-study.md) and [positive state-target pilot](positive-state-learning.md) distinguish extra-prompt effects, exact state transfer and learned condensation. [Measured results](results/2026-12-18-positive-contract-learning.md) show that positive demonstrations and exact state transfer correct the diagnostic failure, while the equal-size learned candidates do not.
+
+[Cross-context contrast correction](contrast-state-learning.md) adds a separate typed learning objective with original-reference replay. The [measured pilot](results/2026-12-20-contrast-state-learning.md) records near-equivalence to the absolute-state learner in the fixed basis and no DSL repair.
