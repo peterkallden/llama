@@ -28,6 +28,8 @@ from test_material_downstream import MaterialDownstreamTests
 from test_contract_learning import ContractStudyTests
 from test_positive_state import PositiveStateTests
 from test_contrast_state import ContrastStateTests
+from test_growth import GrowthTests
+from test_repair_learning import RepairLearningTests
 
 
 class ExperimentTests(unittest.TestCase):

@@ -29,3 +29,6 @@ The initial Phase 1a fixture is an engineering probe. Its reports declare `funct
 - [2026-12-18 positive contract learning pilot](2026-12-18-positive-contract-learning.md): demonstrations and exact state transfer fix the known held-out failure; 110,628-byte positive-state learners reduce target MSE but retain the syntax failure.
 
 - [2026-12-20: cross-context contrast correction](2026-12-20-contrast-state-learning.md): three equal-byte candidates, exact native controls and no response correction; parameter comparison explains why this fixture barely distinguishes the two geometric objectives.
+
+- [2026-12-20: verified repair contrast growth](2026-12-20-verified-repair-growth.md): fresh native verification and typed pairs; growth fits the change but retains parent error.
+- [2026-12-20: positive-target repair growth](2026-12-20-positive-repair-growth.md): cached-capture follow-up, one added axis, 1/1 training repair and 5/5 original-response retention; independent generalization remains open.

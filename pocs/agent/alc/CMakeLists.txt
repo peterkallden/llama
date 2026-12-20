@@ -1,3 +1,7 @@
+add_executable(llama-alc-repair-verify repair-verify.cpp)
+target_include_directories(llama-alc-repair-verify PRIVATE ${PROJECT_SOURCE_DIR}/vendor)
+target_link_libraries(llama-alc-repair-verify PRIVATE llama-common llama llama-agent-tooling llama-agent-flydelta)
+target_compile_features(llama-alc-repair-verify PRIVATE cxx_std_17)
 add_library(llama-alc-numerics STATIC functional-calibration.cpp)
 target_compile_features(llama-alc-numerics PUBLIC cxx_std_17)
 target_include_directories(llama-alc-numerics PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -35,6 +39,9 @@ if (BUILD_TESTING)
     set_tests_properties(llama-agent-alc-functional-ctest PROPERTIES LABELS "agent;alc;model-free")
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if (Python3_Interpreter_FOUND)
+        add_test(NAME llama-agent-alc-repair-oracle-ctest
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test-repair-verify.py $<TARGET_FILE:llama-alc-repair-verify>)
+        set_tests_properties(llama-agent-alc-repair-oracle-ctest PROPERTIES LABELS "agent;alc;model-free")
         add_test(NAME llama-agent-alc-experiment-ctest
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_experiment.py)
         set_tests_properties(llama-agent-alc-experiment-ctest PROPERTIES

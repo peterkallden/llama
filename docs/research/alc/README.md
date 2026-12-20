@@ -78,3 +78,5 @@ The [shared agent DSL integration](shared-agent-dsl.md) supersedes JSON fixtures
 The [positive contract controls](positive-contract-study.md) and [positive state-target pilot](positive-state-learning.md) distinguish extra-prompt effects, exact state transfer and learned condensation. [Measured results](results/2026-12-18-positive-contract-learning.md) show that positive demonstrations and exact state transfer correct the diagnostic failure, while the equal-size learned candidates do not.
 
 [Cross-context contrast correction](contrast-state-learning.md) adds a separate typed learning objective with original-reference replay. The [measured pilot](results/2026-12-20-contrast-state-learning.md) records near-equivalence to the absolute-state learner in the fixed basis and no DSL repair.
+
+[Verified FlyDelta repairs and bounded encoder/decoder growth](verified-repair-learning.md) now have a [measured positive-target pilot](results/2026-12-20-positive-repair-growth.md): one training repair learned after appending one axis, with separate fixed-size, contrast and exact-state controls. This does not establish independent repair generalization or production activation.
