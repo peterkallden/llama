@@ -24,6 +24,20 @@ def evidence(row):
 
 
 class MaterialQualificationTests(unittest.TestCase):
+    def test_classification_override_does_not_claim_original_producer_attestation(self):
+        row=material(True)
+        row.update(source_class='natural_observation',source_class_basis='explicit host producer attestation')
+        original=deepcopy(row)
+        matching=qualify(row,IDENTITY,BINDING,evidence(row),source_class='natural_observation')
+        changed=qualify(row,IDENTITY,BINDING,evidence(row),source_class='controlled_experiment')
+        self.assertEqual(matching['source_class_basis'],'explicit host producer attestation')
+        self.assertIn('classification override',changed['source_class_basis'])
+        self.assertEqual(changed['source_class'],'controlled_experiment')
+        self.assertEqual(changed['status'],matching['status'])
+        self.assertEqual(changed['verification_key'],matching['verification_key'])
+        self.assertNotEqual(changed['decision_key'],matching['decision_key'])
+        self.assertEqual(row,original)
+
     def test_repair_approved_only_by_full_bound_contrast(self):
         row=material();result=qualify(row,IDENTITY,BINDING,evidence(row))
         self.assertEqual(result['status'],'approved');self.assertEqual(result['route'],'repair')
