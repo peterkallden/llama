@@ -82,3 +82,9 @@ The [positive contract controls](positive-contract-study.md) and [positive state
 [Verified FlyDelta repairs and bounded encoder/decoder growth](verified-repair-learning.md) now have a [measured positive-target pilot](results/2026-12-20-positive-repair-growth.md): one training repair learned after appending one axis, with separate fixed-size, contrast and exact-state controls. This does not establish independent repair generalization or production activation.
 
 [Natural repair study and continual growth selection](natural-repair-study.md) adds source readiness, task/family partitions, native evaluation wiring and observed-behavior size selection. The scoped source audit found no qualified natural study population; model-free orchestration verification is separate from the still-unrun independent model experiment.
+
+## Documentation language
+
+Write project documentation and authored report text in English. Preserve recorded
+prompts, model responses and other verbatim source evidence in their original
+language; translate surrounding explanations rather than the evidence itself.
