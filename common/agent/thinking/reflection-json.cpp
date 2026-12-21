@@ -887,10 +887,10 @@ std::string common_reflection_review_grammar() {
     return R"gbnf(root ::= ("reflect action accept" | "reflect action fail_bounded" | revision) followup{0,24}
 revision ::= "reflect action " action ("\nguidance " text | issue)
 followup ::= "\nresolved " text | "\nadvisory " text | "\ntask_outcome " ("satisfied" | "remaining" | "blocked") | issue | phase | part
-part ::= "\npart observation_id=" text " excerpt=" text " status=" part_status " reason=" text " evidence_ids=[" (text (", " text){0,7})? "]"
-part_status ::= "\"reviewed\"" | "\"requires_work\"" | "\"unreviewed\""
-phase ::= "\nphase phase_id=" text " status=" text " reason=" text (" evidence_ids=[" text (", " text){0,7} "]")? (" next_work_kind=" work_kind " next_work_goal=" text)?
-work_kind ::= "\"inspect_source\"" | "\"external_lookup\"" | "\"reason\""
+part ::= "\npart observation_id=" text " excerpt=" text " status=" part-status " reason=" text " evidence_ids=[" (text (", " text){0,7})? "]"
+part-status ::= "\"reviewed\"" | "\"requires_work\"" | "\"unreviewed\""
+phase ::= "\nphase phase_id=" text " status=" text " reason=" text (" evidence_ids=[" text (", " text){0,7} "]")? (" next_work_kind=" work-kind " next_work_goal=" text)?
+work-kind ::= "\"inspect_source\"" | "\"external_lookup\"" | "\"reason\""
 issue ::= "\nissue description=" text " correction=" text (" previous_issue_id=" text)? (" evidence_ids=[" text (", " text){0,7} "]")?
 action ::= "revise_response" | "revise_plan" | "fail_bounded" | "escalate_deliberate" | "escalate_research"
 text ::= "\"" character{1,512} "\""

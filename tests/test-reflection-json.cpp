@@ -1,4 +1,5 @@
 #include "agent/thinking/reflection-json.h"
+#include "../src/llama-grammar.h"
 
 
 #include <cstdlib>
@@ -23,6 +24,9 @@ bool same_json_object(const std::string & lhs, const std::string & rhs) {
 } while (false)
 
 int main() {
+    llama_grammar_parser review_grammar;
+    CHECK_CONTRACT(review_grammar.parse(common_reflection_review_grammar().c_str()));
+    CHECK_CONTRACT(review_grammar.symbol_ids.count("root") == 1);
     common_reflection_result result;
     std::string error;
     CHECK_CONTRACT(common_reflection_parse_json(R"({"decision":"accept","parts":[{"observation_id":"e1","excerpt":"Observed event","status":"reviewed","reason":"Matches saved evidence","evidence_ids":["e2"]}]})",result,error));
