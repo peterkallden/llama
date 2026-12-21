@@ -76,7 +76,12 @@ struct embedding_model_cache {
 };
 
 embedding_model_cache & local_embedding_model_cache() {
-    static embedding_model_cache cache;
+    // Load GPU runtimes before registering the cache destructor. The cached
+    // model must be freed before those runtimes begin process teardown.
+    static embedding_model_cache cache = [] {
+        ggml_backend_load_all();
+        return embedding_model_cache{};
+    }();
     return cache;
 }
 
