@@ -75,6 +75,15 @@ def resource_record(source_id, descriptor, reader):
         if payload.get('kind') != descriptor['purpose']: raise ValueError('resource_kind_mismatch')
         if type(payload.get('schema_version')) is not int or payload.get('schema_version') not in (1, 2): raise ValueError('unsupported_material_schema')
         record = base_record(source_id, descriptor['uri'], kind, payload, scope)
+        metadata=payload.get('learning_source')
+        if metadata is not None:
+            if (not isinstance(metadata,dict) or metadata.get('schema')!='flydelta-learning-source.v1' or
+                    metadata.get('producer_split') not in ('unassigned','discovery','train','calibration','evaluation','retention') or
+                    metadata.get('source_class') not in ('unknown','natural_observation','controlled_experiment') or
+                    not nonempty(metadata.get('family')) or metadata.get('task_key')!=payload.get('task_fingerprint')):
+                raise ValueError('invalid_learning_source_metadata')
+            record.update(split=metadata['producer_split'],group_key=metadata['family'],source_class=metadata['source_class'],
+                source_class_basis='explicit host producer attestation')
         record['source_approval'] = ('host_approved_relation' if payload.get('host_approved') is True else
             'host_authorized_observation' if payload.get('host_authorized') is True else 'unspecified')
         if payload.get('scope'):
@@ -90,8 +99,16 @@ def resource_record(source_id, descriptor, reader):
                 if nonempty(reference):
                     try:
                         context = reader.read(reference)
+                        producer=context
+                        if context.get('schema')=='flydelta-learning-context.v1':
+                            if context.get('capture_mode')!='model_generation' or not isinstance(context.get('chat'),dict):
+                                raise ValueError('invalid_learning_context')
+                            context=context['chat']
+                        elif context.get('capture_mode'):
+                            raise ValueError('typed_context_adapter_required:'+str(context['capture_mode']))
                         if not context_payload(context): raise ValueError('unsupported_context_payload')
                         record['contexts'][role] = {'source_ref': reference, 'payload': context}
+                        if producer is not context:record['contexts'][role]['producer_payload']=producer
                     except (ValueError, OSError) as exc: record['issues'].append(role + ':' + str(exc))
             if nonempty(payload.get('verifier_ref')):
                 try: record['verifier'] = reader.read(payload['verifier_ref'])

@@ -56,6 +56,47 @@ class RepairSessionTests(unittest.TestCase):
             subjects,_,original,_=self.admit(root,data,binding,reference,evidence)
             self.assertNotIn('pair',subjects[0]);self.assertEqual(original,[])
 
+    def test_positive_only_admission_and_fitting_do_not_require_failed_baseline(self):
+        from runtime.repair_learning import fit_learning_states,learning_target_errors
+        from test_repair_learning import RepairLearningTests
+        with tempfile.TemporaryDirectory() as name:
+            root=Path(name);data,binding,reference,evidence=self.data(root)
+            folder=Path(data['subjects'][0]['qualification_run']);request=json.loads((folder/'request.json').read_text())
+            request['route']='positive';request['contexts']={'conditioned':request['contexts']['conditioned']};write(folder/'request.json',request)
+            data['input_bindings'][str(folder/'request.json')]=digest(folder/'request.json')
+            evidence['roles']={'conditioned':evidence['roles']['conditioned']}
+            subjects,_,original,_=self.admit(root,data,binding,reference,evidence)
+            pair=subjects[0]['pair'];self.assertEqual(pair['kind'],'verified_positive_state');self.assertEqual(len(original),1)
+            parameters,*_=RepairLearningTests().fixture()
+            fitted,_=fit_learning_states(parameters,[pair],[],binding,.02)
+            self.assertLess(float((learning_target_errors(fitted,[pair])**2).sum()),float((learning_target_errors(parameters,[pair])**2).sum()))
+            pair['positive_evidence']['passed']=False
+            with self.assertRaises(ValueError):fit_learning_states(parameters,[pair],[],binding,.02)
+
+    def test_shared_native_cache_uses_the_bound_source_decision_not_cache_origin(self):
+        from runtime.material_qualification import verification_key
+        with tempfile.TemporaryDirectory() as name:
+            root=Path(name);data,binding,reference,evidence=self.data(root)
+            subject=data['subjects'][0];folder=Path(subject['qualification_run'])
+            request=json.loads((folder/'request.json').read_text());request['model_identity']={};write(folder/'request.json',request)
+            data['input_bindings'][str(folder/'request.json')]=digest(folder/'request.json')
+            subject.update(source_class='natural_observation',source_refs=['another-source'])
+            decisions=root/'decisions';decisions.mkdir()
+            decision={'candidate_key':'current-source','decision_key':'current-decision','status':'approved','route':'repair',
+                'source_class':'natural_observation','producer_split':'train','task_key':'task','family':'family',
+                'source_ref':'another-source','binding':binding,'verification_key':verification_key(request),
+                'verification_manifest':{'path':str(folder/'verification.json'),'sha256':digest(folder/'verification.json')}}
+            (decisions/'decisions.jsonl').write_text(json.dumps(decision)+'\n')
+            write(decisions/'manifest.json',{'decisions_sha256':digest(decisions/'decisions.jsonl')})
+            subject['qualification_decision']={'batch':str(decisions),'candidate_key':'current-source','decision_key':'current-decision'}
+            data['input_bindings'][str(decisions/'manifest.json')]=digest(decisions/'manifest.json')
+            subjects,_,_,_=self.admit(root,data,binding,reference,evidence)
+            self.assertEqual(subjects[0]['pair']['repair_evidence']['source_ref'],'another-source')
+            decision['status']='pending';(decisions/'decisions.jsonl').write_text(json.dumps(decision)+'\n')
+            write(decisions/'manifest.json',{'decisions_sha256':digest(decisions/'decisions.jsonl')})
+            data['input_bindings'][str(decisions/'manifest.json')]=digest(decisions/'manifest.json')
+            with self.assertRaises(ValueError):self.admit(root,data,binding,reference,evidence)
+
     def test_held_out_producer_and_origin_upgrade_are_rejected(self):
         for change in ({'producer_split':'evaluation'},{'source_class':'unknown'}):
             with tempfile.TemporaryDirectory() as name:

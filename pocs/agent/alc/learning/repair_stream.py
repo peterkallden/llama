@@ -8,7 +8,7 @@ import numpy as np
 from artifacts.learning_material import key
 from evaluation.growth_selection import select_growth
 from numerics.growth import grow_compact
-from runtime.repair_learning import fit_repairs,positive_target_errors
+from runtime.repair_learning import fit_learning_states,learning_target_errors
 from runtime.repair_study import study_readiness,validate_schedule
 from .replay import reservoir,sample
 
@@ -16,14 +16,14 @@ from .replay import reservoir,sample
 def stream_candidates(parameters,pairs,original_replay,binding,penalty,dimensions,max_bytes):
     if not dimensions or len(set(dimensions))!=len(dimensions) or any(type(n)is not int or n<0 for n in dimensions):
         raise ValueError('distinct explicit growth dimensions required')
-    fixed,fit=fit_repairs(parameters,pairs,original_replay,binding,penalty,'positive_state')
+    fixed,fit=fit_learning_states(parameters,pairs,original_replay,binding,penalty,'positive_state')
     results={'parent':{'parameters':{k:v.copy() for k,v in parameters.items()},'fit':None},'fixed':{'parameters':fixed,'fit':fit}}
-    errors=positive_target_errors(parameters,pairs)
+    errors=learning_target_errors(parameters,pairs)
     for n in dimensions:
         if n==0:continue
         expanded,growth=grow_compact(parameters,errors,n,max_bytes)
         if not growth['added_dimensions']:continue
-        updated,diagnostics=fit_repairs(expanded,pairs,original_replay,binding,penalty,'positive_state')
+        updated,diagnostics=fit_learning_states(expanded,pairs,original_replay,binding,penalty,'positive_state')
         results['grow_'+str(n)]={'parameters':updated,'fit':diagnostics,'growth':growth}
     return results
 
@@ -56,7 +56,7 @@ def run_repair_stream(parameters,subjects,batches,original_replay,binding,config
             held_families={s['family'] for s in subjects if s['split'] in ('calibration','evaluation')}
             if any(not p.get('_study_task') or p['_study_task'] in held_tasks or (config['requirements']['split_unit']=='family' and p.get('_study_family') in held_families) for p in memory):
                 raise ValueError('repair replay overlaps held-out study subjects or lacks lineage')
-            fit_repairs(parameters,memory,[],binding,config['penalty'],'positive_state')
+            fit_learning_states(parameters,memory,[],binding,config['penalty'],'positive_state')
     locked_calibration={}
     branches={name:{k:v.copy() for k,v in parameters.items()} for name in ('fixed','adaptive')}
     acquired={b:set() for b in branches}

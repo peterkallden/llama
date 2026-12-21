@@ -23,7 +23,9 @@ def behavioral_metrics(rows):
     if format_known:result['format_failure_rate']=format_failures/format_count if format_count else 0.
     if all_known:
         repair=cohorts['repair'];retention=cohorts['retention']
-        if repair:result['repair_failure_rate']=sum(not r['passed'] for r in repair)/len(repair)
+        if repair:
+            result['repair_failure_rate']=sum(not r['passed'] for r in repair)/len(repair)
+            result['task_failure_rate']=result['repair_failure_rate']
         if retention:
             result['retention_regression_rate']=sum(r['reference_passed'] and not r['passed'] for r in retention)/len(retention)
             result['retention_failure_rate']=sum(not r['passed'] for r in retention)/len(retention)

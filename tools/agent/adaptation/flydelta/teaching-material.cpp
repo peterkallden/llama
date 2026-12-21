@@ -62,7 +62,7 @@ bool daemon_flydelta_persist_teaching_relation(
         const agent_resource_read_authority & authority,
         const common_flydelta_teaching_relation & relation,
         common_flydelta_teaching_relation & persisted_relation,
-        std::string & error) {
+        std::string & error, const json * learning_source) {
     error.clear();
     if (resources == nullptr || relation.id.empty()) {
         error = "FlyDelta teaching relation persistence is not configured";
@@ -75,7 +75,9 @@ bool daemon_flydelta_persist_teaching_relation(
         hash_sha256_hex(identity.data(), identity.size()).substr(0, 24) + ".json";
     request.description = "Durable host-verified FlyDelta teaching relation";
     request.mime_type = "application/json";
-    request.text = daemon_flydelta_teaching_relation_json(relation).dump();
+    json payload = daemon_flydelta_teaching_relation_json(relation);
+    if (learning_source) payload["learning_source"] = *learning_source;
+    request.text = payload.dump();
     request.scope = common_runtime_resource_scope::session;
     request.namespace_id = authority.namespace_id;
     request.session_id = authority.session_id;

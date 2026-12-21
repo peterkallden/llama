@@ -121,3 +121,31 @@ def positive_target_errors(parameters, pairs):
     from artifacts.predictors import predict
     training_corrections(pairs)  # Keep the same train-only typed admission boundary.
     return np.asarray([np.asarray(p['target_after'],float)-np.asarray(p['base_before'],float)-predict(parameters,p['base_before']) for p in pairs])
+
+
+def fit_learning_states(parameters,pairs,replay,binding,penalty,objective='positive_state'):
+    """Host adapter for verified repairs and original positive-only targets."""
+    if objective!='positive_state':return fit_repairs(parameters,pairs,replay,binding,penalty,objective)
+    converted=[]
+    for pair in pairs:
+        if pair.get('kind')=='verified_repair_state':
+            # Keep the existing admission contract, even in a mixed batch.
+            evidence=pair.get('repair_evidence',{})
+            if (evidence.get('baseline_passed') is not False or evidence.get('conditioned_passed') is not True or evidence.get('control_passed') is not False
+                    or not all(evidence.get(k) for k in ('source_id','source_ref','material_id','group','verifier_sha256','receipt_sha256','control_scenario'))):
+                raise ValueError('verified repair evidence required')
+        elif pair.get('kind')=='verified_positive_state':
+            proof=pair.get('positive_evidence',{})
+            if proof.get('passed') is not True or not proof.get('receipt_sha256') or not proof.get('source_ref'):
+                raise ValueError('verified positive evidence required')
+        else:raise ValueError('unsupported verified state objective')
+        converted.append({**copy.deepcopy(pair),'kind':'cross_context_state_candidate'})
+    from learning.positive_state import fit_positive_states
+    return fit_positive_states(parameters,converted,replay,binding,penalty)
+
+
+def learning_target_errors(parameters,pairs):
+    from artifacts.predictors import predict
+    if not pairs or any(p.get('kind') not in ('verified_repair_state','verified_positive_state') or p.get('partition')!='train' for p in pairs):
+        raise ValueError('growth requires verified training targets')
+    return np.asarray([np.asarray(p['target_after'],float)-np.asarray(p['base_before'],float)-predict(parameters,p['base_before']) for p in pairs])

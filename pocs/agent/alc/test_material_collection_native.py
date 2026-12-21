@@ -137,6 +137,30 @@ class NativeCollectionTests(unittest.TestCase):
             self.assertEqual(learner.status()['current'],'v00000000')
             self.assertFalse(list((learner.store.root/'learning').glob('*/measurements')))
 
+    def test_native_worker_builds_study_inputs_before_learning_tick(self):
+        try: import numpy
+        except ImportError: self.skipTest('learning uses existing NumPy numerics')
+        from test_learning_cycle import fixture
+        from test_study_inputs import settings as study_settings
+        from test_material_qualification import IDENTITY,BINDING
+        with tempfile.TemporaryDirectory() as name:
+            root=Path(name);bundle(root/'source');collection=config(root)
+            learner,learning,_,_,_=fixture(root)
+            cycle=json.loads(learning.read_text());cycle['jobs']=[];cycle['jobs_root']=str(root/'inputs');learning.write_text(json.dumps(cycle))
+            study,_=study_settings(root)
+            qualification=root/'qualification.json'
+            qualification.write_text(json.dumps({'schema':'alc-qualification-config.v1','output_root':str(root/'qualified'),
+                'model_identity':IDENTITY,'binding':BINDING}))
+            arguments=[]
+            for option,path in (('--qualification-config',qualification),('--study-inputs-config',study),('--learning-config',learning)):
+                arguments.extend(['--collection-argument',option,'--collection-argument',str(path)])
+            result=subprocess.run([*command(root/'queue',collection),*arguments],capture_output=True,timeout=25)
+            self.assertEqual(result.returncode,0,result.stderr.decode())
+            state=json.loads((root/'inputs/STATE.json').read_text());self.assertEqual(state['jobs'],[])
+            report=json.loads(Path(state['current_report']).read_text());self.assertFalse(report['ready'])
+            self.assertEqual(learner.status()['current'],'v00000000')
+            self.assertFalse((learner.store.root/'learning/STATE.json').exists())
+
     def test_native_collection_continues_into_persisted_qualification(self):
         try: import numpy
         except ImportError: self.skipTest('qualification requires the existing NumPy numerics')

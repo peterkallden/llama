@@ -249,7 +249,7 @@ bool daemon_flydelta_persist_teaching_relation(
         const agent_resource_read_authority & authority,
         const common_flydelta_teaching_relation & relation,
         common_flydelta_teaching_relation & persisted_relation,
-        std::string & error);
+        std::string & error, const json * learning_source = nullptr);
 
 bool daemon_flydelta_parse_teaching_relation(
         const daemon_flydelta_resource_provider & provider,

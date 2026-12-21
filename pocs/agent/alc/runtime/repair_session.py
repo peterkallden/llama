@@ -12,6 +12,7 @@ from learning.repair_stream import run_repair_stream
 from learning.sideband import normalize_observation
 from pareto import Candidate, analyze, policy_from_dict
 from runtime.qualification_reference import cases_for, verify_run
+from runtime.material_qualification import verification_key
 from runtime.repair_learning import verified_pairs, repair_verdicts_eligible
 from runtime.repair_study import study_readiness, validate_schedule
 from runtime.stream_evaluation import NativeStreamEvaluator, dataset_oracle_verifier
@@ -47,6 +48,22 @@ def admit_subjects(data,binding,root):
         evidence=verify_run(folder,request,execution)
         if request['binding']!=binding:raise ValueError('study model/boundary differs from active sideband')
         origin=manifest.get('origin',{})
+        registration=subject.get('qualification_decision')
+        if registration is not None:
+            batch=Path(registration['batch']);batch_manifest=json.loads((batch/'manifest.json').read_text())
+            for path,sha in ((batch/'manifest.json',data['input_bindings'].get(str(batch/'manifest.json'))),
+                             (batch/'decisions.jsonl',batch_manifest['decisions_sha256'])):
+                if not sha or digest(path)!=sha:raise ValueError('qualification decision binding differs')
+                inputs[str(path)]=sha
+            decisions=[json.loads(line) for line in (batch/'decisions.jsonl').read_text().splitlines()]
+            matches=[d for d in decisions if d['candidate_key']==registration['candidate_key'] and d['decision_key']==registration['decision_key']]
+            if len(matches)!=1:raise ValueError('qualified source decision missing')
+            origin=matches[0]
+            if (origin['status']!='approved' or origin['route'] not in ('repair','positive') or
+                    origin['verification_key']!=verification_key(request) or origin['binding']!=binding or
+                    origin['verification_manifest']['sha256']!=digest(folder/'verification.json') or
+                    Path(origin['verification_manifest']['path']).resolve()!=folder/'verification.json'):
+                raise ValueError('qualification decision does not bind source and native proof')
         source_class=origin.get('source_class','unknown')
         if subject['source_class']!=source_class:raise ValueError('source classification changed since qualification')
         producer=origin.get('producer_split')
@@ -54,9 +71,15 @@ def admit_subjects(data,binding,root):
         for field in ('task_key','family'):
             if origin.get(field) and origin[field]!=subject[field]:raise ValueError('source task/family changed')
         if origin.get('source_ref') and origin['source_ref'] not in subject['source_refs']:raise ValueError('source lineage changed')
-        cases,roles=cases_for(request);role=subject.get('role','baseline')
-        if role not in roles or (subject['split']!='retention' and role!='baseline'):raise ValueError('invalid study role')
-        if subject['split']!='retention' and not repair_verdicts_eligible(evidence['roles']):raise ValueError('verified repair required')
+        cases,roles=cases_for(request);positive=request.get('route')=='positive'
+        role=subject.get('role','conditioned' if positive else 'baseline')
+        if role not in roles or (subject['split']!='retention' and role!=('conditioned' if positive else 'baseline')):raise ValueError('invalid study role')
+        if subject['split']!='retention':
+            if positive:
+                verdict=evidence['roles'].get('conditioned',{})
+                if (set(evidence['roles'])!={'conditioned'} or verdict.get('oracle_known') is not True or verdict.get('intent_fields_match') is not True
+                        or verdict.get('parser_valid') is not True or verdict.get('stop')!='eog'):raise ValueError('verified positive target required')
+            elif not repair_verdicts_eligible(evidence['roles']):raise ValueError('verified repair required')
         case=copy.deepcopy(next(c for c in cases if c['scenario']==roles[role]));case['split']=subject['split'];subject['_source_scenarios']=list(roles.values())
         for source_case in cases:
             signature=key(source_case['chat'])
@@ -69,14 +92,22 @@ def admit_subjects(data,binding,root):
             # Source partition was checked above; the execution tag is not a study partition.
             records=copy.deepcopy(reference.records)
             for record in records.values():record['row']['split']='train'
-            link={'split':'train','roles':roles,'source_id':origin.get('source_ref') or subject['id'],
-                'source_ref':subject['source_refs'][0],'material_id':subject['id'],'group':subject['family'],
-                'verifier_sha256':request['verifier_sha256']}
-            scores={roles[r]:v for r,v in evidence['roles'].items()}
-            pairs,rejected=verified_pairs([link],SimpleNamespace(manifest=reference.manifest,records=records),scores,binding,
-                digest(capture/'observed.jsonl'),digest(folder/'verification.json'))
-            if len(pairs)!=1 or rejected:raise ValueError('training repair admission failed')
-            subject['pair']=pairs[0]
+            if positive:
+                row=reference.records[roles['conditioned']]
+                subject['pair']={'kind':'verified_positive_state','partition':'train','binding':copy.deepcopy(binding),
+                    'base_scenario':roles['conditioned'],'view_scenario':roles['conditioned'],'base_before':row['row']['before'],
+                    'target_after':row['state'].tolist(),'base_capture_sha256':digest(capture/'observed.jsonl'),
+                    'target_capture_sha256':digest(capture/'observed.jsonl'),
+                    'positive_evidence':{'passed':True,'receipt_sha256':digest(folder/'verification.json'),'source_ref':subject['source_refs'][0]}}
+            else:
+                link={'split':'train','roles':roles,'source_id':origin.get('source_ref') or subject['id'],
+                    'source_ref':subject['source_refs'][0],'material_id':subject['id'],'group':subject['family'],
+                    'verifier_sha256':request['verifier_sha256']}
+                scores={roles[r]:v for r,v in evidence['roles'].items()}
+                pairs,rejected=verified_pairs([link],SimpleNamespace(manifest=reference.manifest,records=records),scores,binding,
+                    digest(capture/'observed.jsonl'),digest(folder/'verification.json'))
+                if len(pairs)!=1 or rejected:raise ValueError('training repair admission failed')
+                subject['pair']=pairs[0]
             for scenario in roles.values():
                 row=reference.records[scenario]['row']
                 observation={'id':key({'capture':digest(capture/'observed.jsonl'),'scenario':scenario}),

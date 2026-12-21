@@ -52,6 +52,26 @@ class LearningMaterialTests(unittest.TestCase):
                 self.assertTrue(imported['available_for_study'])
                 self.assertTrue(all(digest(path) == sha for path, sha in bound.items()))
 
+    def test_recorded_context_metadata_survives_without_reclassifying_forced_context(self):
+        with tempfile.TemporaryDirectory() as name:
+            root=Path(name)
+            context=resource(root,'ctx',{'schema':'flydelta-learning-context.v1','capture_mode':'model_generation',
+                'chat':{'prompt':'exact','tool_output_format':'dsl','tool_presentation_prepared':True,'model_tools':[{'name':'tool'}]}})
+            verifier=resource(root,'verify',{'semantic_kind':'dataset_operation'})
+            payload={'kind':'flydelta_teaching_relation','schema_version':2,'host_approved':True,'status':'resolved','positive_only':True,
+                'conditioned_ref':'ctx','verifier_ref':'verify','task_fingerprint':'task',
+                'learning_source':{'schema':'flydelta-learning-source.v1','source_class':'controlled_experiment',
+                    'producer_split':'evaluation','family':'semantic-family','task_key':'task'}}
+            relation=resource(root,'rel',payload,purpose='flydelta_teaching_relation')
+            row=resource_record('source',relation,ResourceReader([context,verifier,relation],root))
+            self.assertTrue(row['available_for_study']);self.assertEqual(row['split'],'evaluation')
+            self.assertEqual(row['source_class'],'controlled_experiment');self.assertEqual(row['group_key'],'semantic-family')
+            self.assertEqual(row['contexts']['conditioned']['payload']['prompt'],'exact')
+            self.assertIn('producer_payload',row['contexts']['conditioned'])
+            forced=resource(root,'ctx',{'capture_mode':'host.forced_context.v1','messages':[{'role':'assistant','content':'known answer'}]})
+            row=resource_record('source',relation,ResourceReader([forced,verifier,relation],root))
+            self.assertFalse(row['available_for_study']);self.assertTrue(any('typed_context_adapter_required' in issue for issue in row['issues']))
+
     def test_atomic_import_keeps_sources_unchanged_and_deduplicates_bundle(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name); source = root / 'source'; bundle(source)

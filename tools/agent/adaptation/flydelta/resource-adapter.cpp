@@ -10,6 +10,12 @@ bool daemon_flydelta_parse_context(
         std::vector<common_chat_tool> * verification_tools) {
     json parsed;
     if (!daemon_flydelta_read_json(provider, reference, parsed, error)) return false;
+    if (parsed.value("schema", "") == "flydelta-learning-context.v1") {
+        if (parsed.value("capture_mode", "") != "model_generation" || !parsed.contains("chat") || !parsed["chat"].is_object()) {
+            error = "Invalid recorded learning context"; return false;
+        }
+        parsed = parsed["chat"].get<json>();
+    }
     request = {};
     if (verification_tools) verification_tools->clear();
     request.purpose = common_agent_generation_purpose::draft;

@@ -2,8 +2,8 @@
 
 This completes the executable connections for the multi-update study, size choice
 and research-sideband publication. It deliberately accepts explicitly registered,
-partitioned study jobs. Automatic creation of training subjects from collected
-sources is the next data integration step; pending sources cannot bypass it.
+partitioned study jobs. The later [producer/input adapter](study-inputs.md) can create source-bound jobs
+from qualified evidence; pending sources cannot bypass its admission checks.
 
 ## Existing components and ownership
 
@@ -47,8 +47,9 @@ executables/libraries, actual inputs, capture/probe bindings and original identi
 execution through the existing proof reader. It does not accept supplied `pair`
 or `case` arrays as training truth. Only train subjects generate state targets and
 original-reference replay; calibration, final and retention views remain outside
-training. Every non-retention subject requires verified baseline-fail,
-conditioned-pass, control-fail evidence. Retention may explicitly choose another
+training. Non-retention repair subjects require verified baseline-fail,
+conditioned-pass, control-fail evidence. The positive-only adapter instead requires
+a known successful original conditioned response without fabricated contrasts. Retention may explicitly choose another
 recorded `role` supported by its verifier.
 
 Producer partitions and recorded source origin/task/family are preserved. Missing

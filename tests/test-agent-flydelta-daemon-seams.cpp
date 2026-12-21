@@ -1,9 +1,12 @@
 #include "tools/agent/daemon/agent-daemon-flydelta-internal.h"
 #include "tools/agent/resource/agent-resource-store.h"
+#include "tools/agent/adaptation/flydelta/learning-source.h"
 #include "agent/tooling/catalog/tool-catalog.h"
 #include "agent/tooling/schema/tool-schema-compact.h"
 
 #include <cmath>
+#include <cstdlib>
+#include <fstream>
 #include <iostream>
 
 #define CHECK(condition) do { if (!(condition)) { std::cerr << __LINE__ << ": " << error << '\n'; return __LINE__; } } while (false)
@@ -445,6 +448,45 @@ int main() {
         input.verifier_ref = "verifier:experiment"; input.evidence_ref = "evidence:positive";
         input.host_approved = true; input.status = common_flydelta_teaching_relation_status::resolved;
         CHECK(common_flydelta_teaching_relation_validate(input, error));
+        if (i == 0) {
+            daemon_flydelta_learning_source source;
+            source.source_class = "controlled_experiment"; source.producer_split = "evaluation";
+            source.family = "family:producer-contract";
+            source.verifier = {{"semantic_kind", "dataset_operation"}, {"expected_decision", {{"name", "data.aggregate"}, {"arguments", arguments}}}};
+            daemon_flydelta_learning_context context;
+            common_chat_msg exact_message;
+            exact_message.role = "user"; exact_message.content = "Exact post-presentation context";
+            context.generation.messages.push_back(exact_message);
+            context.generation.options.n_predict = 64;
+            context.verification_tools = schemas;
+            source.contexts["conditioned"] = context;
+            common_flydelta_teaching_relation recorded;
+            CHECK(!daemon_flydelta_persist_learning_source(provider, input, source, recorded, error));
+            source.contexts["conditioned"].output_format = common_agent_tool_output_format::compact_dsl;
+            source.contexts["conditioned"].presentation_prepared = true;
+            CHECK(daemon_flydelta_persist_learning_source(provider, input, source, recorded, error));
+            std::string text;
+            CHECK(resources.read_text(recorded.id, provider->authority, 1024*1024, text, error));
+            const auto payload = flydelta_json::parse(text);
+            CHECK(payload.at("learning_source").at("producer_split") == "evaluation");
+            CHECK(payload.at("learning_source").at("source_class") == "controlled_experiment");
+            CHECK(recorded.verifier_ref != input.verifier_ref && recorded.conditioned_ref != input.conditioned_ref);
+            CHECK(daemon_flydelta_parse_context(*provider, recorded.conditioned_ref, request, error, &schemas));
+            CHECK(request.tools.empty() && schemas.size() == 1);
+            CHECK(request.messages.front().content == "Exact post-presentation context");
+            if (const char * output = std::getenv("ALC_NATIVE_SOURCE_EXPORT")) {
+                flydelta_json exported = flydelta_json::object();
+                for (const auto & reference : {recorded.id, recorded.conditioned_ref, recorded.verifier_ref}) {
+                    CHECK(resources.read_text(reference, provider->authority, 4*1024*1024, text, error));
+                    exported[reference] = flydelta_json::parse(text);
+                }
+                std::ofstream stream(output);
+                stream << exported.dump(2) << '\n';
+                CHECK(stream.good());
+            }
+            source.contexts["conditioned"].generation.tools = schemas;
+            CHECK(!daemon_flydelta_persist_learning_source(provider, input, source, recorded, error));
+        }
         common_flydelta_teaching_relation stored;
         CHECK(daemon_flydelta_persist_teaching_relation(&resources, provider->authority, input, stored, error));
         CHECK(provider->teaching_material_runtime->observe_relation(stored, error));

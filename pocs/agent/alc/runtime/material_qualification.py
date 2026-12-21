@@ -73,7 +73,7 @@ def qualify(row, identity, binding, evidence=None, *, source_class='unknown'):
         'material_id': row['id'], 'source_ref': row['source_ref'], 'source_catalogue': row.get('source_catalogue'),
         'scope': row.get('scope', {}), 'route': route(row), 'producer_split': row['split'],
         'task_key': row['source_payload'].get('task_fingerprint'), 'family': row['group_key'],
-        'source_class': source_class, 'source_class_basis': 'operator attestation; not inferred from namespace or approval',
+        'source_class': source_class, 'source_class_basis': row.get('source_class_basis','operator attestation; not inferred from namespace or approval'),
         'model_identity': identity, 'source_model_identity':row.get('model_identity',{}), 'binding': binding, 'context_sha256': request['context_sha256'],
         'verifier_sha256': request['verifier_sha256'], 'verification_key':verification_key(request), 'training_ready': False,
         'remaining': ['explicit_study_partition', 'typed_reference_target'], 'production_eligible': False}

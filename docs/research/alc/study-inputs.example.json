@@ -1,0 +1,17 @@
+{
+  "schema": "alc-study-inputs.v1",
+  "output_root": "/operator/alc-study-inputs",
+  "study_config": "/operator/frozen-repair-study-config.json",
+  "seed": 113,
+  "split_weights": {
+    "train": 60,
+    "calibration": 15,
+    "evaluation": 15,
+    "retention": 10
+  },
+  "batch_size": 1,
+  "max_subjects": 128,
+  "max_jobs": 32,
+  "max_bytes": 67108864,
+  "max_storage_bytes": 1073741824
+}

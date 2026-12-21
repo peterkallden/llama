@@ -114,3 +114,19 @@ The [background integration checks](results/2026-12-20-background-learning.md)
 separate the numerical end-to-end lifecycle simulation, actual worker readiness
 check and one reused frozen-model native adapter check. They establish executable
 wiring, not an independent natural-repair learning result.
+
+
+The [producer/study-input integration](study-inputs.md) adds an explicit host
+compact-DSL recording API through the existing FlyDelta resource publisher,
+preserves producer origin/partition/family metadata, and creates immutable
+source-bound study jobs from qualified positive-only and repair evidence. Stable
+task/family partitioning and reservations feed the same background worker; the
+session rechecks native admission before fitting. Shared execution caches do not
+transfer another source's origin or partition. Forced assistant-context and raw
+layer-input material remain distinct pending adapters. Actual natural-data study
+execution still requires host-recorded, independently qualifying events; the new
+recording API does not silently enable collection of every chat request.
+
+The [source/input checkpoint](results/2026-12-21-source-inputs.md) records the real
+native publisher/import check and the full worker pass over 276 still-pending
+historical sources. No ready study or natural learning result was fabricated.

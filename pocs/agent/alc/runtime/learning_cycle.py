@@ -18,11 +18,19 @@ from runtime.repair_session import load_job
 def configuration(path):
     path=Path(path).resolve();value=json.loads(path.read_text())
     fields={'schema','store','jobs','automatic_publication','max_jobs_per_tick','max_jobs','max_storage_bytes','study_timeout_seconds'}
-    if set(value)!=fields or value['schema']!='alc-learning-cycle.v1' or type(value['automatic_publication'])is not bool:
+    if set(value)-{'jobs_root'}!=fields or value['schema']!='alc-learning-cycle.v1' or type(value['automatic_publication'])is not bool:
         raise ValueError('unsupported learning cycle configuration')
     for name,maximum in (('max_jobs_per_tick',4),('max_jobs',256),('max_storage_bytes',16*1024**3),('study_timeout_seconds',86400)):
         if type(value[name])is not int or not 1<=value[name]<=maximum:raise ValueError('invalid learning cycle budget')
     if not isinstance(value['jobs'],list) or len(value['jobs'])>value['max_jobs']:raise ValueError('job budget exceeded')
+    if value.get('jobs_root'):
+        root=(path.parent/value['jobs_root']).resolve()
+        if (root/'STATE.json').exists():
+            jobs=json.loads((root/'STATE.json').read_text())
+            if jobs.get('schema')!='alc-study-input-state.v1':raise ValueError('invalid generated study jobs')
+            for job in jobs['jobs']:verify_bindings({job['path']:job['sha256']})
+            value['jobs'].extend(job['path'] for job in jobs['jobs'])
+            if len(value['jobs'])>value['max_jobs']:raise ValueError('generated job budget exceeded')
     value['store']=str((path.parent/value['store']).resolve())
     value['jobs']=[str((path.parent/p).resolve()) for p in value['jobs']]
     if len(set(value['jobs']))!=len(value['jobs']):raise ValueError('duplicate study job')

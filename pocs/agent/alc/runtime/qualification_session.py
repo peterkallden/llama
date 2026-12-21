@@ -122,7 +122,8 @@ def run(material, config_path):
         for abandoned in root.glob('.stage-*'):
             if abandoned.is_symlink(): raise ValueError('qualification staging symlink')
             if abandoned.is_dir(): shutil.rmtree(abandoned)
-        classes=dict(config['source_classes']);attestation=None
+        classes={candidate_key(row):row.get('source_class','unknown') for row in rows}
+        classes.update(config['source_classes']);attestation=None
         if config.get('source_classes_path'):
             path=Path(config['source_classes_path'])
             additions=json_object(read_bytes(path,config['max_bytes']))
