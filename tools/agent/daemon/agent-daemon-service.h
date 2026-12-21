@@ -3,6 +3,7 @@
 #include "../host/agent-caller-policy.h"
 
 #include "agent-daemon-event-collector.h"
+#include "../adaptation/flydelta/learning-contract.h"
 #include "agent-daemon-lifecycle.h"
 #include "agent-daemon-events.h"
 #include "../resource/agent-resource-store.h"
@@ -136,6 +137,7 @@ struct common_agent_daemon_runtime {
     // Host-owned learning ingress. These are forwarded into the existing
     // runtime assembly; the daemon does not interpret semantic evidence.
     agent_learning_behavior_verifier learning_behavior_verifier;
+    daemon_flydelta_learning_contract_provider learning_contract_provider;
     common_agent_procedure_teaching_request_provider
         procedure_teaching_request_provider;
     common_agent_user_correction_teaching_request_provider

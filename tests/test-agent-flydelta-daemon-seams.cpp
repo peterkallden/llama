@@ -124,17 +124,33 @@ int main() {
         CHECK(common_prepare_model_tool_output(common_agent_tool_output_format::compact_dsl,input.messages,presentation_tools,choice,error));
         input.tools=presentation_tools;input.tool_choice=choice;
         size_t verifications=0;
-        auto verifier=[&](const auto &,const auto &,const auto &,const common_agent_tool_call & call,const auto & execution) {
-            ++verifications;
-            agent_learning_verification result;
-            result.host_verified=true;result.passed=execution.ok && call.name=="data.aggregate" && nlohmann::json::parse(call.arguments_json)==nlohmann::json::parse(arguments.dump());
-            result.verifier_json=flydelta_json{{"semantic_kind","dataset_operation"},{"oracle_ref","flydelta://oracle/dataset-operation"},
-                {"oracle_revision","fixture-v1"},{"oracle_policy_revision","fixture-v1"},
-                {"expected_decision",{{"name","data.aggregate"},{"arguments",arguments}}}}.dump();
-            result.task_key="task:live-controlled";result.family="family:live-controlled";
-            result.evidence_ref="evidence:independent-host-fixture";result.source_class="controlled_experiment";
-            return result;
-        };
+        daemon_flydelta_learning_contract contract;
+        contract.namespace_id=live_request.namespace_id;contract.session_id=live_request.session_id;
+        contract.turn_id=live_request.turn_id;contract.task_key="task:live-controlled";
+        contract.family="family:live-controlled";contract.evidence_ref="evidence:independent-host-fixture";
+        contract.source_class="controlled_experiment";contract.producer_split="evaluation";
+        contract.verifier_json=flydelta_json{{"semantic_kind","dataset_operation"},
+            {"oracle_ref","flydelta://oracle/dataset-operation"},{"oracle_revision","v1"},
+            {"oracle_policy_revision","v1"},
+            {"expected_decision",{{"name","data.aggregate"},{"arguments",arguments}}}}.dump();
+        auto verifier=daemon_flydelta_contract_verifier([&](const common_agent_request &) {
+            ++verifications; return std::optional<daemon_flydelta_learning_contract>(contract);
+        });
+        common_agent_tool_call expected;expected.name="data.aggregate";expected.arguments_json=arguments.dump();
+        const auto success=common_tool_execution_result::success("Execution succeeded");
+        auto direct=verifier(live_request,input,{},expected,success);
+        CHECK(direct.host_verified && direct.passed && direct.producer_split=="evaluation");
+        auto wrong=arguments;wrong["measures"][0]["function"]="max";
+        expected.arguments_json=wrong.dump();
+        direct=verifier(live_request,input,{},expected,success);
+        CHECK(direct.host_verified && !direct.passed);
+        auto other_turn=live_request;other_turn.turn_id="unrelated-turn";
+        CHECK(!verifier(other_turn,input,{},expected,success).host_verified);
+        const auto original_contract=contract.verifier_json;
+        contract.verifier_json="{}";
+        CHECK(!verifier(live_request,input,{},expected,success).host_verified);
+        contract.verifier_json=original_contract;
+        verifications=0;
         auto factory=daemon_flydelta_live_learning_factory(&resources,verifier,nullptr,{});
         auto observer=factory(live_request,live_tooling);
         common_agent_tool_call call;

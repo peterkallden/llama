@@ -66,6 +66,10 @@ class NativeLearningSourceTests(unittest.TestCase):
             self.assertIn('failed_context_ref',positive['source_payload'])
             self.assertNotIn('control_ref',positive['source_payload'])
             self.assertEqual(positive['source_class'],'controlled_experiment')
+            self.assertEqual(positive['split'],'evaluation')
+            self.assertEqual(positive['verifier']['oracle_revision'],'v1')
+            self.assertEqual(positive['verifier']['expected_decision']['arguments']['measures'],
+                             [{'function':'sum','column':'amount'}])
             self.assertEqual(qualify(positive,IDENTITY,BINDING)['reasons'],['bound_verification_missing'])
             self.assertIn('host_verification_missing',qualify(diagnostic,IDENTITY,BINDING)['reasons'])
 

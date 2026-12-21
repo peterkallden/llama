@@ -73,6 +73,30 @@ The existing positive-state adapter learns the reference state in that recorded
 context; this does not establish transfer of the correction to an ordinary
 context without feedback.
 
+## Registered task contract adapter
+
+The daemon also accepts `learning_contract_provider`. When an explicit
+`learning_behavior_verifier` is absent, it composes this provider with
+`daemon_flydelta_contract_verifier`. The provider receives only the original
+turn, never generated output or execution results, and resolves an independent
+host-owned contract. Namespace, session and nonempty turn identity must match;
+a contract from another turn cannot approve the current one. These identities
+scope evidence, not learners.
+
+The initial adapter reuses the existing native FlyDelta dataset-operation oracle
+and its `v1` semantic decision contract. The expected decision, task/family,
+evidence reference, source class and partition come from host registration.
+Unsupported revisions, absent expectations and missing registrations remain
+unknown. Expected decisions are never extracted from the candidate response.
+No external protocol field is added to accept approval claims from clients.
+
+For example, the controlled integration task requests `sum(amount)` grouped by
+`region`. Successful execution of `max(amount)` is a known contract failure;
+successful execution of the independently specified sum is a pass. A pass records
+a positive execution, still subject to fresh frozen-reference qualification.
+This verifies the selected operation, not arbitrary business outcomes or the
+correctness of a later natural-language answer.
+
 ## Reuse and bounds
 
 Both resource purposes use the existing resource store, catalogue, immutable
@@ -109,3 +133,6 @@ They do not establish naturally occurring production repairs, learned improvemen
 or standalone sideband behavior. To produce admitted live positive data, the host
 must enable its existing collection policy and register a verifier for the actual
 task contract; merely enabling capture does not establish semantic correctness.
+
+See [registered task contract validation](results/2026-12-21-live-task-contract.md)
+for concrete pass/fail examples and the model-free test scope.
