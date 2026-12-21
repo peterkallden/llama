@@ -10,7 +10,10 @@
 #include "native/reference-input.h"
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <memory>
 #include <fstream>
 #include <iostream>
 #include <map>
@@ -105,6 +108,7 @@ int main(int argc, char ** argv) {
         output << json({{"kind", "manifest"}, {"schema", "alc-functional-results.v1"},
             {"probe_manifest", manifest}, {"execution", "shadow replacement after full FFN"},
             {"continuation", "reference-greedy forced tokens; count in probe manifest"},
+            {"completion_sampling", "greedy with per-case recorded grammar"},
             {"cache_type_k", ggml_type_name(params.cache_type_k)}, {"cache_type_v", ggml_type_name(params.cache_type_v)},
             {"layer_devices", layer_devices}, {"effective_n_gpu_layers", model->n_gpu_layers()},
             {"production_eligible", false}}).dump() << '\n';
@@ -147,14 +151,28 @@ int main(int argc, char ** argv) {
             auto generate = [&]() {
                 std::vector<llama_token> generated;
                 std::string text, stop = "length";
+                const std::string recorded_grammar=chat?probe.at("chat").value("grammar",std::string{}):std::string{};
+                std::unique_ptr<llama_sampler,decltype(&llama_sampler_free)> grammar(
+                    recorded_grammar.empty()?nullptr:llama_sampler_init_grammar(llama_model_get_vocab(model),recorded_grammar.c_str(),"root"),
+                    llama_sampler_free);
+                if(!recorded_grammar.empty() && !grammar)throw std::runtime_error("recorded completion grammar is invalid");
                 for (int step = 0; step < response_tokens; ++step) {
-                    const auto token = llama_token(alc::top_indices(session.logits(), 1).front());
+                    auto token = llama_token(alc::top_indices(session.logits(), 1).front());
+                    if(grammar) {
+                        const auto & values=session.logits();std::vector<llama_token_data> choices(values.size());
+                        for(size_t i=0;i<values.size();++i)choices[i]={llama_token(i),values[i],0.0f};
+                        llama_token_data_array candidates{choices.data(),choices.size(),-1,false};
+                        llama_sampler_apply(grammar.get(),&candidates);
+                        const auto best=std::max_element(candidates.data,candidates.data+candidates.size,[](const auto & a,const auto & b){return a.logit<b.logit;});
+                        if(best==candidates.data+candidates.size || !std::isfinite(best->logit))throw std::runtime_error("recorded grammar has no valid next token");
+                        token=best->id;llama_sampler_accept(grammar.get(),token);
+                    }
                     generated.push_back(token);
                     if (llama_vocab_is_eog(llama_model_get_vocab(model), token)) { stop = "eog"; break; }
                     text += common_token_to_piece(ctx, token, true);
                     if (step + 1 < response_tokens) session.decode(token, position + step + 1);
                 }
-                auto response = json({{"tokens", generated}, {"text", text}, {"stop", stop}});
+                auto response = json({{"tokens", generated}, {"text", text}, {"stop", stop}, {"recorded_grammar_applied",bool(grammar)}});
                 if (chat && (probe.at("chat").value("tool_output_format", std::string{}) == "dsl" ||
                         probe.at("chat").value("tool_output_format", std::string{}) == "compact_dsl")) {
                     const auto raw = alc::reference_chat_inputs(probe.at("chat"), false);

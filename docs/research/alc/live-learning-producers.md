@@ -78,7 +78,9 @@ context without feedback.
 The runtime driver now hands the saved slice, before workflow return/handoff, to the same request-owned
 producer. Exact successful executions can be admitted through existing bound
 result requirements and their before/after host checks, without registering a
-new callback. The first existing profile is `statistics.describe.v1`. Sources
+new callback. The initial profile was `statistics.describe.v1`. The [general workflow and
+source-claim extension](general-workflow-and-grounded-claims.md) now reuses all
+existing declared check operations and the grounded draft path. Sources
 record their narrower verification scope and model-task-interpretation origin.
 See [the full evidence-path analysis](live-evidence-analysis.md) for admission,
 replay and unsupported-source boundaries.

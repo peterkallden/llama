@@ -2341,7 +2341,11 @@ public:
             {system, user},
             make_agent_runtime_generation_options(generation_config, draft_output_tokens), grounded_schema);
         if (grounded && !grounded_json) generation_request.grammar = common_agent_grounded_draft_grammar(grounding_handles);
-        const auto generation_result = inference.generate_result(std::move(generation_request));
+        const auto generation_result = inference.generate_result(generation_request);
+        if (grounded && !grounded_json && generation_config.learning_producer) {
+            try { generation_config.learning_producer->answer_generation(generation_request,generation_result,grounding_handles); }
+            catch (...) {} // Auxiliary collection never changes generation/review.
+        }
         if (!common_agent_generation_succeeded(generation_result)) {
             error = describe_agent_runtime_generation_failure("model draft generation", generation_result);
             return common_agent_generated_text_result_from_generation_result(generation_result);

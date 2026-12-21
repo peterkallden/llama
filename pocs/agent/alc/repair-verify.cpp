@@ -7,8 +7,37 @@
 
 using json = nlohmann::ordered_json;
 
+static bool grounding_conclusive(const common_agent_grounding_result & checked) {
+    if(checked.passed)return true;
+    bool unknown=false;
+    for(const auto & record:checked.records) {
+        if(record.value("status","")=="failed")return true;
+        if(record.value("status","")=="unknown")unknown=true;
+    }
+    return !unknown && checked.summary.find("matched original execution")==std::string::npos;
+}
+
 static json verify(const json & row) {
     const auto & spec = row.at("verifier");
+    if(spec.value("semantic_kind","")=="grounded_answer") {
+        common_agent_grounding_result checked;bool parsed=false;
+        if(!common_agent_verify_learning_grounded_answer(spec,row.value("text",""),checked,parsed))
+            throw std::runtime_error("unsupported grounded claim contract");
+        const bool known=!parsed || grounding_conclusive(checked);
+        return {{"scenario",row.at("scenario")},{"known",known},{"passed",parsed && checked.passed},
+            {"parser_valid",parsed},{"verdict",!known?"unknown":parsed && checked.passed?"satisfied":"violated"},
+            {"violation_code",!known || checked.passed?"":"grounded.claim_contract"},{"reason",checked.summary}};
+    }
+    if(spec.value("semantic_kind","")=="workflow_checks") {
+        common_agent_grounding_result checked;common_agent_tool_call call;
+        if(row.at("parser_valid").get<bool>()) {
+            call.name=row.at("tool_call").at("name");call.arguments_json=row.at("tool_call").at("arguments").dump();
+        }
+        if(!common_agent_verify_learning_workflow_checks(spec,call,checked))throw std::runtime_error("unsupported workflow checks");
+        const bool known=!row.at("parser_valid").get<bool>() || grounding_conclusive(checked);
+        return {{"scenario",row.at("scenario")},{"known",known},{"passed",row.at("parser_valid").get<bool>() && checked.passed},
+            {"verdict",!known?"unknown":checked.passed?"satisfied":"violated"},{"violation_code",!known || checked.passed?"":"workflow.check"},{"reason",checked.summary}};
+    }
     if (spec.value("semantic_kind", "") == "workflow_result_requirement") {
         common_agent_grounding_result checked;
         common_agent_tool_call call;
@@ -19,9 +48,10 @@ static json verify(const json & row) {
         if (!common_agent_verify_learning_result_decision(spec,call,checked)) throw std::runtime_error("unsupported workflow learning contract");
         if (!row.at("parser_valid").get<bool>()) return {{"scenario",row.at("scenario")},
             {"known",true},{"passed",false},{"verdict","violated"},{"violation_code","workflow.invalid_call"}};
-        return {{"scenario",row.at("scenario")},{"known",true},{"passed",checked.passed},
-            {"verdict",checked.passed ? "satisfied" : "violated"},
-            {"violation_code",checked.passed ? "" : "workflow.result_requirement"},{"reason",checked.summary}};
+        const bool known=grounding_conclusive(checked);
+        return {{"scenario",row.at("scenario")},{"known",known},{"passed",checked.passed},
+            {"verdict",!known?"unknown":checked.passed ? "satisfied" : "violated"},
+            {"violation_code",!known || checked.passed ? "" : "workflow.result_requirement"},{"reason",checked.summary}};
     }
     common_flydelta_oracle_request request;
     request.semantic_kind = spec.at("semantic_kind").get<std::string>();

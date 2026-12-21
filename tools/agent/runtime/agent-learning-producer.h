@@ -7,6 +7,8 @@
 #include <functional>
 #include <memory>
 
+struct common_agent_result;
+
 // Request-owned observation only. No acceptance, steering or weight updates.
 class agent_learning_producer {
 public:
@@ -15,7 +17,9 @@ public:
         const common_agent_generation_result &, const std::vector<common_chat_tool> &,
         common_agent_tool_output_format) = 0;
     virtual void execution(const common_agent_tool_call &, const common_tool_execution_result &) = 0;
-    virtual void completed(const common_plan_state &) {}
+    virtual void answer_generation(const common_agent_generation_request &,
+        const common_agent_generation_result &,const nlohmann::ordered_json &) {}
+    virtual void completed(const common_plan_state &,const common_agent_result * = nullptr) {}
 };
 
 struct common_agent_runtime_tooling;

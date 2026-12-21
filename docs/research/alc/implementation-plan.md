@@ -142,3 +142,8 @@ The [existing workflow evidence join](live-evidence-analysis.md) now reuses boun
 result requirements and saved before/after checks for supported result profiles.
 Other task contracts can use explicit host verifier registration. No generic
 intent oracle or natural-data learning result is inferred from this integration.
+
+The [general workflow/grounded-claim integration](general-workflow-and-grounded-claims.md)
+extends collection through existing check operations and accepted DSL drafts.
+Source views share task/family identity; model qualification, natural-data study
+readiness and learning quality remain separate from this wiring.

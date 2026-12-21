@@ -93,5 +93,53 @@ class NativeLearningSourceTests(unittest.TestCase):
             self.assertEqual(row['source_payload']['intent_origin'],'model_task_interpretation')
             self.assertEqual(qualify(row,IDENTITY,BINDING)['reasons'],['bound_verification_missing'])
 
+    def test_generic_checks_and_grounded_answers_reuse_import_and_native_verifier(self):
+        from runtime.material_qualification import qualify,request_for
+        from runtime.qualification_reference import cases_for
+        from test_material_qualification import IDENTITY,BINDING
+        oracle=os.environ.get('ALC_CONTRACT_ORACLE')
+        if not oracle:self.skipTest('explicit native contract oracle required')
+        assert oracle is not None
+        assert PRODUCER is not None
+        with tempfile.TemporaryDirectory() as name:
+            root=Path(name);exported=root/'general.json'
+            subprocess.run([PRODUCER],env={**os.environ,'ALC_NATIVE_GENERAL_EXPORT':str(exported)},check=True,capture_output=True,timeout=30)
+            values=json.loads(exported.read_text());descriptors=[]
+            for uri,payload in values.items():
+                purpose=payload.get('kind') if payload.get('kind')=='flydelta_verified_execution' else 'context'
+                descriptor=resource(root,uri,payload,purpose=purpose)
+                descriptor.update(source_provider='flydelta',source_tool=purpose);descriptors.append(descriptor)
+            reader=ResourceReader(descriptors,root);rows={}
+            for descriptor in descriptors:
+                scope=values[descriptor['uri']].get('verification_scope')
+                if scope not in ('declared_workflow_checks','declared_source_claims'):continue
+                row=resource_record('native-general',descriptor,reader)
+                self.assertTrue(row['available_for_study'],row['issues'])
+                self.assertEqual(row['source_class'],'controlled_experiment')
+                self.assertEqual(qualify(row,IDENTITY,BINDING)['reasons'],['bound_verification_missing'])
+                self.assertEqual(len(cases_for(request_for(row,IDENTITY,BINDING))[0]),1)
+                rows[scope]=row
+            self.assertEqual(set(rows),{'declared_workflow_checks','declared_source_claims'})
+            self.assertEqual(len({r['source_payload']['task_fingerprint'] for r in rows.values()}),1)
+            self.assertEqual(len({r['group_key'] for r in rows.values()}),1)
+            checks=rows['declared_workflow_checks']['verifier'];answer=rows['declared_source_claims']
+            self.assertEqual(answer['contexts']['conditioned']['payload']['response_contract'],'grounded_draft_dsl')
+            self.assertNotIn('model_tools',answer['contexts']['conditioned']['payload'])
+            raw=answer['source_payload']['observed_response']
+            changed=json.loads(json.dumps(checks['executed_call']));changed['arguments']['dataset']='dataset://other'
+            unmatched=json.loads(json.dumps(checks['executed_call']));unmatched['arguments']['max_scan_rows']=1
+            probes=[{'scenario':'checks-pass','verifier':checks,'parser_valid':True,'tool_call':checks['executed_call']},
+                {'scenario':'checks-fail','verifier':checks,'parser_valid':True,'tool_call':changed},
+                {'scenario':'checks-unmatched','verifier':checks,'parser_valid':True,'tool_call':unmatched}]
+            for scenario,text in [('claims-pass',raw),('claims-other-wording',raw.replace(raw.split('\n')[0],'answer: The checked figures are listed below.')),('claims-wrong-value',raw.replace('value: 3','value: 42')),
+                                  ('claims-drop-fact',raw.split('\nclaim: E2')[0])]:
+                probes.append({'scenario':scenario,'verifier':answer['verifier'],'parser_valid':False,'text':text})
+            source=root/'oracle.json';target=root/'verdicts.json';source.write_text(json.dumps(probes))
+            subprocess.run([oracle,str(source),str(target)],check=True,capture_output=True,timeout=30)
+            verdicts=json.loads(target.read_text());self.assertEqual([v['passed'] for v in verdicts],[True,False,False,True,True,False,False])
+            self.assertFalse(verdicts[2]['known'])
+            self.assertTrue(verdicts[3]['parser_valid'])
+            self.assertFalse(verdicts[5]['known'])
+
 
 if __name__=='__main__':unittest.main()

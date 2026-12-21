@@ -386,4 +386,48 @@ int main() {
         contracted.observations.push_back({"coverage-proof", "workflow_verification", record.dump(), 1.0f});
     CHECK_CONTRACT(plan_policy.validate(contracted, complete_answer).allowed);
     return 0;
+    // Capture/replay uses the existing evaluator, including explicit UNKNOWN.
+    const auto replay_case=[&](common_plan_verification_operation operation,const json & good,const json & bad,
+            const std::string & pointer,const json & expected,const json & mapping=json::object()) {
+        common_plan_state saved;saved.workflow_definition.emplace();
+        saved.workflow_definition->workflow_ref="workflow://checks";saved.workflow_definition->workflow_revision="v1";
+        common_plan_step step;step.id="s";step.tool_call=common_plan_tool_call{"test.tool",good.dump()};saved.steps={step};
+        common_plan_verification_check check;check.id="condition";check.tool_name="test.tool";check.operation=operation;
+        check.left.source="arguments";check.left.pointer=pointer;check.right.literal_json=expected.dump();
+        check.dimension_mapping_json=mapping.dump();saved.workflow_definition->verification_checks={check};
+        const auto plain=common_agent_verify_workflow({},saved,common_plan_verification_phase::before_tool,"s",good.dump(),"{}","test.tool");
+        json snapshots;const auto captured=common_agent_collect_workflow_learning_checks({},saved,common_plan_verification_phase::before_tool,
+            "s",good.dump(),"{}",snapshots,"test.tool");
+        CHECK_CONTRACT(plain.passed && plain.records==captured.records && snapshots.size()==1);
+        CHECK_CONTRACT(common_agent_replay_workflow_learning_check(snapshots[0],good,json::object())=="passed");
+        CHECK_CONTRACT(common_agent_replay_workflow_learning_check(snapshots[0],bad,json::object())!="passed");
+    };
+    replay_case(common_plan_verification_operation::required,{{"x","ok"}},{{"x",""}},"/x",nullptr);
+    replay_case(common_plan_verification_operation::equal,{{"x",2}},{{"x",3}},"/x",2);
+    replay_case(common_plan_verification_operation::member,{{"x",{"SE"}}},{{"x",{"NO"}}},"/x",json::array({"SE"}));
+    replay_case(common_plan_verification_operation::count,{{"x",{1,2}}},{{"x",{1}}},"/x",2);
+    replay_case(common_plan_verification_operation::status,{{"x","done"}},{{"x","pending"}},"/x",json::array({"done"}));
+    replay_case(common_plan_verification_operation::coverage,{{"x",json::array({{{"geo","SE"},{"value",2}}})}},
+        {{"x",json::array({{{"geo","NO"},{"value",2}}})}},"/x",{{"geo","SE"}},{{"geo","geo"}});
+    replay_case(common_plan_verification_operation::dimension_membership,{{"x",{{"geo","SE"}}}},{{"x",{{"geo","NO"}}}},"/x",
+        json::array({{{"artifact_kind","Value"},{"constraint_region",0},{"key_include","true"},{"region_include","true"},
+            {"dimension_id","geo"},{"code","SE"}}}),{{"geo","geo"}});
+
+    {
+        common_plan_state saved;saved.workflow_definition.emplace();
+        saved.workflow_definition->workflow_ref="workflow://bound-reader";saved.workflow_definition->workflow_revision="v1";
+        common_plan_verification_check check;check.id="allowed";check.tool_name="test.tool";check.operation=common_plan_verification_operation::member;
+        check.left.source="arguments";check.left.pointer="/selected";check.right.source="arguments";check.right.pointer="/allowed";check.right.dataset_rows=true;
+        saved.workflow_definition->verification_checks={check};
+        common_agent_request source;source.grounding_dataset_reader=[](const auto &,json & rows,std::string &){rows=json::array({"SE"});return true;};
+        const json args={{"selected","SE"},{"allowed","dataset://allowed"}};json replay;
+        CHECK_CONTRACT(common_agent_collect_workflow_learning_checks(source,saved,common_plan_verification_phase::before_tool,
+            "s",args.dump(),"{}",replay,"test.tool").passed && replay.size()==1);
+        CHECK_CONTRACT(common_agent_replay_workflow_learning_check(replay[0],args,json::object())=="passed");
+        auto changed=args;changed["allowed"]="dataset://other";
+        CHECK_CONTRACT(common_agent_replay_workflow_learning_check(replay[0],changed,json::object())=="unknown");
+        CHECK_CONTRACT(!common_agent_collect_workflow_learning_checks({},saved,common_plan_verification_phase::before_tool,
+            "s",args.dump(),"{}",replay,"test.tool").passed && replay.empty());
+    }
+
 }

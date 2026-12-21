@@ -32,3 +32,13 @@ bool common_agent_validate_result_requirement(const std::string & profile,
     const std::string &, std::string & normalized, std::string & error);
 
 std::string common_agent_render_result_requirements(const common_plan_state &);
+
+// Opt-in bounded snapshots for learning replay; ordinary verification records
+// and disabled inference are unchanged. Fixed dependencies are host-resolved.
+common_agent_grounding_result common_agent_collect_workflow_learning_checks(
+    const common_agent_request &, const common_plan_state &, common_plan_verification_phase,
+    const std::string &, const std::string &, const std::string &,
+    nlohmann::ordered_json &, const std::string & canonical_tool_name = {});
+std::string common_agent_replay_workflow_learning_check(
+    const nlohmann::ordered_json &, const nlohmann::ordered_json & arguments,
+    const nlohmann::ordered_json & result);

@@ -22,7 +22,7 @@ bool present(const json & value) {
 }
 bool resolve(const common_plan_verification_operand & operand, const common_agent_request & request,
         const common_plan_state & plan, const json & arguments, const json & result,
-        json & value, json & evidence, std::string & error) {
+        json & value, json & evidence, std::string & error, json * binding = nullptr) {
     json root;
     if (operand.source == "literal") root = json::parse(operand.literal_json);
     else if (operand.source == "arguments") root = arguments;
@@ -63,12 +63,15 @@ bool resolve(const common_plan_verification_operand & operand, const common_agen
         const json::json_pointer pointer(operand.pointer);
         if (root.is_discarded() || !root.contains(pointer)) { error = "verification field missing: " + operand.pointer; return false; }
         value = root.at(pointer);
+        const auto reference = binding ? value : json{};
         if (operand.dataset_rows) {
             if (!value.is_string() || !request.grounding_dataset_reader) { error = "bounded dataset reader unavailable"; return false; }
             const auto uri = value.get<std::string>();
             if (!request.grounding_dataset_reader(uri, value, error)) return false;
             evidence.push_back(uri);
         }
+        if (binding) *binding = {{"source",operand.source},{"pointer",operand.pointer},
+            {"dataset_rows",operand.dataset_rows},{"reference",reference},{"value",value}};
         return true;
     } catch (const std::exception &) { error = "verification pointer or dataset is invalid"; return false; }
 }
@@ -126,6 +129,14 @@ std::string dimension_membership(const json & arguments, const json & rows, cons
         if (!included) return "failed";
     }
     return "passed";
+}
+const std::map<std::string,common_plan_verification_operation> & learning_operations() {
+    static const std::map<std::string,common_plan_verification_operation> operations{
+        {"required",common_plan_verification_operation::required},{"equal",common_plan_verification_operation::equal},
+        {"member",common_plan_verification_operation::member},{"count",common_plan_verification_operation::count},
+        {"status",common_plan_verification_operation::status},{"dimension_membership",common_plan_verification_operation::dimension_membership},
+        {"coverage",common_plan_verification_operation::coverage}};
+    return operations;
 }
 std::string evaluate(const common_plan_verification_check & check, const json & left, const json & right) {
     switch (check.operation) {
@@ -435,10 +446,10 @@ common_agent_grounding_result verify_result_contract(const common_agent_request 
 }
 } // namespace
 
-common_agent_grounding_result common_agent_verify_workflow(const common_agent_request & request,
+static common_agent_grounding_result verify_workflow_impl(const common_agent_request & request,
         const common_plan_state & plan, common_plan_verification_phase phase,
         const std::string & step_id, const std::string & arguments_text, const std::string & result_text,
-        const std::string & canonical_tool_name) {
+        const std::string & canonical_tool_name, json * snapshots) {
     auto outcome = verify_result_contract(request, plan, phase, step_id,
         json::parse(arguments_text, nullptr, false), json::parse(result_text, nullptr, false));
     if (!plan.workflow_definition) return outcome;
@@ -472,12 +483,12 @@ common_agent_grounding_result common_agent_verify_workflow(const common_agent_re
         if (check.phase != phase || (phase != common_plan_verification_phase::before_answer &&
                 ((!check.tool_name.empty() && check.tool_name != current_tool) ||
                  (!check.transition_id.empty() && check.transition_id != transition)))) continue;
-        json left, right, evidence = json::array();
+        json left, right, evidence = json::array(), left_binding, right_binding;
         std::string error, status = "unknown";
         try {
-            if (resolve(check.left, request, plan, arguments, result, left, evidence, error) &&
+            if (resolve(check.left, request, plan, arguments, result, left, evidence, error, snapshots ? &left_binding : nullptr) &&
                     (check.operation == common_plan_verification_operation::required ||
-                     resolve(check.right, request, plan, arguments, result, right, evidence, error))) status = evaluate(check, left, right);
+                     resolve(check.right, request, plan, arguments, result, right, evidence, error, snapshots ? &right_binding : nullptr))) status = evaluate(check, left, right);
         } catch (const std::exception &) { error = "unsupported or malformed verification data"; }
         const auto identity = plan.workflow_definition->workflow_ref + "@" + plan.workflow_definition->workflow_revision +
             check.id + std::to_string(static_cast<int>(check.phase)) + std::to_string(static_cast<int>(check.operation)) +
@@ -488,6 +499,14 @@ common_agent_grounding_result common_agent_verify_workflow(const common_agent_re
             {"transition", transition},
             {"reason", error.empty() ? "declared condition " + status : error}, {"evidence_ids", evidence},
             {"input_fingerprint", fingerprint(identity)}, {"workflow_revision", plan.workflow_definition->workflow_revision}});
+        if (snapshots && check.required && status == "passed" && error.empty()) {
+            std::string operation;
+            for(const auto & entry:learning_operations())if(entry.second==check.operation)operation=entry.first;
+            json replay{{"schema","workflow-check-replay.v1"},{"operation",operation},
+                {"mapping",json::parse(check.dimension_mapping_json)}, {"left",left_binding},{"right",right_binding},
+                {"arguments",arguments},{"result",result},{"record",outcome.records.back()}};
+            if (replay.dump().size() <= 65536 && snapshots->size() < 32) snapshots->push_back(std::move(replay));
+        }
         if (check.operation == common_plan_verification_operation::coverage && status == "passed") {
             json expected = json::object();
             const auto mapping = json::parse(check.dimension_mapping_json);
@@ -503,6 +522,40 @@ common_agent_grounding_result common_agent_verify_workflow(const common_agent_re
         }
     }
     return outcome;
+}
+
+common_agent_grounding_result common_agent_verify_workflow(const common_agent_request & request,
+        const common_plan_state & plan, common_plan_verification_phase phase, const std::string & step,
+        const std::string & arguments, const std::string & result, const std::string & tool) {
+    return verify_workflow_impl(request,plan,phase,step,arguments,result,tool,nullptr);
+}
+common_agent_grounding_result common_agent_collect_workflow_learning_checks(const common_agent_request & request,
+        const common_plan_state & plan, common_plan_verification_phase phase, const std::string & step,
+        const std::string & arguments, const std::string & result, json & snapshots, const std::string & tool) {
+    snapshots=json::array();
+    return verify_workflow_impl(request,plan,phase,step,arguments,result,tool,&snapshots);
+}
+std::string common_agent_replay_workflow_learning_check(const json & replay, const json & arguments, const json & result) {
+    try {
+        if (replay.value("schema", "") != "workflow-check-replay.v1" || replay.dump().size()>65536) return "unknown";
+        const auto operation=learning_operations().find(replay.at("operation").get<std::string>());
+        if(operation==learning_operations().end())return "unknown";
+        common_plan_verification_check check;check.operation=operation->second;
+        check.dimension_mapping_json=replay.at("mapping").dump();
+        const auto operand=[&](const json & binding) {
+            const auto source=binding.at("source").get<std::string>();
+            if(source=="literal" || source=="observation" || source=="transition_arguments" || source=="handoff")return binding.at("value");
+            if(source!="arguments" && source!="result")throw std::runtime_error("unsupported replay operand");
+            const auto & root=source=="arguments"?arguments:result;
+            const auto value=root.at(json::json_pointer(binding.at("pointer").get<std::string>()));
+            if(!binding.at("dataset_rows").get<bool>())return value;
+            if(value!=binding.at("reference"))throw std::runtime_error("changed dataset reference");
+            return binding.at("value");
+        };
+        const auto left=operand(replay.at("left"));
+        const auto right=check.operation==common_plan_verification_operation::required?json{}:operand(replay.at("right"));
+        return evaluate(check,left,right);
+    } catch (...) { return "unknown"; }
 }
 
 json common_agent_workflow_claim_handles(const common_agent_request & request, const common_plan_state & plan,

@@ -10,7 +10,7 @@ namespace alc {
 // Structured source input only. No task labels or expected answers enter here.
 inline common_chat_templates_inputs reference_chat_inputs(const nlohmann::json & value, bool prepare_presentation = true) {
     if (!value.is_object()) throw std::runtime_error("reference chat must be an object");
-    const std::set<std::string> fields{"messages", "prompt", "tools", "model_tools", "tool_choice", "json_schema", "grammar", "n_predict", "tool_output_format", "tool_presentation_prepared", "tool_schema_source"};
+    const std::set<std::string> fields{"messages", "prompt", "tools", "model_tools", "tool_choice", "json_schema", "grammar", "n_predict", "tool_output_format", "tool_presentation_prepared", "tool_schema_source", "response_contract"};
     for (auto it = value.begin(); it != value.end(); ++it) {
         if (!fields.count(it.key())) throw std::runtime_error("unsupported reference chat field: " + it.key());
     }
@@ -21,9 +21,12 @@ inline common_chat_templates_inputs reference_chat_inputs(const nlohmann::json &
             !common_parse_agent_tool_output_format(value.at("tool_output_format").get<std::string>(), format, error)) {
         throw std::runtime_error(error);
     }
+    const bool grounded=value.value("response_contract",std::string{})=="grounded_draft_dsl";
+    if(value.contains("response_contract") && (!grounded || value.contains("tools") || value.contains("model_tools")))
+        throw std::runtime_error("unsupported or mixed response contract");
     const bool already_prepared = value.value("tool_presentation_prepared", false);
     if (already_prepared && (format != common_agent_tool_output_format::compact_dsl ||
-            !value.contains("messages") || !value.contains("model_tools") || value.contains("tools"))) {
+            !value.contains("messages") || (!grounded && !value.contains("model_tools")) || value.contains("tools"))) {
         throw std::runtime_error("prepared DSL needs recorded messages and verification-only model_tools");
     }
     if (format != common_agent_tool_output_format::native && value.contains("model_tools") && !already_prepared) {

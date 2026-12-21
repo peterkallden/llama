@@ -88,3 +88,8 @@ The [positive contract controls](positive-contract-study.md) and [positive state
 Write project documentation and authored report text in English. Preserve recorded
 prompts, model responses and other verbatim source evidence in their original
 language; translate surrounding explanations rather than the evidence itself.
+
+The [general workflow/source-claim automation](general-workflow-and-grounded-claims.md)
+reuses existing verifiers and preserves explicit proof scopes. Its
+[controlled integration results](results/2026-12-21-general-workflow-and-claims.md)
+separate passing engineering checks from actual model qualification and pending data.

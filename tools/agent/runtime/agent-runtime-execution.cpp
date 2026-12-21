@@ -2982,7 +2982,7 @@ bool run_agent_runtime_driver(
             try {
                 std::string observation_error;
                 const auto saved = execution.plan_store.get(*slice.plan_id, observation_error);
-                if (saved) execution.runtime_config.generation_config.learning_producer->completed(*saved);
+                if (saved) execution.runtime_config.generation_config.learning_producer->completed(*saved,&slice);
             } catch (...) {}
         }
         if (slice.plan_ready_for_resource_chunks) {

@@ -6,6 +6,7 @@
 #include "agent/tooling/schema/tool-schema-compact.h"
 
 #include "agent/grounding/workflow-learning-contract.h"
+#include "tools/agent/cli/agent-cli-runtime.h"
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
@@ -259,6 +260,70 @@ int main() {
         run(plan,incomplete.dump());CHECK(count_sources()==original);
         run(plan,output,true);CHECK(count_sources()==original);
         run(plan,output);CHECK(count_sources()==original+1);
+
+        auto generic=plan;generic.workflow_definition->result_contracts.clear();generic.observations.clear();
+        common_plan_verification_check selected;selected.id="dataset-bound";selected.tool_name=call.name;
+        selected.operation=common_plan_verification_operation::equal;selected.left.source="arguments";selected.left.pointer="/dataset";
+        selected.right.literal_json="\"dataset://orders\"";
+        common_plan_verification_check rows;rows.id="one-column";rows.tool_name=call.name;rows.phase=common_plan_verification_phase::after_tool;
+        rows.operation=common_plan_verification_operation::count;rows.left.source="result";rows.left.pointer="/result/columns";rows.right.literal_json="1";
+        generic.workflow_definition->verification_checks={selected,rows};
+        for(auto phase:{common_plan_verification_phase::before_tool,common_plan_verification_phase::after_tool}) {
+            const auto checked=common_agent_verify_workflow(turn,generic,phase,step.id,call.arguments_json,
+                phase==common_plan_verification_phase::before_tool?"{}":output,call.name);
+            CHECK(checked.passed && checked.records.size()==1);
+            auto record=checked.records[0];record["step_id"]=step.id;
+            generic.observations.push_back({"generic-proof:"+std::to_string(generic.observations.size()),"workflow_verification",record.dump(),1.0f});
+        }
+        generic.observations.push_back({"tool:describe:statistics.describe",call.name,output,1.0f});
+        auto missing_generic=generic;missing_generic.observations.erase(missing_generic.observations.begin());
+        const auto generic_start=count_sources();run(missing_generic,output);CHECK(count_sources()==generic_start);
+        run(generic,output);CHECK(count_sources()==generic_start+1);
+
+        auto answer_plan=plan;answer_plan.workflow_definition->require_declared_claims=true;
+        const auto handles=common_agent_workflow_claim_handles(turn,answer_plan);CHECK(handles.size()==2);
+        const std::string answer_text="Count is 3 and mean is 13.333333333333334.";
+        const std::string draft="answer: "+answer_text+"\nclaim: E1\nvalue: 3\nclaim: E2\nvalue: 13.333333333333334";
+        std::string parsed_answer;flydelta_json claims;
+        CHECK(common_agent_parse_grounded_draft(draft,false,parsed_answer,claims,error));
+        std::vector<common_agent_research_verification_claim> verified;
+        const auto declared=common_agent_verify_declared_claims(claims,handles,verified);CHECK(declared.passed);
+        answer_plan.observations.push_back({"declared-proof","workflow_verification",flydelta_json{{"kind","declared_numeric_claims"},
+            {"status","passed"},{"step_id","answer"},{"claims",declared.records}}.dump(),1.0f});
+        const auto final_checks=common_agent_verify_workflow(turn,answer_plan,common_plan_verification_phase::before_answer,
+            "answer","{}",flydelta_json{{"answer",answer_text},{"claims",claims},{"verified_claims",declared.records}}.dump());
+        CHECK(final_checks.passed);
+        for(auto record:final_checks.records){record["step_id"]="answer";answer_plan.observations.push_back({
+            "answer-proof:"+std::to_string(answer_plan.observations.size()),"workflow_verification",record.dump(),1.0f});}
+        struct answer_inference final:common_agent_inference {
+            std::string text;
+            bool generate(const common_agent_generation_request &,common_agent_generation_result & out)override{
+                out.content=text;out.status=common_agent_generation_status::completed;out.stop_reason=common_agent_generation_stop_reason::eos;return true;
+            }
+        } answer_backend;
+        const auto run_answer=[&](const std::string & raw,const common_plan_state & saved,const std::string & accepted) {
+            auto observer=factory(turn,tooling);answer_backend.text=raw;
+            common_agent_generation_config config;config.n_predict=128;config.learning_producer=observer;
+            auto executor=make_llama_cli_action_executor(answer_backend,config);
+            const auto produced=executor->generate_draft_result(turn,saved,{},error);if(produced.content!=raw)return false;
+            common_agent_result result;result.response=accepted;
+            observer->completed(saved,&result);observer->completed(saved,&result);
+            return true;
+        };
+        const auto answer_start=count_sources();
+        CHECK(run_answer("answer: "+answer_text+"\nclaim: E1\nvalue: 42",answer_plan,answer_text));CHECK(count_sources()==answer_start);
+        CHECK(run_answer("answer: "+answer_text+"\nclaim: E1\nvalue: 3",answer_plan,answer_text));CHECK(count_sources()==answer_start);
+        CHECK(run_answer(draft,answer_plan,"Unrelated accepted text"));CHECK(count_sources()==answer_start);
+        auto no_claim_proof=answer_plan;no_claim_proof.observations.erase(no_claim_proof.observations.end()-2);
+        CHECK(run_answer(draft,no_claim_proof,answer_text));CHECK(count_sources()==answer_start);
+        CHECK(run_answer(draft,answer_plan,answer_text));CHECK(count_sources()==answer_start+1);
+        if(const char * path=std::getenv("ALC_NATIVE_GENERAL_EXPORT")) {
+            std::vector<agent_resource_descriptor> descriptors;CHECK(resources.list(provider->authority,descriptors,error));
+            flydelta_json values=flydelta_json::object();
+            for(const auto & descriptor:descriptors){std::string text;CHECK(resources.read_text(descriptor.uri,provider->authority,4*1024*1024,text,error));
+                values[descriptor.uri]=flydelta_json::parse(text);}
+            std::ofstream file(path);file<<values.dump(2)<<'\n';CHECK(file.good());
+        }
         if(const char * path=std::getenv("ALC_NATIVE_WORKFLOW_EXPORT")) {
             std::vector<agent_resource_descriptor> descriptors;CHECK(resources.list(provider->authority,descriptors,error));
             flydelta_json values=flydelta_json::object();

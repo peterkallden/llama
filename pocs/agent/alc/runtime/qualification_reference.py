@@ -17,7 +17,7 @@ from runtime.material_qualification import verification_key
 def cases_for(request):
     cases = []; roles = {}
     fields = {'messages', 'prompt', 'tools', 'model_tools', 'tool_choice', 'json_schema',
-              'grammar', 'tool_output_format', 'tool_presentation_prepared', 'tool_schema_source'}
+              'grammar', 'tool_output_format', 'tool_presentation_prepared', 'tool_schema_source', 'response_contract'}
     for role, context in request['contexts'].items():
         chat = {name: value for name, value in context['payload'].items() if name != 'n_predict'}
         if set(chat) - fields or chat.get('tool_output_format') not in ('dsl', 'compact_dsl'):
@@ -29,6 +29,13 @@ def cases_for(request):
         roles[role] = scenario
         cases.append({'scenario': scenario, 'split': 'discovery', 'chat': chat})
     return cases, roles
+
+
+def validate_response_contracts(report,cases):
+    grammar={case['scenario']:bool(case.get('chat',{}).get('grammar')) for case in cases}
+    for response in report['responses']:
+        if grammar.get(response['scenario']) and response.get('recorded_grammar_applied') is not True:
+            raise ValueError('recorded completion grammar was not replayed')
 
 
 def validate_execution(actual, execution):
@@ -63,6 +70,7 @@ def verify_run(folder, request, execution):
     if cached != logits(capture / 'disabled.jsonl'): raise ValueError('cached observer changes reference logits')
     report = summarize_material(folder / 'native/native.jsonl', cases, cached, ['identity'], 0)
     validate_execution(report['execution'],execution)
+    validate_response_contracts(report,cases)
     observed=report['execution']['probe_manifest']
     if any(observed[name]!=expected for name,expected in (
             ('model_sha256',request['binding']['model_sha256']),('architecture',request['binding']['architecture']),
@@ -122,6 +130,7 @@ def execute(folder, request, execution):
         subprocess.run(command, check=True, stdout=log, stderr=subprocess.STDOUT,timeout=execution['timeout_seconds'])
     report = summarize_material(native / 'native.jsonl', cases, cached, manifest['arm_names'], 0)
     validate_execution(report['execution'],execution)
+    validate_response_contracts(report,cases)
     observed=report['execution']['probe_manifest']
     if any(observed[name]!=expected for name,expected in (
             ('model_sha256',request['binding']['model_sha256']),('architecture',request['binding']['architecture']),

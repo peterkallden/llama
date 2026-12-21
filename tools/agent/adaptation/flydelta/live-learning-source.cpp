@@ -124,9 +124,28 @@ public:
         else if (previous != failed.end()) failed.erase(previous);
     }
 
-    void completed(const common_plan_state & plan) override {
+    void answer_generation(const common_agent_generation_request & input,
+            const common_agent_generation_result & output,const json & handles) override {
+        std::lock_guard<std::mutex> lock(mutex);
+        if(events>=32 || !common_agent_generation_succeeded(output) || output.stop_reason!=common_agent_generation_stop_reason::eos ||
+                output.content.size()>1024U*1024U || !handles.is_array() || handles.empty() || handles.dump().size()>8192)return;
+        if(policy.configured)for(const auto & handle:handles) {
+            if(handle.value("operation","").empty() || !allowed(handle.at("operation")))return;
+        }
+        observed_generation value;value.context.generation=input;value.context.output_format=common_agent_tool_output_format::compact_dsl;
+        value.context.presentation_prepared=true;value.context.grounded_answer=true;
+        std::string error;if(!daemon_flydelta_learning_context_json(value.context,value.document,error))return;
+        const auto size=value.document.dump().size()+output.content.size()+handles.dump().size();
+        if(size>4U*1024U*1024U)return;
+        if(answers.size()>=4 || answer_bytes+size>4U*1024U*1024U){answers.clear();answer_bytes=0;}
+        value.generated.content=output.content;value.generated.status=output.status;value.generated.stop_reason=output.stop_reason;
+        answers.push_back({std::move(value),handles});answer_bytes+=size;
+    }
+
+    void completed(const common_plan_state & plan,const common_agent_result * result=nullptr) override {
         std::unique_lock<std::mutex> lock(mutex);
-        if (!plan.workflow_definition || plan.namespace_id != request.namespace_id ||
+        if (!plan.workflow_definition || plan.workflow_definition->workflow_ref.empty() ||
+                plan.workflow_definition->workflow_revision.empty() || plan.namespace_id != request.namespace_id ||
                 plan.session_id != request.session_id || plan.project_id != request.project_id ||
                 request.turn_id.empty() || plan.turn_id != request.turn_id) return;
         for (const auto & pending : workflow_pending) {
@@ -141,65 +160,119 @@ public:
                         return same_call(value.call, other.generation.call);
                     }) != 1) continue;
             const auto & step = *std::find_if(plan.steps.begin(), plan.steps.end(), matches);
-            if (step.status != common_plan_step_status::completed ||
-                    !plan.workflow_definition->result_contracts.count(value.call.name)) continue;
-            const auto requirement = json::parse(step.tool_call->result_requirement_json, nullptr, false);
-            json spec{{"schema","alc-workflow-result-contract.v1"},
-                {"semantic_kind","workflow_result_requirement"},{"step_id",step.id},
-                {"tool",value.call.name},{"requirement",requirement},
-                {"executed_call",{{"name",value.call.name},{"arguments",json::parse(value.call.arguments_json)}}}};
-            common_agent_grounding_result before;
-            if (!common_agent_verify_learning_result_decision(spec, value.call, before) || !before.passed) continue;
-            const auto after = common_agent_verify_workflow(request, plan, common_plan_verification_phase::after_tool,
-                step.id, value.call.arguments_json, pending.output, value.call.name);
-            if (!after.passed) continue;
-            const auto proved = [&](const common_agent_grounding_result & checks, const char * phase) {
-                const auto check = std::find_if(checks.records.begin(), checks.records.end(), [](const auto & record) {
-                    return record.value("check", "") == "analysis-result-contract";
-                });
-                if (check == checks.records.end()) return false;
-                const auto recorded = std::find_if(plan.observations.rbegin(), plan.observations.rend(), [&](const auto & observation) {
-                    if (observation.source != "workflow_verification") return false;
-                    const auto record = json::parse(observation.summary, nullptr, false);
-                    return record.is_object() && record.value("step_id", "") == step.id &&
-                        record.value("phase", "") == phase && record.value("check", "") == "analysis-result-contract";
-                });
-                if (recorded == plan.observations.rend()) return false;
-                const auto record = json::parse(recorded->summary);
-                return common_plan_workflow_observation_is_usable(*recorded) && record.value("status", "") == "passed" &&
-                    record.value("workflow_revision", "") == plan.workflow_definition->workflow_revision &&
-                    record.at("requirement_fingerprint") == check->at("requirement_fingerprint") &&
-                    record.at("input_fingerprint") == check->at("input_fingerprint");
-            };
-            if (!proved(before, "before_tool") || !proved(after, "after_tool")) continue;
+            if (step.status != common_plan_step_status::completed) continue;
             const auto observed = std::find_if(plan.observations.rbegin(), plan.observations.rend(), [&](const auto & observation) {
                 const auto * owner = common_plan_find_tool_observation_step(plan, observation);
                 return owner && owner->id == step.id && observation.source == value.call.name &&
                     common_plan_workflow_observation_is_usable(observation) && observation.summary == pending.output;
             });
             if (observed == plan.observations.rend()) continue;
-            const auto identity = task_text() + "\n" + requirement.dump();
-            const json metadata{{"schema","flydelta-learning-source.v1"},{"source_class",source_class},
-                {"producer_split","unassigned"},{"family",requirement.at("workflow").get<std::string>() + ":" + requirement.at("profile").get<std::string>()},
-                {"task_key","workflow-task:" + hash_sha256_hex(identity.data(),identity.size())}};
-            if (!valid_metadata(metadata)) continue;
-            std::string error, context_ref, verifier_ref, event_ref;
-            if (!put(value.document,"flydelta_learning_context",context_ref,error) ||
-                    !put(spec,"flydelta_learning_verifier",verifier_ref,error)) continue;
-            json event{{"kind","flydelta_verified_execution"},{"schema_version",1},{"host_approved",true},
-                {"status","resolved"},{"positive_only",true},{"conditioned_ref",context_ref},
-                {"verifier_ref",verifier_ref},{"evidence_ref",observed->id},{"learning_source",metadata},
-                {"task_fingerprint",metadata.at("task_key")},{"tool",value.call.name},
-                {"event_kind","positive_demonstration"},{"verification_status","host_verified"},
-                {"verification_scope","workflow_result_requirement"},{"intent_origin","model_task_interpretation"},
-                {"source_model_identity_status","not_available_at_turn_seam"},
-                {"observed_response",value.generated.content},{"plan_ref",plan.id},{"step_id",step.id}};
-            if (put(event,"flydelta_verified_execution",event_ref,error)) ++events;
+            json before_replay,after_replay;
+            const auto before=common_agent_collect_workflow_learning_checks(request,plan,common_plan_verification_phase::before_tool,
+                step.id,step.tool_call->arguments_json,"{}",before_replay,value.call.name);
+            const auto after=common_agent_collect_workflow_learning_checks(request,plan,common_plan_verification_phase::after_tool,
+                step.id,step.tool_call->arguments_json,pending.output,after_replay,value.call.name);
+            if(!before.passed || !after.passed || !proved(plan,step.id,before) || !proved(plan,step.id,after))continue;
+            json checks=before_replay;for(const auto & replay:after_replay)checks.push_back(replay);
+            size_t required=0;
+            for(const auto * checked:{&before,&after})for(const auto & record:checked->records)
+                if(record.value("required",false) && record.value("check","")!="analysis-result-contract")++required;
+            if(checks.size()!=required)continue; // Missing/oversized snapshots never weaken the contract.
+            json spec;std::string scope;
+            if(plan.workflow_definition->result_contracts.count(value.call.name)) {
+                const auto requirement=json::parse(step.tool_call->result_requirement_json,nullptr,false);
+                spec={{"schema","alc-workflow-result-contract.v1"},{"semantic_kind","workflow_result_requirement"},
+                    {"step_id",step.id},{"tool",value.call.name},{"requirement",requirement},
+                    {"executed_call",{{"name",value.call.name},{"arguments",json::parse(value.call.arguments_json)}}}};
+                common_agent_grounding_result checked;
+                if(!common_agent_verify_learning_result_decision(spec,value.call,checked) || !checked.passed)continue;
+                scope="workflow_result_requirement";
+            } else if(checks.empty())continue;
+            if(!checks.empty()) {
+                json generic{{"schema","alc-workflow-check-contract.v1"},{"semantic_kind","workflow_checks"},
+                    {"tool",value.call.name},{"executed_call",{{"name",value.call.name},{"arguments",json::parse(value.call.arguments_json)}}},
+                    {"result",json::parse(pending.output)},{"checks",checks},
+                    {"workflow_ref",plan.workflow_definition->workflow_ref},{"workflow_revision",plan.workflow_definition->workflow_revision}};
+                if(!spec.is_null())generic["base_contract"]=spec;
+                spec=std::move(generic);scope="declared_workflow_checks";
+                common_agent_grounding_result checked;
+                if(!common_agent_verify_learning_workflow_checks(spec,value.call,checked) || !checked.passed)continue;
+            }
+            emit_positive(value,spec,plan.workflow_definition->workflow_ref,scope,observed->id,plan.id,step.id);
         }
-        workflow_pending.clear(); pending_bytes = 0;
+        workflow_pending.clear();pending_bytes=0;
+        if(result && !result->response.empty() && common_agent_workflow_requires_claims(plan)) {
+            const auto current_handles=common_agent_workflow_claim_handles(request,plan);
+            size_t accepted=0;const answer_snapshot * chosen=nullptr;json chosen_spec;
+            for(const auto & pending:answers) {
+                if(pending.handles!=current_handles)continue;
+                std::string answer,error;json claims;
+                if(!common_agent_parse_grounded_draft(pending.generation.generated.content,false,answer,claims,error) || answer!=result->response)continue;
+                json required=json::array();for(const auto & claim:claims)required.push_back(claim.at("handle"));
+                json spec{{"schema","alc-grounded-claims-contract.v1"},{"semantic_kind","grounded_answer"},
+                    {"handles",pending.handles},{"required_handles",required},
+                    {"workflow_ref",plan.workflow_definition->workflow_ref},{"workflow_revision",plan.workflow_definition->workflow_revision}};
+                common_agent_grounding_result checked;bool parsed=false;
+                if(!common_agent_verify_learning_grounded_answer(spec,pending.generation.generated.content,checked,parsed) || !parsed || !checked.passed)continue;
+                const auto proof=std::find_if(plan.observations.rbegin(),plan.observations.rend(),[](const auto & observation){
+                    if(observation.source!="workflow_verification")return false;
+                    const auto record=json::parse(observation.summary,nullptr,false);
+                    return record.is_object() && record.value("kind","")=="declared_numeric_claims" && record.value("step_id","")=="answer";
+                });
+                if(proof==plan.observations.rend())continue;
+                const auto proof_value=json::parse(proof->summary);
+                if(!common_plan_workflow_observation_is_usable(*proof) || proof_value.value("status","")!="passed" || proof_value.at("claims")!=checked.records)continue;
+                json replay;
+                const auto final_checks=common_agent_collect_workflow_learning_checks(request,plan,common_plan_verification_phase::before_answer,
+                    "answer","{}",json{{"answer",answer},{"claims",claims},{"verified_claims",checked.records}}.dump(),replay);
+                if(!final_checks.passed || !proved(plan,"answer",final_checks))continue;
+                size_t expected=0;for(const auto & record:final_checks.records)
+                    if(record.value("required",false) && record.value("check","")!="analysis-result-contract")++expected;
+                if(replay.size()!=expected)continue;
+                spec["checks"]=replay;chosen=&pending;chosen_spec=spec;++accepted;
+            }
+            if(accepted==1 && chosen && events<32)emit_positive(chosen->generation,chosen_spec,
+                plan.workflow_definition->workflow_ref,"declared_source_claims",plan.id+"#answer",plan.id,"answer");
+        }
+        answers.clear();answer_bytes=0;
     }
 
 private:
+    bool proved(const common_plan_state & plan,const std::string & step,const common_agent_grounding_result & checked) const {
+        for(const auto & check:checked.records) {
+            if(!check.value("required",false))continue;
+            const auto found=std::find_if(plan.observations.rbegin(),plan.observations.rend(),[&](const auto & observation){
+                if(observation.source!="workflow_verification")return false;
+                const auto record=json::parse(observation.summary,nullptr,false);
+                return record.is_object() && record.value("step_id","")==step &&
+                    record.value("check","")==check.value("check","") && record.value("phase","")==check.value("phase","");
+            });
+            if(found==plan.observations.rend() || !common_plan_workflow_observation_is_usable(*found))return false;
+            const auto record=json::parse(found->summary);
+            if(record.value("status","")!="passed" || record.value("workflow_revision","")!=plan.workflow_definition->workflow_revision ||
+                    record.value("input_fingerprint",json{})!=check.at("input_fingerprint"))return false;
+            if(check.contains("requirement_fingerprint") && record.value("requirement_fingerprint",json{})!=check.at("requirement_fingerprint"))return false;
+        }
+        return true;
+    }
+    void emit_positive(const observed_generation & value,const json & spec,const std::string & family,
+            const std::string & scope,const std::string & evidence,const std::string & plan,const std::string & step) {
+        if(spec.dump().size()>256*1024)return;
+        const auto identity=task_text(); // All views of the same original task share partition identity.
+        const json metadata{{"schema","flydelta-learning-source.v1"},{"source_class",source_class},
+            {"producer_split","unassigned"},{"family",family},{"task_key","workflow-task:"+hash_sha256_hex(identity.data(),identity.size())}};
+        if(!valid_metadata(metadata))return;
+        std::string error,context_ref,verifier_ref,event_ref;
+        if(!put(value.document,"flydelta_learning_context",context_ref,error) || !put(spec,"flydelta_learning_verifier",verifier_ref,error))return;
+        const json event{{"kind","flydelta_verified_execution"},{"schema_version",1},{"host_approved",true},{"status","resolved"},
+            {"positive_only",true},{"conditioned_ref",context_ref},{"verifier_ref",verifier_ref},{"evidence_ref",evidence},
+            {"learning_source",metadata},{"task_fingerprint",metadata.at("task_key")},{"tool",value.call.name},
+            {"event_kind",scope=="declared_source_claims"?"positive_answer":"positive_demonstration"},{"verification_status","host_verified"},
+            {"verification_scope",scope},{"intent_origin",scope=="workflow_result_requirement"?"model_task_interpretation":"host_declared_contract"},
+            {"source_model_identity_status","not_available_at_turn_seam"},{"observed_response",value.generated.content},
+            {"plan_ref",plan},{"step_id",step}};
+        if(put(event,"flydelta_verified_execution",event_ref,error))++events;
+    }
     std::string task_text() const {
         return request.prompt + "\n" + common_chat_msgs_to_json_oaicompat(request.messages).dump();
     }
@@ -235,6 +308,9 @@ private:
     std::vector<observed_generation> generations;
     struct workflow_execution { observed_generation generation; std::string output; };
     std::vector<workflow_execution> workflow_pending;
+    struct answer_snapshot { observed_generation generation; json handles; };
+    std::vector<answer_snapshot> answers;
+    size_t answer_bytes=0;
     std::string source_class;
     size_t pending_bytes = 0;
     size_t events = 0, buffered_bytes = 0, persisted_bytes = 0;
@@ -252,7 +328,8 @@ agent_learning_producer_factory daemon_flydelta_live_learning_factory(agent_reso
         provider->authority.project_id = request.project_id; provider->authority.turn_id = request.turn_id;
         std::map<std::string,std::string> families;
         if (tooling.tool_view) for (const auto & tool : tooling.tools) families[tool.name] = tooling.tool_view->learning_metadata(tool.name).tool_family;
-        return std::make_shared<live_learning_producer>(provider,request,verifier,policy,families,source_class);
+        auto evidence_request=request; evidence_request.grounding_dataset_reader=tooling.grounding_dataset_reader;
+        return std::make_shared<live_learning_producer>(provider,evidence_request,verifier,policy,families,source_class);
     };
 }
 } // namespace agent_daemon_flydelta_internal

@@ -1,5 +1,6 @@
 #pragma once
 #include "workflow-grounding.h"
+#include <algorithm>
 
 // A projection of an existing step-bound requirement, not a new task oracle.
 // This checks decision alignment only; source freshness and result completeness
@@ -61,4 +62,74 @@ inline bool common_agent_verify_learning_result_decision(
         }
         return !checked.records.empty();
     } catch (...) { return false; }
+}
+
+inline bool common_agent_verify_learning_workflow_checks(
+        const nlohmann::ordered_json & spec, const common_agent_tool_call & call,
+        common_agent_grounding_result & checked) {
+    using json=nlohmann::ordered_json;
+    try {
+        if(spec.value("schema","")!="alc-workflow-check-contract.v1" || !spec.at("checks").is_array() ||
+                spec.at("checks").empty() || spec.at("checks").size()>32 || spec.dump().size()>256*1024 ||
+                spec.at("workflow_ref").get<std::string>().empty() || spec.at("workflow_revision").get<std::string>().empty())return false;
+        checked={};
+        if(spec.contains("base_contract")) {
+            if(!common_agent_verify_learning_result_decision(spec.at("base_contract"),call,checked))return false;
+        } else if(call.name!=spec.at("executed_call").at("name") ||
+                nlohmann::json::parse(call.arguments_json)!=nlohmann::json::parse(spec.at("executed_call").at("arguments").dump())) {
+            checked.passed=false;checked.summary="no matched original execution-result evidence";
+        }
+        const auto arguments=json::parse(call.arguments_json);
+        bool meaningful=spec.contains("base_contract");
+        for(const auto & replay:spec.at("checks")) {
+            for(const auto * side:{"left","right"})if(replay.at(side).is_object()) {
+                const auto source=replay.at(side).value("source","");
+                if(source=="arguments" || source=="result")meaningful=true;
+            }
+            if(replay.at("record").at("workflow_revision")!=spec.at("workflow_revision"))return false;
+            const auto phase=replay.at("record").at("phase").get<std::string>();
+            if(phase!="before_tool" && phase!="after_tool")return false;
+            const auto status=common_agent_replay_workflow_learning_check(replay,arguments,
+                phase=="before_tool"?json::object():spec.at("result"));
+            checked.records.push_back({{"check",replay.at("record").at("check")},{"status",status}});
+            if(status!="passed"){checked.passed=false;checked.summary+="workflow condition "+status+"; ";}
+        }
+        return meaningful;
+    } catch(...) {return false;}
+}
+
+// Only declared claims and preserved fact coverage are verified. Free prose is
+// deliberately outside this contract; no natural-language truth oracle exists.
+inline bool common_agent_verify_learning_grounded_answer(
+        const nlohmann::ordered_json & spec,const std::string & text,
+        common_agent_grounding_result & checked,bool & parsed) {
+    using json=nlohmann::ordered_json;
+    parsed=false;
+    try {
+        if(spec.value("schema","")!="alc-grounded-claims-contract.v1" ||
+                !spec.at("handles").is_array() || spec.at("handles").empty() || spec.at("handles").size()>16 ||
+                !spec.at("required_handles").is_array() || spec.at("required_handles").empty() ||
+                spec.dump().size()>256*1024 || spec.at("workflow_ref").get<std::string>().empty() ||
+                spec.at("workflow_revision").get<std::string>().empty())return false;
+        std::string answer,error;json claims;
+        parsed=common_agent_parse_grounded_draft(text,false,answer,claims,error);
+        if(!parsed){checked.passed=false;checked.summary=error;return true;}
+        std::vector<common_agent_research_verification_claim> verified;
+        checked=common_agent_verify_declared_claims(claims,spec.at("handles"),verified);
+        for(const auto & required:spec.at("required_handles")) {
+            if(std::none_of(claims.begin(),claims.end(),[&](const auto & c){return c.at("handle")==required;})) {
+                checked.passed=false;checked.summary+="missing preserved fact; ";
+            }
+        }
+        const json payload{{"answer",answer},{"claims",claims},{"verified_claims",checked.records}};
+        if(spec.contains("checks"))for(const auto & replay:spec.at("checks")) {
+            if(replay.at("record").at("phase")!="before_answer" || replay.at("record").at("workflow_revision")!=spec.at("workflow_revision"))return false;
+            const auto status=common_agent_replay_workflow_learning_check(replay,json::object(),payload);
+            checked.records.push_back({{"check",replay.at("record").at("check")},{"status",status}});
+            if(status!="passed") {
+                checked.passed=false;checked.summary+="answer workflow condition "+status+"; ";
+            }
+        }
+        return true;
+    } catch(...){return false;}
 }

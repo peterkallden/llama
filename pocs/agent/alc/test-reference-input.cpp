@@ -84,4 +84,12 @@ int main() {
     rejected = false;
     try { alc::reference_chat_inputs(invalid); } catch (const std::exception &) { rejected = true; }
     assert(rejected);
+    auto answer=nlohmann::json{{"messages",{{{"role","user"},{"content","Exact grounded context"}}}},
+        {"tool_output_format","dsl"},{"tool_presentation_prepared",true},{"response_contract","grounded_draft_dsl"},
+        {"grammar",R"(root ::= "answer: OK")"}};
+    assert(alc::reference_chat_inputs(answer).tools.empty());
+    assert(alc::reference_chat_inputs(answer).messages[0].content=="Exact grounded context");
+    auto mixed_answer=answer;mixed_answer["model_tools"]=nlohmann::json::array();
+    rejected=false;try{alc::reference_chat_inputs(mixed_answer);}catch(const std::exception &){rejected=true;}assert(rejected);
+
 }

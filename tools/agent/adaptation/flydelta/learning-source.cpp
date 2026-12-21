@@ -7,7 +7,8 @@ bool daemon_flydelta_learning_context_json(const daemon_flydelta_learning_contex
         json & document, std::string & error) {
     const auto & generation = context.generation;
     if (context.output_format != common_agent_tool_output_format::compact_dsl || !context.presentation_prepared ||
-            generation.messages.empty() || !generation.tools.empty() || context.verification_tools.empty() ||
+            generation.messages.empty() || !generation.tools.empty() || (!context.grounded_answer && context.verification_tools.empty()) ||
+            (context.grounded_answer && !context.verification_tools.empty()) ||
             generation.tool_choice != COMMON_CHAT_TOOL_CHOICE_NONE || !generation.json_schema.empty() ||
             generation.grammar.size() > 1024U*1024U || generation.flydelta_activation || generation.residual_patch ||
             generation.recirculation || generation.recirculation_experiment_mode || !generation.input_resources.empty() ||
@@ -17,6 +18,7 @@ bool daemon_flydelta_learning_context_json(const daemon_flydelta_learning_contex
     json chat{{"messages",json::parse(common_chat_msgs_to_json_oaicompat(generation.messages).dump())},
         {"model_tools",json::parse(common_chat_tools_to_json_oaicompat(context.verification_tools).dump())},
         {"tool_output_format","dsl"},{"tool_presentation_prepared",true},{"n_predict",generation.options.n_predict}};
+    if(context.grounded_answer){chat.erase("model_tools");chat["response_contract"]="grounded_draft_dsl";}
     if (!generation.grammar.empty()) chat["grammar"] = generation.grammar;
     if (chat.dump().size() > 4U*1024U*1024U) { error = "Learning context exceeds byte budget"; return false; }
     document = {{"schema","flydelta-learning-context.v1"},{"capture_mode","model_generation"},

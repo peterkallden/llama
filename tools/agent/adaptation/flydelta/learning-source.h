@@ -17,6 +17,7 @@ struct daemon_flydelta_learning_context {
     common_agent_tool_output_format output_format = common_agent_tool_output_format::native;
     bool presentation_prepared = false;
     std::vector<common_chat_tool> verification_tools;
+    bool grounded_answer = false;
 };
 
 struct daemon_flydelta_learning_source {

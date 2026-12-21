@@ -27,6 +27,14 @@ def fixture(root, rows=None, fresh=0):
 
 
 class QualificationSessionTests(unittest.TestCase):
+
+    def test_recorded_grammar_is_required_in_native_responses(self):
+        from runtime.qualification_reference import validate_response_contracts
+        cases=[{'scenario':'grounded','chat':{'grammar':'root ::= "OK"'}}]
+        with self.assertRaisesRegex(ValueError,'grammar'):
+            validate_response_contracts({'responses':[{'scenario':'grounded'}]},cases)
+        validate_response_contracts({'responses':[{'scenario':'grounded','recorded_grammar_applied':True}]},cases)
+
     def test_missing_receipts_are_persisted_pending_and_restart_is_idempotent(self):
         with tempfile.TemporaryDirectory() as name:
             root=Path(name);imported,config=fixture(root)
