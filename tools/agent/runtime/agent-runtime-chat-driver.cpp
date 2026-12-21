@@ -193,7 +193,12 @@ bool append_dispatched_tool_messages(
         return false;
     }
     common_tool_chat_dispatch_result dispatched;
-    if (!agent_dispatch_chat_tool_calls(assistant_message, *execution.tooling.tool_view, 1, dispatched, error)) {
+    if (!agent_dispatch_chat_tool_calls(assistant_message, *execution.tooling.tool_view, 1, dispatched, error, [&execution](const auto & call, const auto & result) {
+            common_tool_execution_result observed; observed.ok = result.ok; observed.output = result.content_json;
+            observed.failure_code = result.failure_code; observed.failure_class = result.failure_class;
+            observed.resource_refs = result.resource_refs; observed.safe_summary = result.safe_summary;
+            agent_observe_tool_execution(execution.learning_producer, {call.name, call.arguments_json}, observed);
+        })) {
         return false;
     }
     messages.push_back(std::move(assistant_message));
@@ -544,14 +549,14 @@ bool run_agent_chat_runtime(
             return false;
         }
     }
-    auto generation_result = execution.inference.generate_result(make_generation_request(
+    auto generation_result = agent_generate_observed(execution.inference, make_generation_request(
         execution.request,
         common_agent_generation_purpose::conversation,
         messages,
         execution.generation_options,
         available_tools,
         initial_tool_choice,
-        execution.tooling));
+        execution.tooling), available_tools, execution.request.tool_output_format, execution.learning_producer);
     result.total_decoded_tokens = generation_result.decoded_tokens;
     result.response_decoded_tokens = generation_result.decoded_tokens;
     result.response_generation_status = generation_result.status;
@@ -580,14 +585,14 @@ bool run_agent_chat_runtime(
             "Continue the same response from the preceding text. Do not repeat it; produce only the next bounded text segment.",
         });
         ++continuation_count;
-        generation_result = execution.inference.generate_result(make_generation_request(
+        generation_result = agent_generate_observed(execution.inference, make_generation_request(
             execution.request,
             common_agent_generation_purpose::conversation,
             messages,
             execution.generation_options,
             available_tools,
             initial_tool_choice,
-            execution.tooling));
+            execution.tooling), available_tools, execution.request.tool_output_format, execution.learning_producer);
         result.total_decoded_tokens += generation_result.decoded_tokens;
         result.response_decoded_tokens = generation_result.decoded_tokens;
         result.response_generation_status = generation_result.status;
@@ -636,14 +641,14 @@ bool run_agent_chat_runtime(
         ++tool_rounds;
         const bool allow_another_tool_round = tool_rounds < execution.policy.max_tool_rounds;
         const std::vector<common_chat_tool> next_tools = allow_another_tool_round ? available_tools : std::vector<common_chat_tool>{};
-        generation_result = execution.inference.generate_result(make_generation_request(
+        generation_result = agent_generate_observed(execution.inference, make_generation_request(
             execution.request,
             common_agent_generation_purpose::tool_followup,
             messages,
             execution.generation_options,
             next_tools,
             allow_another_tool_round && !next_tools.empty() ? COMMON_CHAT_TOOL_CHOICE_AUTO : COMMON_CHAT_TOOL_CHOICE_NONE,
-            execution.tooling));
+            execution.tooling), available_tools, execution.request.tool_output_format, execution.learning_producer);
         result.total_decoded_tokens += generation_result.decoded_tokens;
         result.response_decoded_tokens = generation_result.decoded_tokens;
         result.response_generation_status = generation_result.status;

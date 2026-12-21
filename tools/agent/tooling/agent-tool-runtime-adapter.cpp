@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cctype>
 #include <limits>
+#include <mutex>
 #include <nlohmann/json.hpp>
 
 using json = nlohmann::ordered_json;
@@ -59,8 +60,8 @@ double tool_name_score(const std::string & requested, const std::string & candid
 
 class provider_agent_tool_runtime final : public common_agent_tool_runtime {
 public:
-    explicit provider_agent_tool_runtime(agent_tool_view & tool_view)
-        : tool_view(tool_view) {}
+    explicit provider_agent_tool_runtime(agent_tool_view & tool_view, std::shared_ptr<agent_learning_producer> producer)
+        : tool_view(tool_view), producer(std::move(producer)) {}
 
     bool is_read_only(const std::string & tool_name) const override {
         return tool_view.is_read_only(tool_name);
@@ -144,6 +145,7 @@ public:
                 result.resource_refs);
             execution.dataset_refs = result.dataset_refs;
             execution.http = result.http;
+            agent_observe_tool_execution(producer, call, execution);
             return execution;
         }
         auto execution = common_tool_execution_result::failure(
@@ -157,6 +159,7 @@ public:
         execution.resource_refs = result.resource_refs;
         execution.dataset_refs = result.dataset_refs;
         execution.http = result.http;
+        agent_observe_tool_execution(producer, call, execution);
         return execution;
     }
 
@@ -171,6 +174,10 @@ public:
         if (!tool_view.begin_call_async(
                 {"", call.name, call.arguments_json, call.workflow_page_limit}, pending, error)) {
             return false;
+        }
+        if (producer && !pending.operation_id.empty()) {
+            std::lock_guard<std::mutex> lock(pending_mutex);
+            if (pending_calls.size() < 64) pending_calls[pending.operation_id] = call;
         }
         error.clear();
         return true;
@@ -209,6 +216,13 @@ public:
             output.dataset_refs = result.dataset_refs;
             output.http = result.http;
         }
+        std::optional<common_agent_tool_call> observed_call;
+        {
+            std::lock_guard<std::mutex> lock(pending_mutex);
+            const auto found = pending_calls.find(pending.operation_id);
+            if (found != pending_calls.end()) { observed_call = found->second; pending_calls.erase(found); }
+        }
+        if (observed_call) agent_observe_tool_execution(producer, *observed_call, output);
         error.clear();
         return true;
     }
@@ -216,11 +230,15 @@ public:
     bool cancel_async(
             const common_runtime_operation_ref & pending,
             std::string & error) const override {
+        { std::lock_guard<std::mutex> lock(pending_mutex); pending_calls.erase(pending.operation_id); }
         return tool_view.cancel_call_async(pending, error);
     }
 
 private:
     agent_tool_view & tool_view;
+    std::shared_ptr<agent_learning_producer> producer;
+    mutable std::map<std::string, common_agent_tool_call> pending_calls;
+    mutable std::mutex pending_mutex;
 };
 
 class scoped_agent_tool_runtime final : public common_agent_tool_runtime {
@@ -377,8 +395,8 @@ private:
 } // namespace
 
 std::unique_ptr<common_agent_tool_runtime> make_provider_agent_tool_runtime(
-        agent_tool_view & tool_view) {
-    return std::make_unique<provider_agent_tool_runtime>(tool_view);
+        agent_tool_view & tool_view, std::shared_ptr<agent_learning_producer> producer) {
+    return std::make_unique<provider_agent_tool_runtime>(tool_view, std::move(producer));
 }
 
 std::unique_ptr<common_agent_tool_runtime> make_scoped_agent_tool_runtime(

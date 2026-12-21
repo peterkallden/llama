@@ -130,3 +130,13 @@ recording API does not silently enable collection of every chat request.
 The [source/input checkpoint](results/2026-12-21-source-inputs.md) records the real
 native publisher/import check and the full worker pass over 276 still-pending
 historical sources. No ready study or natural learning result was fabricated.
+
+
+[Live learning producers](live-learning-producers.md) now connect normal chat and
+planner tool-argument generations with actual tool execution outcomes. Existing
+capture/collection and family policies gate the request-owned producer. Observed
+recoveries remain pending; independently host-verified positive executions have
+a separate resource type and reuse positive-only qualification. Neither turn
+completion nor returned JSON grants approval. Recorded grammar is preserved.
+The application host must register the concrete semantic verifier; no generic
+intent oracle or natural-data learning result is inferred from this integration.

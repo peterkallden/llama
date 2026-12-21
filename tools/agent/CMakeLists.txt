@@ -32,6 +32,7 @@ set(AGENT_RUNTIME_SOURCES
     ${PROJECT_SOURCE_DIR}/tools/agent/tooling/agent-tool-provider.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/tooling/agent-tool-result-json-contracts.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/tooling/agent-tool-runtime-adapter.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-learning-producer.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/resource/agent-resource-catalog.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/resource/agent-resource-store.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/resource/agent-resource-chunker.cpp
@@ -81,6 +82,7 @@ set(AGENT_RUNTIME_SOURCES
     ${PROJECT_SOURCE_DIR}/tools/agent/adaptation/flydelta/augmentation-material.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/adaptation/flydelta/teaching-material.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/adaptation/flydelta/learning-source.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/adaptation/flydelta/live-learning-source.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/adaptation/flydelta/capture-material.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/adaptation/flydelta/dose-calibration.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-dispatcher.cpp
@@ -195,6 +197,7 @@ set(AGENT_TOOL_PROVIDER_SOURCES
     ${PROJECT_SOURCE_DIR}/tools/agent/tooling/agent-tool-provider.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/tooling/agent-tool-result-json-contracts.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/tooling/agent-tool-runtime-adapter.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-learning-producer.cpp
 )
 
 list(REMOVE_ITEM AGENT_RUNTIME_SOURCES ${AGENT_TOOL_PROVIDER_SOURCES})
@@ -244,6 +247,7 @@ set(AGENT_DAEMON_SOURCES
     ${PROJECT_SOURCE_DIR}/tools/agent/adaptation/flydelta/augmentation-material.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/adaptation/flydelta/teaching-material.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/adaptation/flydelta/learning-source.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/adaptation/flydelta/live-learning-source.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/adaptation/flydelta/capture-material.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/adaptation/flydelta/dose-calibration.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-dispatcher.cpp

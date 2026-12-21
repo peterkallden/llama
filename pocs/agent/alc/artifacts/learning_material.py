@@ -4,7 +4,7 @@ import json
 import math
 from collections import Counter
 
-KINDS = {'flydelta_teaching_relation': 'teaching_relation',
+KINDS = {'flydelta_verified_execution':'verified_execution', 'flydelta_observed_recovery':'observed_recovery', 'flydelta_teaching_relation': 'teaching_relation',
          'flydelta_concept_trajectory': 'layer_input_contrast',
          'flydelta_positive_capture': 'layer_input_positive'}
 
@@ -75,6 +75,8 @@ def resource_record(source_id, descriptor, reader):
         if payload.get('kind') != descriptor['purpose']: raise ValueError('resource_kind_mismatch')
         if type(payload.get('schema_version')) is not int or payload.get('schema_version') not in (1, 2): raise ValueError('unsupported_material_schema')
         record = base_record(source_id, descriptor['uri'], kind, payload, scope)
+        if kind in ('verified_execution','observed_recovery') and (descriptor.get('source_provider')!='flydelta' or descriptor.get('source_tool')!=descriptor['purpose']):
+            record['issues'].append('invalid_live_source_origin')
         metadata=payload.get('learning_source')
         if metadata is not None:
             if (not isinstance(metadata,dict) or metadata.get('schema')!='flydelta-learning-source.v1' or
@@ -92,7 +94,7 @@ def resource_record(source_id, descriptor, reader):
                 if payload['scope'].get(name, '') != scope[name]]
         # One shared ALC: source namespaces are retained, never used to route,
         # partition, instantiate a learner or deny a reference in this export.
-        if kind == 'teaching_relation':
+        if kind in ('teaching_relation','verified_execution','observed_recovery'):
             record['contexts'] = {}; record['verifier'] = None
             for role in ('baseline', 'conditioned', 'control'):
                 reference = payload.get(role + '_ref')

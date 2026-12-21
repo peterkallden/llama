@@ -3,6 +3,27 @@
 
 namespace agent_daemon_flydelta_internal {
 
+bool daemon_flydelta_learning_context_json(const daemon_flydelta_learning_context & context,
+        json & document, std::string & error) {
+    const auto & generation = context.generation;
+    if (context.output_format != common_agent_tool_output_format::compact_dsl || !context.presentation_prepared ||
+            generation.messages.empty() || !generation.tools.empty() || context.verification_tools.empty() ||
+            generation.tool_choice != COMMON_CHAT_TOOL_CHOICE_NONE || !generation.json_schema.empty() ||
+            generation.grammar.size() > 1024U*1024U || generation.flydelta_activation || generation.residual_patch ||
+            generation.recirculation || generation.recirculation_experiment_mode || !generation.input_resources.empty() ||
+            generation.resource_chunk || generation.options.n_predict <= 0) {
+        error = "Learning source requires complete original prepared textual inputs"; return false;
+    }
+    json chat{{"messages",json::parse(common_chat_msgs_to_json_oaicompat(generation.messages).dump())},
+        {"model_tools",json::parse(common_chat_tools_to_json_oaicompat(context.verification_tools).dump())},
+        {"tool_output_format","dsl"},{"tool_presentation_prepared",true},{"n_predict",generation.options.n_predict}};
+    if (!generation.grammar.empty()) chat["grammar"] = generation.grammar;
+    if (chat.dump().size() > 4U*1024U*1024U) { error = "Learning context exceeds byte budget"; return false; }
+    document = {{"schema","flydelta-learning-context.v1"},{"capture_mode","model_generation"},
+        {"chat",chat},{"trace_id",generation.trace_id.value_or("")}};
+    return true;
+}
+
 bool daemon_flydelta_persist_learning_source(
         const std::shared_ptr<daemon_flydelta_resource_provider> & provider,
         const common_flydelta_teaching_relation & relation,
@@ -23,26 +44,8 @@ bool daemon_flydelta_persist_learning_source(
         ? std::set<std::string>{"conditioned"} : std::set<std::string>{"baseline", "conditioned", "control"};
     std::map<std::string, json> documents;
     for (const auto & item : source.contexts) {
-        const auto & generation = item.second.generation;
-        if (item.second.output_format != common_agent_tool_output_format::compact_dsl || !item.second.presentation_prepared || !expected.count(item.first) || generation.messages.empty() ||
-                !generation.tools.empty() || item.second.verification_tools.empty() ||
-                generation.tool_choice != COMMON_CHAT_TOOL_CHOICE_NONE ||
-                !generation.json_schema.empty() || !generation.grammar.empty() ||
-                generation.flydelta_activation || generation.residual_patch || generation.recirculation ||
-                generation.recirculation_experiment_mode || !generation.input_resources.empty() || generation.resource_chunk ||
-                generation.options.n_predict <= 0) {
-            error = "Learning source requires complete unmodified prepared textual generation inputs";
-            return false;
-        }
-        // The host supplies the exact post-presentation messages and the schemas
-        // used to parse that response. Do not render or append demonstrations here.
-        const json chat{{"messages", json::parse(common_chat_msgs_to_json_oaicompat(generation.messages).dump())},
-            {"model_tools", json::parse(common_chat_tools_to_json_oaicompat(item.second.verification_tools).dump())},
-            {"tool_output_format", "dsl"}, {"tool_presentation_prepared", true}, {"n_predict", generation.options.n_predict}};
-        if (chat.dump().size() > 4U * 1024U * 1024U) { error = "Learning context exceeds byte budget"; return false; }
-        documents[item.first] = {{"schema", "flydelta-learning-context.v1"},
-            {"capture_mode", "model_generation"}, {"chat", chat},
-            {"trace_id", generation.trace_id.value_or("")}};
+        if (!expected.count(item.first)) { error = "Unexpected learning source role"; return false; }
+        if (!daemon_flydelta_learning_context_json(item.second, documents[item.first], error)) return false;
     }
     if (documents.size() != expected.size() || source.verifier.dump().size() > 1024U * 1024U) {
         error = "Learning source has incomplete roles or oversized verifier";

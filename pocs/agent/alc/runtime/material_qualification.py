@@ -13,6 +13,7 @@ def candidate_key(row):
 
 def route(row):
     kind = row['kind']
+    if kind in ('verified_execution','observed_recovery'): return 'positive'
     if kind == 'original_reference': return 'original_reference'
     if kind in ('text_sft', 'layer_input_positive'): return 'positive'
     if kind in ('text_dpo', 'layer_input_contrast'): return 'repair'
@@ -43,7 +44,8 @@ def verification_key(request):
 def source_checks(row, identity):
     if route(row) == 'unsupported': return 'pending', ['unsupported_source_kind']
     payload = row['source_payload']
-    if row['kind'] != 'teaching_relation': return 'pending', ['typed_source_adapter_required']
+    if row['kind']=='observed_recovery':return 'pending',['host_verification_missing',*row.get('issues',[])]
+    if row['kind'] not in ('teaching_relation','verified_execution'): return 'pending', ['typed_source_adapter_required']
     if payload.get('status') == 'rejected' or payload.get('host_approved') is False:
         return 'rejected', ['source_not_approved']
     if payload.get('host_approved') is not True or payload.get('status') != 'resolved':

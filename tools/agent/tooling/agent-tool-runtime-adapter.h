@@ -5,9 +5,10 @@
 #include "../runtime/agent-route-compiler.h"
 
 #include <memory>
+#include "tools/agent/runtime/agent-learning-producer.h"
 
 std::unique_ptr<common_agent_tool_runtime> make_provider_agent_tool_runtime(
-        agent_tool_view & tool_view);
+        agent_tool_view & tool_view, std::shared_ptr<agent_learning_producer> producer = {});
 
 // Wraps the provider runtime with the selected route's phase-aware authority
 // fence.  The provider remains the implementation source; this wrapper is

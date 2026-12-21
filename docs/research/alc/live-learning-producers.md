@@ -1,0 +1,111 @@
+# Live tool recovery and positive execution producers
+
+Live capture now crosses the normal runtime path, rather than only the direct
+source-publication API. It remains optional, request-owned observation with frozen
+original weights. It creates no inference approximation or automatic approval.
+
+## Runtime integration
+
+The daemon supplies `learning_producer_factory` when the existing adaptation
+capture and collection permissions are enabled. The runtime host constructs one
+producer for that turn. Disabled collection clears the observer. Tool-use domain
+and per-family policies still apply using the resolved view's host metadata.
+A failed factory or observation is auxiliary and must not fail the user turn,
+regenerate a response or mutate execution permissions.
+
+`agent_generate_observed` observes the exact post-presentation request and returned
+result. The ordinary chat tool loop and planner tool-argument generation call this
+same seam. The provider tool-runtime adapter observes actual execution results;
+asynchronous completions are associated through their issued operation identities.
+The ordinary chat dispatcher has an optional equivalent execution callback.
+No alternate tool execution runtime is introduced.
+
+A live producer accepts completed EOG generations with a parsable compact-DSL call.
+It checks that the actual executed tool and JSON arguments match that generated
+call. Host normalization/fixed bindings that change the call, missing requests,
+ambiguous duplicate calls and incomplete generations cannot silently become
+teaching evidence. Original prepared messages, verification schemas and any GBNF
+are preserved. The reference observer/continuation input supports that recorded
+grammar; it is not dropped or replaced during qualification.
+
+The snapshot preserves model-facing messages, tool contracts and grammar. It does
+not reproduce the original sampling, backend or KV state. Background qualification
+executes and binds a fresh frozen reference. Original model identity is explicitly
+unknown at this generic turn seam; it is not copied from the global material index.
+
+## Two different outputs
+
+### Observed failure/recovery
+
+Actual failed executions retain their generated context. A subsequent successful
+execution of the same tool can link the earlier failed context in an observed
+recovery record. These are execution observations, not proof that the original
+user goal was solved. Network/policy/host failures are not reclassified as model
+mistakes. The subtype and actual tool status remain explicit.
+
+`flydelta_observed_recovery` resources retain context references, failure codes,
+execution evidence references and subtype. Without independent host verification,
+`host_approved` is false and qualification returns `host_verification_missing`.
+A normal successful tool execution without a previous failure or a verifier is
+not collected as a positive demonstration.
+
+### Verified positive execution
+
+A registered `agent_learning_behavior_verifier` receives the original turn,
+exact generation request/result, executed call and actual execution result. It
+must supply an independent verifier contract, evidence reference, explicit task
+and family, source classification and producer partition. Model text, returned
+JSON claiming approval, tool success and turn completion cannot create that host
+receipt. A missing verifier therefore leaves recovery material pending.
+
+The daemon exposes this as its typed `learning_behavior_verifier` host field;
+application hosts register verifiers through that seam. There is no default
+semantic verifier that guesses user intent or copies the generated answer into
+an expected answer. Existing native qualification still independently rechecks
+supported verifier contracts before training; unsupported kinds remain pending.
+
+A known successful host verification emits `flydelta_verified_execution` with its
+concrete verifier and full conditioned context. This is a separate positive-only
+source type, not a falsely labeled user-taught concept or a manufactured
+baseline/conditioned/control contrast. Any prior failure is diagnostic lineage.
+No matched control is invented, and the existing full repair gate is unchanged.
+The existing positive-state adapter learns the reference state in that recorded
+context; this does not establish transfer of the correction to an ordinary
+context without feedback.
+
+## Reuse and bounds
+
+Both resource purposes use the existing resource store, catalogue, immutable
+importer, qualifier and shared ALC pool. The importer knows the new types;
+verified positive executions enter the existing positive route only after bound
+native qualification. Observation records remain pending. Namespaces remain
+provenance and do not create learners or determine train/evaluation partitions.
+
+The initial producer bounds pending generations to eight and 8 MiB, events to
+32 and persisted material to 16 MiB per turn. Individual context and response
+bounds remain explicit. Ambiguous asynchronous duplicates are skipped, not
+associated with an arbitrary latest request. Host verifier callbacks execute
+outside the producer mutex. Persistence remains ordinary bounded resource
+publication; expensive native sensitivity/evaluation stays in the background
+qualification path.
+
+Intervened execution, unsupported input-resource state and incomplete output are
+not relabeled as original reference execution. A bounded source may skip a case;
+these operational limits are not model quality thresholds.
+
+## Verification scope
+
+Model-free native contracts exercise normal chat observation, disabled host
+behavior, observer exceptions, provider execution receipts and actual resource
+publication. A controlled host verifier supplies a fixed independent tool goal;
+its source is explicitly `controlled_experiment`. A failed execution followed by
+success yields one pending observation and one positive-only source, with exact
+contexts and a failure reference but no fabricated control. Text claiming approval
+and a disabled tool-use policy cannot publish verified material. Python imports
+that actual native export and checks the existing qualification boundaries.
+
+These are runtime integration tests with controlled inference/tool fixtures.
+They do not establish naturally occurring production repairs, learned improvement
+or standalone sideband behavior. To produce admitted live positive data, the host
+must enable its existing collection policy and register a verifier for the actual
+task contract; merely enabling capture does not establish semantic correctness.

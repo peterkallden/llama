@@ -18,7 +18,8 @@ It does not render new instructions, infer intent, generate controls, modify mod
 weights or turn user assertions into semantic verification.
 
 The initial context contract supports explicitly declared prepared compact DSL.
-Native grammars/tools, interventions and incomplete presentation are refused.
+Native tool envelopes, JSON response-schema modes, interventions and incomplete
+presentation are refused. Recorded prepared DSL grammar is preserved.
 Model-facing messages and verification schemas are serialized using the existing
 chat serializers. `flydelta-learning-context.v1` wraps the preserved `chat`,
 `capture_mode: model_generation`, trace identity and parent reference. The daemon
@@ -31,7 +32,10 @@ This is an opt-in host publication boundary. Existing producers that only have
 opaque references, incomplete old prompts or forced answer contexts are **not**
 automatically upgraded. A live repair producer must call it while the exact
 requests/contracts are available and only after its existing host approval.
-No automatic recording of all chat requests is enabled by adding this API.
+The later [live producer integration](live-learning-producers.md) connects supported
+tool generations and execution outcomes under existing collection permissions.
+Ordinary success still requires a registered host verifier to become a positive
+demonstration; the direct publication API does not record every chat request.
 
 The SemiOracle path inspected in this work constructs `host.forced_context.v1`
 with an already inserted assistant action. It is not an ordinary prompt awaiting

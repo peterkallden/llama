@@ -4,6 +4,8 @@
 #include "agent/adaptation/flydelta/flydelta-teaching-relation.h"
 #include <nlohmann/json.hpp>
 #include <map>
+class agent_resource_store;
+class common_flydelta_teaching_material_runtime;
 #include "agent/tooling/schema/tool-output-codec.h"
 
 namespace agent_daemon_flydelta_internal { struct daemon_flydelta_resource_provider; }
@@ -34,4 +36,14 @@ bool daemon_flydelta_persist_learning_source(
     const daemon_flydelta_learning_source & source,
     common_flydelta_teaching_relation & persisted_relation,
     std::string & error);
+}
+
+#include "tools/agent/runtime/agent-learning-producer.h"
+#include "agent/adaptation/learning-domain-policy.h"
+namespace agent_daemon_flydelta_internal {
+bool daemon_flydelta_learning_context_json(const daemon_flydelta_learning_context &,
+    nlohmann::ordered_json &, std::string &);
+agent_learning_producer_factory daemon_flydelta_live_learning_factory(
+    agent_resource_store *, agent_learning_behavior_verifier,
+    std::shared_ptr<common_flydelta_teaching_material_runtime>, common_learning_domain_policy);
 }

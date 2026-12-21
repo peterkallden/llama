@@ -91,7 +91,7 @@ common_agent_runtime_assembly make_agent_runtime_assembly(
     }
 
     if (tool_view != nullptr) {
-        assembly.tool_runtime = make_provider_agent_tool_runtime(*tool_view);
+        assembly.tool_runtime = make_provider_agent_tool_runtime(*tool_view, runtime_config.generation_config.learning_producer);
         if (execution_envelope != nullptr) {
             assembly.tool_runtime = make_scoped_agent_tool_runtime(
                 std::move(assembly.tool_runtime), *execution_envelope, initial_phase);

@@ -17,7 +17,7 @@ from runtime.material_qualification import verification_key
 def cases_for(request):
     cases = []; roles = {}
     fields = {'messages', 'prompt', 'tools', 'model_tools', 'tool_choice', 'json_schema',
-              'tool_output_format', 'tool_presentation_prepared', 'tool_schema_source'}
+              'grammar', 'tool_output_format', 'tool_presentation_prepared', 'tool_schema_source'}
     for role, context in request['contexts'].items():
         chat = {name: value for name, value in context['payload'].items() if name != 'n_predict'}
         if set(chat) - fields or chat.get('tool_output_format') not in ('dsl', 'compact_dsl'):

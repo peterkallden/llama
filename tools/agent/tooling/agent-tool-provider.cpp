@@ -2063,7 +2063,8 @@ bool agent_dispatch_chat_tool_calls(
         agent_tool_view & tool_view,
         size_t max_calls,
         common_tool_chat_dispatch_result & result,
-        std::string & error) {
+        std::string & error,
+        const std::function<void(const agent_tool_call &, const agent_tool_result &)> & observer) {
     result = {};
     if (assistant_message.role != "assistant") {
         error = "only assistant messages may contain tool calls";
@@ -2091,6 +2092,7 @@ bool agent_dispatch_chat_tool_calls(
         }
 
         const auto tool_result = tool_view.call(requested_call, error);
+        if (observer) { try { observer(requested_call, tool_result); } catch (...) {} }
         common_chat_msg tool_message;
         tool_message.role = "tool";
         tool_message.tool_name = call.name;

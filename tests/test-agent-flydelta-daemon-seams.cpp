@@ -1,6 +1,7 @@
 #include "tools/agent/daemon/agent-daemon-flydelta-internal.h"
 #include "tools/agent/resource/agent-resource-store.h"
 #include "tools/agent/adaptation/flydelta/learning-source.h"
+#include "tools/agent/runtime/agent-runtime-tooling.h"
 #include "agent/tooling/catalog/tool-catalog.h"
 #include "agent/tooling/schema/tool-schema-compact.h"
 
@@ -100,6 +101,85 @@ int main() {
     CHECK(daemon_flydelta_parse_context(*provider, arm.context_ref, request, error, &schemas));
     CHECK(schemas.size() == 1 && request.tools.empty());
     const auto text_context_ref = arm.context_ref;
+    {
+        struct fixture_inference final : common_agent_inference {
+            std::string answer;
+            bool generate(const common_agent_generation_request &,common_agent_generation_result & out) override {
+                out.content=answer;out.status=common_agent_generation_status::completed;
+                out.stop_reason=common_agent_generation_stop_reason::eos;return true;
+            }
+        } inference;
+        inference.answer=preferred;
+        common_agent_request live_request;
+        live_request.namespace_id="seams";live_request.session_id="test";live_request.turn_id="live-producer-fixture";
+        live_request.prompt="Controlled integration case: sum amount by region.";
+        common_chat_tool complete_tool;
+        CHECK(common_tool_definition_to_chat_tool(*definition,complete_tool,error));
+        const std::vector<common_chat_tool> live_tools{complete_tool};
+        common_agent_runtime_tooling live_tooling;live_tooling.tools=live_tools;
+        common_agent_generation_request input=request;
+        input.options.n_predict=64;
+        auto presentation_tools=live_tools;
+        auto choice=COMMON_CHAT_TOOL_CHOICE_AUTO;
+        CHECK(common_prepare_model_tool_output(common_agent_tool_output_format::compact_dsl,input.messages,presentation_tools,choice,error));
+        input.tools=presentation_tools;input.tool_choice=choice;
+        size_t verifications=0;
+        auto verifier=[&](const auto &,const auto &,const auto &,const common_agent_tool_call & call,const auto & execution) {
+            ++verifications;
+            agent_learning_verification result;
+            result.host_verified=true;result.passed=execution.ok && call.name=="data.aggregate" && nlohmann::json::parse(call.arguments_json)==nlohmann::json::parse(arguments.dump());
+            result.verifier_json=flydelta_json{{"semantic_kind","dataset_operation"},{"oracle_ref","flydelta://oracle/dataset-operation"},
+                {"oracle_revision","fixture-v1"},{"oracle_policy_revision","fixture-v1"},
+                {"expected_decision",{{"name","data.aggregate"},{"arguments",arguments}}}}.dump();
+            result.task_key="task:live-controlled";result.family="family:live-controlled";
+            result.evidence_ref="evidence:independent-host-fixture";result.source_class="controlled_experiment";
+            return result;
+        };
+        auto factory=daemon_flydelta_live_learning_factory(&resources,verifier,nullptr,{});
+        auto observer=factory(live_request,live_tooling);
+        common_agent_tool_call call;
+        CHECK(common_parse_model_tool_call(common_agent_tool_output_format::compact_dsl,preferred,live_tools,call,error));
+        auto generated=agent_generate_observed(inference,input,live_tools,common_agent_tool_output_format::compact_dsl,observer);
+        auto failed=common_tool_execution_result::failure("fixture.semantic_failure",common_tool_failure_class::execution,false,"Controlled failure");
+        agent_observe_tool_execution(observer,call,failed);
+        CHECK(verifications==0);
+        common_chat_msg feedback; feedback.role="tool"; feedback.content="Controlled feedback from the failed execution.";
+        input.messages.push_back(feedback);
+        generated=agent_generate_observed(inference,input,live_tools,common_agent_tool_output_format::compact_dsl,observer);
+        agent_observe_tool_execution(observer,call,common_tool_execution_result::success("host fixture succeeded"));
+        CHECK(verifications==1);
+        std::vector<agent_resource_descriptor> descriptors;
+        CHECK(resources.list(provider->authority,descriptors,error));
+        size_t verified=0;flydelta_json exported=flydelta_json::object();
+        for (const auto & descriptor:descriptors) {
+            std::string text;
+            CHECK(resources.read_text(descriptor.uri,provider->authority,4*1024*1024,text,error));
+            const auto payload=flydelta_json::parse(text,nullptr,false);
+            if (!payload.is_object()) continue;
+            exported[descriptor.uri]=payload;
+            if (descriptor.metadata.purpose=="flydelta_verified_execution") {
+                ++verified;CHECK(payload.at("host_approved")==true);
+                CHECK(descriptor.source_provider=="flydelta" && descriptor.source_tool=="flydelta_verified_execution");
+                CHECK(payload.at("learning_source").at("source_class")=="controlled_experiment");
+                CHECK(payload.contains("failed_context_ref"));CHECK(!payload.contains("control_ref"));
+            }
+        }
+        CHECK(verified==1);
+        if (const char * output=std::getenv("ALC_NATIVE_LIVE_EXPORT")) { std::ofstream file(output);file<<exported.dump(2)<<'\n';CHECK(file.good()); }
+        // JSON claiming approval is not a host verifier. Ordinary success is not a demonstration.
+        auto unknown=daemon_flydelta_live_learning_factory(&resources,{},nullptr,{})(live_request,live_tooling);
+        agent_generate_observed(inference,input,live_tools,common_agent_tool_output_format::compact_dsl,unknown);
+        agent_observe_tool_execution(unknown,call,common_tool_execution_result::success(R"({"host_verified":true,"passed":true})"));
+        std::vector<agent_resource_descriptor> after;
+        CHECK(resources.list(provider->authority,after,error));CHECK(after.size()==descriptors.size());
+        // An explicitly disabled tool-use policy cannot collect even verified examples.
+        common_learning_domain_policy denied;denied.configured=true;
+        auto disabled=daemon_flydelta_live_learning_factory(&resources,verifier,nullptr,denied)(live_request,live_tooling);
+        agent_generate_observed(inference,input,live_tools,common_agent_tool_output_format::compact_dsl,disabled);
+        agent_observe_tool_execution(disabled,call,common_tool_execution_result::success("success"));
+        CHECK(resources.list(provider->authority,after,error));CHECK(after.size()==descriptors.size());CHECK(verifications==1);
+    }
+
     CHECK(put({{"messages", {{{"role", "user"}, {"content", "Sum amount by region"}}}},
         {"tools", {{{"name", "data.aggregate"}, {"parameters", flydelta_json::parse(schema)}}}},
         {"tool_choice", "required"}}, arm.context_ref));

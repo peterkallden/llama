@@ -895,7 +895,8 @@ common_agent_workflow_action_selection_result select_agent_planning_workflow_act
             std::fprintf(stderr, "agent workflow-action trace: stage=arguments candidates=%zu contract_bytes=%zu output_tokens=%d attempt=%zu\n",
                 model_tools.size(), contracts.size(), generation_request.options.n_predict, attempt + 1);
         }
-        const auto generated = inference.generate_result(generation_request);
+        const auto generated = agent_generate_observed(inference, generation_request, model_tools,
+            output_format, generation_config.learning_producer);
         result.generation = common_agent_generated_text_result_from_generation_result(generated);
         if (!common_agent_generation_succeeded(generated) ||
                 generated.stop_reason == common_agent_generation_stop_reason::limit) {

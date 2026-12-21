@@ -5,6 +5,7 @@
 #include "agent/agent-inference.h"
 #include "agent/tool-family-index.h"
 #include "agent-runtime-control.h"
+#include "agent-learning-producer.h"
 #include "../runtime/agent-runtime-tooling.h"
 
 #include <string>
@@ -23,6 +24,7 @@ struct common_agent_chat_runtime_execution {
     common_agent_chat_runtime_policy policy;
     const common_agent_runtime_tooling & tooling;
     common_agent_runtime_execution_control execution_control;
+    std::shared_ptr<agent_learning_producer> learning_producer;
 };
 
 bool run_agent_chat_runtime(

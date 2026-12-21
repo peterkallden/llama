@@ -18,6 +18,8 @@ int main() {
     assert(rejected);
     const auto messages = alc::reference_chat_inputs(nlohmann::json::parse(R"({"messages":[{"role":"system","content":"System"},{"role":"user","content":"User"}]})"));
     assert(messages.messages.size() == 2 && messages.messages[0].role == "system");
+    auto with_grammar = nlohmann::json::parse(R"({"messages":[{"role":"user","content":"Exact context"}],"grammar":"root ::= \"OK\""})");
+    assert(alc::reference_chat_inputs(with_grammar).grammar == "root ::= \"OK\"");
     auto dsl = chat; dsl["tool_output_format"] = "dsl";
     dsl["tools"][0]["parameters"]["properties"] = nlohmann::json::object();
     auto raw = alc::reference_chat_inputs(dsl, false);

@@ -489,4 +489,5 @@ bool agent_dispatch_chat_tool_calls(
     agent_tool_view & tool_view,
     size_t max_calls,
     common_tool_chat_dispatch_result & result,
-    std::string & error);
+    std::string & error,
+    const std::function<void(const agent_tool_call &, const agent_tool_result &)> & observer = {});

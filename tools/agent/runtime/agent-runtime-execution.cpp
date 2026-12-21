@@ -353,6 +353,7 @@ bool select_model_tool_families(
             chat_tooling, execution.execution_control,
         };
         execution.family_chat_routed = true;
+        chat_execution.learning_producer = execution.runtime_config.generation_config.learning_producer;
         return run_agent_chat_runtime(chat_execution, execution.family_chat_result, error);
     };
     if (!execution.current_plan_id.empty() && !request.resource_read_binding) {
@@ -468,6 +469,7 @@ bool select_model_tool_families(
             execution.execution_control,
         };
         execution.family_chat_routed = true;
+        chat_execution.learning_producer = execution.runtime_config.generation_config.learning_producer;
         return run_agent_chat_runtime(chat_execution, execution.family_chat_result, error);
     }
     return true;

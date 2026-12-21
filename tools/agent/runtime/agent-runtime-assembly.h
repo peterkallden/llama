@@ -18,6 +18,7 @@
 #include "agent/runtime/agent-inference-contracts.h"
 
 #include "chat.h"
+#include "agent-learning-producer.h"
 #include "llama.h"
 #include "memory/memory-store.h"
 
@@ -78,6 +79,7 @@ struct common_agent_generation_config {
     // small model must not inherit the much larger normal response budget for
     // this short, schema-constrained payload.
     int memory_learning_n_predict = 128;
+    std::shared_ptr<agent_learning_producer> learning_producer;
 };
 
 struct common_agent_runtime_config {
@@ -131,6 +133,7 @@ struct common_agent_runtime_config {
     // in this index so the model-host readiness callback can inspect the same
     // state.
     std::shared_ptr<common_flydelta_teaching_material_runtime> flydelta_teaching_material_runtime;
+    agent_learning_producer_factory learning_producer_factory;
 };
 
 struct common_agent_runtime_build_config {

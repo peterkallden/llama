@@ -1,0 +1,167 @@
+#include "learning-source.h"
+#include "../../daemon/agent-daemon-flydelta-internal.h"
+#include "tools/agent/runtime/agent-runtime-tooling.h"
+#include <mutex>
+
+namespace agent_daemon_flydelta_internal {
+namespace {
+struct observed_generation {
+    daemon_flydelta_learning_context context;
+    common_agent_generation_result generated;
+    common_agent_tool_call call;
+    json document;
+};
+
+bool same_call(const common_agent_tool_call & a, const common_agent_tool_call & b) {
+    if (a.name != b.name) return false;
+    const auto left = nlohmann::json::parse(a.arguments_json, nullptr, false);
+    const auto right = nlohmann::json::parse(b.arguments_json, nullptr, false);
+    return !left.is_discarded() && !right.is_discarded() && left == right;
+}
+
+class live_learning_producer final : public agent_learning_producer {
+public:
+    live_learning_producer(std::shared_ptr<daemon_flydelta_resource_provider> provider,
+            common_agent_request request, agent_learning_behavior_verifier verifier,
+            common_learning_domain_policy policy, std::map<std::string,std::string> families)
+        : provider(std::move(provider)), request(std::move(request)), verifier(std::move(verifier)),
+          policy(std::move(policy)), families(std::move(families)) {}
+
+    void generation(const common_agent_generation_request & input, const common_agent_generation_result & output,
+            const std::vector<common_chat_tool> & tools, common_agent_tool_output_format format) override {
+        std::lock_guard<std::mutex> lock(mutex);
+        if (events >= 32 || tools.empty() || !common_agent_generation_succeeded(output) ||
+                output.stop_reason != common_agent_generation_stop_reason::eos || output.content.size() > 1024U*1024U) return;
+        observed_generation value;
+        value.context.generation = input; value.context.output_format = format;
+        value.context.presentation_prepared = true; value.context.verification_tools = tools;
+        std::string error;
+        if (!daemon_flydelta_learning_context_json(value.context, value.document, error) ||
+                !common_parse_model_tool_call(format, output.content, tools, value.call, error)) return;
+        const auto size = value.document.dump().size() + output.content.size();
+        if (size > 8U*1024U*1024U) return;
+        // A bounded queue links asynchronous completions to the exact generated call.
+        if (generations.size() >= 8 || buffered_bytes + size > 8U*1024U*1024U) { generations.clear(); buffered_bytes = 0; }
+        value.generated.content = output.content; value.generated.decoded_tokens = output.decoded_tokens;
+        value.generated.status = output.status; value.generated.stop_reason = output.stop_reason;
+        generations.push_back(std::move(value)); buffered_bytes += size;
+    }
+
+    void execution(const common_agent_tool_call & call, const common_tool_execution_result & result) override {
+        std::unique_lock<std::mutex> lock(mutex);
+        if (events >= 32 || !allowed(call.name)) return;
+        const auto found = std::find_if(generations.rbegin(), generations.rend(), [&](const auto & g) { return same_call(g.call, call); });
+        if (found == generations.rend()) return;
+        if (std::count_if(generations.begin(), generations.end(), [&](const auto & g) { return same_call(g.call, call); }) != 1) {
+            generations.erase(std::remove_if(generations.begin(), generations.end(), [&](const auto & g) { return same_call(g.call, call); }), generations.end());
+            buffered_bytes = 0;
+            for (const auto & g : generations) buffered_bytes += g.document.dump().size() + g.generated.content.size();
+            return;
+        }
+        auto value = *found;
+        generations.erase(std::next(found).base());
+        buffered_bytes = 0;
+        for (const auto & g : generations) buffered_bytes += g.document.dump().size() + g.generated.content.size();
+        agent_learning_verification proof;
+        lock.unlock();
+        if (result.ok && verifier) proof = verifier(request, value.context.generation, value.generated, call, result);
+        lock.lock();
+        if (events >= 32) return;
+        const auto spec = proof.verifier_json.empty() ? json() : json::parse(proof.verifier_json, nullptr, false);
+        const bool known = proof.host_verified && spec.is_object() && !spec.empty() &&
+            !proof.evidence_ref.empty() && !proof.task_key.empty() && !proof.family.empty();
+        const bool passed = result.ok && known && proof.passed;
+        const auto previous = failed.find(call.name);
+        if (result.ok && !passed && previous == failed.end() && !(known && !proof.passed)) return; // Normal success alone is not a teaching demonstration.
+        const auto text = task_text();
+        const std::string task = proof.task_key.empty() ? "observed-task:" +
+            hash_sha256_hex(text.data(), text.size()) : proof.task_key;
+        json metadata{{"schema","flydelta-learning-source.v1"},{"source_class",known ? proof.source_class : "unknown"},
+            {"producer_split",known ? proof.producer_split : "unassigned"},
+            {"family",proof.family.empty() ? "tool:" + call.name : proof.family},{"task_key",task}};
+        if (!valid_metadata(metadata)) return;
+        std::string error, context_ref;
+        if (!put(value.document, "flydelta_learning_context", context_ref, error)) return;
+        json event{{"kind","flydelta_observed_recovery"},{"schema_version",1},{"task_fingerprint",task},
+            {"conditioned_ref",context_ref},{"host_approved",false},{"status","observed"},
+            {"learning_source",metadata},{"tool",call.name},{"tool_execution_ok",result.ok},
+            {"failure_code",result.failure_code},{"failure_class",common_tool_failure_class_name(result.failure_class)},
+            {"observed_response",value.generated.content},
+            {"verification_status",passed ? "host_verified" : known ? "host_rejected" : "missing_host_verifier"},
+            {"event_kind",!result.ok || (known && !proof.passed) ? "observed_failure" : previous != failed.end() ? "observed_recovery" : "positive_demonstration"}};
+        event["execution_evidence_refs"] = json::array();
+        for (const auto & reference : result.resource_refs) event["execution_evidence_refs"].push_back(reference.uri);
+        if (previous != failed.end()) { event["failed_context_ref"] = previous->second.context; event["failed_event_ref"] = previous->second.event; }
+        if (known) {
+            event["evidence_ref"] = proof.evidence_ref; event["verified_passed"] = proof.passed;
+            std::string verifier_ref;
+            if (!put(spec,"flydelta_learning_verifier",verifier_ref,error)) return;
+            event["verifier_ref"] = verifier_ref;
+        }
+        if (passed) {
+            event["kind"] = "flydelta_verified_execution"; event["host_approved"] = true; event["status"] = "resolved";
+            event["positive_only"] = true; event["evidence_ref"] = proof.evidence_ref;
+        }
+        // A global material index is not evidence of this generation's model.
+        // Background qualification binds the actual frozen reference execution.
+        event["source_model_identity_status"] = "not_available_at_turn_seam";
+        std::string event_ref;
+        if (!put(event, passed ? "flydelta_verified_execution" : "flydelta_observed_recovery", event_ref, error)) return;
+        ++events;
+        if (!result.ok || (known && !proof.passed)) failed[call.name] = {context_ref,event_ref};
+        else if (previous != failed.end()) failed.erase(previous);
+    }
+
+private:
+    std::string task_text() const {
+        return request.prompt + "\n" + common_chat_msgs_to_json_oaicompat(request.messages).dump();
+    }
+    bool allowed(const std::string & tool) const {
+        if (!policy.configured) return true;
+        const auto family = families.find(tool);
+        if (family != families.end()) {
+            const auto override = policy.tool_use_families.find(family->second);
+            if (override != policy.tool_use_families.end()) return override->second;
+        }
+        return policy.tool_use;
+    }
+    bool valid_metadata(const json & value) const {
+        const std::set<std::string> classes{"unknown","controlled_experiment","natural_observation"};
+        const std::set<std::string> splits{"unassigned","discovery","train","calibration","evaluation","retention"};
+        return classes.count(value["source_class"].get<std::string>()) && splits.count(value["producer_split"].get<std::string>()) &&
+            value["task_key"].get<std::string>().size() <= 512 && value["family"].get<std::string>().size() <= 512;
+    }
+    bool put(const json & value, const std::string & purpose, std::string & reference, std::string & error) {
+        const auto text = value.dump();
+        if (text.size() > 4U*1024U*1024U || persisted_bytes + text.size() > 16U*1024U*1024U) return false;
+        if (!daemon_flydelta_put_json_resource(provider,"live-learning-" + hash_sha256_hex(text.data(),text.size()).substr(0,24) + ".json",
+                purpose,{},text,reference,error)) return false;
+        persisted_bytes += text.size(); return true;
+    }
+    std::shared_ptr<daemon_flydelta_resource_provider> provider;
+    common_agent_request request;
+    agent_learning_behavior_verifier verifier;
+    common_learning_domain_policy policy;
+    struct failure_reference { std::string context, event; };
+    std::map<std::string,std::string> families;
+    std::map<std::string,failure_reference> failed;
+    std::vector<observed_generation> generations;
+    size_t events = 0, buffered_bytes = 0, persisted_bytes = 0;
+    std::mutex mutex;
+};
+} // namespace
+
+agent_learning_producer_factory daemon_flydelta_live_learning_factory(agent_resource_store * resources,
+        agent_learning_behavior_verifier verifier, std::shared_ptr<common_flydelta_teaching_material_runtime> material,
+        common_learning_domain_policy policy) {
+    return [resources,verifier,material,policy](const common_agent_request & request, const common_agent_runtime_tooling & tooling) {
+        auto provider = std::make_shared<daemon_flydelta_resource_provider>();
+        provider->resources = resources; provider->teaching_material_runtime = material;
+        provider->authority.namespace_id = request.namespace_id; provider->authority.session_id = request.session_id;
+        provider->authority.project_id = request.project_id; provider->authority.turn_id = request.turn_id;
+        std::map<std::string,std::string> families;
+        if (tooling.tool_view) for (const auto & tool : tooling.tools) families[tool.name] = tooling.tool_view->learning_metadata(tool.name).tool_family;
+        return std::make_shared<live_learning_producer>(provider,request,verifier,policy,families);
+    };
+}
+} // namespace agent_daemon_flydelta_internal

@@ -201,6 +201,13 @@ bool run_agent_runtime_host(
         common_agent_runtime_host_execution & execution,
         common_agent_result & result,
         std::string & error) {
+    auto runtime_config = execution.turn_request.runtime_config;
+    if (!runtime_config.enable_adaptation_capture || !runtime_config.adaptation_config.collection_allowed) {
+        runtime_config.generation_config.learning_producer.reset();
+    } else if (runtime_config.learning_producer_factory) {
+        try { runtime_config.generation_config.learning_producer = runtime_config.learning_producer_factory(execution.turn_request.request, execution.tooling); }
+        catch (...) { runtime_config.generation_config.learning_producer.reset(); }
+    }
     controlled_inference inference(execution.inference, execution.turn_request.execution_control);
     switch (execution.mode) {
         case common_agent_runtime_host_mode::agent: {
@@ -219,7 +226,7 @@ bool run_agent_runtime_host(
                 *execution.plan_store,
                 inference,
                 execution.turn_request.policy,
-                execution.turn_request.runtime_config,
+                runtime_config,
                 execution.turn_request.orchestration_config,
                 *execution.current_plan_id,
                 execution.turn_request.scope,
@@ -263,6 +270,7 @@ bool run_agent_runtime_host(
                 execution.tooling,
                 execution.turn_request.execution_control,
             };
+            chat_execution.learning_producer = runtime_config.generation_config.learning_producer;
             return run_agent_chat_runtime(chat_execution, result, error);
         }
     }

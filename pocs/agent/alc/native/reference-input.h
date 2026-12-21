@@ -10,7 +10,7 @@ namespace alc {
 // Structured source input only. No task labels or expected answers enter here.
 inline common_chat_templates_inputs reference_chat_inputs(const nlohmann::json & value, bool prepare_presentation = true) {
     if (!value.is_object()) throw std::runtime_error("reference chat must be an object");
-    const std::set<std::string> fields{"messages", "prompt", "tools", "model_tools", "tool_choice", "json_schema", "n_predict", "tool_output_format", "tool_presentation_prepared", "tool_schema_source"};
+    const std::set<std::string> fields{"messages", "prompt", "tools", "model_tools", "tool_choice", "json_schema", "grammar", "n_predict", "tool_output_format", "tool_presentation_prepared", "tool_schema_source"};
     for (auto it = value.begin(); it != value.end(); ++it) {
         if (!fields.count(it.key())) throw std::runtime_error("unsupported reference chat field: " + it.key());
     }
@@ -86,6 +86,10 @@ inline common_chat_templates_inputs reference_chat_inputs(const nlohmann::json &
     }
     if (value.contains("tool_choice")) inputs.tool_choice = common_chat_tool_choice_parse_oaicompat(value.at("tool_choice").get<std::string>());
     if (format == common_agent_tool_output_format::native && value.contains("tools") && !inputs.tools.empty() && inputs.tool_choice == COMMON_CHAT_TOOL_CHOICE_NONE) throw std::runtime_error("native tools with none tool choice");
+    if (value.contains("grammar")) {
+        inputs.grammar = value.at("grammar").get<std::string>();
+        if (inputs.grammar.size() > 1024U*1024U) throw std::runtime_error("reference grammar exceeds budget");
+    }
     if (value.contains("json_schema")) {
         const auto & schema = value.at("json_schema");
         inputs.json_schema = schema.is_string() ? schema.get<std::string>() : schema.dump();

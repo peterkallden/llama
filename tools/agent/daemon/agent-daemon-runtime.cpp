@@ -1,3 +1,4 @@
+#include "tools/agent/adaptation/flydelta/learning-source.h"
 #include "../runtime/agent-host-operation-control.h"
 #include "../host/agent-project-sources.h"
 #include "../host/agent-project-source-bindings.h"
@@ -304,6 +305,11 @@ common_agent_runtime_config make_daemon_runtime_config(
     config.adaptation_config.cause_classifier.stable_model_facing_tools =
         options.adaptation_stable_model_facing_tools;
     config.adaptation_config.domain_policy = options.adaptation_domains;
+    if (options.adaptation_capture && options.adaptation_collection_allowed && runtime.resource_store) {
+        config.learning_producer_factory = agent_daemon_flydelta_internal::daemon_flydelta_live_learning_factory(
+            runtime.resource_store.get(), runtime.learning_behavior_verifier,
+            runtime.flydelta_teaching_material_runtime, options.adaptation_domains);
+    }
     config.procedure_teaching_request_provider =
         runtime.procedure_teaching_request_provider;
     config.user_correction_teaching_request_provider =

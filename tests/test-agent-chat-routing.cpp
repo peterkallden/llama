@@ -26,6 +26,17 @@
 static void require(bool ok, const std::string & message) {
     if (!ok) { std::cerr << message << '\n'; std::exit(1); }
 }
+struct learning_probe final : agent_learning_producer {
+    size_t generations = 0, executions = 0;
+    bool throw_observation = false;
+    void generation(const common_agent_generation_request &, const common_agent_generation_result &,
+            const std::vector<common_chat_tool> &, common_agent_tool_output_format) override {
+        ++generations;
+        if (throw_observation) throw std::runtime_error("controlled observer failure");
+    }
+    void execution(const common_agent_tool_call &, const common_tool_execution_result &) override { ++executions; }
+};
+
 struct routing_inference final : common_agent_inference {
     std::vector<common_agent_generation_request> requests;
     size_t capacity = 0;
@@ -584,7 +595,8 @@ static void check_failed_provider_evidence() {
     });
     agent_tool_context context; context.profile_id=profile.id; context.allow_policy_gated_writes=true;
     auto view=provider.resolve_tools(context,error); require(bool(view),error);
-    auto runtime=make_provider_agent_tool_runtime(*view);
+    auto probe=std::make_shared<learning_probe>();
+    auto runtime=make_provider_agent_tool_runtime(*view,probe);
     require(view->exposes_tool("debug.inspect") && runtime->is_read_only("debug.inspect") &&
         !runtime->is_policy_gated("debug.inspect") &&
         runtime->execute({"debug.inspect",R"({"session_id":"fixture","action":"status"})"}).ok,
@@ -600,6 +612,7 @@ static void check_failed_provider_evidence() {
     require(!failed.ok && failed.failure_code=="sandbox.execution_failed" && failed.resource_refs.size()==1 &&
         nlohmann::ordered_json::parse(failed.output).value("receipt_uri",std::string{})==failed.resource_refs.front().uri,
         "native provider/runtime adapter dropped failed execution evidence");
+    require(probe->executions==4,"provider tool executions were not observed exactly once");
 }
 
 static void check_operation_conflict_replanning() {
@@ -1346,7 +1359,11 @@ int main() {
     common_agent_chat_runtime_execution execution{inference, request, {}, {16, 2, true}, tooling, {}};
     common_agent_result result;
     std::string error;
+    auto probe=std::make_shared<learning_probe>(); probe->throw_observation=true;
+    execution.learning_producer=probe;
     require(run_agent_chat_runtime(execution, result, error), error.c_str());
+    require(probe->generations==1,"chat generation observation was missing or duplicated");
+    execution.learning_producer.reset();
     require(result.response == "OK", "ordinary answer lost");
     require(inference.requests.size() == 2 && inference.requests.back().tools.empty(), "ordinary chat exposed schemas");
     require(inference.requests.front().messages.front().content.find(
@@ -1412,6 +1429,23 @@ int main() {
     // and the driver's already-completed preflight trace.
     common_memory_in_memory_store memories;
     common_plan_in_memory_store plans;
+    {
+        common_agent_runtime_turn_request turn;
+        turn.request.prompt="Reply exactly OK.";
+        turn.request.tool_output_format=common_agent_tool_output_format::native;
+        turn.runtime_config.learning_producer_factory=[probe](const auto &,const auto &) { return probe; };
+        common_agent_runtime_tooling empty_tooling;
+        common_agent_runtime_host_execution host{common_agent_runtime_host_mode::chat,memories,nullptr,inference,turn,nullptr,nullptr,nullptr,empty_tooling};
+        const auto before=probe->generations;
+        require(run_agent_runtime_host(host,result,error),error);
+        require(probe->generations==before,"disabled host unexpectedly observed learning data");
+        host.turn_request.runtime_config.enable_adaptation_capture=true;
+        host.turn_request.runtime_config.adaptation_config.collection_allowed=true;
+        require(run_agent_runtime_host(host,result,error),error);
+        require(probe->generations==before+1,"enabled host did not create its request-owned producer");
+        inference.requests.clear();
+    }
+
 #if LLAMA_AGENT_SANDBOX
     {
         agent_host_sandbox_assembly_request host;

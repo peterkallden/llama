@@ -165,6 +165,12 @@ bool daemon_flydelta_parse_context(
             return false;
         }
     }
+    if (parsed.contains("grammar")) {
+        if (!parsed["grammar"].is_string() || parsed["grammar"].get<std::string>().size() > 1024U*1024U) {
+            error = "Invalid recorded context grammar"; return false;
+        }
+        request.grammar = parsed["grammar"].get<std::string>();
+    }
     if (!request.tools.empty() && request.tool_choice == COMMON_CHAT_TOOL_CHOICE_NONE) {
         error = "FlyDelta context tools require an explicit non-none tool_choice";
         return false;

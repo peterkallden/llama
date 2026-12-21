@@ -43,5 +43,31 @@ class NativeLearningSourceTests(unittest.TestCase):
             self.assertFalse(assessment['ready']);self.assertIsNone(assessment['job'])
             self.assertFalse(list((root/'inputs').glob('job-*')))
 
+    def test_live_observation_exports_positive_evidence_without_fabricated_control(self):
+        from runtime.material_qualification import qualify
+        from test_material_qualification import IDENTITY,BINDING
+        assert PRODUCER is not None
+        with tempfile.TemporaryDirectory() as name:
+            root=Path(name);exported=root/'live.json'
+            subprocess.run([PRODUCER],env={**os.environ,'ALC_NATIVE_LIVE_EXPORT':str(exported)},check=True,capture_output=True,timeout=30)
+            values=json.loads(exported.read_text());descriptors=[]
+            for uri,payload in values.items():
+                purpose=payload.get('kind') if payload.get('kind') in ('flydelta_verified_execution','flydelta_observed_recovery') else 'context'
+                descriptor=resource(root,uri,payload,purpose=purpose)
+                descriptor.update(source_provider='flydelta',source_tool=purpose)
+                descriptors.append(descriptor)
+            reader=ResourceReader(descriptors,root)
+            records=[resource_record('native-live',d,reader) for d in descriptors if d['purpose'] in ('flydelta_verified_execution','flydelta_observed_recovery')]
+            self.assertEqual(len(records),2)
+            positive=next(r for r in records if r['kind']=='verified_execution')
+            diagnostic=next(r for r in records if r['kind']=='observed_recovery')
+            self.assertTrue(positive['available_for_study'],positive['issues'])
+            self.assertEqual(set(positive['contexts']),{'conditioned'})
+            self.assertIn('failed_context_ref',positive['source_payload'])
+            self.assertNotIn('control_ref',positive['source_payload'])
+            self.assertEqual(positive['source_class'],'controlled_experiment')
+            self.assertEqual(qualify(positive,IDENTITY,BINDING)['reasons'],['bound_verification_missing'])
+            self.assertIn('host_verification_missing',qualify(diagnostic,IDENTITY,BINDING)['reasons'])
+
 
 if __name__=='__main__':unittest.main()
