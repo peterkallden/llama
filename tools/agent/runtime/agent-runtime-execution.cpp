@@ -2975,6 +2975,16 @@ bool run_agent_runtime_driver(
         if (slice.research_workspace_checkpoint)
             execution.research_workspace_seed = slice.research_workspace_checkpoint->workspace;
         if (execution.execution_control.should_stop()) return stop_for_execution_control();
+        // Observe the saved slice before a workflow return/handoff replaces its
+        // active definition. This is auxiliary evidence collection, not a gate
+        // on execution, retention or activation.
+        if (slice.plan_id && execution.runtime_config.generation_config.learning_producer) {
+            try {
+                std::string observation_error;
+                const auto saved = execution.plan_store.get(*slice.plan_id, observation_error);
+                if (saved) execution.runtime_config.generation_config.learning_producer->completed(*saved);
+            } catch (...) {}
+        }
         if (slice.plan_ready_for_resource_chunks) {
             if (!slice.plan_id || slice.plan_id->empty())
                 return fail_with_partial_result("resource chunk handoff did not provide the saved plan");

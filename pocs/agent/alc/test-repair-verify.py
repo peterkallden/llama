@@ -17,6 +17,19 @@ with tempfile.TemporaryDirectory() as folder:
     assert all(r['known'] for r in results)
     assert [r['passed'] for r in results]==[True,False,False]
     assert results[1]['violation_code']
+    workflow={'schema':'alc-workflow-result-contract.v1','semantic_kind':'workflow_result_requirement',
+        'step_id':'describe','tool':'statistics.describe','requirement':{'schema':'analysis-result.v1',
+        'profile':'statistics.describe.v1','workflow':'workflow://dataset/analysis','workflow_revision':'v4',
+        'value':{'dataset':'dataset://orders','columns':['amount'],'group_by':[],
+        'measures':['count','mean'],'coverage':'complete'}}}
+    describe={'name':'statistics.describe','arguments':{'dataset':'dataset://orders','columns':['amount'],'group_by':[]}}
+    grouped={'name':'statistics.describe','arguments':{**describe['arguments'],'group_by':['customer_id']}}
+    implicit_group={'name':'statistics.describe','arguments':{'dataset':'dataset://orders','columns':['amount']}}
+    workflow['executed_call']=describe
+    bounded={'name':'statistics.describe','arguments':{**describe['arguments'],'max_scan_rows':1}}
+    source.write_text(json.dumps([{'scenario':s,'verifier':workflow,'parser_valid':True,'tool_call':c} for s,c in [('overall',describe),('implicit-empty-group',implicit_group),('grouped',grouped),('unmatched-scan',bounded)]]))
+    subprocess.run([sys.argv[1],str(source),str(output)],check=True)
+    results=json.loads(output.read_text());assert [r['passed'] for r in results]==[True,True,False,False]
     output.unlink();source.write_text(json.dumps([{'verifier':{}}]))
     rejected=subprocess.run([sys.argv[1],str(source),str(output)],capture_output=True)
     assert rejected.returncode!=0 and not output.exists()

@@ -1,6 +1,6 @@
 add_executable(llama-alc-repair-verify repair-verify.cpp)
 target_include_directories(llama-alc-repair-verify PRIVATE ${PROJECT_SOURCE_DIR}/vendor)
-target_link_libraries(llama-alc-repair-verify PRIVATE llama-common llama llama-agent-tooling llama-agent-flydelta)
+target_link_libraries(llama-alc-repair-verify PRIVATE llama-common llama llama-agent-tooling llama-agent-flydelta llama-agent-core)
 target_compile_features(llama-alc-repair-verify PRIVATE cxx_std_17)
 add_library(llama-alc-numerics STATIC functional-calibration.cpp)
 target_compile_features(llama-alc-numerics PUBLIC cxx_std_17)

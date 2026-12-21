@@ -48,7 +48,10 @@ def verify_sources(sources, root=SOURCE_ROOT):
 def snapshot_model_presentation(output):
     """Bind the shared runtime dialect implementation outside the ALC source tree."""
     repository = SOURCE_ROOT.parents[2]
-    names = ['common/agent/tooling/schema/tool-output-codec.h',
+    names = ['common/agent/grounding/workflow-learning-contract.h',
+        'common/agent/grounding/workflow-grounding.h',
+        'common/agent/grounding/workflow-grounding.cpp',
+        'common/agent/tooling/schema/tool-output-codec.h',
         'common/agent/tooling/schema/tool-output-codec.cpp',
         'common/agent/tooling/schema/tool-schema-compact.h',
         'common/agent/tooling/schema/tool-schema-compact.cpp',

@@ -34,7 +34,7 @@ automatically upgraded. A live repair producer must call it while the exact
 requests/contracts are available and only after its existing host approval.
 The later [live producer integration](live-learning-producers.md) connects supported
 tool generations and execution outcomes under existing collection permissions.
-Ordinary success still requires a registered host verifier to become a positive
+Ordinary success requires existing bound workflow checks or a registered host verifier to become a positive
 demonstration; the direct publication API does not record every chat request.
 
 The SemiOracle path inspected in this work constructs `host.forced_context.v1`

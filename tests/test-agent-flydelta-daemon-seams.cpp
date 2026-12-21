@@ -5,6 +5,7 @@
 #include "agent/tooling/catalog/tool-catalog.h"
 #include "agent/tooling/schema/tool-schema-compact.h"
 
+#include "agent/grounding/workflow-learning-contract.h"
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
@@ -194,6 +195,77 @@ int main() {
         agent_generate_observed(inference,input,live_tools,common_agent_tool_output_format::compact_dsl,disabled);
         agent_observe_tool_execution(disabled,call,common_tool_execution_result::success("success"));
         CHECK(resources.list(provider->authority,after,error));CHECK(after.size()==descriptors.size());CHECK(verifications==1);
+    }
+
+
+    {
+        // Existing workflow requirements/proofs, with no custom learning verifier.
+        common_agent_request turn;turn.namespace_id="seams";turn.session_id="test";
+        turn.turn_id="workflow-source";turn.prompt="Use statistics.describe on dataset://orders to report count and mean of amount overall, without grouping.";
+        common_chat_tool tool;
+        CHECK(common_tool_definition_to_chat_tool(*catalog.find_definition("statistics.describe"),tool,error));
+        std::vector<common_chat_tool> tools{tool};common_agent_runtime_tooling tooling;tooling.tools=tools;
+        common_agent_generation_request input;input.options.n_predict=64;
+        input.messages={{"user",turn.prompt}};input.tools=tools;
+        input.tool_choice=COMMON_CHAT_TOOL_CHOICE_AUTO;
+        CHECK(common_prepare_model_tool_output(common_agent_tool_output_format::compact_dsl,input.messages,input.tools,input.tool_choice,error));
+        common_agent_tool_call call{"statistics.describe",R"({"dataset":"dataset://orders","columns":["amount"],"group_by":[]})"};
+        common_agent_generation_result generated;generated.status=common_agent_generation_status::completed;
+        generated.stop_reason=common_agent_generation_stop_reason::eos;
+        generated.content=common_render_flat_tool_call(call.name,tool.parameters,call.arguments_json,error);
+        CHECK(!generated.content.empty());
+        CHECK(common_parse_model_tool_call(common_agent_tool_output_format::compact_dsl,generated.content,tools,call,error));
+        const std::string output=R"({"ok":true,"result":{"dataset":"dataset://orders","selected_columns":["amount"],"group_by":[],"columns":[{"name":"amount","count":3,"null_count":0,"min":10,"max":20,"mean":13.333333333333334,"stddev":4.714045207910317}],"groups":[],"scanned_rows":3,"scan_truncated":false}})";
+        common_plan_state plan;plan.id="workflow-plan";plan.namespace_id=turn.namespace_id;
+        plan.session_id=turn.session_id;plan.turn_id=turn.turn_id;
+        plan.workflow_definition.emplace();plan.workflow_definition->workflow_ref="workflow://dataset/analysis";
+        plan.workflow_definition->workflow_revision="v4";
+        plan.workflow_definition->result_contracts={{call.name,"statistics.describe.v1"}};
+        common_plan_step step;step.id="describe";step.status=common_plan_step_status::active;
+        step.tool_call=common_plan_tool_call{call.name,call.arguments_json};
+        step.tool_call->result_requirement_json=flydelta_json{{"schema","analysis-result.v1"},{"profile","statistics.describe.v1"},
+            {"workflow",plan.workflow_definition->workflow_ref},{"workflow_revision","v4"},
+            {"value",{{"dataset","dataset://orders"},{"columns",{"amount"}},{"measures",{"count","mean"}},
+                {"group_by",flydelta_json::array()},{"coverage","complete"}}}}.dump();
+        plan.steps={step};
+        for (auto phase:{common_plan_verification_phase::before_tool,common_plan_verification_phase::after_tool}) {
+            const auto checked=common_agent_verify_workflow(turn,plan,phase,step.id,call.arguments_json,
+                phase==common_plan_verification_phase::before_tool ? "{}" : output,call.name);
+            CHECK(checked.passed && checked.records.size()==1);
+            plan.observations.push_back({"proof:"+std::to_string(plan.observations.size()),"workflow_verification",checked.records[0].dump(),1.0f});
+        }
+        plan.steps[0].status=common_plan_step_status::completed;
+        plan.observations.push_back({"tool:describe:statistics.describe",call.name,output,1.0f});
+        auto factory=daemon_flydelta_live_learning_factory(&resources,{},nullptr,{},"controlled_experiment");
+        const auto count_sources=[&]() {
+            std::vector<agent_resource_descriptor> descriptors;size_t count=0;
+            if (!resources.list(provider->authority,descriptors,error)) return size_t(-1);
+            for(const auto & d:descriptors)if(d.metadata.purpose=="flydelta_verified_execution")++count;
+            return count;
+        };
+        const auto run=[&](const common_plan_state & saved,const std::string & result,bool twice=false) {
+            auto observer=factory(turn,tooling);
+            observer->generation(input,generated,tools,common_agent_tool_output_format::compact_dsl);
+            observer->execution(call,common_tool_execution_result::success(result));
+            if(twice){observer->generation(input,generated,tools,common_agent_tool_output_format::compact_dsl);observer->execution(call,common_tool_execution_result::success(result));}
+            observer->completed(saved);observer->completed(saved);
+        };
+        const auto original=count_sources();
+        auto changed=plan;changed.turn_id="other-turn";run(changed,output);CHECK(count_sources()==original);
+        changed=plan;changed.observations.erase(changed.observations.begin());run(changed,output);CHECK(count_sources()==original);
+        changed=plan;auto proof=flydelta_json::parse(changed.observations[0].summary);proof["status"]="failed";
+        changed.observations[0].summary=proof.dump();run(changed,output);CHECK(count_sources()==original);
+        auto incomplete=flydelta_json::parse(output);incomplete["result"]["columns"][0].erase("mean");
+        run(plan,incomplete.dump());CHECK(count_sources()==original);
+        run(plan,output,true);CHECK(count_sources()==original);
+        run(plan,output);CHECK(count_sources()==original+1);
+        if(const char * path=std::getenv("ALC_NATIVE_WORKFLOW_EXPORT")) {
+            std::vector<agent_resource_descriptor> descriptors;CHECK(resources.list(provider->authority,descriptors,error));
+            flydelta_json values=flydelta_json::object();
+            for(const auto & descriptor:descriptors){std::string text;CHECK(resources.read_text(descriptor.uri,provider->authority,4*1024*1024,text,error));
+                values[descriptor.uri]=flydelta_json::parse(text);}
+            std::ofstream file(path);file<<values.dump(2)<<'\n';CHECK(file.good());
+        }
     }
 
     CHECK(put({{"messages", {{{"role", "user"}, {"content", "Sum amount by region"}}}},

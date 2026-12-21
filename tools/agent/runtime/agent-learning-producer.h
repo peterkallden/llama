@@ -15,6 +15,7 @@ public:
         const common_agent_generation_result &, const std::vector<common_chat_tool> &,
         common_agent_tool_output_format) = 0;
     virtual void execution(const common_agent_tool_call &, const common_tool_execution_result &) = 0;
+    virtual void completed(const common_plan_state &) {}
 };
 
 struct common_agent_runtime_tooling;

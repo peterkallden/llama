@@ -73,5 +73,25 @@ class NativeLearningSourceTests(unittest.TestCase):
             self.assertEqual(qualify(positive,IDENTITY,BINDING)['reasons'],['bound_verification_missing'])
             self.assertIn('host_verification_missing',qualify(diagnostic,IDENTITY,BINDING)['reasons'])
 
+    def test_existing_workflow_proofs_feed_live_import_without_custom_verifier(self):
+        from runtime.material_qualification import qualify
+        from test_material_qualification import IDENTITY,BINDING
+        assert PRODUCER is not None
+        with tempfile.TemporaryDirectory() as name:
+            root=Path(name);exported=root/'workflow.json'
+            subprocess.run([PRODUCER],env={**os.environ,'ALC_NATIVE_WORKFLOW_EXPORT':str(exported)},check=True,capture_output=True,timeout=30)
+            values=json.loads(exported.read_text());descriptors=[]
+            for uri,payload in values.items():
+                purpose=payload.get('kind') if payload.get('kind')=='flydelta_verified_execution' else 'context'
+                descriptor=resource(root,uri,payload,purpose=purpose)
+                descriptor.update(source_provider='flydelta',source_tool=purpose);descriptors.append(descriptor)
+            descriptor=next(d for d in descriptors if values[d['uri']].get('verification_scope')=='workflow_result_requirement')
+            row=resource_record('native-workflow',descriptor,ResourceReader(descriptors,root))
+            self.assertTrue(row['available_for_study'],row['issues'])
+            self.assertEqual(row['source_class'],'controlled_experiment')
+            self.assertEqual(row['verifier']['requirement']['value']['measures'],['count','mean'])
+            self.assertEqual(row['source_payload']['intent_origin'],'model_task_interpretation')
+            self.assertEqual(qualify(row,IDENTITY,BINDING)['reasons'],['bound_verification_missing'])
+
 
 if __name__=='__main__':unittest.main()

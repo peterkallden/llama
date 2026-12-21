@@ -56,7 +56,7 @@ exact generation request/result, executed call and actual execution result. It
 must supply an independent verifier contract, evidence reference, explicit task
 and family, source classification and producer partition. Model text, returned
 JSON claiming approval, tool success and turn completion cannot create that host
-receipt. A missing verifier therefore leaves recovery material pending.
+receipt. Without an explicit verifier, recovery material remains pending unless the completed-plan workflow path supplies its existing bound checks.
 
 The daemon exposes this as its typed `learning_behavior_verifier` host field;
 application hosts register verifiers through that seam. There is no default
@@ -72,6 +72,16 @@ No matched control is invented, and the existing full repair gate is unchanged.
 The existing positive-state adapter learns the reference state in that recorded
 context; this does not establish transfer of the correction to an ordinary
 context without feedback.
+
+## Existing workflow checks
+
+The runtime driver now hands the saved slice, before workflow return/handoff, to the same request-owned
+producer. Exact successful executions can be admitted through existing bound
+result requirements and their before/after host checks, without registering a
+new callback. The first existing profile is `statistics.describe.v1`. Sources
+record their narrower verification scope and model-task-interpretation origin.
+See [the full evidence-path analysis](live-evidence-analysis.md) for admission,
+replay and unsupported-source boundaries.
 
 ## Registered task contract adapter
 
@@ -105,7 +115,9 @@ verified positive executions enter the existing positive route only after bound
 native qualification. Observation records remain pending. Namespaces remain
 provenance and do not create learners or determine train/evaluation partitions.
 
-The initial producer bounds pending generations to eight and 8 MiB, events to
+The producer bounds pending generations to eight and 8 MiB of serialized payload.
+Up to eight successful execution snapshots and another 8 MiB of serialized payload
+may wait for completed-plan verification. It bounds events to
 32 and persisted material to 16 MiB per turn. Individual context and response
 bounds remain explicit. Ambiguous asynchronous duplicates are skipped, not
 associated with an arbitrary latest request. Host verifier callbacks execute
@@ -131,8 +143,9 @@ that actual native export and checks the existing qualification boundaries.
 These are runtime integration tests with controlled inference/tool fixtures.
 They do not establish naturally occurring production repairs, learned improvement
 or standalone sideband behavior. To produce admitted live positive data, the host
-must enable its existing collection policy and register a verifier for the actual
-task contract; merely enabling capture does not establish semantic correctness.
+must enable its existing collection policy and supply either the existing
+workflow proof or a registered verifier for the actual task contract. Merely
+enabling capture does not establish semantic correctness.
 
 See [registered task contract validation](results/2026-12-21-live-task-contract.md)
 for concrete pass/fail examples and the model-free test scope.

@@ -45,5 +45,6 @@ bool daemon_flydelta_learning_context_json(const daemon_flydelta_learning_contex
     nlohmann::ordered_json &, std::string &);
 agent_learning_producer_factory daemon_flydelta_live_learning_factory(
     agent_resource_store *, agent_learning_behavior_verifier,
-    std::shared_ptr<common_flydelta_teaching_material_runtime>, common_learning_domain_policy);
+    std::shared_ptr<common_flydelta_teaching_material_runtime>, common_learning_domain_policy,
+    std::string source_class = "unknown");
 }

@@ -309,7 +309,7 @@ common_agent_runtime_config make_daemon_runtime_config(
         config.learning_producer_factory = agent_daemon_flydelta_internal::daemon_flydelta_live_learning_factory(
             runtime.resource_store.get(), runtime.learning_behavior_verifier ? runtime.learning_behavior_verifier :
                 daemon_flydelta_contract_verifier(runtime.learning_contract_provider),
-            runtime.flydelta_teaching_material_runtime, options.adaptation_domains);
+            runtime.flydelta_teaching_material_runtime, options.adaptation_domains, "natural_observation");
     }
     config.procedure_teaching_request_provider =
         runtime.procedure_teaching_request_provider;
