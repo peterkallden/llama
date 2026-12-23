@@ -953,6 +953,7 @@ common_agent_workflow_action_selection_result select_agent_planning_workflow_act
             error = last_error;
             return result;
         }
+        const auto observed_model_arguments = arguments.dump();
         auto model_arguments = arguments;
         if (!resolve_workflow_dataset_handles(request, *selected, arguments, last_error)) {
             error = last_error;
@@ -1091,6 +1092,8 @@ common_agent_workflow_action_selection_result select_agent_planning_workflow_act
                 attempt + 1, tool_name.c_str(), normalized.c_str(),
                 preview.c_str());
         }
+        agent_observe_tool_binding(generation_config.learning_producer,
+            {tool_name, observed_model_arguments}, {tool_name, normalized});
         result.action = common_agent_tool_argument_binding{tool_name, normalized, "workflow-action", false};
         result.reason = "selected one route-scoped schema-valid tool action";
         error.clear();
