@@ -1,6 +1,6 @@
 #include "agent/tooling/synthetic/synthetic-tool-cases.h"
 
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 #include "agent/tooling/schema/tool-schema-compact.h"
 
 #include <nlohmann/json.hpp>

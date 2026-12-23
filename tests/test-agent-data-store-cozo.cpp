@@ -1,4 +1,5 @@
 #include "agent-data-store-cozo.h"
+#include "agent/dataset/dataset-json.h"
 extern "C" {
 #include <cozo_c.h>
 }
@@ -373,9 +374,14 @@ int main() {
     orders_descriptor.origin.caption = "Orders by customer";
     orders_descriptor.origin.header_mode = common_agent_table_header_mode::first_row;
     orders_descriptor.origin.header_confidence = 0.9;
+    orders_descriptor.source_sheet_index = 0;
+    orders_descriptor.capabilities = {"query", "aggregate"};
+    orders_descriptor.read_context_id = "host-only-context";
     TEST_ASSERT(store.put_dataset_descriptor(orders_descriptor, error));
     common_agent_dataset_descriptor reloaded_orders;
     TEST_ASSERT(store.get_dataset_descriptor("dataset://local/orders", reloaded_orders, error));
+    TEST_ASSERT(common_agent_dataset_descriptor_to_json(reloaded_orders) ==
+        common_agent_dataset_descriptor_to_json(orders_descriptor));
     TEST_ASSERT(reloaded_orders.origin.kind == "document_table" &&
         reloaded_orders.origin.source_node_id == "document-node://table/2" &&
         reloaded_orders.origin.table_index == 2 &&

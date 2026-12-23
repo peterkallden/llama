@@ -1,5 +1,5 @@
 #include "agent/tooling/catalog/tool-catalog.h"
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 #include "agent/tooling/schema/tool-schema-compact.h"
 #include "plan/plan-contract.h"
 
@@ -412,7 +412,7 @@ int main() {
         resource_read->name,
         resource_read->description,
         resource_read->model_input_schema_json,
-        resource_read->result_schema_json,
+        common_tool_model_result_schema(*resource_read),
         compact_error);
     assert(compact_error.empty());
     assert(compact_read.find("resource.read:") != std::string::npos);
@@ -421,7 +421,7 @@ int main() {
         resource_read->name,
         compact_read,
         resource_read->model_input_schema_json,
-        resource_read->result_schema_json,
+        common_tool_model_result_schema(*resource_read),
         compact_error);
     assert(compact_error.empty());
     assert(compact_read_again == compact_read);

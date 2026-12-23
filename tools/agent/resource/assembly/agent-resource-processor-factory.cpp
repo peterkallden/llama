@@ -8,7 +8,7 @@
 #include "tools/agent/resource/processors/agent-tesseract-ocr-processor.h"
 #include "tools/agent/resource/processors/agent-xlsx-workbook-json-processor.h"
 
-#include "common/agent/workspace-contract.h"
+#include "common/agent/workspace/workspace-contract.h"
 
 #include <utility>
 #include <vector>

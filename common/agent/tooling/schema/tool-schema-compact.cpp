@@ -1,5 +1,5 @@
 #include "agent/tooling/schema/tool-schema-compact.h"
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 #include "plan/plan-contract.h"
 
 #include <nlohmann/json.hpp>

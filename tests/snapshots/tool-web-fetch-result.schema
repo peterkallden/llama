@@ -1,0 +1,40 @@
+{
+  "type": "object",
+  "properties": {
+    "url": {
+      "type": "string"
+    },
+    "final_url": {
+      "type": "string"
+    },
+    "status": {
+      "type": "integer"
+    },
+    "content_type": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "text_excerpt": {
+      "type": "string",
+      "maxLength": 1024
+    },
+    "text_length": {
+      "type": "integer",
+      "description": "UTF-8 byte length of extracted text."
+    },
+    "truncated": {
+      "type": "boolean",
+      "description": "The fetched body was truncated by max_bytes."
+    },
+    "preview_truncated": {
+      "type": "boolean",
+      "description": "The inline text_excerpt is shorter than the available extracted text."
+    },
+    "resource_ref": {
+      "type": "string",
+      "x-agent-type": "resource_ref"
+    }
+  }
+}

@@ -11,7 +11,7 @@
 #include "agent/sandbox/sandbox-contract.h"
 #include "agent/data-store.h"
 #include "../host/agent-diagnostics-config.h"
-#include "agent/workspace-manager.h"
+#include "agent/workspace/workspace-manager.h"
 #include "../runtime/agent-runtime-host.h"
 #include "../runtime/agent-runtime-tooling.h"
 #include "../tooling/agent-tool-provider.h"

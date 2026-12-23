@@ -1,6 +1,6 @@
 #pragma once
 
-#include "agent-runtime-host-contracts.h"
+#include "agent-runtime-host-contract.h"
 
 bool run_agent_runtime_host_session(
     common_agent_runtime_host_inputs & inputs,

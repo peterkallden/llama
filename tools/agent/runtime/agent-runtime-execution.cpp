@@ -1,7 +1,7 @@
 #include "agent/context/observation-projection.h"
 #include "agent/interaction-native.h"
 #include "agent/interaction.h"
-#include "agent/investigation-context.h"
+#include "agent/investigation/investigation-context.h"
 #include "agent/template-library.h"
 #include "agent/tooling/contracts/tool-budget.h"
 #include "agent-runtime-execution.h"

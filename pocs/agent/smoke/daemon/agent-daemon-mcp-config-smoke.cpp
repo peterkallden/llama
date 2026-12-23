@@ -6,7 +6,7 @@
 #include "agent/adaptation/semi-oracle-tool.h"
 #include "agent/adaptation/flydelta/flydelta-candidate-lifecycle.h"
 #include "agent/tool-family-index.h"
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 #include "agent/tooling/schema/tool-output-codec.h"
 #include "tools/agent/mcp/agent-mcp-http-server.h"
 #include "tools/agent/daemon/agent-daemon-dispatcher.h"

@@ -1,4 +1,4 @@
-#include "agent/runtime-json-contracts.h"
+#include "agent/protocol/runtime-json-contract.h"
 #include "agent/contracts/agent-recovery.h"
 
 #include <algorithm>

@@ -1,4 +1,4 @@
-#include "common/agent/dataset-contracts.h"
+#include "common/agent/dataset/dataset-contract.h"
 
 #include <cassert>
 

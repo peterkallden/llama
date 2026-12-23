@@ -1,4 +1,4 @@
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 #include "utf8-bounds.h"
 
 #include <nlohmann/json.hpp>

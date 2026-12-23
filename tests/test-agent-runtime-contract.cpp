@@ -1,4 +1,4 @@
-#include "agent/runtime/agent-inference-contracts.h"
+#include "agent/runtime/agent-inference-contract.h"
 #include "tools/agent/runtime/agent-runtime-control.h"
 #include "common/runtime/runtime-trace.h"
 

@@ -1,7 +1,7 @@
 #include "interaction-native.h"
 #include "hash/hash.h"
 #include <set>
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 using json = nlohmann::ordered_json;
 common_tool_execution_result common_agent_request_native_interaction(
         const std::shared_ptr<common_agent_interaction_state> & state, const std::string & arguments) {

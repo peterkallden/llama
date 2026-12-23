@@ -2,8 +2,8 @@
 
 #include "agent/tooling/adapters/support/adapter-support.h"
 #include "agent/artifact/artifact-contract.h"
-#include "agent/investigation-access.h"
-#include "agent/investigation-log-parser.h"
+#include "agent/investigation/investigation-access.h"
+#include "agent/investigation/investigation-log-parser.h"
 #include "hash/hash.h"
 #include "resource/resource-retention.h"
 

@@ -2,7 +2,7 @@
 
 #include "agent-openapi-catalog.h"
 
-#include "agent/adaptation/flydelta/oracles/contracts.h"
+#include "agent/adaptation/flydelta/oracles/oracle-contract.h"
 #include "agent/adaptation/flydelta/oracles/openapi-operation.h"
 
 #include <string>

@@ -1,6 +1,6 @@
 #include "agent-http-inference.h"
 
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 #include "agent/adaptation/flydelta/flydelta-activation.h"
 #include "agent/adaptation/flydelta/flydelta-hidden-state-hook.h"
 #include "agent/adaptation/flydelta/flydelta-model-adapter.h"

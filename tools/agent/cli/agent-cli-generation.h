@@ -2,7 +2,7 @@
 
 #include "agent/agent-inference.h"
 #include "agent/agent-prepared-generation.h"
-#include "agent/adaptation/flydelta/flydelta-contracts.h"
+#include "agent/adaptation/flydelta/flydelta-contract.h"
 #include "agent/adaptation/flydelta/flydelta-decision-margin.h"
 #include "chat.h"
 #include "llama.h"

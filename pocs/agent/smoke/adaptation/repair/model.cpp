@@ -12,7 +12,7 @@
 #include "agent/adaptation/flydelta/flydelta-layer-discovery.h"
 #include "agent/adaptation/flydelta/flydelta-layer-search.h"
 #include "agent/adaptation/flydelta/flydelta-model-adapter.h"
-#include "agent/adaptation/flydelta/oracles/contracts.h"
+#include "agent/adaptation/flydelta/oracles/oracle-contract.h"
 #include "agent/adaptation/flydelta/flydelta-representation-diagnostics.h"
 #include "agent/adaptation/flydelta/flydelta-representation-augmentation.h"
 #include "agent/adaptation/flydelta/flydelta-scale-search.h"

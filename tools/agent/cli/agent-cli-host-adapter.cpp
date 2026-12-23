@@ -2,7 +2,7 @@
 #include "../host/agent-project-source-bindings.h"
 #include "agent/tooling/contracts/tool-budget.h"
 #include "agent/tooling/adapters/families/graph-adapters.h"
-#include "agent/investigation-context.h"
+#include "agent/investigation/investigation-context.h"
 #include "hash/hash.h"
 #include <filesystem>
 #include <fstream>

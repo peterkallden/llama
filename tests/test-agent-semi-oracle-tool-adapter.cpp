@@ -1,7 +1,7 @@
 #include "agent/tooling/adapters/tool-adapters.h"
 #include "agent/tooling/catalog/tool-catalog.h"
 #include "agent/tooling/registry/tool-registry.h"
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 
 #include <nlohmann/json.hpp>
 #include <cstdio>

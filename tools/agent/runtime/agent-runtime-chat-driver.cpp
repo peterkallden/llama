@@ -1,6 +1,6 @@
 #include "agent-runtime-generation-utils.h"
 #include "agent-runtime-chat-driver.h"
-#include "tools/agent/tooling/agent-selection-contracts.h"
+#include "tools/agent/tooling/agent-selection-contract.h"
 
 #include "../tooling/agent-tool-provider.h"
 #include "tools/agent/resource/agent-resource-processing-service.h"

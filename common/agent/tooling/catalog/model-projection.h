@@ -1,6 +1,6 @@
 #pragma once
 
-#include "agent/dataset-contracts.h"
+#include "agent/dataset/dataset-contract.h"
 #include "agent/tooling/catalog/tool-catalog.h"
 
 #include <string>

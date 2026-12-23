@@ -11,7 +11,7 @@
 #include "agent/adaptation/flydelta/flydelta-deployment.h"
 #include "tools/agent/resource/agent-resource-store.h"
 #include "agent/context/conversation-context.h"
-#include "agent/investigation-contracts.h"
+#include "agent/investigation/investigation-contract.h"
 
 #include <functional>
 #include <memory>

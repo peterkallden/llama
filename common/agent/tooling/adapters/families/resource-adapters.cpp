@@ -1,7 +1,7 @@
 #include "agent/tooling/adapters/families/resource-adapters.h"
 
 #include "agent/tooling/adapters/support/adapter-support.h"
-#include "agent/tooling/contracts/tool-result-contracts.h"
+#include "agent/tooling/contracts/resource-tool-contract.h"
 #include "base64.hpp"
 
 #include <algorithm>
@@ -111,11 +111,11 @@ bool common_try_register_resource_tool_adapter(
         const size_t available = static_cast<size_t>(offset) < descriptor.size_bytes ? descriptor.size_bytes - static_cast<size_t>(offset) : 0;
         const size_t requested = std::min(static_cast<size_t>(max_bytes), available);
         const bool resource_complete = static_cast<size_t>(offset) + bytes_read >= descriptor.size_bytes;
-        output["range"] = {{"offset", offset}, {"bytes_read", bytes_read}, {"requested_bytes", requested},
-            {"remaining_bytes", requested - std::min(requested, bytes_read)},
-            {"has_more", bytes_read < requested}, {"resource_complete", resource_complete},
-            {"resource_has_more", !resource_complete}};
-        if (!resource_complete) output["range"]["next_offset"] = static_cast<size_t>(offset) + bytes_read;
+        common_tool_resource_read_range range{offset, bytes_read, requested,
+            requested - std::min(requested, bytes_read), bytes_read < requested,
+            resource_complete, !resource_complete, std::nullopt};
+        if (!resource_complete) range.next_offset = static_cast<size_t>(offset) + bytes_read;
+        output["range"] = common_tool_resource_read_range_to_json(range);
         if (representation == "text") {
             std::vector<common_runtime_resource_ref> refs{
                 static_cast<const common_runtime_resource_ref &>(descriptor)};

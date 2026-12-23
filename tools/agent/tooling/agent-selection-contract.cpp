@@ -1,7 +1,7 @@
-#include "agent-selection-contracts.h"
+#include "agent-selection-contract.h"
 #include "agent/tooling/schema/tool-dsl-grammar.h"
 #include "agent/tooling/schema/tool-schema-compact.h"
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 
 using json = nlohmann::ordered_json;
 

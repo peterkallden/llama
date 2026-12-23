@@ -1,4 +1,4 @@
-#include "investigation-contracts.h"
+#include "agent/investigation/investigation-contract.h"
 #include "agent/prediction/outcome-guidance.h"
 
 #include <algorithm>

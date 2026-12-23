@@ -1,8 +1,8 @@
 #include "agent/tooling/schema/tool-output-codec.h"
 #include "agent/tooling/schema/tool-schema-compact.h"
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 #include "agent/contracts/agent-request.h"
-#include "agent/dataset-contracts.h"
+#include "agent/dataset/dataset-contract.h"
 #include "plan/plan-json.h"
 #include "agent/tooling/schema/tool-dsl-grammar.h"
 

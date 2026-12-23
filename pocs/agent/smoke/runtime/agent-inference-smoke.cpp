@@ -13,7 +13,7 @@
 #include "tools/agent/runtime/agent-runtime-execution.h"
 #include "tools/agent/runtime/agent-runtime-host.h"
 #include "tools/agent/runtime/agent-runtime-resident.h"
-#include "agent/runtime-json-contracts.h"
+#include "agent/protocol/runtime-json-contract.h"
 #include "tools/agent/runtime/agent-server-context-host.h"
 #include "tools/agent/runtime/agent-runtime-tooling.h"
 #include "tools/server/server-queue.h"

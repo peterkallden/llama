@@ -1,6 +1,6 @@
 #include "agent/interaction.h"
 #include "tools/agent/runtime/agent-runtime-generation-utils.h"
-#include "agent/investigation-context.h"
+#include "agent/investigation/investigation-context.h"
 #include <algorithm>
 
 std::string make_agent_runtime_generation_trace_id(

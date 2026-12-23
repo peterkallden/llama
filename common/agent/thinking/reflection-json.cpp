@@ -1,5 +1,5 @@
 #include "agent/thinking/reflection-json.h"
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 #include "agent/tooling/schema/tool-output-codec.h"
 #include "plan/plan-json.h"
 

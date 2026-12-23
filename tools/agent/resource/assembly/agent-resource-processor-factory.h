@@ -4,7 +4,7 @@
 #include "tools/agent/resource/dispatch/agent-resource-processor-dispatch.h"
 #include "agent/sandbox/sandbox-runtime.h"
 #include "agent/sandbox/sandbox-policy.h"
-#include "agent/workspace-manager.h"
+#include "agent/workspace/workspace-manager.h"
 
 #include <functional>
 #include <map>

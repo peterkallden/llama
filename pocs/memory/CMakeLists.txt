@@ -12,10 +12,10 @@ set(AGENT_MEMORY_RUNTIME_SOURCES
     ../../tools/agent/host/agent-sandbox-assembly.cpp
     ../../tools/agent/mcp/agent-mcp-protocol.cpp
     ../../tools/agent/mcp/agent-mcp-client-factory.cpp
-    ../../tools/agent/tooling/agent-selection-contracts.cpp
+    ../../tools/agent/tooling/agent-selection-contract.cpp
     ../../tools/agent/mcp/agent-mcp-stdio-client.cpp
     ../../tools/agent/tooling/agent-tool-provider.cpp
-    ../../tools/agent/tooling/agent-tool-result-json-contracts.cpp
+    ../../tools/agent/tooling/agent-tool-result-json-contract.cpp
     ../../tools/agent/tooling/agent-tool-runtime-adapter.cpp
     ../../tools/agent/resource/agent-resource-catalog.cpp
     ../../tools/agent/resource/agent-resource-store.cpp

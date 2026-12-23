@@ -16,7 +16,7 @@
 #include "../host/agent-host-config.h"
 #include "../resource/agent-resource-store.h"
 #include "../tooling/agent-tool-provider.h"
-#include "../tooling/agent-tool-result-json-contracts.h"
+#include "../tooling/agent-tool-result-json-contract.h"
 #include "tools/agent/cli/agent-cli-options.h"
 #include "tools/agent/cli/agent-cli-scope.h"
 #include "memory/memory-in-memory.h"

@@ -1,8 +1,8 @@
 #pragma once
 
-#include "agent/dataset-contracts.h"
+#include "agent/dataset/dataset-contract.h"
 #include "agent/context-graph/context-graph.h"
-#include "agent/investigation-contracts.h"
+#include "agent/investigation/investigation-contract.h"
 #include "agent/thinking/research/research-contract.h"
 
 #include <string>

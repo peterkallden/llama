@@ -1,7 +1,8 @@
 #include "agent/tooling/adapters/families/data-adapters.h"
 
 #include "agent/tooling/adapters/support/adapter-support.h"
-#include "agent/tooling/contracts/schema-contract.h"
+#include "agent/tooling/catalog/model-projection.h"
+#include "json-schema-validator.h"
 
 #include <algorithm>
 #include <atomic>
@@ -509,9 +510,30 @@ common_tool_execution_result execute_data_backend(
         for (const char * field : {"dataset", "left", "right"}) {
             if (!arguments.contains(field) || !arguments[field].is_string()) continue;
             common_tool_execution_result failure;
-            if (!validate_dataset_reference_scope(
-                    bindings, arguments[field].get<std::string>(), failure)) {
+            common_agent_dataset_descriptor descriptor;
+            if (!common_authorize_dataset_reference(
+                    bindings, arguments[field].get<std::string>(), descriptor, failure)) {
                 return failure;
+            }
+            if (operation == "data.aggregate" && std::string(field) == "dataset" &&
+                    arguments.contains("group_by") && !arguments["group_by"].empty()) {
+                if (descriptor.columns.empty() || descriptor.ref.column_count != descriptor.columns.size()) {
+                    return common_adapter_failure("tool.data.schema_unavailable",
+                        common_tool_failure_class::validation, true,
+                        "Cannot validate group_by without a complete dataset schema.",
+                        "Inspect the dataset schema before selecting grouping columns.");
+                }
+                const json column_schema = {{"properties", {
+                    {"group_by", {{"x-agent-column-of", "dataset"}}}}}};
+                std::string column_error;
+                if (!common_agent_validate_dataset_column_arguments(
+                        column_schema, arguments, {descriptor}, column_error)) {
+                    column_error += "; received group_by: " + arguments["group_by"].dump() +
+                        ". To aggregate without grouping, omit group_by or provide [].";
+                    return common_adapter_failure("tool.data.invalid_group_by",
+                        common_tool_failure_class::validation, true,
+                        column_error, column_error);
+                }
             }
         }
     }

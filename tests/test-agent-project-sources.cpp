@@ -4,7 +4,7 @@
 #include "agent/tooling/adapters/tool-adapters.h"
 #include "agent/interaction.h"
 #include "agent/sandbox/development-spec.h"
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 #include "plan/plan-bindings.h"
 #include "agent/tooling/schema/tool-schema-compact.h"
 #include <chrono>

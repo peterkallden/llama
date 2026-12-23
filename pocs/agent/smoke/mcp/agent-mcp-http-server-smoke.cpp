@@ -4,8 +4,9 @@
 #include "tools/agent/tooling/agent-tool-provider.h"
 #include "agent/tooling/catalog/model-projection.h"
 #include "agent/tooling/catalog/tool-catalog.h"
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 #include "agent/tooling/contracts/tool-result-schema.h"
+#include "agent/tooling/contracts/resource-tool-contract.h"
 
 #include <cpp-httplib/httplib.h>
 
@@ -45,6 +46,12 @@ int main() {
         std::fprintf(stderr, "failed to bootstrap catalog for MCP exposure smoke: %s\n", error.c_str());
         return 1;
     }
+    agent_resource_descriptor sample_resource;
+    sample_resource.uri = "agent-resource://turn/source";
+    sample_resource.mime_type = "text/csv";
+    sample_resource.size_bytes = 42;
+    const auto inspect_sample = common_tool_resource_inspect_result_to_json({sample_resource,{"text","bytes"}});
+    const auto read_sample = common_tool_resource_read_result_to_json({sample_resource,"text","region,amount",{}});
     const bool catalog_result_samples_valid =
         validate_catalog_result_sample(catalog, "dataset.list",
             R"({"datasets":["dataset://sales"],"names":["sales"],"truncated":false})") &&
@@ -56,10 +63,8 @@ int main() {
             R"({"valid":false,"violations":[{"type":"not_null","column":"region","row":2}],"rows_checked":2})") &&
         validate_catalog_result_sample(catalog, "repository.search",
             R"({"matches":[{"path":"src/main.cpp","line":4,"text":"query"}]})") &&
-        validate_catalog_result_sample(catalog, "resource.inspect",
-            R"({"resource":"agent-resource://turn/source","mime_type":"text/csv","size_bytes":42})") &&
-        validate_catalog_result_sample(catalog, "resource.read",
-            R"({"uri":"agent-resource://turn/source","text":"region,amount"})");
+        validate_catalog_result_sample(catalog, "resource.inspect", inspect_sample.dump()) &&
+        validate_catalog_result_sample(catalog, "resource.read", read_sample.dump());
     if (!catalog_result_samples_valid) {
         std::fprintf(stderr, "representative native results failed their catalog output schemas\n");
         return 1;

@@ -10,7 +10,7 @@
 #include "../host/agent-code-provider-bindings.h"
 #include "../mcp/agent-mcp-http-server.h"
 #include "../host/agent-host-config.h"
-#include "agent/agent-inbound-contract.h"
+#include "agent/contracts/agent-inbound-contract.h"
 #include "agent/adaptation/flydelta/flydelta-collection.h"
 #include "agent/adaptation/flydelta/flydelta-candidate-lifecycle.h"
 #include "agent/adaptation/flydelta/flydelta-evaluator.h"

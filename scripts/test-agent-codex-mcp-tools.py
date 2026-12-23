@@ -209,7 +209,7 @@ Report tool name, arguments, actual result and expected result. An unavailable t
     audit_prompt = """Use only the llama-agent-tool-audit MCP server for this audit. Do not use shell, browser, files, or other servers.
 Exercise every advertised tool below. Use its actual schema; batch independent calls where possible.
 Keep results bounded. The isolated audit database/resources may contain derived test data.
-Use only these repository paths: README.md, CMakeLists.txt, common/agent/tooling/contracts/schema-contract.cpp,
+Use only these repository paths: README.md, CMakeLists.txt, common/json-schema-validator.cpp,
 pocs/agent/smoke/data/fixtures/document-table/TAB6695_sv.csv and TAB6695_sv.docx in that same directory,
 and tools/ui/tests/stories/fixtures/assets/example.pdf. Do not inspect home directories, credentials or arbitrary repository diffs.
 Repository status/log/diff/changed_files operate at repository scope when their schema has no path filter.
@@ -222,7 +222,7 @@ Use returned resource refs for inspect/read and document tables when supported.
 Memory queries may return an empty set; memory.get/plan.get can report missing fixture without implying a server crash.
 For diagnostics.compile, use compiler error output; diagnostics.format expects formatter output such as a 'would reformat' line;
 diagnostics.include_graph expects clang -H lines ('. header.h', '.. nested.h') or explicit 'parent -> child' edges, not compiler errors or flat clang -M output.
-For this fixture, use exact symbol common_schema_normalize_and_validate_object at line 152 in common/agent/tooling/contracts/schema-contract.cpp for references/call hierarchy; line must actually contain the symbol.
+For this fixture, use exact symbol common_schema_normalize_and_validate_object at line 152 in common/json-schema-validator.cpp for references/call hierarchy; line must actually contain the symbol.
 If diagnostics need source positions, use the named source file. Do not execute a compiler/build or modify workspace files.
 For tools lacking required host fixtures, state precisely which input or capability is missing.
 Every advertised tool must have a recorded call or an explicit not_tested reason. Do not call a catalog-only check a successful tool test.

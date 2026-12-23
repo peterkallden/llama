@@ -1,6 +1,6 @@
 #include "agent/tooling/adapters/families/memory-adapters.h"
 
-#include "agent/tooling/contracts/tool-result-contracts.h"
+#include "agent/tooling/contracts/tool-result-contract.h"
 #include "memory/memory-retrieval.h"
 #include "memory/memory-tool-service.h"
 

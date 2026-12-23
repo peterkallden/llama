@@ -1,5 +1,5 @@
 #include "agent/tooling/bridge/tool-chat-bridge.h"
-#include "agent/tooling/contracts/tool-result-contracts.h"
+#include "agent/tooling/contracts/tool-result-contract.h"
 #include "agent/tooling/schema/tool-schema-compact.h"
 
 bool common_tool_profile_to_chat_tools(const common_tool_catalog & catalog, const std::string & profile_id,

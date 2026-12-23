@@ -1,4 +1,4 @@
-#include "investigation-context.h"
+#include "agent/investigation/investigation-context.h"
 #include "plan/plan-context.h"
 #include "plan/plan-workflow-state.h"
 #include <algorithm>

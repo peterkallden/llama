@@ -688,7 +688,6 @@ target_compile_features(${TARGET} PRIVATE cxx_std_17)
 set(TARGET llama-agent-mcp-http-inbound-dispatcher-smoke)
 add_executable(${TARGET}
     smoke/mcp/agent-mcp-http-server-smoke.cpp
-    ../../common/agent/tooling/contracts/schema-contract.cpp
 )
 target_include_directories(${TARGET} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -698,7 +697,7 @@ target_include_directories(${TARGET} PRIVATE
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon
     ${PROJECT_SOURCE_DIR}/tools/agent/resource
 )
-target_link_libraries(${TARGET} PRIVATE llama-agent-runtime-support llama-agent-daemon-library cpp-httplib)
+target_link_libraries(${TARGET} PRIVATE llama-json-schema-validator llama-agent-runtime-support llama-agent-daemon-library cpp-httplib)
 target_compile_features(${TARGET} PRIVATE cxx_std_17)
 
 set(TARGET llama-agent-mcp-http-vertical-smoke)
@@ -719,13 +718,12 @@ target_compile_features(${TARGET} PRIVATE cxx_std_17)
 set(TARGET llama-agent-mcp-agent-tools-smoke)
 add_executable(${TARGET}
     smoke/mcp/agent-mcp-agent-tools-smoke.cpp
-    ../../common/agent/tooling/contracts/schema-contract.cpp
 )
 target_include_directories(${TARGET} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${PROJECT_SOURCE_DIR}
 )
-target_link_libraries(${TARGET} PRIVATE llama-agent-mcp-core llama-common cpp-httplib ${CMAKE_THREAD_LIBS_INIT})
+target_link_libraries(${TARGET} PRIVATE llama-json-schema-validator llama-agent-mcp-core llama-common cpp-httplib ${CMAKE_THREAD_LIBS_INIT})
 target_compile_features(${TARGET} PRIVATE cxx_std_17)
 
 set(TARGET llama-agent-cli-mcp-selection-smoke)
@@ -761,12 +759,11 @@ target_compile_features(${TARGET} PRIVATE cxx_std_17)
 set(TARGET llama-agent-mcp-stdio-fake-server)
 add_executable(${TARGET}
     ../../tools/agent/mcp/agent-mcp-stdio-fake-server.cpp
-    ../../common/agent/tooling/contracts/schema-contract.cpp
 )
 target_include_directories(${TARGET} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
-target_link_libraries(${TARGET} PRIVATE
+target_link_libraries(${TARGET} PRIVATE llama-json-schema-validator
     llama-common
 )
 target_compile_features(${TARGET} PRIVATE cxx_std_17)

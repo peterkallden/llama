@@ -1,7 +1,7 @@
 #include "interaction.h"
 #include <set>
 #include <algorithm>
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 
 using json = nlohmann::ordered_json;
 namespace {

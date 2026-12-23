@@ -58,4 +58,8 @@ struct common_agent_inference_options {
     bool experimental_recirculation_auto_reuse = false;
     std::shared_ptr<common_learning_lifecycle_store> recirculation_journal;
     std::string recirculation_model_profile_fingerprint;
+    std::string alc_artifact;
+    std::string alc_artifact_sha256;
+    bool collect_execution_identity = false;
+    std::string learning_profile_id;
 };

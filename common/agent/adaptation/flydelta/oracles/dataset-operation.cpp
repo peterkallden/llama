@@ -1,6 +1,6 @@
 #include "agent/adaptation/flydelta/oracles/dataset-operation.h"
 #include "agent/adaptation/flydelta/oracles/tool-contract.h"
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 
 #include <algorithm>
 #include <utility>

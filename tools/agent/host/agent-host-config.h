@@ -7,7 +7,7 @@
 #include "agent/tooling/catalog/tool-catalog.h"
 #include "agent/sandbox/sandbox-host-config.h"
 #include "agent/sandbox/sandbox-policy.h"
-#include "agent/workspace-contract.h"
+#include "agent/workspace/workspace-contract.h"
 #include "agent-diagnostics-config.h"
 #include "agent-host-openapi-provider-config.h"
 #include "agent-investigation-config.h"

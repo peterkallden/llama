@@ -1,7 +1,7 @@
 #include "agent-daemon-adapter.h"
 #include "agent-daemon-event-json.h"
 
-#include "agent/tooling/contracts/tool-result-contracts.h"
+#include "agent/tooling/contracts/resource-tool-contract.h"
 #include "../runtime/agent-planning-selection.h"
 #include "base64.hpp"
 

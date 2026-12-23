@@ -1,5 +1,5 @@
-#include "investigation-contracts.h"
-#include "investigation-sources.h"
+#include "agent/investigation/investigation-contract.h"
+#include "agent/investigation/investigation-sources.h"
 
 #include <algorithm>
 #include <cmath>

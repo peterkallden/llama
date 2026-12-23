@@ -21,7 +21,7 @@
 #include "agent/tooling/adapters/support/processing-output.h"
 #include "agent/artifact/artifact-contract.h"
 
-#include "agent/tooling/contracts/tool-result-contracts.h"
+#include "agent/tooling/contracts/tool-result-contract.h"
 #include "base64.hpp"
 #include "http.h"
 #include "memory/memory-retrieval.h"

@@ -2,7 +2,7 @@
 #include "agent/tooling/schema/tool-output-codec.h"
 #include "agent/tooling/catalog/tool-catalog.h"
 #include "agent/tool-family-index.h"
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 #include "agent/tooling/schema/tool-schema-compact.h"
 #include <nlohmann/json.hpp>
 #include "../src/llama-grammar.h"

@@ -2,7 +2,7 @@
 
 #include "sandbox-policy.h"
 #include "sandbox-contract.h"
-#include "agent/workspace-contract.h"
+#include "agent/workspace/workspace-contract.h"
 
 #include <algorithm>
 #include <cstdint>

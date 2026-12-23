@@ -15,7 +15,7 @@
 #include "agent/adaptation/concept-input-routing.h"
 #include "agent/adaptation/concept-candidate-index.h"
 #include "../adaptation/agent-learning-transaction-store.h"
-#include "agent/runtime/agent-inference-contracts.h"
+#include "agent/runtime/agent-inference-contract.h"
 
 #include "chat.h"
 #include "agent-learning-producer.h"

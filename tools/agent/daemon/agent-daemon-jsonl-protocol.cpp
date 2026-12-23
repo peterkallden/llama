@@ -2,7 +2,7 @@
 #include "agent-daemon-event-json.h"
 
 #include "../../../common/agent/protocol/agent-jsonl.h"
-#include "../../../common/agent/dataset-contracts.h"
+#include "../../../common/agent/dataset/dataset-contract.h"
 #include "base64.hpp"
 
 using json = nlohmann::ordered_json;

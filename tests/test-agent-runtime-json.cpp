@@ -1,10 +1,10 @@
-#include "agent/runtime-json-contracts.h"
+#include "agent/protocol/runtime-json-contract.h"
 #include "agent/resource-chunk-extraction.h"
 #include "agent/input-resources.h"
 #include "agent/agent-inference.h"
-#include "agent/dataset-contracts.h"
+#include "agent/dataset/dataset-contract.h"
 #include "plan/plan-json.h"
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 
 #include <cassert>
 #include <cstdio>

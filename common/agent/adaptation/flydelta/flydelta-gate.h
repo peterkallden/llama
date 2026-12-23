@@ -1,6 +1,6 @@
 #pragma once
 
-#include "agent/adaptation/flydelta/flydelta-contracts.h"
+#include "agent/adaptation/flydelta/flydelta-contract.h"
 #include "agent/adaptation/flydelta/flydelta.h"
 
 #include <string>

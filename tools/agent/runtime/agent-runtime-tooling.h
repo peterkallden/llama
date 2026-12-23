@@ -1,8 +1,8 @@
 #pragma once
 
 #include "chat.h"
-#include "agent/dataset-contracts.h"
-#include "agent/investigation-contracts.h"
+#include "agent/dataset/dataset-contract.h"
+#include "agent/investigation/investigation-contract.h"
 #include "resource/resource-contract.h"
 
 #include <memory>

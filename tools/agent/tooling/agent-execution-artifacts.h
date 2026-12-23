@@ -2,7 +2,7 @@
 
 #include "resource/resource-contract.h"
 #include "agent/sandbox/sandbox-contract.h"
-#include "agent/workspace-manager.h"
+#include "agent/workspace/workspace-manager.h"
 #include "hash/hash.h"
 #include <filesystem>
 #include <fstream>

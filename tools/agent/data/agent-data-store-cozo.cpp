@@ -1,4 +1,5 @@
 #include "agent-data-store-cozo.h"
+#include "agent/dataset/dataset-json.h"
 #include "agent-data-store-cozo-aggregate.h"
 #include "agent-data-store-cozo-encoding.h"
 #include "agent-data-store-cozo-join.h"
@@ -6,7 +7,7 @@
 #include "agent-data-store-cozo-query.h"
 #include "agent-data-store-cozo-schema.h"
 #include "hash/hash.h"
-#include "agent/investigation-access.h"
+#include "agent/investigation/investigation-access.h"
 
 extern "C" {
 #include <cozo_c.h>
@@ -1142,44 +1143,7 @@ bool common_agent_cozo_data_store::put_dataset_descriptor(
         const common_agent_dataset_descriptor & descriptor,
         std::string & error) {
     if (!validate_common_agent_dataset_descriptor(descriptor, common_agent_dataset_limits{}, error)) return false;
-    json columns = json::array();
-    for (const auto & column : descriptor.columns) columns.push_back({
-        {"name", column.name}, {"type", common_agent_dataset_column_type_name(column.type)},
-        {"nullable", column.nullable}});
-    const json value = {
-        {"uri", descriptor.ref.uri}, {"name", descriptor.ref.name},
-        {"row_count", descriptor.ref.row_count}, {"column_count", descriptor.ref.column_count},
-        {"source_resource_uri", descriptor.ref.source_resource_uri},
-        {"source_representation", descriptor.ref.source_representation},
-        {"source_provider", descriptor.ref.source_provider},
-        {"source_operation", descriptor.ref.source_operation},
-        {"source_request_json", descriptor.ref.source_request_json},
-        {"retrieved_at", descriptor.ref.retrieved_at},
-        {"content_hash", descriptor.ref.content_hash},
-        {"storage_mode", common_agent_dataset_storage_mode_name(descriptor.ref.storage_mode)},
-        {"count_kind", common_agent_dataset_count_kind_name(descriptor.ref.count_kind)},
-        {"capabilities", descriptor.capabilities},
-        {"read_context_id", descriptor.read_context_id},
-        {"columns", columns}, {"source_workbook_name", descriptor.source_workbook_name},
-        {"source_sheet_name", descriptor.source_sheet_name},
-        {"source_sheet_index", descriptor.source_sheet_index ? json(*descriptor.source_sheet_index) : json()},
-        {"source_range", descriptor.source_range}, {"source_object", descriptor.source_object},
-        {"import_processor_id", descriptor.import_processor_id},
-        {"import_processor_version", descriptor.import_processor_version},
-        {"origin_kind", descriptor.origin.kind},
-        {"origin_source_representation_uri", descriptor.origin.source_representation_uri},
-        {"origin_source_node_id", descriptor.origin.source_node_id},
-        {"origin_table_index", descriptor.origin.table_index},
-        {"origin_section_path", descriptor.origin.section_path},
-        {"origin_caption", descriptor.origin.caption},
-        {"origin_notes", descriptor.origin.notes},
-        {"origin_header_mode", common_agent_table_header_mode_name(descriptor.origin.header_mode)},
-        {"origin_header_confidence", descriptor.origin.header_confidence},
-        {"origin_header_reason", descriptor.origin.header_reason},
-        {"parent_dataset_uris", descriptor.lineage.parent_dataset_uris},
-        {"operation", descriptor.lineage.operation},
-        {"operation_summary", descriptor.lineage.operation_summary},
-    };
+    const auto value = common_agent_dataset_descriptor_to_json(descriptor);
     std::string result;
     return run("?[dataset_uri, descriptor_json] <- [[$dataset_uri, $descriptor_json]] :put agent_dataset_metadata { dataset_uri => descriptor_json }",
         json({{"dataset_uri", descriptor.ref.uri}, {"descriptor_json", value.dump()}}).dump(), result, error);
@@ -1200,65 +1164,10 @@ bool common_agent_cozo_data_store::get_dataset_descriptor(
         error = "dataset descriptor was not found";
         return false;
     }
-    const auto value = json::parse(result["rows"][0][0].get<std::string>(), nullptr, false);
-    if (!value.is_object()) { error = "dataset descriptor is invalid"; return false; }
-    descriptor.ref.uri = value.value("uri", dataset_uri);
-    descriptor.ref.name = value.value("name", std::string());
-    descriptor.ref.row_count = value.value("row_count", size_t(0));
-    descriptor.ref.column_count = value.value("column_count", size_t(0));
-    descriptor.ref.source_resource_uri = value.value("source_resource_uri", std::string());
-    descriptor.ref.source_representation = value.value("source_representation", std::string());
-    descriptor.ref.source_provider = value.value("source_provider", std::string());
-    descriptor.ref.source_operation = value.value("source_operation", std::string());
-    descriptor.ref.source_request_json = value.value("source_request_json", std::string());
-    descriptor.ref.retrieved_at = value.value("retrieved_at", int64_t(0));
-    descriptor.ref.content_hash = value.value("content_hash", std::string());
-    const auto storage_mode = value.value("storage_mode", std::string("materialized"));
-    if (storage_mode == "virtual") descriptor.ref.storage_mode = common_agent_dataset_storage_mode::virtual_;
-    else if (storage_mode == "materialized") descriptor.ref.storage_mode = common_agent_dataset_storage_mode::materialized;
-    else { error = "dataset storage mode is invalid"; return false; }
-    const auto count_kind = value.value("count_kind", std::string("exact"));
-    if (count_kind == "estimated") descriptor.ref.count_kind = common_agent_dataset_count_kind::estimated;
-    else if (count_kind == "unknown") descriptor.ref.count_kind = common_agent_dataset_count_kind::unknown;
-    else if (count_kind == "exact") descriptor.ref.count_kind = common_agent_dataset_count_kind::exact;
-    else { error = "dataset count kind is invalid"; return false; }
-    descriptor.capabilities = value.value("capabilities", std::vector<std::string>{});
-    descriptor.read_context_id = value.value("read_context_id", std::string{});
-    for (const auto & column : value.value("columns", json::array())) if (column.is_object()) {
-        const auto type = column.value("type", std::string("unknown"));
-        common_agent_dataset_column_type column_type = common_agent_dataset_column_type::unknown;
-        for (int i = 0; i <= static_cast<int>(common_agent_dataset_column_type::unknown); ++i) {
-            const auto candidate = static_cast<common_agent_dataset_column_type>(i);
-            if (type == common_agent_dataset_column_type_name(candidate)) { column_type = candidate; break; }
-        }
-        descriptor.columns.push_back({column.value("name", std::string()), column_type, column.value("nullable", true)});
-    }
-    descriptor.source_workbook_name = value.value("source_workbook_name", std::string());
-    descriptor.source_sheet_name = value.value("source_sheet_name", std::string());
-    if (value.contains("source_sheet_index") && value["source_sheet_index"].is_number_unsigned()) descriptor.source_sheet_index = value["source_sheet_index"].get<size_t>();
-    descriptor.source_range = value.value("source_range", std::string());
-    descriptor.source_object = value.value("source_object", std::string());
-    descriptor.import_processor_id = value.value("import_processor_id", std::string());
-    descriptor.import_processor_version = value.value("import_processor_version", std::string());
-    descriptor.origin.kind = value.value("origin_kind", std::string());
-    descriptor.origin.source_representation_uri = value.value("origin_source_representation_uri", std::string());
-    descriptor.origin.source_node_id = value.value("origin_source_node_id", std::string());
-    descriptor.origin.table_index = value.value("origin_table_index", size_t(0));
-    descriptor.origin.section_path = value.value("origin_section_path", std::vector<std::string>());
-    descriptor.origin.caption = value.value("origin_caption", std::string());
-    descriptor.origin.notes = value.value("origin_notes", std::vector<std::string>());
-    const auto origin_header_mode = value.value("origin_header_mode", std::string("none"));
-    if (origin_header_mode == "explicit") descriptor.origin.header_mode = common_agent_table_header_mode::explicit_;
-    else if (origin_header_mode == "first_row") descriptor.origin.header_mode = common_agent_table_header_mode::first_row;
-    else if (origin_header_mode == "first_column") descriptor.origin.header_mode = common_agent_table_header_mode::first_column;
-    else if (origin_header_mode == "both") descriptor.origin.header_mode = common_agent_table_header_mode::both;
-    else if (origin_header_mode == "ambiguous") descriptor.origin.header_mode = common_agent_table_header_mode::ambiguous;
-    descriptor.origin.header_confidence = value.value("origin_header_confidence", 0.0);
-    descriptor.origin.header_reason = value.value("origin_header_reason", std::string());
-    descriptor.lineage.parent_dataset_uris = value.value("parent_dataset_uris", std::vector<std::string>());
-    descriptor.lineage.operation = value.value("operation", std::string());
-    descriptor.lineage.operation_summary = value.value("operation_summary", std::string());
-    return validate_common_agent_dataset_descriptor(descriptor, common_agent_dataset_limits{}, error);
+    auto value = json::parse(result["rows"][0][0].get<std::string>(), nullptr, false);
+    // Older Cozo records may rely on the metadata key for their URI.
+    if (value.is_object() && !value.contains("uri")) value["uri"] = dataset_uri;
+    return common_agent_dataset_descriptor_from_json(value, descriptor, error);
 }
 
 bool common_agent_cozo_data_store::list_dataset_descriptors(

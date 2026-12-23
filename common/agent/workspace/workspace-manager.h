@@ -1,6 +1,6 @@
 #pragma once
 
-#include "workspace-contract.h"
+#include "agent/workspace/workspace-contract.h"
 
 #include <filesystem>
 #include <fstream>

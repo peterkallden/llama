@@ -2,7 +2,7 @@
 #include "../runtime/agent-assignment-observer.h"
 #include "agent/interaction.h"
 #include "agent-daemon-mcp-agent-tools.h"
-#include "agent/agent-inbound-contract.h"
+#include "agent/contracts/agent-inbound-contract.h"
 #include "../mcp/agent-mcp-task.h"
 #include <algorithm>
 

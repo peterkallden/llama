@@ -1,6 +1,6 @@
 #include "agent/tooling/registry/tool-registry.h"
-#include "agent/tooling/contracts/schema-contract.h"
-#include "agent/dataset-contracts.h"
+#include "json-schema-validator.h"
+#include "agent/dataset/dataset-contract.h"
 #include "plan/plan-json.h"
 
 #include <exception>

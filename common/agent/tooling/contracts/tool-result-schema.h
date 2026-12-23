@@ -1,5 +1,7 @@
 #pragma once
 
+#include "agent/dataset/dataset-json.h"
+
 #include <nlohmann/json.hpp>
 #include <string>
 
@@ -17,7 +19,7 @@ inline nlohmann::ordered_json common_tool_success_payload_schema(const std::stri
             {"result", result},
             {"summary", {{"type", "string"}}},
             {"resources", {{"type", "array"}, {"items", {{"type", "object"}}}}},
-            {"dataset_refs", {{"type", "array"}, {"items", {{"type", "object"}}}}},
+            {"dataset_refs", {{"type", "array"}, {"items", common_agent_dataset_ref_json_schema()}}},
         }},
     };
 }

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "agent/adaptation/flydelta/oracles/contracts.h"
+#include "agent/adaptation/flydelta/oracles/oracle-contract.h"
 
 #include <functional>
 #include <cstddef>

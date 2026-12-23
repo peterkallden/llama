@@ -1,6 +1,6 @@
 #include "tools/agent/runtime/agent-planning-selection.h"
 #include "agent-workflow-transition.h"
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 #include "agent/artifact/artifact-contract.h"
 #include "plan/plan-workflow-state.h"
 #include "hash/hash.h"

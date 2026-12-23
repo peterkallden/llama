@@ -2,7 +2,7 @@
 
 #include "agent/sandbox/sandbox-contract.h"
 #include "tools/agent/tooling/agent-sandbox-helper.h"
-#include "agent/workspace-contract.h"
+#include "agent/workspace/workspace-contract.h"
 
 #include <algorithm>
 #include <filesystem>

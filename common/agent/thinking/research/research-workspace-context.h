@@ -1,7 +1,7 @@
 #pragma once
 
 #include "agent/thinking/research/research-contract.h"
-#include "agent/workspace-contract.h"
+#include "agent/workspace/workspace-contract.h"
 
 inline common_agent_workspace_context common_agent_workspace_context_from_research(
         const common_agent_research_workspace & workspace) {

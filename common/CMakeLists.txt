@@ -87,6 +87,8 @@ add_library(${TARGET}
     http.h
     imatrix-loader.cpp
     imatrix-loader.h
+    json-field-mapping.h
+    resource/resource-json.h
     json-partial.cpp
     json-partial.h
     json-schema-to-grammar.cpp
@@ -252,5 +254,11 @@ if (LLAMA_PLAN)
     add_subdirectory(plan)
 endif()
 if (LLAMA_AGENT_RUNTIME)
+    # Generic schema validation is shared by interaction, tooling and MCP.
+    add_library(llama-json-schema-validator json-schema-validator.cpp json-schema-validator.h)
+    target_include_directories(llama-json-schema-validator PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(llama-json-schema-validator PUBLIC cxx_std_17)
+    target_link_libraries(llama-json-schema-validator PUBLIC llama-common)
+    set_target_properties(llama-json-schema-validator PROPERTIES POSITION_INDEPENDENT_CODE ON WINDOWS_EXPORT_ALL_SYMBOLS ON)
     add_subdirectory(agent)
 endif()

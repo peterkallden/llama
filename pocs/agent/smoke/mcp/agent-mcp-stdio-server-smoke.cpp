@@ -2,7 +2,7 @@
 #include "tools/agent/mcp/agent-mcp-server-tool-registry.h"
 #include "tools/agent/mcp/agent-mcp-stdio-server.h"
 #include "tools/agent/mcp/agent-mcp-protocol.h"
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 
 #include <nlohmann/json.hpp>
 #include <cstdio>

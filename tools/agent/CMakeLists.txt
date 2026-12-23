@@ -27,10 +27,10 @@ set(AGENT_RUNTIME_SOURCES
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-http-client.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-http-transport.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-client-factory.cpp
-    ${PROJECT_SOURCE_DIR}/tools/agent/tooling/agent-selection-contracts.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/tooling/agent-selection-contract.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-stdio-client.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/tooling/agent-tool-provider.cpp
-    ${PROJECT_SOURCE_DIR}/tools/agent/tooling/agent-tool-result-json-contracts.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/tooling/agent-tool-result-json-contract.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/tooling/agent-tool-runtime-adapter.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-learning-producer.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/resource/agent-resource-catalog.cpp
@@ -184,7 +184,7 @@ list(REMOVE_ITEM AGENT_RUNTIME_SOURCES ${AGENT_RUNTIME_ADAPTER_SOURCES})
 
 set(AGENT_RUNTIME_SELECTION_SOURCES
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-planning-selection.cpp
-    ${PROJECT_SOURCE_DIR}/tools/agent/tooling/agent-selection-contracts.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/tooling/agent-selection-contract.cpp
 )
 
 set(AGENT_RUNTIME_PACKAGE_SOURCES
@@ -200,7 +200,7 @@ set(AGENT_TOOL_PROVIDER_SOURCES
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-route-compiler.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/tooling/agent-result-view.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/tooling/agent-tool-provider.cpp
-    ${PROJECT_SOURCE_DIR}/tools/agent/tooling/agent-tool-result-json-contracts.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/tooling/agent-tool-result-json-contract.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/tooling/agent-tool-runtime-adapter.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-learning-producer.cpp
 )
@@ -950,7 +950,6 @@ target_link_libraries(llama-agent-runtime-support PUBLIC llama-agent-daemon-prot
 set(AGENT_MCP_SERVER_SOURCES
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-subscription.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-task-dispatch.cpp
-    ${PROJECT_SOURCE_DIR}/common/agent/tooling/contracts/schema-contract.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-skills.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-server-protocol.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/mcp/agent-mcp-server-tool-registry.cpp
@@ -1060,10 +1059,11 @@ target_compile_features(llama-agent-mcp-server PUBLIC cxx_std_17)
 # compile definitions (including OpenSSL) to every consumer.
 target_link_libraries(llama-agent-mcp-server
     PUBLIC
+        llama-json-schema-validator
         cpp-httplib
         llama-common
         Threads::Threads
-        llama-agent-dataset-contracts
+        llama-agent-domain-contracts
         llama-agent-mcp-core
         llama-agent-tooling
         llama-agent-core
@@ -1086,7 +1086,8 @@ endif()
 if(LLAMA_TOOLS_INSTALL OR LLAMA_AGENT_PACKAGE_INSTALL)
     set(AGENT_PACKAGE_LIBRARY_TARGETS
         llama-agent-interaction
-        llama-agent-dataset-contracts
+        llama-json-schema-validator
+        llama-agent-domain-contracts
         llama-agent-artifact
         llama-agent-visualization-contracts
         llama-agent-research-contracts

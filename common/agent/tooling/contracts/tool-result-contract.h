@@ -1,5 +1,8 @@
 #pragma once
 
+#include "agent/tooling/contracts/resource-tool-contract.h"
+#include "agent/tooling/contracts/web-tool-contract.h"
+
 #include "agent/tooling/contracts/tool-runtime-contract.h"
 #include "memory/memory-tool-service.h"
 #include "plan/plan-types.h"
@@ -10,48 +13,6 @@
 #include <optional>
 #include <string>
 #include <vector>
-
-struct common_tool_resource_read_result {
-    agent_resource_descriptor resource;
-    std::string representation = "text";
-    std::string content;
-    std::string content_encoding;
-};
-
-struct common_tool_resource_inspect_result {
-    agent_resource_descriptor resource;
-    std::vector<std::string> available_representations = {"text"};
-};
-
-struct common_tool_web_search_result {
-    nlohmann::ordered_json results;
-    std::string provider;
-    std::optional<bool> truncated;
-    std::optional<size_t> total_results;
-};
-
-struct common_tool_web_fetch_result {
-    std::string url;
-    std::string final_url;
-    int status = 0;
-    std::string content_type;
-    std::string title;
-    std::string text;
-    bool truncated = false;
-};
-
-struct common_tool_web_fetch_inline_result {
-    std::string url;
-    std::string final_url;
-    int status = 0;
-    std::string content_type;
-    std::string title;
-    std::string text_excerpt;
-    size_t text_length = 0;
-    bool truncated = false;
-    std::string resource_ref;
-    bool preview_truncated = false;
-};
 
 struct common_tool_memory_search_payload {
     std::vector<common_memory_hit> hits;
@@ -94,29 +55,6 @@ struct common_tool_plan_get_payload {
     std::vector<common_tool_plan_get_step_payload> steps;
     std::optional<size_t> history_count;
 };
-
-nlohmann::ordered_json common_tool_resource_descriptor_to_json(
-    const agent_resource_descriptor & descriptor);
-
-nlohmann::ordered_json common_tool_resource_read_result_to_json(
-        const common_tool_resource_read_result & result);
-
-nlohmann::ordered_json common_tool_resource_inspect_result_to_json(
-        const common_tool_resource_inspect_result & result);
-
-nlohmann::ordered_json common_tool_web_search_result_to_json(
-    const common_tool_web_search_result & result);
-
-nlohmann::ordered_json common_tool_web_fetch_result_to_json(
-    const common_tool_web_fetch_result & result);
-
-nlohmann::ordered_json common_tool_web_fetch_inline_result_to_json(
-    const common_tool_web_fetch_inline_result & result);
-
-common_tool_web_fetch_inline_result common_tool_web_fetch_make_inline_result(
-    const common_tool_web_fetch_result & result,
-    std::string resource_ref = {},
-    size_t max_preview_bytes = 1024);
 
 nlohmann::ordered_json common_tool_memory_record_to_json(
     const common_memory_record & memory);

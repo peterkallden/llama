@@ -11,7 +11,7 @@
 #include "runtime-resource.h"
 #include "../mcp/agent-mcp-http-transport.h"
 #include "common/agent/credentials/agent-credential-provider.h"
-#include "agent/dataset-contracts.h"
+#include "agent/dataset/dataset-contract.h"
 #include "common/agent/contracts/agent-learning.h"
 
 #include <nlohmann/json.hpp>

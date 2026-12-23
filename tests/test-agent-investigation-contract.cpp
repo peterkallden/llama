@@ -1,6 +1,6 @@
-#include "agent/investigation-contracts.h"
-#include "agent/investigation-sources.h"
-#include "agent/investigation-log-parser.h"
+#include "agent/investigation/investigation-contract.h"
+#include "agent/investigation/investigation-sources.h"
+#include "agent/investigation/investigation-log-parser.h"
 
 #include <cmath>
 #include <iostream>

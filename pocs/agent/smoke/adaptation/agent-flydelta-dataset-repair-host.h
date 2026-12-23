@@ -2,11 +2,11 @@
 
 #include "agent-data-store-cozo.h"
 #include "agent/agent-inference.h"
-#include "agent/runtime-json-contracts.h"
+#include "agent/protocol/runtime-json-contract.h"
 #include "agent/tooling/adapters/tool-adapters.h"
 #include "agent/tooling/catalog/tool-catalog.h"
 #include "agent/tooling/catalog/model-projection.h"
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 #include "agent/tooling/registry/tool-registry.h"
 #include "agent/tooling/schema/tool-output-codec.h"
 #include "agent/tooling/schema/tool-schema-compact.h"

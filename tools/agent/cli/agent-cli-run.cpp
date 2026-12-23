@@ -18,7 +18,7 @@
 #include "agent/agent-runtime.h"
 #include "agent/learning/memory-learning.h"
 #include "agent/thinking/reflection-json.h"
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 #include "plan/plan-context.h"
 #include "plan/plan-in-memory.h"
 #endif

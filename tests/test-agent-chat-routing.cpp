@@ -12,7 +12,7 @@
 #include "tools/agent/runtime/agent-http-inference.h"
 #include "plan/plan-json.h"
 #include "agent/tooling/catalog/tool-catalog.h"
-#include "agent/tooling/contracts/schema-contract.h"
+#include "json-schema-validator.h"
 #include "json-schema-to-grammar.h"
 #include "tools/agent/cli/agent-cli-host-adapter.h"
 #include "tools/agent/host/agent-sandbox-assembly.h"

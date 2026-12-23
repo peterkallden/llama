@@ -5,7 +5,7 @@
 #include "agent/sandbox/sandbox-operation-review.h"
 #include "agent/sandbox/sandbox-runtime.h"
 #include "agent/sandbox/source-snapshot.h"
-#include "agent/workspace-manager.h"
+#include "agent/workspace/workspace-manager.h"
 #include "agent/tooling/contracts/tool-runtime-contract.h"
 #include "hash/hash.h"
 #include "agent-execution-artifacts.h"

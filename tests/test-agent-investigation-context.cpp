@@ -1,4 +1,4 @@
-#include "agent/investigation-context.h"
+#include "agent/investigation/investigation-context.h"
 #include "plan/plan-context.h"
 #include <stdexcept>
 #include <algorithm>

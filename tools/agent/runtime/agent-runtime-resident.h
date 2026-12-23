@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../runtime/agent-runtime-host-contracts.h"
+#include "../runtime/agent-runtime-host-contract.h"
 #include "../runtime/agent-runtime-tooling.h"
 #include "../runtime/agent-runtime-turn.h"
 #include "agent-model-residency.h"

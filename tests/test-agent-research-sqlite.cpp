@@ -1,4 +1,5 @@
 #include "tools/agent/data/agent-data-store-sqlite.h"
+#include "agent/dataset/dataset-json.h"
 #include <filesystem>
 #include <iostream>
 
@@ -15,6 +16,24 @@ int main() {
     draft.draft_revision = 1; draft.payload_uri = "agent-resource://resource/1"; draft.payload_fingerprint = "hash";
     common_agent_sqlite_data_store store;
     REQUIRE(store.open(path.string(), error));
+    common_agent_dataset_descriptor dataset;
+    dataset.ref.uri = "dataset://remote/events";
+    dataset.ref.name = "Events";
+    dataset.ref.column_count = 1;
+    dataset.ref.source_representation = "api:query";
+    dataset.ref.source_provider = "events-api";
+    dataset.ref.source_operation = "listEvents";
+    dataset.ref.source_request_json = R"({"limit":10})";
+    dataset.ref.storage_mode = common_agent_dataset_storage_mode::virtual_;
+    dataset.ref.count_kind = common_agent_dataset_count_kind::unknown;
+    dataset.columns = {{"event_id", common_agent_dataset_column_type::integer, false}};
+    dataset.capabilities = {"query"};
+    dataset.read_context_id = "private-read-context";
+    dataset.source_sheet_index = 0;
+    REQUIRE(store.put_dataset_descriptor(dataset, error));
+    common_agent_dataset_descriptor restored_dataset;
+    REQUIRE(store.get_dataset_descriptor(dataset.ref.uri, restored_dataset, error));
+    REQUIRE(common_agent_dataset_descriptor_to_json(restored_dataset) == common_agent_dataset_descriptor_to_json(dataset));
     common_agent_research_draft_ref saved; bool already = false;
     REQUIRE(store.save_research_draft(scope, draft, 0, saved, already, error) && !already);
     REQUIRE(store.save_research_draft(scope, draft, 0, saved, already, error) && already);
@@ -22,6 +41,11 @@ int main() {
     REQUIRE(!store.save_research_draft(scope, conflicting, 0, saved, already, error));
     error.clear(); store.close();
     REQUIRE(store.open(path.string(), error));
+    REQUIRE(store.get_dataset_descriptor(dataset.ref.uri, restored_dataset, error));
+    REQUIRE(restored_dataset.capabilities == dataset.capabilities && restored_dataset.read_context_id == dataset.read_context_id);
+    std::vector<common_agent_dataset_descriptor> datasets;
+    REQUIRE(store.list_dataset_descriptors(datasets, error) && datasets.size() == 1);
+    REQUIRE(common_agent_dataset_descriptor_to_json(datasets[0]) == common_agent_dataset_descriptor_to_json(dataset));
     REQUIRE(store.get_research_draft("draft", scope, saved, error) && saved.payload_uri == draft.payload_uri);
     auto other = scope; other.session_id = "other";
     REQUIRE(!store.get_research_draft("draft", other, saved, error));

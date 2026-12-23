@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <optional>
 #include "resource/resource-contract.h"
-#include "agent/dataset-contracts.h"
+#include "agent/dataset/dataset-contract.h"
 #include <string>
 #include <map>
 #include <vector>

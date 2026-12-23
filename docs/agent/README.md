@@ -38,6 +38,9 @@ Runtime blueprints, workflow contracts, route compilation and domain-adapter
 boundaries are documented in [Agent Workflows](agent-workflows.md); these are
 separate from the CI workflows listed above.
 
+Shared domain contracts, typed JSON mappings and package ownership are described
+in [Contract Ownership](agent-contract-ownership.md).
+
 Source repository navigation, semantic code operations, their bootstrap
 workflows and current graph-presentation limits are documented in
 [Source Code Analysis](code-analysis.md).

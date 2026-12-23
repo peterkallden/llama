@@ -12,10 +12,10 @@
 #include "agent/tooling/adapters/families/graph-adapters.h"
 #include "tools/agent/resource/dispatch/agent-resource-processor-dispatch.h"
 #include "agent/tooling/bridge/tool-chat-bridge.h"
-#include "agent/tooling/contracts/tool-result-contracts.h"
-#include "agent/tooling/contracts/schema-contract.h"
+#include "agent/tooling/contracts/tool-result-contract.h"
+#include "json-schema-validator.h"
 #include "agent/artifact/artifact-contract.h"
-#include "agent/investigation-access.h"
+#include "agent/investigation/investigation-access.h"
 #include "agent/sandbox/sandbox-host-config.h"
 #include "tools/agent/tooling/agent-sandbox-helper.h"
 #include "agent/tooling/adapters/families/failure-identity.h"
@@ -2807,10 +2807,37 @@ int main() {
            foundation_data.last_request.find(R"("group_by":["region"])" ) != std::string::npos);
     result = foundation_registry.execute({"statistics.value_counts", R"({"dataset":"dataset://analysis/sales","column":"region","limit":5})"});
     assert(result.ok && foundation_data.last_operation == "statistics.value_counts");
-    result = foundation_registry.execute({"data.aggregate", R"({"dataset":"dataset://analysis/sales","group_by":"region","sum":"amount"})"});
+    result = foundation_registry.execute({"data.aggregate", R"({"dataset":"dataset://analysis/sales","group_by":"name","sum":"value"})"});
     assert(result.ok && foundation_data.last_operation == "data.aggregate" &&
-           foundation_data.last_request.find(R"("group_by":["region"])" ) != std::string::npos &&
-           foundation_data.last_request.find(R"("function":"sum","column":"amount")" ) != std::string::npos);
+           foundation_data.last_request.find(R"("group_by":["name"])" ) != std::string::npos &&
+           foundation_data.last_request.find(R"("function":"sum","column":"value")" ) != std::string::npos);
+    for (const auto & grouping : {R"("None")", R"(["-"])", R"(["name","missing"])", R"(["Name"])"}) {
+        const auto previous_request = foundation_data.last_request;
+        result = foundation_registry.execute({"data.aggregate",
+            std::string(R"({"dataset":"dataset://analysis/sales","measures":[{"function":"count"}],"group_by":)") + grouping + "}"});
+        assert(!result.ok && result.failure_code == "tool.data.invalid_group_by" &&
+            result.failure_class == common_tool_failure_class::validation && result.retryable);
+        assert(result.safe_summary.find("allowed:") != std::string::npos &&
+            result.safe_summary.find("name") != std::string::npos &&
+            result.safe_summary.find("value") != std::string::npos &&
+            result.safe_summary.find("received group_by:") != std::string::npos &&
+            result.safe_summary.find("omit group_by or provide []") != std::string::npos);
+        assert(foundation_data.last_request == previous_request);
+    }
+    for (const auto & grouping : {"", R"(,"group_by":[])", R"(,"group_by":["name"])"}) {
+        result = foundation_registry.execute({"data.aggregate",
+            std::string(R"({"dataset":"dataset://analysis/sales","measures":[{"function":"count"}])") + grouping + "}"});
+        assert(result.ok && foundation_data.last_operation == "data.aggregate");
+    }
+    // Sentinel-looking names are valid only when the authoritative schema contains them.
+    {
+        const auto original = foundation_data.stored_descriptor;
+        foundation_data.stored_descriptor.columns[0].name = "None";
+        result = foundation_registry.execute({"data.aggregate",
+            R"({"dataset":"dataset://analysis/sales","group_by":["None"],"measures":[{"function":"count"}]})"});
+        assert(result.ok && foundation_data.last_request.find(R"("group_by":["None"])" ) != std::string::npos);
+        foundation_data.stored_descriptor = original;
+    }
     result = foundation_registry.execute({"data.aggregate", R"json({"dataset":"dataset://analysis/sales","select":"sum(amount)"})json"});
     assert(result.ok && foundation_data.last_operation == "data.aggregate" &&
            foundation_data.last_request.find(R"("measures":[{"function":"sum","column":"amount"}])") != std::string::npos &&

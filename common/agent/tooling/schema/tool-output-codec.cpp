@@ -1,7 +1,7 @@
 #include "agent/tooling/schema/tool-output-codec.h"
 
 #include "agent/tooling/schema/tool-schema-compact.h"
-#include "agent/dataset-contracts.h"
+#include "agent/dataset/dataset-contract.h"
 #include "plan/plan-model-limits.h"
 
 #include <nlohmann/json.hpp>

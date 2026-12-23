@@ -1,6 +1,6 @@
 #pragma once
 
-#include "agent-contract.h"
+#include "agent/agent-contract.h"
 
 #include <optional>
 #include <string>

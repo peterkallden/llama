@@ -1,7 +1,7 @@
 #pragma once
 
 #include "agent/data-store.h"
-#include "agent/dataset-contracts.h"
+#include "agent/dataset/dataset-contract.h"
 
 #include <string>
 #include <optional>

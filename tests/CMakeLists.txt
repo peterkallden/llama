@@ -491,6 +491,8 @@ if (LLAMA_AGENT_RUNTIME)
         test-agent-investigation-context.cpp
         test-agent-response-protocol.cpp
         test-agent-runtime-json.cpp
+        test-agent-dataset-json.cpp
+        test-agent-tool-payload-contracts.cpp
         test-agent-chat-routing.cpp
         test-agent-context-management.cpp
         test-agent-context-allocation.cpp

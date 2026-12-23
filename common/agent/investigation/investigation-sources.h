@@ -1,6 +1,6 @@
 #pragma once
 
-#include "investigation-contracts.h"
+#include "agent/investigation/investigation-contract.h"
 
 // Provider IDs are identity domains; source record IDs remain distinct.
 std::vector<std::string> common_investigation_search_providers(

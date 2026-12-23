@@ -1,7 +1,7 @@
 #include "agent-mcp-server-tool-registry.h"
 
-#include "agent/dataset-contracts.h"
-#include "agent/tooling/contracts/schema-contract.h"
+#include "agent/dataset/dataset-contract.h"
+#include "json-schema-validator.h"
 #include "agent/tooling/contracts/tool-result-schema.h"
 #include "agent/tooling/catalog/tool-catalog.h"
 

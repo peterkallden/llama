@@ -1,7 +1,7 @@
 #pragma once
 
 #include "agent-host-provider-auth-config.h"
-#include "agent/investigation-contracts.h"
+#include "agent/investigation/investigation-contract.h"
 
 #include <cstddef>
 #include <cstdint>

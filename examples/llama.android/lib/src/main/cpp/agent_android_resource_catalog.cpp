@@ -1,5 +1,5 @@
 #include "agent_android_resource_catalog.h"
-#include "agent/tooling/contracts/tool-result-contracts.h"
+#include "agent/tooling/contracts/tool-result-contract.h"
 #include "plan/plan-resource-provenance-json.h"
 #include <nlohmann/json.hpp>
 #include <stdexcept>

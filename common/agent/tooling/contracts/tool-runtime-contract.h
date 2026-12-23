@@ -1,7 +1,7 @@
 #pragma once
 
 #include "resource/resource-contract.h"
-#include "agent/dataset-contracts.h"
+#include "agent/dataset/dataset-contract.h"
 #include "agent/contracts/agent-learning.h"
 
 #include <cstddef>

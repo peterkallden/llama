@@ -1,4 +1,4 @@
-#include "agent-tool-result-json-contracts.h"
+#include "agent-tool-result-json-contract.h"
 #include "agent/tooling/contracts/tool-result-schema.h"
 
 using json = nlohmann::ordered_json;

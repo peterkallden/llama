@@ -2,7 +2,7 @@
 
 #include "../runtime/agent-runtime-assembly.h"
 #include "agent/adaptation/adapter-registry.h"
-#include "agent/runtime/agent-inference-contracts.h"
+#include "agent/runtime/agent-inference-contract.h"
 
 #include "chat.h"
 #include "llama.h"

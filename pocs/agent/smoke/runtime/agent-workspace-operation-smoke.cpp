@@ -1,6 +1,6 @@
 #include "agent/thinking/research/research-workspace-context.h"
 #include "agent/thinking/research/research-workspace-factory.h"
-#include "agent/workspace-manager.h"
+#include "agent/workspace/workspace-manager.h"
 
 #include <cassert>
 #include <filesystem>

@@ -1,6 +1,8 @@
 #include "agent/tooling/contracts/project-source-contract.h"
 #include "agent/tooling/catalog/tool-catalog.h"
 #include "agent/tooling/catalog/model-projection.h"
+#include "agent/tooling/contracts/resource-tool-contract.h"
+#include "agent/tooling/contracts/web-tool-contract.h"
 
 #include <nlohmann/json.hpp>
 
@@ -49,6 +51,15 @@ common_tool_definition tool(
         definition.model_input_schema_json = R"({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string","minLength":1,"maxLength":64},"representation":{"type":"string","enum":["text","bytes"],"default":"text"},"offset":{"type":"integer","minimum":0,"maximum":1073741824},"max_bytes":{"type":"integer","minimum":1,"maximum":10485760,"description":"Requested range in bytes; large ranges are returned in pages. Follow range.next_offset and range.remaining_bytes."}}})";
     }
     definition.result_schema_json = result;
+    if (std::string(name) == "resource.read" || std::string(name) == "resource.inspect") {
+        definition.result_schema_json = (std::string(name) == "resource.read"
+            ? common_tool_resource_read_result_json_schema()
+            : common_tool_resource_inspect_result_json_schema()).dump();
+        // Preserve the existing generic model view while typing the host contract.
+        definition.model_result_schema_json = result;
+    } else if (std::string(name) == "web.fetch") {
+        definition.result_schema_json = common_tool_web_fetch_inline_result_json_schema().dump();
+    }
     if (common_tool_accepts_project_source(name)) {
         auto schema = nlohmann::ordered_json::parse(result);
         schema["properties"]["project_source"] = {{"type", "object"}};
@@ -511,7 +522,7 @@ std::vector<common_tool_definition> builtin_definitions() {
     set_model_result_schema("dataset.validate", R"({"type":"object","properties":{"valid":{"type":"boolean"},"violations":{"type":"array","items":{"type":"object"}}}})");
     set_model_result_schema("statistics.describe", R"({"type":"object","properties":{"dataset":{"type":"string"},"selected_columns":{"type":"array","items":{"type":"string"}},"columns":{"type":"array","description":"per-column count, null_count, min, max, mean and stddev","items":{"type":"object"}},"groups":{"type":"array","description":"the same statistics for each requested group","items":{"type":"object"}},"group_by":{"type":"array","items":{"type":"string"}},"scanned_rows":{"type":"integer"},"scan_truncated":{"type":"boolean"}}})");
     set_model_result_schema("statistics.outliers", R"({"type":"object","properties":{"method":{"type":"string"},"multiplier":{"type":"number"},"columns":{"type":"array","description":"per-column IQR thresholds and matching rows","items":{"type":"object"}},"group_by":{"type":"array","items":{"type":"string"}},"scanned_rows":{"type":"integer"},"scan_truncated":{"type":"boolean"}}})");
-    set_model_result_schema("web.fetch", R"({"type":"object","properties":{"url":{"type":"string"},"final_url":{"type":"string"},"status":{"type":"integer"},"content_type":{"type":"string"},"title":{"type":"string"},"text_excerpt":{"type":"string","maxLength":1024},"text_length":{"type":"integer","description":"UTF-8 byte length of extracted text."},"truncated":{"type":"boolean","description":"The fetched body was truncated by max_bytes."},"preview_truncated":{"type":"boolean","description":"The inline text_excerpt is shorter than the available extracted text."},"resource_ref":{"type":"string","x-agent-type":"resource_ref"}}})");
+    set_model_result_schema("web.fetch", common_tool_web_fetch_inline_result_json_schema().dump().c_str());
 
     // Advertise the same exactly-one-source contract enforced by the host
     // normalizer, for both the canonical executor and model-facing schemas.

@@ -122,14 +122,15 @@ if (LLAMA_AGENT_SANDBOX)
     endif()
 endif()
 
-add_library(llama-agent-dataset-contracts
-    dataset-contracts.cpp dataset-contracts.h
-    investigation-contracts.cpp investigation-contracts.h)
-target_include_directories(llama-agent-dataset-contracts PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
-target_compile_features(llama-agent-dataset-contracts PUBLIC cxx_std_17)
-target_link_libraries(llama-agent-dataset-contracts PUBLIC llama-common)
+add_library(llama-agent-domain-contracts
+    dataset/dataset-contract.cpp dataset/dataset-contract.h
+    dataset/dataset-json.cpp dataset/dataset-json.h
+    investigation/investigation-contract.cpp investigation/investigation-contract.h)
+target_include_directories(llama-agent-domain-contracts PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
+target_compile_features(llama-agent-domain-contracts PUBLIC cxx_std_17)
+target_link_libraries(llama-agent-domain-contracts PUBLIC llama-common)
 if (BUILD_SHARED_LIBS)
-    set_target_properties(llama-agent-dataset-contracts PROPERTIES
+    set_target_properties(llama-agent-domain-contracts PROPERTIES
         POSITION_INDEPENDENT_CODE ON
         WINDOWS_EXPORT_ALL_SYMBOLS ON
     )
@@ -159,7 +160,7 @@ add_library(${TARGET}
     interaction-research.cpp interaction-research.h
     interaction-runtime.cpp interaction-runtime.h
     grounding/workflow-grounding.cpp grounding/workflow-grounding.h
-    runtime-json-contracts.cpp runtime-json-contracts.h
+    protocol/runtime-json-contract.cpp protocol/runtime-json-contract.h
     synthesis-state.cpp synthesis-state.h
     review-checklist.cpp review-checklist.h
     method-phases.cpp method-phases.h
@@ -182,7 +183,7 @@ add_library(${TARGET}
     adaptation/lifecycle-store.cpp adaptation/lifecycle-store.h
     adaptation/evaluation-contract.cpp adaptation/evaluation-contract.h
     adaptation/flydelta/flydelta.cpp adaptation/flydelta/flydelta.h
-    adaptation/flydelta/flydelta-contracts.cpp adaptation/flydelta/flydelta-contracts.h
+    adaptation/flydelta/flydelta-contract.cpp adaptation/flydelta/flydelta-contract.h
     adaptation/flydelta/flydelta-experiment.cpp adaptation/flydelta/flydelta-experiment.h
     adaptation/flydelta/flydelta-experiment-orchestration.cpp adaptation/flydelta/flydelta-experiment-orchestration.h
     adaptation/flydelta/experiment/flydelta-experiment-routes.cpp adaptation/flydelta/experiment/flydelta-experiment-routes.h
@@ -242,8 +243,8 @@ adaptation/flydelta/flydelta-scale-search.cpp adaptation/flydelta/flydelta-scale
     adaptation/flydelta/experiment/flydelta-outcome-guidance.cpp adaptation/flydelta/experiment/flydelta-outcome-guidance.h
     adaptation/flydelta/experiment/flydelta-guidance-qualification.cpp adaptation/flydelta/experiment/flydelta-guidance-qualification.h
     prediction/outcome-guidance.cpp prediction/outcome-guidance.h
-    investigation-context.cpp investigation-context.h
-    investigation-prioritization.cpp investigation-contracts.h
+    investigation/investigation-context.cpp investigation/investigation-context.h
+    investigation/investigation-prioritization.cpp investigation/investigation-contract.h
     adaptation/flydelta/flydelta-decision-margin.cpp adaptation/flydelta/flydelta-decision-margin.h
     adaptation/flydelta/flydelta-deep-search.cpp adaptation/flydelta/flydelta-deep-search.h
     adaptation/flydelta/flydelta-evidence-depth.cpp adaptation/flydelta/flydelta-evidence-depth.h
@@ -256,7 +257,7 @@ adaptation/flydelta/flydelta-scale-search.cpp adaptation/flydelta/flydelta-scale
     adaptation/flydelta/flydelta-concept.cpp adaptation/flydelta/flydelta-concept.h
     adaptation/flydelta/flydelta-semantic-decision.cpp adaptation/flydelta/flydelta-semantic-decision.h
     adaptation/flydelta/flydelta-progress.cpp adaptation/flydelta/flydelta-progress.h
-    adaptation/flydelta/oracles/contracts.cpp adaptation/flydelta/oracles/contracts.h
+    adaptation/flydelta/oracles/oracle-contract.cpp adaptation/flydelta/oracles/oracle-contract.h
     adaptation/semi-oracle.cpp adaptation/semi-oracle.h adaptation/semi-oracle-target.cpp
     adaptation/semi-oracle-target.h adaptation/semi-oracle-search.cpp
     adaptation/semi-oracle-search.h adaptation/semi-oracle-store.h
@@ -281,7 +282,6 @@ adaptation/flydelta/flydelta-scale-search.cpp adaptation/flydelta/flydelta-scale
     adaptation/concept-candidate-index.cpp adaptation/concept-candidate-index.h
     thinking/reflection-json.cpp thinking/reflection-json.h
     thinking/reflection-references.cpp thinking/reflection-references.h
-    tooling/contracts/schema-contract.cpp tooling/contracts/schema-contract.h
     tooling/adapters/tool-adapters.cpp tooling/adapters/tool-adapters.h
     tooling/adapters/families/memory-adapters.cpp tooling/adapters/families/memory-adapters.h
     tooling/adapters/families/oracle-adapters.cpp tooling/adapters/families/oracle-adapters.h
@@ -295,7 +295,9 @@ adaptation/flydelta/flydelta-scale-search.cpp adaptation/flydelta/flydelta-scale
     tooling/catalog/tool-catalog.cpp tooling/catalog/tool-catalog.h
     tooling/bridge/tool-chat-bridge.cpp tooling/bridge/tool-chat-bridge.h
     tooling/registry/tool-registry.cpp tooling/registry/tool-registry.h
-    tooling/contracts/tool-result-contracts.cpp tooling/contracts/tool-result-contracts.h
+    tooling/contracts/tool-result-contract.cpp tooling/contracts/tool-result-contract.h
+    tooling/contracts/resource-tool-contract.cpp tooling/contracts/resource-tool-contract.h
+    tooling/contracts/web-tool-contract.cpp tooling/contracts/web-tool-contract.h
     tooling/schema/tool-schema-compact.cpp tooling/schema/tool-schema-compact.h
     tooling/schema/tool-output-codec.cpp tooling/schema/tool-output-codec.h
     tooling/schema/tool-dsl-grammar.cpp tooling/schema/tool-dsl-grammar.h
@@ -312,7 +314,6 @@ adaptation/flydelta/flydelta-scale-search.cpp adaptation/flydelta/flydelta-scale
 # to a tool family do not relink the planning/thinking implementation.
 set(AGENT_TOOLING_SOURCES
     tooling/catalog/model-projection.cpp
-    tooling/contracts/schema-contract.cpp
     tooling/contracts/tool-result-schema.h
     tooling/adapters/tool-adapters.cpp
     tooling/adapters/families/memory-adapters.cpp
@@ -332,7 +333,9 @@ set(AGENT_TOOLING_SOURCES
     tooling/catalog/tool-catalog.cpp
     tooling/bridge/tool-chat-bridge.cpp
     tooling/registry/tool-registry.cpp
-    tooling/contracts/tool-result-contracts.cpp
+    tooling/contracts/tool-result-contract.cpp
+    tooling/contracts/resource-tool-contract.cpp
+    tooling/contracts/web-tool-contract.cpp
     tooling/schema/tool-schema-compact.cpp
     tooling/schema/tool-output-codec.cpp
     tooling/schema/tool-dsl-grammar.cpp
@@ -371,19 +374,11 @@ list(APPEND AGENT_FLYDELTA_SOURCES
 )
 set_property(TARGET ${TARGET} PROPERTY SOURCES ${AGENT_CORE_SOURCES})
 
-# Form validation is shared below both interaction ownership and tool adapters.
-list(REMOVE_ITEM AGENT_TOOLING_SOURCES tooling/contracts/schema-contract.cpp)
-add_library(llama-agent-schema-contract tooling/contracts/schema-contract.cpp tooling/contracts/schema-contract.h)
-target_include_directories(llama-agent-schema-contract PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
-target_compile_features(llama-agent-schema-contract PUBLIC cxx_std_17)
-target_link_libraries(llama-agent-schema-contract PUBLIC llama-common)
-set_target_properties(llama-agent-schema-contract PROPERTIES POSITION_INDEPENDENT_CODE ON WINDOWS_EXPORT_ALL_SYMBOLS ON)
-
 add_library(llama-agent-tooling ${AGENT_TOOLING_SOURCES})
 target_include_directories(llama-agent-tooling PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_compile_features(llama-agent-tooling PUBLIC cxx_std_17)
 target_link_libraries(llama-agent-tooling
-    PUBLIC llama-common llama-agent-schema-contract llama-agent-interaction llama-agent-artifact llama-agent-dataset-contracts llama-agent-visualization-contracts
+    PUBLIC llama-common llama-json-schema-validator llama-agent-interaction llama-agent-artifact llama-agent-domain-contracts llama-agent-visualization-contracts
         llama-agent-research-contracts llama-agent-plan llama-agent-memory
     PRIVATE cpp-httplib vendor::hash
 )
@@ -422,7 +417,7 @@ target_compile_features(${TARGET} PUBLIC cxx_std_17)
 target_link_libraries(${TARGET}
     PUBLIC
         llama-agent-artifact
-        llama-agent-dataset-contracts
+        llama-agent-domain-contracts
         llama-agent-visualization-contracts
         llama-agent-research-contracts
         llama-agent-plan
@@ -472,6 +467,6 @@ endif()
 add_library(llama-agent-interaction interaction.cpp interaction.h interaction-native.cpp interaction-native.h operation-review.cpp operation-review.h)
 target_include_directories(llama-agent-interaction PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_compile_features(llama-agent-interaction PUBLIC cxx_std_17)
-target_link_libraries(llama-agent-interaction PUBLIC llama-common llama-agent-schema-contract PRIVATE vendor::hash)
+target_link_libraries(llama-agent-interaction PUBLIC llama-common llama-json-schema-validator PRIVATE vendor::hash)
 set_target_properties(llama-agent-interaction PROPERTIES POSITION_INDEPENDENT_CODE ON WINDOWS_EXPORT_ALL_SYMBOLS ON)
 target_link_libraries(${TARGET} PUBLIC llama-agent-interaction)

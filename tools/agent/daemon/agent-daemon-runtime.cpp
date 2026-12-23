@@ -25,7 +25,7 @@
 #include "../mcp/agent-mcp-server-tool-registry.h"
 #include "llama.h"
 #include "agent/agent-scope.h"
-#include "agent/investigation-access.h"
+#include "agent/investigation/investigation-access.h"
 #include "agent/agent-bootstrap.h"
 #include "tools/agent/cli/agent-cli-memory-tools.h"
 #include "../runtime/agent-runtime-package-io.h"

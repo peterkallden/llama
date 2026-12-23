@@ -1,7 +1,7 @@
 #pragma once
 
 #include "agent/data-store.h"
-#include "agent/investigation-sources.h"
+#include "agent/investigation/investigation-sources.h"
 #include "resource/resource-contract.h"
 
 // Shared host authorization for tool calls and selected chat context. The

@@ -23,7 +23,7 @@ paths still use `model.path` until catalog migration is enabled explicitly.
 
 The Android work follows the same boundary. Model and inference settings that
 are needed to create a runtime session live in the host-neutral
-`agent/runtime/agent-inference-contracts.h` contract. CLI, daemon and Android
+`agent/runtime/agent-inference-contract.h` contract. CLI, daemon and Android
 adapters translate their own configuration into that contract; CLI argument
 parsing and Android/JNI types do not belong in it. The Android Service and JNI
 facade are host/application work and must drive the existing resident runtime,
@@ -1151,7 +1151,7 @@ not content hashes. Previously published documents retain their renderer
 version and exact stored JSON across retries and format changes.
 
 The first common contract slice is implemented in
-`common/agent/dataset-contracts.h`. It validates dataset references and
+`common/agent/dataset/dataset-contract.h`. It validates dataset references and
 descriptors without selecting a backend. Host limits cover source bytes,
 worksheet count, rows, columns, cells and generated datasets; materialization
 and query execution remain the responsibility of the configured data-store
@@ -6158,7 +6158,7 @@ two newly extracted runtime libraries:
 
 ```text
 llama-agent-core.so
-llama-agent-dataset-contracts.so
+llama-agent-domain-contracts.so
 llama-agent-memory.so
 llama-agent-plan.so
 llama-agent-sandbox.so
@@ -6178,7 +6178,7 @@ as a public ABI. A candidate split must first have an acyclic target graph,
 stable narrow headers and a measurable recompilation benefit. The first
 implementation slices are therefore `llama-agent-runtime-engine`, the
 runtime-host lifecycle facade, the CLI core, the daemon implementation and
-the MCP client transport seam. `llama-agent-dataset-contracts` is deliberately
+the MCP client transport seam. `llama-agent-domain-contracts` is deliberately
 small and sits below both core/tooling and MCP server code; it prevents the
 dataset contract implementation from creating a core/tooling cycle.
 
@@ -6338,7 +6338,7 @@ complete list of every CTest or smoke executable:
 - `llama-agent-tool-provider-ctest`, verifying deterministic dotted-name
   normalization, unique fuzzy resolution (for example `join` to `data.join`)
   and preservation of ambiguous candidates
-- `llama-agent-tool-runtime-smoke` also verifies the current reflection guardrail for incomplete `memory.get` repairs, so that an empty or underspecified `memory.get` tool step degrades to reasoning with a specific "requires an id from a prior `memory.search` or recorded memory reference" diagnostic instead of surfacing only the generic schema-contract error
+- `llama-agent-tool-runtime-smoke` also verifies the current reflection guardrail for incomplete `memory.get` repairs, so that an empty or underspecified `memory.get` tool step degrades to reasoning with a specific "requires an id from a prior `memory.search` or recorded memory reference" diagnostic instead of surfacing only the generic schema-validation error
 - `llama-agent-resource-store-smoke`, verifying the first host-owned resource/blob store contract for scoped reads, size limits, content-addressed filesystem blob reuse, and Cozo-backed resource metadata in a Cozo-enabled build
 - `llama-agent-runtime-session-manager-smoke`, verifying the new per-session lane bookkeeping, internal mailbox/disposition slice, host-owned cancellation, active-turn cancel routing, reset, and close without needing a live model
 - `llama-agent-runtime-operation-manager-smoke`, verifying deadline cancellation, terminal cleanup outside the operation-manager mutex, and preservation of terminal timeout state without needing a live model
