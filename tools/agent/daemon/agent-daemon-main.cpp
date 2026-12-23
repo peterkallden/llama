@@ -333,6 +333,12 @@ int main(int argc, char ** argv) {
             common_agent_model_catalog_to_json(candidate.model_catalog) !=
                 common_agent_model_catalog_to_json(options.model_catalog),
             "models");
+        require_restart(candidate.adaptation_source_class != options.adaptation_source_class,
+            "runtime.adaptation.source_class");
+        require_restart(candidate.adaptation_alc_enabled != options.adaptation_alc_enabled ||
+            candidate.adaptation_alc_artifact != options.adaptation_alc_artifact ||
+            candidate.adaptation_alc_artifact_sha256 != options.adaptation_alc_artifact_sha256,
+            "runtime.adaptation.alc");
         require_restart(candidate.embedding_model != options.embedding_model, "model.embedding_model");
         require_restart(candidate.backend != options.backend, "stores.memory.backend");
         require_restart(candidate.memory_db != options.memory_db, "stores.memory.path");
@@ -404,6 +410,8 @@ int main(int argc, char ** argv) {
         require_restart(candidate.max_plan_revisions != options.max_plan_revisions, "runtime.max_plan_revisions");
         require_restart(candidate.max_research_iterations != options.max_research_iterations, "runtime.max_research_iterations");
         require_restart(candidate.memory_learn != options.memory_learn, "runtime.memory_learn");
+        require_restart(common_learning_review_policy_json(candidate.adaptation_review) !=
+            common_learning_review_policy_json(options.adaptation_review), "runtime.adaptation.review");
         require_restart(candidate.agent_plan != options.agent_plan, "runtime.agent_plan");
         require_restart(candidate.tool_profile != options.tool_profile, "tools.profile");
         require_restart(!tool_capabilities_equal(candidate.tool_capabilities, options.tool_capabilities),

@@ -96,6 +96,7 @@ set(AGENT_RUNTIME_SOURCES
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-plan-orchestration.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-route-compiler.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-runtime-host.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-learning-review.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-runtime-resident.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-runtime-session-host.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-session-context-store.cpp
@@ -106,6 +107,7 @@ set(AGENT_RUNTIME_SOURCES
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-runtime-session-manager.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-runtime-execution.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-runtime-session.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-alc-adapter.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-server-context-host.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-server-generation.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-server-inference.cpp
@@ -133,6 +135,7 @@ set(AGENT_RUNTIME_ENGINE_SOURCES
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-model-residency.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-model-loaders.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-http-inference.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-alc-adapter.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-server-context-host.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-server-generation.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-server-inference.cpp
@@ -149,6 +152,7 @@ set(AGENT_RUNTIME_HOST_SOURCES
     ${PROJECT_SOURCE_DIR}/tools/agent/openapi/dynamic/agent-openapi-dynamic-admission.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-runtime-chat-driver.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-runtime-host.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-learning-review.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-research-workspace-host.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-runtime-resident.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-runtime-session-host.cpp
@@ -545,6 +549,7 @@ target_include_directories(llama-agent-tool-provider
 )
 target_compile_features(llama-agent-tool-provider PUBLIC cxx_std_17)
 target_link_libraries(llama-agent-tool-provider
+    PRIVATE vendor::hash
     PUBLIC
         llama-agent-core
         llama-agent-tooling

@@ -12,3 +12,6 @@ std::array<uint8_t, 32> hash_sha256(const void * data, size_t len);
 
 // returns the SHA-256 digest as a lowercase hex string
 std::string hash_sha256_hex(const void * data, size_t len);
+
+// Stream a file without retaining its bytes; throws on an incomplete read.
+std::string hash_sha256_file(const std::string & path);

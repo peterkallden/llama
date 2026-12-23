@@ -6,14 +6,15 @@
 #include <string>
 #include <vector>
 
-enum class common_tool_dsl_grammar_form { action, plan, arguments };
+enum class common_tool_dsl_grammar_form { action, plan, arguments, reflection_arguments };
 
 // Sampling-time projection of authorized input schemas. Restricts tool/field
 // names, scalar types/cardinality, required fields and bounded plan structure.
 // Fields are generated in schema order; the codec remains order independent.
 // Host validators still own semantic constraints, bindings, authorization,
 // array index consistency, directive contents and execution semantics.
-// Arguments form requires exactly one selected tool. Empty/invalid catalogs
+// Arguments forms require exactly one selected tool. Reflection arguments add
+// the host repair decision prefix before the same projected argument fields. Empty/invalid catalogs
 // return an error instead of silently requesting unconstrained generation, except
 // for an explicitly enabled reasoning-only plan.
 std::string common_build_tool_dsl_grammar(

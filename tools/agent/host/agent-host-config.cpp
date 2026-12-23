@@ -651,6 +651,7 @@ bool parse_agent_host_config_json(
         if (runtime.contains("adaptation") && runtime["adaptation"].is_object()) {
             const auto & adaptation = runtime["adaptation"];
             read_optional(adaptation, "capture", config.adaptation_capture);
+            read_optional(adaptation, "source_class", config.adaptation_source_class);
             read_optional(adaptation, "collection_allowed", config.adaptation_collection_allowed);
             read_optional(adaptation, "max_evidence", config.adaptation_max_evidence);
             read_optional(adaptation, "backend", config.adaptation_transaction_backend);
@@ -766,6 +767,22 @@ bool parse_agent_host_config_json(
                         config.adaptation_semi_oracle_outcome_guidance.projection_cache_bytes);
                 }
             }
+            if (adaptation.contains("alc")) {
+                const auto & alc = adaptation["alc"];
+                if (!alc.is_object()) {
+                    error = "runtime.adaptation.alc must be an object";
+                    return false;
+                }
+                read_optional(alc, "enabled", config.adaptation_alc_enabled);
+                read_optional(alc, "artifact", config.adaptation_alc_artifact);
+                read_optional(alc, "artifact_sha256", config.adaptation_alc_artifact_sha256);
+            }
+            // Resolve the default after ALC activation, while preserving explicit modes.
+            auto review = adaptation.value("review", nlohmann::ordered_json::object());
+            if (review.is_object() && !review.contains("mode")) {
+                review["mode"] = config.adaptation_alc_enabled ? "always_train" : "collect_only";
+            }
+            if (!common_learning_review_policy_parse(review, config.adaptation_review, error)) return false;
             if (adaptation.contains("flydelta")) {
                 if (!adaptation["flydelta"].is_object()) {
                     error = "runtime.adaptation.flydelta must be an object";
@@ -1879,7 +1896,9 @@ nlohmann::ordered_json agent_host_config_to_json(
             {"agent_trace", config.agent_trace},
             {"adaptation", {
                 {"capture", config.adaptation_capture},
+                {"source_class", config.adaptation_source_class},
                 {"collection_allowed", config.adaptation_collection_allowed},
+                {"review", common_learning_review_policy_json(config.adaptation_review)},
                 {"max_evidence", config.adaptation_max_evidence},
                 {"backend", config.adaptation_transaction_backend},
                 {"transaction_path", config.adaptation_transaction_path},
@@ -1900,6 +1919,11 @@ nlohmann::ordered_json agent_host_config_to_json(
                     {"sampling_policy", config.adaptation_semi_oracle_outcome_guidance.sampling_policy},
                     {"projection_cache_bytes", config.adaptation_semi_oracle_outcome_guidance.projection_cache_bytes},
                 }}}},
+                {"alc", {
+                    {"enabled", config.adaptation_alc_enabled},
+                    {"artifact", config.adaptation_alc_artifact},
+                    {"artifact_sha256", config.adaptation_alc_artifact_sha256},
+                }},
                 {"flydelta", {
                     {"enabled", config.adaptation_flydelta_enabled},
                     {"worker_count", config.adaptation_flydelta_worker_count},
@@ -2229,6 +2253,30 @@ bool validate_agent_host_config(
     if (config.inference_max_active == 0) {
         error = "limits.inference_max_active must be greater than zero";
         return false;
+    }
+    if (config.adaptation_source_class != "unknown" && config.adaptation_source_class != "natural_observation" &&
+            config.adaptation_source_class != "controlled_experiment") {
+        error = "runtime.adaptation.source_class must be unknown, natural_observation or controlled_experiment";
+        return false;
+    }
+    if (config.adaptation_alc_enabled) {
+        common_agent_model_selection selected;
+        if (config.adaptation_alc_artifact.empty() ||
+                config.adaptation_alc_artifact_sha256.size() != 64 ||
+                config.adaptation_alc_artifact_sha256.find_first_not_of("0123456789abcdef") != std::string::npos) {
+            error = "runtime.adaptation.alc requires artifact and lowercase artifact_sha256";
+            return false;
+        }
+        if (!common_agent_model_catalog_resolve_profile(config.model_catalog, config.model_profile, selected, error) ||
+                selected.backend != "server-context" || !selected.adapters.empty() || !selected.sidebands.empty() ||
+                !selected.mmproj.empty()) {
+            error = "runtime.adaptation.alc requires a server-context model profile without overlays or mmproj";
+            return false;
+        }
+        if (config.adaptation_flydelta_enabled) {
+            error = "runtime.adaptation.alc cannot yet combine with FlyDelta execution";
+            return false;
+        }
     }
     common_flydelta_worker_budget flydelta_budget;
     if (!common_flydelta_worker_budget_compute(
@@ -2954,12 +3002,17 @@ void apply_agent_host_config_to_daemon_options(
     options.plan_show_summary = config.plan_show_summary;
     options.agent_trace = config.agent_trace;
     options.adaptation_capture = config.adaptation_capture;
+    options.adaptation_source_class = config.adaptation_source_class;
     options.adaptation_collection_allowed = config.adaptation_collection_allowed;
     options.adaptation_max_evidence = config.adaptation_max_evidence;
     options.adaptation_transaction_backend = config.adaptation_transaction_backend;
     options.adaptation_transaction_path = config.adaptation_transaction_path;
     options.adaptation_stable_model_facing_tools = config.adaptation_stable_model_facing_tools;
     options.adaptation_domains = config.adaptation_domains;
+    options.adaptation_review = config.adaptation_review;
+    options.adaptation_alc_enabled = config.adaptation_alc_enabled;
+    options.adaptation_alc_artifact = config.adaptation_alc_artifact;
+    options.adaptation_alc_artifact_sha256 = config.adaptation_alc_artifact_sha256;
     options.adaptation_flydelta_enabled = config.adaptation_flydelta_enabled;
     options.adaptation_flydelta_worker_count = config.adaptation_flydelta_worker_count;
     options.adaptation_flydelta_queue_path = config.adaptation_flydelta_queue_path;

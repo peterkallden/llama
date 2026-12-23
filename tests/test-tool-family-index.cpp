@@ -124,14 +124,14 @@ int main() {
         error));
     assert(!selection.needs_tools && selection.family_ids.empty());
     const auto optional_schema = nlohmann::json::parse(common_tool_family_selection_schema(families));
-    assert(optional_schema["properties"]["families"]["items"]["enum"].get<std::vector<std::string>>().size()
+    assert(optional_schema["oneOf"][0]["properties"]["families"]["items"]["enum"].get<std::vector<std::string>>().size()
         == families.size());
-    assert(std::find(optional_schema["properties"]["families"]["items"]["enum"].begin(),
-        optional_schema["properties"]["families"]["items"]["enum"].end(),
-        "prediction") != optional_schema["properties"]["families"]["items"]["enum"].end());
+    assert(std::find(optional_schema["oneOf"][0]["properties"]["families"]["items"]["enum"].begin(),
+        optional_schema["oneOf"][0]["properties"]["families"]["items"]["enum"].end(),
+        "prediction") != optional_schema["oneOf"][0]["properties"]["families"]["items"]["enum"].end());
     const auto empty_schema = nlohmann::json::parse(common_tool_family_selection_schema({}));
-    assert(empty_schema["properties"]["families"]["maxItems"] == 0);
-    assert(!empty_schema["properties"]["families"]["items"].contains("enum"));
+    assert(empty_schema["oneOf"][0]["properties"]["families"]["maxItems"] == 0);
+    assert(!empty_schema["oneOf"][0]["properties"]["families"]["items"].contains("enum"));
     const auto required_schema = common_tool_family_required_selection_schema(families);
     const auto required_prompt = common_tool_family_required_selection_prompt(families);
     assert(required_prompt.find("Tool execution is required for this request") == 0);

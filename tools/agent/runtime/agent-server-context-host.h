@@ -14,6 +14,7 @@
 #include <vector>
 
 struct server_context;
+class common_agent_alc_adapter;
 class common_learning_lifecycle_store;
 class common_agent_server_context_host;
 
@@ -45,9 +46,16 @@ struct common_agent_server_context_host_config {
     bool experimental_recirculation_auto_reuse = false;
     std::shared_ptr<common_learning_lifecycle_store> recirculation_journal;
     std::string recirculation_model_profile_fingerprint;
+    std::string alc_artifact;
+    std::string alc_artifact_sha256;
+    bool collect_execution_identity = false;
+    std::string learning_profile_id;
 };
 
 struct common_agent_server_context_running_instance {
+    // Declared first so model graphs are destroyed before their parameters.
+    std::shared_ptr<const common_agent_alc_adapter> alc;
+    std::shared_ptr<const common_learning_execution_identity> execution_identity;
     std::unique_ptr<server_context> server;
     common_params params;
     std::unique_ptr<std::thread> loop;

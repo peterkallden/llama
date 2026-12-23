@@ -66,11 +66,18 @@ class NativeStreamEvaluator:
 
 
 def dataset_oracle_verifier(protocol):
-    """Reuse the existing FlyDelta C++ adapter; unsupported contracts stay unknown."""
+    """Reuse the registered native verifier; unsupported contracts stay unknown.
+
+    The historical factory name remains compatible with existing callers.
+    Workflow and grounded-answer contracts are verified by the same C++ bridge.
+    """
     from repair_state_learning import scores
     supported=copy.deepcopy(protocol)
-    supported['links']=[link for link in protocol['links'] if link['verifier'].get('semantic_kind') in ('dataset','dataset_operation')
-        and 'expected_decision' in link['verifier']]
+    def supported_contract(spec):
+        kind=spec.get('semantic_kind')
+        if kind in ('dataset','dataset_operation'):return 'expected_decision' in spec
+        return kind in ('workflow_checks','workflow_result_requirement','grounded_answer')
+    supported['links']=[link for link in protocol['links'] if supported_contract(link['verifier'])]
     covered={s for link in supported['links'] for s in link['roles'].values()}
     def verify(folder,report,arm,subjects):
         requested={s['case']['scenario'] for s in subjects}
@@ -79,10 +86,12 @@ def dataset_oracle_verifier(protocol):
         result={}
         for subject in subjects:
             scenario=subject['case']['scenario'];row=verdicts.get(scenario);response=responses[scenario,arm]
-            applicable=subject.get('format_applicable',bool(subject['case']['chat'].get('tools')))
+            chat=subject['case']['chat']
+            applicable=subject.get('format_applicable',bool(chat.get('tools') or chat.get('model_tools')))
             result[scenario]={'known':False if row is None else row['oracle_known'],
                 'passed':False if row is None else row['intent_fields_match'] and row['stop']=='eog',
-                'parser_checked':'tool_parse_valid' in response,'parser_valid':response.get('tool_parse_valid',False),
+                'parser_checked':'tool_parse_valid' in response or row is not None and 'parser_valid' in row,
+                'parser_valid':row.get('parser_valid',False) if row is not None else response.get('tool_parse_valid',False),
                 'format_applicable':applicable}
         return result
     return verify

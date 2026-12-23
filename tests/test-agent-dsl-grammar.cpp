@@ -1,6 +1,7 @@
 #include "agent/tooling/schema/tool-dsl-grammar.h"
 #include "agent/tooling/schema/tool-output-codec.h"
 #include "agent/tooling/catalog/tool-catalog.h"
+#include "agent/tool-family-index.h"
 #include "agent/tooling/contracts/schema-contract.h"
 #include "agent/tooling/schema/tool-schema-compact.h"
 #include <nlohmann/json.hpp>
@@ -54,8 +55,52 @@ void action_contracts() {
     const auto args = common_build_tool_dsl_grammar({symbols}, common_tool_dsl_grammar_form::arguments, error);
     require(matches(args, "symbol: renderer") && !matches(args, "backend: true") && !matches(args, "open! code.symbols"),
         "argument repair escaped its selected tool contract");
+    const auto repair = common_build_tool_dsl_grammar({symbols}, common_tool_dsl_grammar_form::reflection_arguments, error);
+    require(matches(repair, "reflect revise\nsymbol: renderer"), "reflection repair arguments rejected");
+    for (const auto & bad : {"**reflect revise**\nsymbol: renderer", "reflect revise", "reflect revise\nbackend: true",
+            "reflect revise\nsymbol: renderer\ntask_outcome complete", "open! code.symbols\nsymbol: renderer"}) {
+        require(!matches(repair, bad), std::string("invalid reflection repair accepted: ") + bad);
+    }
+    const auto empty_repair = common_build_tool_dsl_grammar({inspect}, common_tool_dsl_grammar_form::reflection_arguments, error);
+    require(matches(empty_repair, "reflect revise"), "empty reflection repair rejected");
+    require(common_build_tool_dsl_grammar({inspect, symbols}, common_tool_dsl_grammar_form::reflection_arguments, error).empty(),
+        "reflection repair allowed an unbound catalog");
     const auto empty_args = common_build_tool_dsl_grammar({inspect}, common_tool_dsl_grammar_form::arguments, error);
     require(matches(empty_args, "") && !matches(empty_args, "field: result"), "empty argument grammar was not empty");
+}
+
+void family_decision_contracts() {
+    const std::vector<common_tool_family_index> families{{"data","Data",{"data.query"}}};
+    const common_chat_tool contract{"selection.families","Select",common_tool_family_selection_schema(families),"{}"};
+    std::string error;
+    const auto grammar = common_build_tool_dsl_grammar({contract},common_tool_dsl_grammar_form::action,error);
+    require(!grammar.empty(),error);
+    for (const auto & good : {"open! selection.families\nneeds_tools: false\nfamilies: []",
+            "open! selection.families\nneeds_tools: true\nfamilies: data"}) {
+        require(matches(grammar,good),std::string("coherent family decision rejected: ")+good);
+        common_agent_tool_call call;
+        require(common_parse_model_tool_call(common_agent_tool_output_format::compact_dsl,good,{contract},call,error),error);
+        common_tool_family_selection selection;
+        require(common_parse_tool_family_selection(call.arguments_json,selection,error),error);
+    }
+    for (const auto & bad : {"open! selection.families\nneeds_tools: false\nfamilies: data",
+            "open! selection.families\nneeds_tools: true\nfamilies: []"})
+        require(!matches(grammar,bad),std::string("contradictory family decision accepted: ")+bad);
+    const common_chat_tool empty{"selection.families","Select",common_tool_family_selection_schema({}),"{}"};
+    const auto none = common_build_tool_dsl_grammar({empty},common_tool_dsl_grammar_form::action,error);
+    require(!none.empty() && matches(none,"open! selection.families\nneeds_tools: false\nfamilies: []"),error);
+}
+
+void scalar_array_cardinality() {
+    const common_chat_tool tool{"array.bounds","Bounds",R"({"type":"object","required":["tags"],"properties":{
+        "tags":{"type":"array","minItems":2,"maxItems":3,"items":{"type":"string"}}}})","{}"};
+    std::string error;
+    const auto grammar=common_build_tool_dsl_grammar({tool},common_tool_dsl_grammar_form::arguments,error);
+    require(!grammar.empty(),error);
+    for (const auto & good : {"tags: a\ntags: b","tags: [a, b, c]","tags: a, b"})
+        require(matches(grammar,good),std::string("bounded scalar array rejected: ")+good);
+    for (const auto & bad : {"tags: []","tags: a","tags: [a]","tags: a, b, c, d","tags: a\ntags: b\ntags: c\ntags: d"})
+        require(!matches(grammar,bad),std::string("scalar array bounds escaped: ")+bad);
 }
 
 void condition_continuation_contracts() {
@@ -332,6 +377,8 @@ void catalog_contracts() {
 } // namespace
 
 int main() {
+    family_decision_contracts();
+    scalar_array_cardinality();
     action_contracts();
     condition_continuation_contracts();
     plan_contracts();

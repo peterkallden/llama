@@ -50,6 +50,8 @@ set(AGENT_MEMORY_RUNTIME_SOURCES
     ../../tools/agent/runtime/agent-plan-orchestration.cpp
     ../../tools/agent/runtime/agent-runtime-chat-driver.cpp
     ../../tools/agent/runtime/agent-runtime-host.cpp
+    ../../tools/agent/runtime/agent-learning-producer.cpp
+    ../../tools/agent/runtime/agent-learning-review.cpp
     ../../tools/agent/runtime/agent-runtime-resident.cpp
     ../../tools/agent/runtime/agent-runtime-session-host.cpp
     ../../tools/agent/runtime/agent-runtime-session-manager.cpp

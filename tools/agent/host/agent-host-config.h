@@ -72,15 +72,20 @@ struct agent_host_config {
     bool plan_show_summary = false;
     bool agent_trace = false;
     bool adaptation_capture = false;
+    std::string adaptation_source_class = "natural_observation";
     bool adaptation_collection_allowed = false;
     size_t adaptation_max_evidence = 16;
     std::string adaptation_transaction_backend = "auto";
     std::string adaptation_transaction_path;
     std::set<std::string> adaptation_stable_model_facing_tools;
     common_learning_domain_policy adaptation_domains;
+    common_learning_review_policy adaptation_review;
     // FlyDelta uses the same overall worker budget as the agent. These
     // settings are deliberately configuration-only until the host scheduler
     // installs the dedicated nearline lane.
+    bool adaptation_alc_enabled = false;
+    std::string adaptation_alc_artifact;
+    std::string adaptation_alc_artifact_sha256;
     bool adaptation_flydelta_enabled = false;
     size_t adaptation_flydelta_worker_count = 0;
     std::string adaptation_flydelta_queue_path;

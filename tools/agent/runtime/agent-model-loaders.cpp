@@ -108,10 +108,20 @@ bool common_agent_runtime_server_context_model_loader::load(
         config_.per_sequence_factorized_cvec_batch;
     options.teacher_scoring_backend = config_.teacher_scoring_backend;
     options.agent_trace = config_.agent_trace;
+    options.collect_execution_identity = config_.collect_execution_identity;
+    options.learning_profile_id = selection.profile_id;
     options.reserve_flydelta_workspace = config_.reserve_flydelta_workspace;
+    if (!config_.alc_profile.empty() && selection.profile_id == config_.alc_profile) {
+        if (!selection.adapters.empty() || !selection.sidebands.empty()) {
+            error = "ALC cannot combine with model overlays";
+            return false;
+        }
+        options.alc_artifact = config_.alc_artifact;
+        options.alc_artifact_sha256 = config_.alc_artifact_sha256;
+    }
     auto host = std::make_shared<common_agent_server_context_host>();
     if (!host->start(make_agent_server_context_host_config(options), error)) {
-        if (!config_.allow_flydelta_scalar_fallback ||
+        if (!options.alc_artifact.empty() || !config_.allow_flydelta_scalar_fallback ||
                 options.n_parallel <= 1 || options.n_sequences <= 1) {
             return false;
         }

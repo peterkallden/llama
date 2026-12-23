@@ -291,6 +291,16 @@ bool resolve_agent_runtime_input_plan(common_plan_store & plans, const common_ag
     if (!control.interaction->ready() || control.interaction->pending() || saved->turn_id != turn_id) {
         error = "Input continuation is unanswered or belongs to another turn"; return false;
     }
+    if (saved->stage == common_agent_interaction_stage::learning_review) {
+        const auto question = control.interaction->request(saved->question_key);
+        if (!saved->plan_id.empty() || saved->plan_version != 0 || !question ||
+                question->origin != common_agent_interaction_origin::native_question ||
+                !control.interaction->responses(saved->question_key) ||
+                saved->stage_prompt != "learning-review:" + turn_id || !control.interaction->retained(saved->stage_prompt)) {
+            error = "Learning review continuation is unavailable or has an invalid question"; return false;
+        }
+        error.clear(); return true;
+    }
     if (saved->stage == common_agent_interaction_stage::route_selection) {
         const auto question = control.interaction->request(saved->question_key);
         if (!saved->plan_id.empty() || saved->plan_version != 0 || saved->stage_prompt.empty() ||

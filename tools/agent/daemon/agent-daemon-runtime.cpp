@@ -1,4 +1,5 @@
 #include "tools/agent/adaptation/flydelta/learning-source.h"
+#include "tools/agent/runtime/agent-learning-ingress.h"
 #include "../runtime/agent-host-operation-control.h"
 #include "../host/agent-project-sources.h"
 #include "../host/agent-project-source-bindings.h"
@@ -96,6 +97,11 @@ bool open_daemon_model_residency(
         std::string & error) {
     residency.reset();
     auto catalog = options.model_catalog;
+    if (options.adaptation_alc_enabled && (catalog.profiles.empty() ||
+            options.adaptation_flydelta_enabled)) {
+        error = "ALC requires a resident model catalog and separate reference/FlyDelta execution";
+        return false;
+    }
     if (options.adaptation_flydelta_factorized_cvec_batch && catalog.profiles.empty()) {
         error = "factorized cvec batching requires a server-context model profile; set runtime.adaptation.flydelta.disable_factorized_cvec_batch=true to use sparse/dense overlays";
         return false;
@@ -124,8 +130,25 @@ bool open_daemon_model_residency(
         options.adaptation_flydelta_factorized_cvec_batch && native_batch;
     loader_config.teacher_scoring_backend = options.adaptation_flydelta_teacher_scoring_backend;
     loader_config.agent_trace = options.agent_trace;
+    loader_config.collect_execution_identity = options.adaptation_capture && options.adaptation_collection_allowed;
     loader_config.allow_flydelta_scalar_fallback = allow_scalar_fallback;
     loader_config.reserve_flydelta_workspace = true;
+    if (options.adaptation_alc_enabled) {
+        common_agent_model_selection selected;
+        if (!common_agent_model_catalog_resolve_profile(catalog, options.model_profile, selected, error) ||
+                selected.backend != "server-context" || !selected.adapters.empty() ||
+                !selected.sidebands.empty() || !selected.mmproj.empty()) {
+            error = "ALC requires a server-context profile without overlays or mmproj";
+            return false;
+        }
+        loader_config.alc_profile = selected.profile_id;
+        loader_config.alc_artifact = options.adaptation_alc_artifact;
+        loader_config.alc_artifact_sha256 = options.adaptation_alc_artifact_sha256;
+        if (loader_config.alc_artifact.empty()) {
+            error = "ALC enabled without a runtime artifact";
+            return false;
+        }
+    }
     std::unordered_map<std::string,
         std::shared_ptr<common_agent_runtime_model_loader>> loaders;
     loaders.emplace("cli", std::make_shared<common_agent_runtime_cli_model_loader>(loader_config));
@@ -301,15 +324,20 @@ common_agent_runtime_config make_daemon_runtime_config(
     config.adaptation_transaction_backend = options.adaptation_transaction_backend;
     config.adaptation_transaction_path = options.adaptation_transaction_path;
     config.adaptation_config.collection_allowed = options.adaptation_collection_allowed;
+    config.learning_review = options.adaptation_review;
     config.adaptation_config.max_evidence = options.adaptation_max_evidence;
     config.adaptation_config.cause_classifier.stable_model_facing_tools =
         options.adaptation_stable_model_facing_tools;
     config.adaptation_config.domain_policy = options.adaptation_domains;
     if (options.adaptation_capture && options.adaptation_collection_allowed && runtime.resource_store) {
-        config.learning_producer_factory = agent_daemon_flydelta_internal::daemon_flydelta_live_learning_factory(
+        auto specialized = agent_daemon_flydelta_internal::daemon_flydelta_live_learning_factory(
             runtime.resource_store.get(), runtime.learning_behavior_verifier ? runtime.learning_behavior_verifier :
                 daemon_flydelta_contract_verifier(runtime.learning_contract_provider),
-            runtime.flydelta_teaching_material_runtime, options.adaptation_domains, "natural_observation");
+            runtime.flydelta_teaching_material_runtime, options.adaptation_domains, options.adaptation_source_class);
+        config.learning_producer_factory = [specialized, resources = runtime.resource_store.get(), source_class = options.adaptation_source_class, policy = options.adaptation_domains](
+                const common_agent_request & request, const common_agent_runtime_tooling & tooling) {
+            return make_agent_learning_ingress(resources, request, specialized(request, tooling), policy, source_class);
+        };
     }
     config.procedure_teaching_request_provider =
         runtime.procedure_teaching_request_provider;

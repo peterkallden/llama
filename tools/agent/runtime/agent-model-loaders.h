@@ -42,6 +42,11 @@ struct common_agent_runtime_model_loader_config {
     bool agent_trace = false;
     bool allow_flydelta_scalar_fallback = true;
     bool reserve_flydelta_workspace = true;
+    std::string alc_profile;
+    std::string alc_artifact;
+    std::string alc_artifact_sha256;
+    bool collect_execution_identity = false;
+    std::string learning_profile_id;
 };
 
 class common_agent_runtime_cli_model_loader final

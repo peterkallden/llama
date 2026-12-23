@@ -1,6 +1,7 @@
 #pragma once
 
 #include "agent/agent-generation.h"
+#include "agent/adaptation/learning-execution.h"
 #include "agent/agent-scope.h"
 #include "chat.h"
 #include "resource/resource-contract.h"
@@ -180,6 +181,7 @@ inline common_agent_generation_request common_agent_make_generation_request(
 }
 
 struct common_agent_generation_result {
+    std::shared_ptr<const common_learning_execution_identity> execution_identity;
     std::string content;
     int decoded_tokens = 0;
     common_agent_generation_status status = common_agent_generation_status::errored;

@@ -2,14 +2,45 @@
 #include "workflow-grounding.h"
 #include <algorithm>
 
+// Replay only an exact model-to-execution binding observed at the authorized
+// host seam. No alias is guessed and no generated text is rewritten.
+inline bool common_agent_apply_learning_decision_binding(
+        const nlohmann::ordered_json & spec, const common_agent_tool_call & model_call,
+        common_agent_tool_call & execution_call) {
+    execution_call = model_call;
+    if (!spec.contains("decision_binding")) return true;
+    try {
+        const auto & binding = spec.at("decision_binding");
+        if (binding.value("schema", "") != "host-tool-decision-binding.v1" || binding.dump().size() > 65536) return false;
+        const auto & model = binding.at("model_call");
+        const auto & executed = binding.at("execution_call");
+        if (!model.at("name").is_string() || model.at("name").get<std::string>().empty() ||
+                model.at("name") != executed.at("name") || !model.at("arguments").is_object() ||
+                !executed.at("arguments").is_object()) return false;
+        const auto same_json = [](const auto & left, const auto & right) {
+            return nlohmann::json::parse(left.dump()) == nlohmann::json::parse(right.dump());
+        };
+        if (spec.contains("executed_call") && !same_json(spec.at("executed_call"), executed)) return false;
+        const auto arguments = nlohmann::json::parse(model_call.arguments_json, nullptr, false);
+        if (!arguments.is_object()) return false;
+        if (model_call.name == model.at("name") && arguments == nlohmann::json::parse(model.at("arguments").dump())) {
+            execution_call.name = executed.at("name");
+            execution_call.arguments_json = executed.at("arguments").dump();
+        }
+        return true;
+    } catch (...) { return false; }
+}
+
 // A projection of an existing step-bound requirement, not a new task oracle.
 // This checks decision alignment only; source freshness and result completeness
 // remain evidence from the original host execution.
 inline bool common_agent_verify_learning_result_decision(
-        const nlohmann::ordered_json & spec, const common_agent_tool_call & call,
+        const nlohmann::ordered_json & spec, const common_agent_tool_call & model_call,
         common_agent_grounding_result & checked) {
     using json = nlohmann::ordered_json;
     try {
+        common_agent_tool_call call;
+        if (!common_agent_apply_learning_decision_binding(spec, model_call, call)) return false;
         if (!spec.is_object() || spec.value("schema", "") != "alc-workflow-result-contract.v1" ||
                 !spec.contains("requirement") || !spec.contains("executed_call")) return false;
         const auto & envelope = spec.at("requirement");
@@ -65,10 +96,12 @@ inline bool common_agent_verify_learning_result_decision(
 }
 
 inline bool common_agent_verify_learning_workflow_checks(
-        const nlohmann::ordered_json & spec, const common_agent_tool_call & call,
+        const nlohmann::ordered_json & spec, const common_agent_tool_call & model_call,
         common_agent_grounding_result & checked) {
     using json=nlohmann::ordered_json;
     try {
+        common_agent_tool_call call;
+        if (!common_agent_apply_learning_decision_binding(spec, model_call, call)) return false;
         if(spec.value("schema","")!="alc-workflow-check-contract.v1" || !spec.at("checks").is_array() ||
                 spec.at("checks").empty() || spec.at("checks").size()>32 || spec.dump().size()>256*1024 ||
                 spec.at("workflow_ref").get<std::string>().empty() || spec.at("workflow_revision").get<std::string>().empty())return false;

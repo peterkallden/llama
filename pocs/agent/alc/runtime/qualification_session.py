@@ -56,6 +56,7 @@ def configuration(path):
 
 
 def supported_oracle(request, execution, folder):
+    if request.get("route") == "reference_imitation": return True
     import subprocess
     source=folder/'oracle-capability-input.json'; target=folder/'oracle-capability-output.json'
     write(source,[{'scenario':'capability','verifier':request['verifier'],'parser_valid':False,'tool_call':None}])

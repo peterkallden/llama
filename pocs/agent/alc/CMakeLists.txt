@@ -1,3 +1,7 @@
+add_executable(llama-alc-runtime-smoke runtime-model-smoke.cpp)
+target_include_directories(llama-alc-runtime-smoke PRIVATE ${PROJECT_SOURCE_DIR}/vendor)
+target_link_libraries(llama-alc-runtime-smoke PRIVATE llama-agent-runtime-engine)
+target_compile_features(llama-alc-runtime-smoke PRIVATE cxx_std_17)
 add_executable(llama-alc-repair-verify repair-verify.cpp)
 target_include_directories(llama-alc-repair-verify PRIVATE ${PROJECT_SOURCE_DIR}/vendor)
 target_link_libraries(llama-alc-repair-verify PRIVATE llama-common llama llama-agent-tooling llama-agent-flydelta llama-agent-core)
@@ -17,6 +21,13 @@ target_include_directories(llama-alc-functional PRIVATE ${PROJECT_SOURCE_DIR}/ve
 target_link_libraries(llama-alc-functional PRIVATE llama-common llama llama-alc-numerics llama-agent-tooling)
 target_compile_features(llama-alc-functional PRIVATE cxx_std_17)
 if (BUILD_TESTING)
+    add_executable(test-agent-alc-runtime test-runtime.cpp
+        ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-alc-adapter.cpp)
+    target_link_libraries(test-agent-alc-runtime PRIVATE llama-common llama vendor::hash)
+    target_include_directories(test-agent-alc-runtime PRIVATE ${PROJECT_SOURCE_DIR}/vendor)
+    target_compile_features(test-agent-alc-runtime PRIVATE cxx_std_17)
+    add_test(NAME llama-agent-alc-runtime-ctest COMMAND test-agent-alc-runtime)
+    set_tests_properties(llama-agent-alc-runtime-ctest PROPERTIES LABELS "agent;alc;model-free")
     add_executable(test-agent-alc-reference-input test-reference-input.cpp)
     target_include_directories(test-agent-alc-reference-input PRIVATE ${PROJECT_SOURCE_DIR}/vendor)
     target_link_libraries(test-agent-alc-reference-input PRIVATE llama-common llama llama-agent-tooling)
@@ -39,6 +50,10 @@ if (BUILD_TESTING)
     set_tests_properties(llama-agent-alc-functional-ctest PROPERTIES LABELS "agent;alc;model-free")
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if (Python3_Interpreter_FOUND)
+        add_test(NAME llama-agent-alc-runtime-export-ctest
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_runtime_export.py)
+        set_tests_properties(llama-agent-alc-runtime-export-ctest PROPERTIES
+            LABELS "agent;alc;model-free" SKIP_RETURN_CODE 77)
         add_test(NAME llama-agent-alc-repair-oracle-ctest
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test-repair-verify.py $<TARGET_FILE:llama-alc-repair-verify>)
         set_tests_properties(llama-agent-alc-repair-oracle-ctest PROPERTIES LABELS "agent;alc;model-free")

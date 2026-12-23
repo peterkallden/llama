@@ -1,4 +1,6 @@
 #include "hash.h"
+#include <fstream>
+#include <stdexcept>
 
 extern "C" {
 #include "sha256/sha256.h"
@@ -24,5 +26,21 @@ std::array<uint8_t, 32> hash_sha256(const void * data, size_t len) {
 
 std::string hash_sha256_hex(const void * data, size_t len) {
     const auto digest = hash_sha256(data, len);
+    return to_hex(digest.data(), digest.size());
+}
+
+std::string hash_sha256_file(const std::string & path) {
+    std::ifstream input(path, std::ios::binary);
+    if (!input) throw std::runtime_error("cannot open file for SHA-256: " + path);
+    sha256_t state;
+    sha256_init(&state);
+    std::array<unsigned char, 65536> bytes;
+    while (input) {
+        input.read(reinterpret_cast<char *>(bytes.data()), bytes.size());
+        sha256_update(&state, bytes.data(), size_t(input.gcount()));
+    }
+    if (!input.eof()) throw std::runtime_error("incomplete SHA-256 file read: " + path);
+    std::array<unsigned char, SHA256_DIGEST_SIZE> digest;
+    sha256_final(&state, digest.data());
     return to_hex(digest.data(), digest.size());
 }

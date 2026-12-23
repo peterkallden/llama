@@ -159,6 +159,7 @@ struct llama_context {
     // reference is non-owning and must remain valid until graph execution
     // has completed. Passing nullptr restores the scalar cvec path.
     LLAMA_API void set_adapter_cvec_batch(const llama_adapter_cvec_batch_ref * ref);
+    LLAMA_API void set_ffn_predictor(const llama_ffn_predictor_ref * ref);
     LLAMA_API void set_residual_patch(const llama_residual_patch_ref * ref);
     LLAMA_API void set_layer_reductions(llama_layer_reduction_ref * ref);
 
@@ -353,6 +354,7 @@ private:
 
     llama_adapter_cvec_ptr  cvec;
     const llama_adapter_cvec_batch_ref * cvec_batch = nullptr;
+    const llama_ffn_predictor_ref * ffn_predictor = nullptr;
     const llama_residual_patch_ref * residual_patch = nullptr;
     llama_layer_reduction_ref * layer_reductions = nullptr;
     llama_adapter_loras_ptr loras;

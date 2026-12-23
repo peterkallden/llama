@@ -1855,6 +1855,13 @@ void llama_context::set_adapter_cvec_batch(const llama_adapter_cvec_batch_ref * 
     sched_need_reserve = true;
 }
 
+void llama_context::set_ffn_predictor(const llama_ffn_predictor_ref * ref) {
+    if (ffn_predictor == ref) return;
+    synchronize();
+    ffn_predictor = ref;
+    sched_need_reserve = true;
+}
+
 void llama_context::set_residual_patch(const llama_residual_patch_ref * ref) {
     // The server clears this request-scoped hook before every batch.  A
     // normal request has no patch, so an unchanged nullptr must not force a
@@ -3256,6 +3263,7 @@ llm_graph_params llama_context::graph_params(
         /*.backend_cpu =*/ backend_cpu,
         /*.cvec        =*/ cvec.get(),
         /*.cvec_batch  =*/ cvec_batch,
+        /*.ffn_predictor =*/ ffn_predictor,
         /*.residual_patch =*/ residual_patch,
         /*.layer_reductions =*/ layer_reductions,
         /*.loras       =*/ loras.get(),
@@ -4985,6 +4993,10 @@ float * llama_context::get_embeddings_layer_inp_row(uint32_t lid, llama_seq_id s
 float * llama_get_embeddings_layer_inp_row(llama_context * ctx, uint32_t lid, llama_seq_id seq_id, llama_pos pos) {
     ctx->synchronize();
     return ctx->get_embeddings_layer_inp_row(lid, seq_id, pos);
+}
+
+void llama_set_ffn_predictor(llama_context * ctx, const llama_ffn_predictor_ref * ref) {
+    ctx->set_ffn_predictor(ref);
 }
 
 void llama_set_residual_patch(llama_context * ctx, const llama_residual_patch_ref * ref) {

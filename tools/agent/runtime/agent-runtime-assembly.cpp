@@ -25,6 +25,7 @@ common_agent_runtime_config make_agent_runtime_config(common_agent_runtime_build
     config.embed_memory = std::move(build_config.embed_memory);
     config.enable_adaptation_capture = build_config.enable_adaptation_capture;
     config.adaptation_config = std::move(build_config.adaptation_config);
+    config.learning_review = std::move(build_config.learning_review);
     config.adaptation_transaction_backend = std::move(build_config.adaptation_transaction_backend);
     config.adaptation_transaction_path = std::move(build_config.adaptation_transaction_path);
     config.enable_flydelta_candidate_lifecycle = build_config.enable_flydelta_candidate_lifecycle;

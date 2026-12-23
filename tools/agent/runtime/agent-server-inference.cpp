@@ -340,9 +340,9 @@ public:
             bool supports_image,
             bool supports_audio,
             const llama_vocab * vocab,
-            size_t context_tokens)
+            size_t context_tokens, bool alc_enabled, std::shared_ptr<const common_learning_execution_identity> execution_identity)
         : server(server), params_base(params_base), logit_bias_eog(logit_bias_eog), templates(templates),
-          supports_image(supports_image), supports_audio(supports_audio), vocab(vocab), context_tokens(context_tokens) {}
+          supports_image(supports_image), supports_audio(supports_audio), vocab(vocab), context_tokens(context_tokens), alc_enabled(alc_enabled), execution_identity(std::move(execution_identity)) {}
 
     bool generate(
             const common_agent_generation_request & request,
@@ -351,6 +351,7 @@ public:
         resident_trace("generation-enter", request,
             ("tools=" + std::to_string(request.tools.size()) + " messages=" + std::to_string(request.messages.size())).c_str());
         const bool ok = generate_one(request, result);
+        stamp_execution(request, result);
         const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
         resident_trace("generation-exit", request,
             ("elapsed_ms=" + std::to_string(elapsed) + " decoded_tokens=" + std::to_string(result.decoded_tokens) +
@@ -365,6 +366,24 @@ public:
     }
 
 private:
+    void stamp_execution(const common_agent_generation_request & request,
+            common_agent_generation_result & result) const {
+        result.execution_identity = execution_identity;
+        if (execution_identity && (request.flydelta_activation || request.residual_patch || request.recirculation)) {
+            auto identity = std::make_shared<common_learning_execution_identity>(*execution_identity);
+            identity->kind = "other";
+            result.execution_identity = std::move(identity);
+        }
+    }
+    bool validate_request_features(const common_agent_generation_request & request, std::string & error) const {
+        if (alc_enabled && (request.flydelta_activation || request.flydelta_capture ||
+                request.residual_patch || request.recirculation || request.flydelta_device_diagnostics)) {
+            error = "ALC context cannot execute reference capture or additional internal interventions";
+            return false;
+        }
+        return server_context_agent_generation_supports_flydelta(request, error);
+    }
+
     bool validate_context(const common_agent_generation_request & request,
             const common_agent_prepared_generation & prepared, std::string & error) const {
         if (!vocab) { error = "server generation has no tokenizer for context validation"; return false; }
@@ -396,7 +415,7 @@ private:
             std::string & error) {
         error.clear();
         std::string flydelta_error;
-        if (!server_context_agent_generation_supports_flydelta(request, flydelta_error)) {
+        if (!validate_request_features(request, flydelta_error)) {
             error = flydelta_error;
             return false;
         }
@@ -501,7 +520,7 @@ private:
         try {
             resident_trace("start", request);
             std::string flydelta_error;
-            if (!server_context_agent_generation_supports_flydelta(request, flydelta_error)) {
+            if (!validate_request_features(request, flydelta_error)) {
                 result.error_message = flydelta_error;
                 resident_trace("flydelta-unsupported", request, flydelta_error.c_str());
                 return false;
@@ -772,6 +791,7 @@ private:
             std::vector<common_agent_generation_result> & results) override {
         results.clear();
         results.resize(requests.size());
+        for (auto & result : results) result.execution_identity = execution_identity;
         if (requests.empty()) {
             return true;
         }
@@ -918,6 +938,7 @@ private:
                     results[index].flydelta_capture->captured ? "yes" : "no");
             resident_trace("nonstream-success", requests[index], capture_detail.c_str());
         }
+        for (size_t i = 0; i < requests.size(); ++i) stamp_execution(requests[i], results[i]);
         return true;
     }
 
@@ -925,11 +946,15 @@ private:
             const common_agent_teacher_forced_choice_request & request,
             common_agent_teacher_forced_choice_result & result) override {
         result = {};
+        if (alc_enabled) {
+            result.error_message = "reference scoring requires a separate context without ALC";
+            return false;
+        }
         result.sequence_id = request.sequence_id;
 
         try {
             std::string flydelta_error;
-            if (!server_context_agent_generation_supports_flydelta(request.context, flydelta_error)) {
+            if (!validate_request_features(request.context, flydelta_error)) {
                 result.error_message = flydelta_error;
                 return false;
             }
@@ -1044,6 +1069,10 @@ private:
             const common_agent_teacher_forced_choice_batch_request & request,
             common_agent_teacher_forced_choice_batch_result & result) override {
         result = {};
+        if (alc_enabled) {
+            result.error_message = "reference scoring requires a separate context without ALC";
+            return false;
+        }
         struct scoring_telemetry_guard {
             common_agent_teacher_forced_choice_batch_result & result;
             std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
@@ -1262,6 +1291,8 @@ private:
     bool supports_audio = false;
     const llama_vocab * vocab;
     size_t context_tokens;
+    bool alc_enabled = false;
+    std::shared_ptr<const common_learning_execution_identity> execution_identity;
 };
 
 } // namespace
@@ -1274,7 +1305,7 @@ std::unique_ptr<common_agent_inference> make_server_context_agent_inference(
     bool supports_image,
     bool supports_audio,
     const llama_vocab * vocab,
-    size_t context_tokens) {
+    size_t context_tokens, bool alc_enabled, std::shared_ptr<const common_learning_execution_identity> execution_identity) {
     return std::make_unique<server_context_agent_inference>(
-        server, params_base, logit_bias_eog, templates, supports_image, supports_audio, vocab, context_tokens);
+        server, params_base, logit_bias_eog, templates, supports_image, supports_audio, vocab, context_tokens, alc_enabled, std::move(execution_identity));
 }

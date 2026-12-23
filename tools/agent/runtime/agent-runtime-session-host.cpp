@@ -642,6 +642,11 @@ common_agent_runtime_turn_request common_agent_runtime_session_host::make_base_t
             : common_agent_research_stop_reason::cancelled;
     };
     turn_request.runtime_config = config.runtime_config;
+    // The direct-file resident path has no catalog loader to install this opt-in.
+    // Carry it before prepare_model(), so identity describes the actual loaded context.
+    turn_request.inference_options.collect_execution_identity = config.runtime_config.enable_adaptation_capture &&
+        config.runtime_config.adaptation_config.collection_allowed;
+    turn_request.inference_options.learning_profile_id = request.model_profile_id;
     turn_request.orchestration_config = config.orchestration_config;
     turn_request.orchestration_config.prompt = request.prompt;
     turn_request.memory_scope = request.memory_scope;
@@ -1188,10 +1193,12 @@ bool common_agent_runtime_session_host::run_turn(
 
     if (request.execution_control.interaction) {
         if (const auto saved = request.execution_control.interaction->continuation()) {
-            const auto plan = saved->stage != common_agent_interaction_stage::route_selection
+            const bool needs_plan = saved->stage != common_agent_interaction_stage::route_selection &&
+                saved->stage != common_agent_interaction_stage::learning_review;
+            const auto plan = needs_plan
                 ? config.plan_store.get(saved->plan_id, error) : std::nullopt;
             if (saved->turn_id != turn_id || !request.execution_control.interaction->ready() ||
-                    (saved->stage != common_agent_interaction_stage::route_selection && (!plan || plan->version != saved->plan_version))) {
+                    (needs_plan && (!plan || plan->version != saved->plan_version))) {
                 error = "Input continuation no longer matches the saved plan and turn";
                 return false;
             }

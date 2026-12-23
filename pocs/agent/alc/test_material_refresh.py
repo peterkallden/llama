@@ -47,6 +47,21 @@ class MaterialRefreshTests(unittest.TestCase):
         self.assertEqual(row['contexts'], first['contexts'])
         self.assertEqual(row['source_observations'], ['resources:one', 'resources:two'])
 
+    def test_pending_failure_context_survives_expiry_without_becoming_approved(self):
+        first = record()
+        first.update(kind='observed_recovery', source_payload={'event_kind': 'observed_failure', 'host_approved': False},
+                     available_for_study=False, issues=['relation_not_host_approved'])
+        first['contexts']['failed'] = dict(first['contexts']['conditioned'])
+        expired = {**first, 'source_id': 'resources:two', 'contexts': {}, 'verifier': None,
+                   'issues': ['relation_not_host_approved', 'failed:expired_resource']}
+        row = refresh_records([[first], [expired]], 5)[0]
+        self.assertEqual(row['contexts'], first['contexts'])
+        self.assertEqual(row['verifier'], first['verifier'])
+        self.assertEqual(row['source_payload'], first['source_payload'])
+        self.assertFalse(row['available_for_study'])
+        self.assertFalse(row['residual_training_ready'])
+        self.assertIn('failed:expired_resource', row['issues'])
+
     def test_failed_resource_read_has_no_payload_claim(self):
         first = record(); missing = record('two')
         missing.update(source_payload={}, contexts={}, verifier=None, available_for_study=False,

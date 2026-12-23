@@ -25,4 +25,6 @@ std::unique_ptr<common_agent_inference> make_server_context_agent_inference(
     bool supports_image,
     bool supports_audio,
     const llama_vocab * vocab,
-    size_t context_tokens);
+    size_t context_tokens,
+    bool alc_enabled = false,
+    std::shared_ptr<const common_learning_execution_identity> execution_identity = {});

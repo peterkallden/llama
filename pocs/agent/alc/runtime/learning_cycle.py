@@ -1,6 +1,7 @@
 """Bounded background study/validation/publication on the existing sideband store."""
 import json
 import os
+import re
 from pathlib import Path
 import signal
 import subprocess
@@ -18,7 +19,7 @@ from runtime.repair_session import load_job
 def configuration(path):
     path=Path(path).resolve();value=json.loads(path.read_text())
     fields={'schema','store','jobs','automatic_publication','max_jobs_per_tick','max_jobs','max_storage_bytes','study_timeout_seconds'}
-    if set(value)-{'jobs_root'}!=fields or value['schema']!='alc-learning-cycle.v1' or type(value['automatic_publication'])is not bool:
+    if set(value)-{'jobs_root','reference_qualification'}!=fields or value['schema']!='alc-learning-cycle.v1' or type(value['automatic_publication'])is not bool:
         raise ValueError('unsupported learning cycle configuration')
     for name,maximum in (('max_jobs_per_tick',4),('max_jobs',256),('max_storage_bytes',16*1024**3),('study_timeout_seconds',86400)):
         if type(value[name])is not int or not 1<=value[name]<=maximum:raise ValueError('invalid learning cycle budget')
@@ -31,6 +32,7 @@ def configuration(path):
             for job in jobs['jobs']:verify_bindings({job['path']:job['sha256']})
             value['jobs'].extend(job['path'] for job in jobs['jobs'])
             if len(value['jobs'])>value['max_jobs']:raise ValueError('generated job budget exceeded')
+    if value.get('reference_qualification'): value['reference_qualification']=str((path.parent/value['reference_qualification']).resolve())
     value['store']=str((path.parent/value['store']).resolve())
     value['jobs']=[str((path.parent/p).resolve()) for p in value['jobs']]
     if len(set(value['jobs']))!=len(value['jobs']):raise ValueError('duplicate study job')
@@ -116,5 +118,25 @@ def tick(config_path,runner=execute):
                     learner.publish(record['version']);record['status']='published';atomic_json(state_path,state)
             except (ValueError,OSError,RuntimeError) as error:
                 record.update(status='failed',reason=str(error)[:4096]);atomic_json(state_path,state)
+        reference_result = None
+        if config.get('reference_qualification'):
+            if storage_bytes(root)>config['max_storage_bytes']: raise ValueError('learning history budget exceeded')
+            from runtime.reference_learning import prepare_qualified_references
+            qualification = Path(config['reference_qualification'])
+            if (qualification/'STATE.json').is_file():
+                checkpoint = json.loads((qualification/'STATE.json').read_text())
+                if checkpoint.get('schema')!='alc-qualification-state.v1' or not re.fullmatch(r'q-[0-9a-f]{64}',checkpoint.get('current','')):
+                    raise ValueError('invalid qualification checkpoint')
+                batch = qualification/checkpoint['current']
+                if digest(batch/'manifest.json') != checkpoint['manifest_sha256']: raise ValueError('qualification checkpoint changed')
+            else: batch = qualification
+            identity = digest(batch/'manifest.json')
+            history = state.setdefault('reference_batches',{})
+            if identity in history: reference_result = history[identity]
+            else:
+                if len(history)>=config['max_jobs']: raise ValueError('reference training history budget exceeded')
+                reference_result = prepare_qualified_references(learner,batch)
+                history[identity] = reference_result
+                atomic_json(state_path,state)
         return {'jobs':state['jobs'],'studies_started':attempts,'current':learner.status()['current'],
-            'automatic_publication':config['automatic_publication'],'production_inference_enabled':False}
+            'reference_learning':reference_result,'automatic_publication':config['automatic_publication'],'production_inference_enabled':False}

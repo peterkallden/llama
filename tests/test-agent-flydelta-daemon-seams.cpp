@@ -69,6 +69,7 @@ int main() {
         if (!resources.put_text(request, descriptor, error)) return false;
         uri = descriptor.uri;
         return true;
+
     };
     common_tool_catalog catalog;
     common_tool_bootstrap_result bootstrap;
@@ -331,6 +332,67 @@ int main() {
                 values[descriptor.uri]=flydelta_json::parse(text);}
             std::ofstream file(path);file<<values.dump(2)<<'\n';CHECK(file.good());
         }
+        // The production host binds a model-facing dN decision to canonical
+        // execution arguments. Keep that association and replay only its exact
+        // authorized transformation, without accepting invented aliases.
+        auto alias_generated = generated;
+        common_agent_tool_call alias_call{call.name,R"({"dataset":"d1","columns":["amount"],"group_by":[]})"};
+        alias_generated.content=common_render_flat_tool_call(alias_call.name,tool.parameters,alias_call.arguments_json,error);
+        CHECK(!alias_generated.content.empty());
+        CHECK(common_parse_model_tool_call(common_agent_tool_output_format::compact_dsl,alias_generated.content,tools,alias_call,error));
+        const auto alias_start=count_sources();
+        auto without_binding=factory(turn,tooling);
+        without_binding->generation(input,alias_generated,tools,common_agent_tool_output_format::compact_dsl);
+        without_binding->execution(call,common_tool_execution_result::success(output));
+        without_binding->completed(plan);CHECK(count_sources()==alias_start);
+        auto bound=factory(turn,tooling);
+        bound->generation(input,alias_generated,tools,common_agent_tool_output_format::compact_dsl);
+        agent_observe_tool_binding(bound,alias_call,call);
+        bound->execution(call,common_tool_execution_result::success(output));
+        bound->completed(plan);CHECK(count_sources()==alias_start+1);
+        std::vector<agent_resource_descriptor> bound_rows;CHECK(resources.list(provider->authority,bound_rows,error));
+        bool verified_binding=false;
+        for(const auto & descriptor:bound_rows) {
+            if(descriptor.metadata.purpose!="flydelta_learning_verifier")continue;
+            std::string text;CHECK(resources.read_text(descriptor.uri,provider->authority,1024*1024,text,error));
+            auto spec=flydelta_json::parse(text);
+            if(!spec.contains("decision_binding"))continue;
+            common_agent_grounding_result checked;
+            CHECK(common_agent_verify_learning_result_decision(spec,alias_call,checked) && checked.passed);
+            auto changed_alias=alias_call;changed_alias.arguments_json=R"({"dataset":"d2","columns":["amount"],"group_by":[]})";
+            CHECK(!common_agent_verify_learning_result_decision(spec,changed_alias,checked) || !checked.passed);
+            spec["decision_binding"]["execution_call"]["arguments"]["dataset"]="dataset://unobserved";
+            CHECK(!common_agent_verify_learning_result_decision(spec,alias_call,checked));
+            verified_binding=true;
+        }
+        CHECK(verified_binding);
+
+        auto extension=factory(turn,tooling);
+        extension->generation(input,alias_generated,tools,common_agent_tool_output_format::compact_dsl);
+        agent_observe_tool_binding(extension,alias_call,call);
+        auto extended_call=call;auto extended_args=flydelta_json::parse(call.arguments_json);
+        extended_args["max_scan_rows"]=64;extended_call.arguments_json=extended_args.dump();
+        auto wrong_call=extended_call;auto wrong_args=extended_args;wrong_args["dataset"]="dataset://unobserved";
+        wrong_call.arguments_json=wrong_args.dump();
+        const auto resource_count=bound_rows.size();
+        extension->execution(wrong_call,common_tool_execution_result::failure("invalid",common_tool_failure_class::validation,true,"invalid"));
+        CHECK(resources.list(provider->authority,bound_rows,error));CHECK(bound_rows.size()==resource_count);
+        extension->execution(extended_call,common_tool_execution_result::failure("invalid",common_tool_failure_class::validation,true,"invalid"));
+        CHECK(resources.list(provider->authority,bound_rows,error));
+        bool retained_extension=false;
+        for(const auto & descriptor:bound_rows) {
+            if(descriptor.metadata.purpose!="flydelta_observed_recovery")continue;
+            std::string text;CHECK(resources.read_text(descriptor.uri,provider->authority,1024*1024,text,error));
+            const auto event=flydelta_json::parse(text);
+            if(!event.contains("decision_binding"))continue;
+            const auto & args=event["decision_binding"]["execution_call"]["arguments"];
+            if(args.value("max_scan_rows",0)!=64)continue;
+            CHECK(args["dataset"]=="dataset://orders" && !event["host_approved"].get<bool>());
+            retained_extension=true;
+        }
+        CHECK(retained_extension);
+
+
     }
 
     CHECK(put({{"messages", {{{"role", "user"}, {"content", "Sum amount by region"}}}},

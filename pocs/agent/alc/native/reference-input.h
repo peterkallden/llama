@@ -22,11 +22,12 @@ inline common_chat_templates_inputs reference_chat_inputs(const nlohmann::json &
         throw std::runtime_error(error);
     }
     const bool grounded=value.value("response_contract",std::string{})=="grounded_draft_dsl";
-    if(value.contains("response_contract") && (!grounded || value.contains("tools") || value.contains("model_tools")))
+    const bool imitation=value.value("response_contract",std::string{})=="original_model_imitation";
+    if(value.contains("response_contract") && (!(grounded || imitation) || value.contains("tools") || value.contains("model_tools")))
         throw std::runtime_error("unsupported or mixed response contract");
     const bool already_prepared = value.value("tool_presentation_prepared", false);
     if (already_prepared && (format != common_agent_tool_output_format::compact_dsl ||
-            !value.contains("messages") || (!grounded && !value.contains("model_tools")) || value.contains("tools"))) {
+            !value.contains("messages") || (!grounded && !imitation && !value.contains("model_tools")) || value.contains("tools"))) {
         throw std::runtime_error("prepared DSL needs recorded messages and verification-only model_tools");
     }
     if (format != common_agent_tool_output_format::native && value.contains("model_tools") && !already_prepared) {

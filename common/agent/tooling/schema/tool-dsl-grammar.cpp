@@ -342,13 +342,39 @@ public:
                     rule(indexed + " | " + directive, first(indexed) + " | " + first(directive));
             }
             if (!directive.empty()) { error = "DSL flat directive requires object array items"; return "invalid"; }
+            const auto minimum = schema.value("minItems",json(0));
+            const auto maximum = schema.value("maxItems",json());
+            if (!minimum.is_number_integer() || minimum < 0 || (!maximum.is_null() &&
+                    (!maximum.is_number_integer() || maximum < minimum))) {
+                error = "invalid DSL scalar-array bounds"; return "invalid";
+            }
+            // As with indexed arrays, keep sampling projection bounded. Larger
+            // cardinalities remain host-validated without excluding valid lists.
+            const int lower = static_cast<int>(std::min<size_t>(minimum.get<size_t>(),64));
+            const int upper = maximum.is_null() || maximum > 64 ? -1 : maximum.get<int>();
+            if (upper == 0) return line(path + " \": []\"");
+            const auto suffix = [](const std::string & expression, int low, int high) {
+                if (high == 0) return std::string{};
+                const auto group = " (" + expression + ")";
+                if (high < 0) return group + (low == 0 ? "*" : low == 1 ? "+" : "{" + std::to_string(low) + ",}");
+                return group + "{" + std::to_string(low) + "," + std::to_string(high) + "}";
+            };
             const auto value = scalar(item);
-            const auto list = rule("\"[\" (" + value + " (\", \" " + value + ")*)? \"]\"");
+            const auto entry = line(path + " \": \" " + value);
+            const int nonempty = std::max(lower,1);
+            const int tail_upper = upper < 0 ? -1 : upper - 1;
+            const auto tail = suffix(entry,nonempty - 1,tail_upper);
+            const auto repeated = rule(entry + tail,first(entry) + tail);
+            const auto comma_tail = suffix("\", \" " + value,nonempty - 1,tail_upper);
+            const auto list = rule((lower == 0 ? "\"[]\" | " : "") + std::string("\"[\" ") + value + comma_tail + " \"]\"");
             const auto bracketed = line(path + " \": \" " + list);
-            const auto repeated = repeat(line(path + " \": \" " + value));
-            const auto comma = line(path + " \": \" " + value + " (\", \" " + value + ")+");
-            return rule(bracketed + " | " + repeated + " | " + comma,
-                first(bracketed) + " | " + first(repeated) + " | " + first(comma));
+            std::string normal = bracketed + " | " + repeated;
+            std::string initial = first(bracketed) + " | " + first(repeated);
+            if (upper < 0 || upper >= 2) {
+                const auto comma = line(path + " \": \" " + value + suffix("\", \" " + value,std::max(lower,2) - 1,tail_upper));
+                normal += " | " + comma; initial += " | " + first(comma);
+            }
+            return rule(normal,initial);
         }
         if (schema.contains("oneOf") || schema.contains("anyOf")) {
             const char * key = schema.contains("oneOf") ? "oneOf" : "anyOf";
@@ -413,9 +439,11 @@ static std::string build_tool_dsl_grammar(
         std::string & error, size_t max_steps, size_t max_goal_chars,
         const std::vector<std::string> & repair_handles, bool allow_reasoning) {
     error.clear();
+    const bool arguments = form == common_tool_dsl_grammar_form::arguments ||
+        form == common_tool_dsl_grammar_form::reflection_arguments;
     if ((tools.empty() && !(form == common_tool_dsl_grammar_form::plan && allow_reasoning)) || tools.size() > 256 || max_steps == 0 || max_steps > 6 ||
             max_goal_chars == 0 || max_goal_chars > common_plan_model_goal_max_chars ||
-            (form == common_tool_dsl_grammar_form::arguments && tools.size() != 1)) {
+            (arguments && tools.size() != 1)) {
         error = "invalid DSL grammar catalog, form or plan bounds";
         return {};
     }
@@ -437,12 +465,14 @@ static std::string build_tool_dsl_grammar(
         }
         rules << projection.rules.str();
         rules << "call-" << index << " ::= " << literal("open! " + tool.name) << " " << body << '\n';
-        if (form == common_tool_dsl_grammar_form::arguments) {
+        if (form == common_tool_dsl_grammar_form::reflection_arguments) {
+            rules << "root ::= " << literal("reflect revise") << " " << body << " \"\\n\"?\n";
+        } else if (arguments) {
             rules << "root ::= " << projection.first(body) << " \"\\n\"?\n";
         }
 
     }
-    if (form != common_tool_dsl_grammar_form::arguments) {
+    if (!arguments) {
         if (!tools.empty()) {
             rules << "call ::= ";
             for (size_t index = 0; index < tools.size(); ++index) {

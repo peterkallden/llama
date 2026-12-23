@@ -36,7 +36,7 @@ struct common_agent_pending_interaction {
     common_agent_interaction_origin origin = common_agent_interaction_origin::external;
 };
 
-enum class common_agent_interaction_stage { saved_plan, route_selection, research_phase };
+enum class common_agent_interaction_stage { saved_plan, route_selection, research_phase, learning_review };
 
 struct common_agent_interaction_runtime_checkpoint;
 struct common_agent_interaction_continuation {

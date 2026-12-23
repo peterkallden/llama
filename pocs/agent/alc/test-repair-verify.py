@@ -30,7 +30,23 @@ with tempfile.TemporaryDirectory() as folder:
     source.write_text(json.dumps([{'scenario':s,'verifier':workflow,'parser_valid':True,'tool_call':c} for s,c in [('overall',describe),('implicit-empty-group',implicit_group),('grouped',grouped),('unmatched-scan',bounded)]]))
     subprocess.run([sys.argv[1],str(source),str(output)],check=True)
     results=json.loads(output.read_text());assert [r['passed'] for r in results]==[True,True,False,False]
-    output.unlink();source.write_text(json.dumps([{'verifier':{}}]))
+    # Reuse the host's exact observed alias binding for native qualification.
+    alias={'name':'statistics.describe','arguments':{**describe['arguments'],'dataset':'d1'}}
+    bound={**workflow,'decision_binding':{'schema':'host-tool-decision-binding.v1','model_call':alias,'execution_call':describe}}
+    other={'name':'statistics.describe','arguments':{**describe['arguments'],'dataset':'d2'}}
+    source.write_text(json.dumps([{'scenario':s,'verifier':bound,'parser_valid':True,'tool_call':c} for s,c in [('bound-alias',alias),('canonical',describe),('unissued-alias',other)]]))
+    subprocess.run([sys.argv[1],str(source),str(output)],check=True)
+    results=json.loads(output.read_text());assert [r['passed'] for r in results]==[True,True,False]
+    host_model={'name':'statistics.describe','arguments':{'columns':['amount'],'group_by':[]}}
+    host_bound={**workflow,'decision_binding':{'schema':'host-tool-decision-binding.v1','model_call':host_model,'execution_call':describe}}
+    source.write_text(json.dumps([{'scenario':'host-owned-dataset','verifier':host_bound,'parser_valid':True,'tool_call':host_model}]))
+    subprocess.run([sys.argv[1],str(source),str(output)],check=True)
+    results=json.loads(output.read_text());assert results[0]['known'] and results[0]['passed']
+    malformed=json.loads(json.dumps(bound));malformed['decision_binding']['execution_call']['arguments']['dataset']='dataset://unobserved'
+    output.unlink();source.write_text(json.dumps([{'scenario':'forged-binding','verifier':malformed,'parser_valid':True,'tool_call':alias}]))
+    rejected=subprocess.run([sys.argv[1],str(source),str(output)],capture_output=True)
+    assert rejected.returncode!=0 and not output.exists()
+    output.unlink(missing_ok=True);source.write_text(json.dumps([{'verifier':{}}]))
     rejected=subprocess.run([sys.argv[1],str(source),str(output)],capture_output=True)
     assert rejected.returncode!=0 and not output.exists()
 print('Native FlyDelta oracle repair checks passed')

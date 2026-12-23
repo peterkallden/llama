@@ -13,6 +13,7 @@ struct observed_generation {
     common_agent_generation_result generated;
     common_agent_tool_call call;
     json document;
+    json decision_binding;
 };
 
 bool same_call(const common_agent_tool_call & a, const common_agent_tool_call & b) {
@@ -45,37 +46,80 @@ public:
         if (size > 8U*1024U*1024U) return;
         // A bounded queue links asynchronous completions to the exact generated call.
         if (generations.size() >= 8 || buffered_bytes + size > 8U*1024U*1024U) { generations.clear(); buffered_bytes = 0; }
+        value.generated.execution_identity = output.execution_identity;
         value.generated.content = output.content; value.generated.decoded_tokens = output.decoded_tokens;
         value.generated.status = output.status; value.generated.stop_reason = output.stop_reason;
         generations.push_back(std::move(value)); buffered_bytes += size;
     }
 
+    void bound_call(const common_agent_tool_call & model_call, const common_agent_tool_call & execution_call) override {
+        if (model_call.name != execution_call.name ||
+                model_call.arguments_json.size() + execution_call.arguments_json.size() > 65536) return;
+        const auto model_arguments = json::parse(model_call.arguments_json, nullptr, false);
+        const auto execution_arguments = json::parse(execution_call.arguments_json, nullptr, false);
+        if (!model_arguments.is_object() || !execution_arguments.is_object()) return;
+        const json binding{{"schema","host-tool-decision-binding.v1"},
+            {"model_call",{{"name",model_call.name},{"arguments",model_arguments}}},
+            {"execution_call",{{"name",execution_call.name},{"arguments",execution_arguments}}}};
+        const auto bytes = binding.dump().size();
+        std::lock_guard<std::mutex> lock(mutex);
+        if (bytes > 65536 || buffered_bytes + bytes > 8U*1024U*1024U) return;
+        const auto found = std::find_if(generations.rbegin(), generations.rend(), [&](const auto & value) {
+            return value.decision_binding.is_null() && same_call(value.call, model_call);
+        });
+        if (found == generations.rend()) return;
+        found->decision_binding = binding;
+        found->call = execution_call;
+        buffered_bytes += bytes;
+    }
+
     void execution(const common_agent_tool_call & call, const common_tool_execution_result & result) override {
         std::unique_lock<std::mutex> lock(mutex);
         if (events >= 32 || !allowed(call.name)) return;
-        const auto found = std::find_if(generations.rbegin(), generations.rend(), [&](const auto & g) { return same_call(g.call, call); });
+        const auto matches = [&](const auto & g) {
+            if (same_call(g.call, call)) return true;
+            // Later workflow materialization may add host-owned arguments.
+            // Only an explicitly bound decision may follow those additions;
+            // every already-bound field must retain its exact value.
+            if (g.decision_binding.is_null() || g.call.name != call.name) return false;
+            const auto prior = nlohmann::json::parse(g.call.arguments_json, nullptr, false);
+            const auto actual = nlohmann::json::parse(call.arguments_json, nullptr, false);
+            if (!prior.is_object() || !actual.is_object()) return false;
+            for (auto it = prior.begin(); it != prior.end(); ++it)
+                if (!actual.contains(it.key()) || actual.at(it.key()) != it.value()) return false;
+            return true;
+        };
+        const auto found = std::find_if(generations.rbegin(), generations.rend(), matches);
         if (found == generations.rend()) return;
-        if (std::count_if(generations.begin(), generations.end(), [&](const auto & g) { return same_call(g.call, call); }) != 1) {
-            generations.erase(std::remove_if(generations.begin(), generations.end(), [&](const auto & g) { return same_call(g.call, call); }), generations.end());
+        if (std::count_if(generations.begin(), generations.end(), matches) != 1) {
+            generations.erase(std::remove_if(generations.begin(), generations.end(), matches), generations.end());
             buffered_bytes = 0;
-            for (const auto & g : generations) buffered_bytes += g.document.dump().size() + g.generated.content.size();
+            for (const auto & g : generations) buffered_bytes += g.document.dump().size() + g.generated.content.size() + (g.decision_binding.is_null() ? 0 : g.decision_binding.dump().size());
             return;
         }
         auto value = *found;
+        if (!same_call(value.call, call)) {
+            value.decision_binding["execution_call"] = {{"name",call.name},
+                {"arguments",json::parse(call.arguments_json)}};
+            if (value.decision_binding.dump().size() > 65536) return;
+            value.call = call;
+        }
         generations.erase(std::next(found).base());
         buffered_bytes = 0;
-        for (const auto & g : generations) buffered_bytes += g.document.dump().size() + g.generated.content.size();
+        for (const auto & g : generations) buffered_bytes += g.document.dump().size() + g.generated.content.size() + (g.decision_binding.is_null() ? 0 : g.decision_binding.dump().size());
         agent_learning_verification proof;
         lock.unlock();
         if (result.ok && verifier) proof = verifier(request, value.context.generation, value.generated, call, result);
         lock.lock();
         if (events >= 32) return;
-        const auto spec = proof.verifier_json.empty() ? json() : json::parse(proof.verifier_json, nullptr, false);
+        auto spec = proof.verifier_json.empty() ? json() : json::parse(proof.verifier_json, nullptr, false);
         const bool known = proof.host_verified && spec.is_object() && !spec.empty() &&
             !proof.evidence_ref.empty() && !proof.task_key.empty() && !proof.family.empty();
         const bool passed = result.ok && known && proof.passed;
+        if (known && !value.decision_binding.is_null()) spec["decision_binding"] = value.decision_binding;
         if (result.ok && !known && result.output.size() <= 65536) {
-            const size_t size = value.document.dump().size() + value.generated.content.size() + result.output.size();
+            const size_t size = value.document.dump().size() + value.generated.content.size() + result.output.size() +
+                (value.decision_binding.is_null() ? 0 : value.decision_binding.dump().size());
             if (workflow_pending.size() >= 8 || pending_bytes + size > 8U*1024U*1024U) {
                 workflow_pending.clear(); pending_bytes = 0;
             }
@@ -88,7 +132,7 @@ public:
         const auto text = task_text();
         const std::string task = proof.task_key.empty() ? "observed-task:" +
             hash_sha256_hex(text.data(), text.size()) : proof.task_key;
-        json metadata{{"schema","flydelta-learning-source.v1"},{"source_class",known ? proof.source_class : "unknown"},
+        json metadata{{"schema","flydelta-learning-source.v1"},{"source_class",source_class == "controlled_experiment" ? source_class : known ? proof.source_class : "unknown"},
             {"producer_split",known ? proof.producer_split : "unassigned"},
             {"family",proof.family.empty() ? "tool:" + call.name : proof.family},{"task_key",task}};
         if (!valid_metadata(metadata)) return;
@@ -116,7 +160,11 @@ public:
         }
         // A global material index is not evidence of this generation's model.
         // Background qualification binds the actual frozen reference execution.
-        event["source_model_identity_status"] = "not_available_at_turn_seam";
+        if (!value.decision_binding.is_null()) event["decision_binding"] = value.decision_binding;
+        event["source_execution"] = common_learning_execution_json(value.generated.execution_identity ?
+            *value.generated.execution_identity : common_learning_execution_identity{});
+        event["source_model_identity_status"] = value.generated.execution_identity &&
+            common_learning_execution_known(*value.generated.execution_identity) ? "observed" : "not_available_at_turn_seam";
         std::string event_ref;
         if (!put(event, passed ? "flydelta_verified_execution" : "flydelta_observed_recovery", event_ref, error)) return;
         ++events;
@@ -138,6 +186,7 @@ public:
         const auto size=value.document.dump().size()+output.content.size()+handles.dump().size();
         if(size>4U*1024U*1024U)return;
         if(answers.size()>=4 || answer_bytes+size>4U*1024U*1024U){answers.clear();answer_bytes=0;}
+        value.generated.execution_identity=output.execution_identity;
         value.generated.content=output.content;value.generated.status=output.status;value.generated.stop_reason=output.stop_reason;
         answers.push_back({std::move(value),handles});answer_bytes+=size;
     }
@@ -263,14 +312,21 @@ private:
             {"producer_split","unassigned"},{"family",family},{"task_key","workflow-task:"+hash_sha256_hex(identity.data(),identity.size())}};
         if(!valid_metadata(metadata))return;
         std::string error,context_ref,verifier_ref,event_ref;
-        if(!put(value.document,"flydelta_learning_context",context_ref,error) || !put(spec,"flydelta_learning_verifier",verifier_ref,error))return;
-        const json event{{"kind","flydelta_verified_execution"},{"schema_version",1},{"host_approved",true},{"status","resolved"},
+        auto bound_spec = spec;
+        if (!value.decision_binding.is_null()) bound_spec["decision_binding"] = value.decision_binding;
+        if(!put(value.document,"flydelta_learning_context",context_ref,error) || !put(bound_spec,"flydelta_learning_verifier",verifier_ref,error))return;
+        json event{{"kind","flydelta_verified_execution"},{"schema_version",1},{"host_approved",true},{"status","resolved"},
             {"positive_only",true},{"conditioned_ref",context_ref},{"verifier_ref",verifier_ref},{"evidence_ref",evidence},
             {"learning_source",metadata},{"task_fingerprint",metadata.at("task_key")},{"tool",value.call.name},
             {"event_kind",scope=="declared_source_claims"?"positive_answer":"positive_demonstration"},{"verification_status","host_verified"},
             {"verification_scope",scope},{"intent_origin",scope=="workflow_result_requirement"?"model_task_interpretation":"host_declared_contract"},
             {"source_model_identity_status","not_available_at_turn_seam"},{"observed_response",value.generated.content},
             {"plan_ref",plan},{"step_id",step}};
+        if (!value.decision_binding.is_null()) event["decision_binding"] = value.decision_binding;
+        event["source_execution"] = common_learning_execution_json(value.generated.execution_identity ?
+            *value.generated.execution_identity : common_learning_execution_identity{});
+        if (value.generated.execution_identity && common_learning_execution_known(*value.generated.execution_identity))
+            event["source_model_identity_status"] = "observed";
         if(put(event,"flydelta_verified_execution",event_ref,error))++events;
     }
     std::string task_text() const {

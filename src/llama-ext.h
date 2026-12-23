@@ -156,6 +156,12 @@ LLAMA_API void llama_set_embeddings_layer_inp(struct llama_context * ctx, uint32
 LLAMA_API float * llama_get_embeddings_layer_inp(struct llama_context * ctx, uint32_t lid);
 // Returns only a row captured by the latest decode, identified by sequence and position.
 LLAMA_API float * llama_get_embeddings_layer_inp_row(struct llama_context * ctx, uint32_t lid, llama_seq_id seq_id, llama_pos pos);
+// Internal production adapter hook, currently supported by the Qwen2 graph.
+// Bind only while no decode is in flight; nullptr restores reference execution.
+LLAMA_API void llama_set_ffn_predictor(
+        struct llama_context * ctx,
+        const struct llama_ffn_predictor_ref * ref);
+
 LLAMA_API void llama_set_residual_patch(
         struct llama_context * ctx,
         const struct llama_residual_patch_ref * ref);

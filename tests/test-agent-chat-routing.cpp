@@ -572,6 +572,29 @@ static void check_nonretryable_argument_repair() {
     require(error.empty() && corrected.proposed_plan_operations.size() == 1 &&
         nlohmann::ordered_json::parse(corrected.proposed_plan_operations.front().step->tool_call->arguments_json)["source_id"] == "logs",
         "invalid source identity did not enter the existing argument repair path: " + error);
+    request.tool_output_format = common_agent_tool_output_format::compact_dsl;
+    request.reflection_method_work_review = true;
+    plan.phase_review_required = true;
+    plan.observations.push_back({"outline", "blueprint_outline", R"([{"id":"inspect"}])", 0.0f});
+    planner_prompt_inference compact;
+    compact.replies = {"reflect revise\ntitle: Case\nquestion: Inspect\nsource_id: logs"};
+    const auto compact_repair = make_llama_cli_reflection_engine(compact, config, {create})
+        ->evaluate_result(request, plan, "Draft must not become repair instructions", error);
+    require(error.empty() && compact_repair.proposed_plan_operations.size() == 1 && compact.requests.size() == 1,
+        "compact validation repair did not use the bound replacement path: " + error);
+    const auto & generation = compact.requests.front();
+    require(!generation.grammar.empty() && generation.json_schema.empty() &&
+        generation.grammar.find("reflect revise") != std::string::npos &&
+        generation.grammar.find("source_id") != std::string::npos,
+        "compact validation repair lost its schema-projected sampling grammar");
+    require(generation.messages.front().content.find("task_outcome") == std::string::npos &&
+        generation.messages.front().content.find("intermediate method-work review") == std::string::npos &&
+        generation.messages.back().content.find("Previous review checklist") == std::string::npos &&
+        generation.messages.back().content.find("Draft must not become repair instructions") == std::string::npos &&
+        generation.messages.back().content.find("configured source logs") != std::string::npos &&
+        generation.messages.back().content.find("source_invalid") != std::string::npos,
+        "argument repair mixed answer-review instructions with the task and validation failure");
+
 }
 
 static void check_failed_provider_evidence() {

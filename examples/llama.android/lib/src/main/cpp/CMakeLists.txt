@@ -63,6 +63,8 @@ add_library(llama-agent-android-runtime STATIC
         ${LLAMA_SRC}/tools/agent/runtime/agent-runtime-chat-driver.cpp
         ${LLAMA_SRC}/tools/agent/runtime/agent-runtime-execution.cpp
         ${LLAMA_SRC}/tools/agent/runtime/agent-runtime-host.cpp
+        ${LLAMA_SRC}/tools/agent/runtime/agent-learning-producer.cpp
+        ${LLAMA_SRC}/tools/agent/runtime/agent-learning-review.cpp
         ${LLAMA_SRC}/tools/agent/runtime/agent-research-workspace-host.cpp
         ${LLAMA_SRC}/tools/agent/runtime/agent-route-compiler.cpp
         ${LLAMA_SRC}/tools/agent/runtime/agent-plan-orchestration.cpp

@@ -97,6 +97,7 @@ struct common_agent_runtime_config {
     // assembly-local store, which is useful for embedding hosts and tests.
     bool enable_adaptation_capture = false;
     common_learning_transaction_observer_config adaptation_config;
+    common_learning_review_policy learning_review;
     std::string adaptation_transaction_backend = "auto";
     std::string adaptation_transaction_path;
     bool enable_flydelta_candidate_lifecycle = false;
@@ -146,6 +147,7 @@ struct common_agent_runtime_build_config {
     common_agent_context_token_estimator context_token_estimator;
     bool enable_adaptation_capture = false;
     common_learning_transaction_observer_config adaptation_config;
+    common_learning_review_policy learning_review;
     std::string adaptation_transaction_backend = "auto";
     std::string adaptation_transaction_path;
     bool enable_flydelta_candidate_lifecycle = false;

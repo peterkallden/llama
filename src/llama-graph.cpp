@@ -1907,6 +1907,7 @@ llm_graph_context::llm_graph_context(const llm_graph_params & params) :
     backend_cpu      (params.backend_cpu),
     cvec             (params.cvec),
     cvec_batch       (params.cvec_batch),
+    ffn_predictor    (params.ffn_predictor),
     residual_patch   (params.residual_patch),
     loras            (params.loras),
     mctx             (params.mctx),
@@ -2002,6 +2003,11 @@ ggml_tensor * llm_graph_context::build_rope_indexer(ggml_tensor * cur, ggml_tens
     ggml_tensor * res = build_rope_impl(ctx0, cur, pos, hparams, rp);
 
     return rp.n_rot > 0 && rp.n_offs > 0 ? ggml_rope_set_offset(res, rp.n_offs) : res;
+}
+
+ggml_tensor * llm_graph_context::build_ffn_prediction(ggml_tensor * input, int il) const {
+    if (!ffn_predictor || ffn_predictor->layer != static_cast<uint32_t>(il)) return nullptr;
+    return ffn_predictor->apply(ctx0, input);
 }
 
 ggml_tensor * llm_graph_context::build_residual_patch(ggml_tensor * cur, int il) const {

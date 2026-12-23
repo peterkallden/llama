@@ -856,6 +856,7 @@ struct llm_graph_params {
 
     const llama_adapter_cvec     * cvec;
     const llama_adapter_cvec_batch_ref * cvec_batch = nullptr;
+    const llama_ffn_predictor_ref * ffn_predictor = nullptr;
     const llama_residual_patch_ref * residual_patch = nullptr;
     llama_layer_reduction_ref * layer_reductions = nullptr;
     const llama_adapter_loras    * loras;
@@ -972,6 +973,7 @@ struct llm_graph_params {
             gtype == other.gtype &&
             cvec  == other.cvec  &&
             cvec_batch == other.cvec_batch &&
+            ffn_predictor == other.ffn_predictor &&
             residual_patch == other.residual_patch &&
             layer_reductions == other.layer_reductions &&
             loras == other.loras &&
@@ -1152,6 +1154,7 @@ struct llm_graph_context {
 
     const llama_adapter_cvec     * cvec;
     const llama_adapter_cvec_batch_ref * cvec_batch;
+    const llama_ffn_predictor_ref * ffn_predictor;
     const llama_residual_patch_ref * residual_patch;
     const llama_adapter_loras    * loras;
     const llama_memory_context_i * mctx;
@@ -1196,6 +1199,7 @@ struct llm_graph_context {
     ggml_tensor * build_cvec(
              ggml_tensor * cur,
                      int   il) const;
+    ggml_tensor * build_ffn_prediction(ggml_tensor * input, int il) const;
     ggml_tensor * build_residual_patch(ggml_tensor * cur, int il) const;
 
     // apply the activation-side transform of a Hadamard-folded weight, if any

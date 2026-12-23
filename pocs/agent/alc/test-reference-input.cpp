@@ -89,6 +89,9 @@ int main() {
         {"grammar",R"(root ::= "answer: OK")"}};
     assert(alc::reference_chat_inputs(answer).tools.empty());
     assert(alc::reference_chat_inputs(answer).messages[0].content=="Exact grounded context");
+    auto imitation=answer;imitation["response_contract"]="original_model_imitation";
+    assert(alc::reference_chat_inputs(imitation).messages[0].content=="Exact grounded context");
+    assert(alc::reference_chat_inputs(imitation).tools.empty());
     auto mixed_answer=answer;mixed_answer["model_tools"]=nlohmann::json::array();
     rejected=false;try{alc::reference_chat_inputs(mixed_answer);}catch(const std::exception &){rejected=true;}assert(rejected);
 

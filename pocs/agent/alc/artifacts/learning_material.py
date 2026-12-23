@@ -4,7 +4,7 @@ import json
 import math
 from collections import Counter
 
-KINDS = {'flydelta_verified_execution':'verified_execution', 'flydelta_observed_recovery':'observed_recovery', 'flydelta_teaching_relation': 'teaching_relation',
+KINDS = {'learning_admission':'learning_admission', 'learning_decision':'decision_observation', 'learning_attempt':'improvement_attempt', 'flydelta_verified_execution':'verified_execution', 'flydelta_observed_recovery':'observed_recovery', 'flydelta_teaching_relation': 'teaching_relation',
          'flydelta_concept_trajectory': 'layer_input_contrast',
          'flydelta_positive_capture': 'layer_input_positive'}
 
@@ -75,6 +75,24 @@ def resource_record(source_id, descriptor, reader):
         if payload.get('kind') != descriptor['purpose']: raise ValueError('resource_kind_mismatch')
         if type(payload.get('schema_version')) is not int or payload.get('schema_version') not in (1, 2): raise ValueError('unsupported_material_schema')
         record = base_record(source_id, descriptor['uri'], kind, payload, scope)
+        if kind == 'learning_admission':
+            if descriptor.get('source_provider') != 'learning' or descriptor.get('source_tool') != 'learning_admission':
+                raise ValueError('invalid_learning_admission_origin')
+            from .learning_admission import admit
+            return admit(record, payload, reader)
+        if kind in ('decision_observation', 'improvement_attempt'):
+            if descriptor.get('source_provider') != 'learning' or descriptor.get('source_tool') != descriptor['purpose']:
+                raise ValueError('invalid_learning_source_origin')
+            expected = 'learning-decision.v1' if kind == 'decision_observation' else 'learning-attempt.v1'
+            if payload.get('schema') != expected or payload.get('status') != 'pending':
+                raise ValueError('invalid_learning_observation')
+            record.update(source_class=payload.get('source_class', 'unknown'),
+                          source_class_basis='explicit host producer attestation')
+            record['issues'] = ['typed_verification_required']
+            if kind == 'decision_observation' and payload.get('execution_identity', {}).get('kind', 'unknown') == 'unknown':
+                record['issues'].append('execution_identity_unknown')
+            return record
+
         if kind in ('verified_execution','observed_recovery') and (descriptor.get('source_provider')!='flydelta' or descriptor.get('source_tool')!=descriptor['purpose']):
             record['issues'].append('invalid_live_source_origin')
         metadata=payload.get('learning_source')
@@ -96,8 +114,15 @@ def resource_record(source_id, descriptor, reader):
         # partition, instantiate a learner or deny a reference in this export.
         if kind in ('teaching_relation','verified_execution','observed_recovery'):
             record['contexts'] = {}; record['verifier'] = None
-            for role in ('baseline', 'conditioned', 'control'):
-                reference = payload.get(role + '_ref')
+            context_refs = {role: payload.get(role + '_ref') for role in ('baseline', 'conditioned', 'control')}
+            # Keep explicit failure history accessible without admitting a repair
+            # pair or inferring one from a shared tool name/task description.
+            failed_ref = payload.get('failed_context_ref') if kind in ('verified_execution', 'observed_recovery') else None
+            if kind == 'observed_recovery' and not nonempty(failed_ref) and payload.get('event_kind') == 'observed_failure':
+                failed_ref = payload.get('conditioned_ref')
+            if nonempty(failed_ref):
+                context_refs['failed'] = failed_ref
+            for role, reference in context_refs.items():
                 if nonempty(reference):
                     try:
                         context = reader.read(reference)
@@ -111,7 +136,11 @@ def resource_record(source_id, descriptor, reader):
                         if not context_payload(context): raise ValueError('unsupported_context_payload')
                         record['contexts'][role] = {'source_ref': reference, 'payload': context}
                         if producer is not context:record['contexts'][role]['producer_payload']=producer
-                    except (ValueError, OSError) as exc: record['issues'].append(role + ':' + str(exc))
+                    except (ValueError, OSError) as exc:
+                        # Optional history must not block an independently
+                        # verified positive-only observation.
+                        issues = record.setdefault('history_issues', []) if role == 'failed' else record['issues']
+                        issues.append(role + ':' + str(exc))
             if nonempty(payload.get('verifier_ref')):
                 try: record['verifier'] = reader.read(payload['verifier_ref'])
                 except (ValueError, OSError) as exc: record['issues'].append('verifier:' + str(exc))

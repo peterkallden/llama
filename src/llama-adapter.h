@@ -12,6 +12,24 @@
 
 struct llama_ubatch;
 
+// Immutable FFN residual predictor. Tensor ownership stays with the host and
+// must outlive the context. Matrices use GGML [input, output] layout.
+struct llama_ffn_predictor_ref {
+    uint32_t layer = 0;
+    ggml_tensor * input_mean = nullptr;
+    ggml_tensor * input_scale = nullptr;
+    ggml_tensor * encoder = nullptr;
+    ggml_tensor * encoder_bias = nullptr;
+    ggml_tensor * decoder = nullptr;
+    ggml_tensor * target_mean = nullptr;
+
+    ggml_tensor * apply(ggml_context * ctx, ggml_tensor * input) const {
+        auto * normalized = ggml_div(ctx, ggml_sub(ctx, input, input_mean), input_scale);
+        auto * latent = ggml_add(ctx, ggml_mul_mat(ctx, encoder, normalized), encoder_bias);
+        return ggml_add(ctx, ggml_mul_mat(ctx, decoder, latent), target_mean);
+    }
+};
+
 enum class llama_residual_patch_operation : uint8_t { replace, add };
 
 // Non-owning, single-site graph intervention. It is deliberately unrelated

@@ -503,6 +503,7 @@ if (LLAMA_AGENT_RUNTIME)
         test-agent-tool-rounds.cpp
         test-agent-memory-search-fallback.cpp
         test-memory-learning.cpp
+        test-agent-learning-ingress.cpp
         test-agent-learning-observation.cpp
         test-agent-learning-domain-policy.cpp
         test-agent-learning-cause.cpp
@@ -614,6 +615,7 @@ test-agent-flydelta-alpha-response-search.cpp
         test-agent-native-crash-smoke.cpp
         test-agent-native-crash-cdb-smoke.cpp
         test-agent-config-bootstrap.cpp
+        test-agent-alc-config.cpp
         test-agent-factorized-cvec-config.cpp
         test-agent-investigation-config.cpp
         test-agent-investigation-http.cpp
@@ -705,7 +707,11 @@ test-agent-flydelta-alpha-response-search.cpp
         if (TEST_NAME MATCHES "flydelta|concept-candidate-index|concept-input-routing")
             target_link_libraries(${TEST_NAME} PRIVATE llama-agent-flydelta)
         endif()
-        if (TEST_NAME STREQUAL "test-agent-factorized-cvec-config" OR TEST_NAME STREQUAL "test-agent-context-config")
+        if (TEST_NAME STREQUAL "test-agent-learning-ingress")
+            target_include_directories(${TEST_NAME} PRIVATE ${PROJECT_SOURCE_DIR})
+            target_link_libraries(${TEST_NAME} PRIVATE llama-agent-tool-provider llama-agent-resource llama-agent-runtime-host)
+        endif()
+        if (TEST_NAME STREQUAL "test-agent-alc-config" OR TEST_NAME STREQUAL "test-agent-factorized-cvec-config" OR TEST_NAME STREQUAL "test-agent-context-config")
             target_include_directories(${TEST_NAME} PRIVATE ${PROJECT_SOURCE_DIR})
             target_link_libraries(${TEST_NAME} PRIVATE llama-agent-runtime-support)
         endif()
@@ -806,6 +812,7 @@ test-agent-flydelta-alpha-response-search.cpp
             target_include_directories(${TEST_NAME} PRIVATE ${PROJECT_SOURCE_DIR}/tools/server)
             target_link_libraries(${TEST_NAME} PRIVATE server-context vendor::hash)
             target_sources(${TEST_NAME} PRIVATE
+                ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-alc-adapter.cpp
                 ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-server-context-host.cpp
                 ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-server-generation.cpp
                 ${PROJECT_SOURCE_DIR}/tools/agent/runtime/agent-server-inference.cpp)

@@ -66,6 +66,13 @@ def refresh_records(batches, max_rows):
                             raise ValueError('conflicting referenced context across refreshes')
                 if old.get('verifier') and row.get('verifier') and old['verifier'] != row['verifier']:
                     raise ValueError('conflicting verifier across refreshes')
+                # Pending failures also retain their immutable contexts for a
+                # future repair. Missing/expired reads must not erase history;
+                # preserving a context does not remove current admission issues.
+                if old.get('contexts'):
+                    row['contexts'] = {**deepcopy(old['contexts']), **row.get('contexts', {})}
+                if old.get('verifier') and not row.get('verifier'):
+                    row['verifier'] = deepcopy(old['verifier'])
                 # Contexts/verifier may arrive later; expiry cannot erase a complete cache.
                 if ((old['available_for_study'] and not row['available_for_study']) or
                         (old['source_payload'] and not row['source_payload'])):

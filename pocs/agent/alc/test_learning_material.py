@@ -72,6 +72,55 @@ class LearningMaterialTests(unittest.TestCase):
             row=resource_record('source',relation,ResourceReader([forced,verifier,relation],root))
             self.assertFalse(row['available_for_study']);self.assertTrue(any('typed_context_adapter_required' in issue for issue in row['issues']))
 
+    def test_failure_context_and_explicit_recovery_history_are_retained(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            failed = resource(root, 'failed-context', {'prompt': 'original failed request'})
+            positive = resource(root, 'positive-context', {'prompt': 'later corrected request'})
+            payload = {'kind': 'flydelta_observed_recovery', 'schema_version': 1,
+                'event_kind': 'observed_failure', 'conditioned_ref': 'failed-context',
+                'host_approved': False, 'status': 'observed', 'failure_code': 'invalid_argument'}
+            failure = resource(root, 'failure-event', payload, purpose='flydelta_observed_recovery')
+            failure.update(source_provider='flydelta', source_tool='flydelta_observed_recovery')
+            row = resource_record('source', failure, ResourceReader([failed, failure], root))
+            self.assertEqual(row['contexts']['failed']['payload']['prompt'], 'original failed request')
+            self.assertEqual(row['source_payload'], payload)
+            self.assertFalse(row['available_for_study'])
+            self.assertFalse(row['residual_training_ready'])
+            recovery_payload = {**payload, 'event_kind': 'observed_recovery',
+                'conditioned_ref': 'positive-context', 'failed_context_ref': 'failed-context',
+                'failed_event_ref': 'failure-event'}
+            recovery = resource(root, 'recovery-event', recovery_payload, purpose='flydelta_observed_recovery', session='later-session')
+            recovery.update(source_provider='flydelta', source_tool='flydelta_observed_recovery')
+            row = resource_record('source', recovery, ResourceReader([failed, positive, failure, recovery], root))
+            self.assertEqual(row['contexts']['failed']['source_ref'], 'failed-context')
+            self.assertEqual(row['contexts']['conditioned']['payload']['prompt'], 'later corrected request')
+            self.assertEqual(row['source_payload']['failed_event_ref'], 'failure-event')
+            self.assertNotIn('baseline', row['contexts'])
+            self.assertFalse(row['available_for_study'])
+            self.assertFalse(row['residual_training_ready'])
+            recovery_payload.pop('failed_context_ref')
+            unlinked = resource(root, 'unlinked', recovery_payload, purpose='flydelta_observed_recovery')
+            unlinked.update(source_provider='flydelta', source_tool='flydelta_observed_recovery')
+            row = resource_record('source', unlinked, ResourceReader([positive, unlinked], root))
+            self.assertNotIn('failed', row['contexts'])
+
+    def test_missing_optional_failure_history_does_not_block_positive_only_material(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            context = resource(root, 'positive-context', {'prompt': 'verified positive request'})
+            payload = {'kind': 'flydelta_verified_execution', 'schema_version': 1,
+                'conditioned_ref': 'positive-context', 'failed_context_ref': 'missing-history',
+                'host_approved': True, 'status': 'resolved', 'positive_only': True}
+            positive = resource(root, 'positive', payload, purpose='flydelta_verified_execution')
+            positive.update(source_provider='flydelta', source_tool='flydelta_verified_execution')
+            row = resource_record('source', positive, ResourceReader([context, positive], root))
+            self.assertTrue(row['available_for_study'], row['issues'])
+            self.assertEqual(row['issues'], [])
+            self.assertTrue(row['history_issues'])
+            self.assertEqual(set(row['contexts']), {'conditioned'})
+            self.assertFalse(row['residual_training_ready'])
+
     def test_atomic_import_keeps_sources_unchanged_and_deduplicates_bundle(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name); source = root / 'source'; bundle(source)

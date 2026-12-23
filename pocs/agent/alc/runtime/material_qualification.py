@@ -13,6 +13,8 @@ def candidate_key(row):
 
 def route(row):
     kind = row['kind']
+    if kind == 'learning_admission': return 'reference_imitation'
+    if kind in ('decision_observation','improvement_attempt'): return 'candidate'
     if kind in ('verified_execution','observed_recovery'): return 'positive'
     if kind == 'original_reference': return 'original_reference'
     if kind in ('text_sft', 'layer_input_positive'): return 'positive'
@@ -22,10 +24,11 @@ def route(row):
 
 
 def request_for(row, identity, binding):
-    roles = ('conditioned',) if route(row) == 'positive' else ROLES
+    roles = ('conditioned',) if route(row) in ('positive','reference_imitation') else ROLES
     return {'schema': 'alc-qualification-request.v1', 'candidate_key': candidate_key(row),
         'source_ref': row['source_ref'], 'scope': row.get('scope', {}), 'route': route(row),
         'task_key':row['source_payload'].get('task_fingerprint'),'family':row['group_key'],'producer_split':row['split'],
+        'objective':row['source_payload'].get('objective'),
         'model_identity': identity, 'binding': binding,
         'contexts': {role: row.get('contexts', {}).get(role) for role in roles},
         'context_sha256': {role: key(row.get('contexts', {}).get(role, {}).get('payload')) for role in roles},
@@ -37,13 +40,23 @@ def verification_key(request):
     # actual model inputs/contracts, not resource URIs or namespace labels.
     contexts={role:{k:v for k,v in context['payload'].items() if k!='n_predict'}
               for role,context in request['contexts'].items() if context is not None}
-    return key({'binding':request['binding'],'model_identity':request['model_identity'],
-                'contexts':contexts,'verifier_sha256':request['verifier_sha256']})
+    identity = {'binding':request['binding'],'model_identity':request['model_identity'],
+                'contexts':contexts,'verifier_sha256':request['verifier_sha256']}
+    if request.get('route') == 'reference_imitation': identity['objective'] = 'reference_imitation'
+    return key(identity)
 
 
 def source_checks(row, identity):
+    if route(row) == 'candidate':
+        issues = list(row.get('issues') or ['typed_verification_required'])
+        return ('rejected' if any('invalid_' in issue for issue in issues) else 'pending'), issues
     if route(row) == 'unsupported': return 'pending', ['unsupported_source_kind']
     payload = row['source_payload']
+    if route(row) == 'reference_imitation':
+        if any('invalid_' in issue for issue in row.get('issues',[])): return 'rejected', row['issues']
+        if row.get('available_for_study') is not True: return 'pending', row.get('issues',[]) or ['training_permission_missing']
+        if payload.get('permission',{}).get('state') != 'approved': return 'pending', ['training_permission_missing']
+        return None, []
     if row['kind']=='observed_recovery':return 'pending',['host_verification_missing',*row.get('issues',[])]
     if row['kind'] not in ('teaching_relation','verified_execution'): return 'pending', ['typed_source_adapter_required']
     if payload.get('status') == 'rejected' or payload.get('host_approved') is False:
@@ -56,7 +69,7 @@ def source_checks(row, identity):
     issues = row.get('issues', [])
     if any('integrity_mismatch' in issue or 'invalid_' in issue for issue in issues):
         return 'rejected', ['invalid_source_material', *issues]
-    roles = ('conditioned',) if route(row) == 'positive' else ROLES
+    roles = ('conditioned',) if route(row) in ('positive','reference_imitation') else ROLES
     missing = [role for role in roles if role not in row.get('contexts', {})]
     if missing or row.get('available_for_study') is not True:
         return 'pending', ['source_material_incomplete', *('missing_context:' + role for role in missing), *issues]
@@ -73,12 +86,17 @@ def qualify(row, identity, binding, evidence=None, *, source_class='unknown'):
     if source_class != row.get('source_class', 'unknown'):
         classification_basis = 'qualification classification override; original source attestation retained in imported material'
     status, reasons = source_checks(row, identity)
+    source_execution = row.get('source_execution',row.get('source_payload', {}).get('source_execution', {}))
+    if source_execution.get('model_sha256') and source_execution['model_sha256'] != binding['model_sha256']:
+        status, reasons = 'rejected', ['source_model_digest_mismatch']
+
     request = request_for(row, identity, binding)
     result = {'schema': 'alc-source-qualification.v1', 'candidate_key': request['candidate_key'],
         'material_id': row['id'], 'source_ref': row['source_ref'], 'source_catalogue': row.get('source_catalogue'),
         'scope': row.get('scope', {}), 'route': route(row), 'producer_split': row['split'],
         'task_key': row['source_payload'].get('task_fingerprint'), 'family': row['group_key'],
         'source_class': source_class, 'source_class_basis': classification_basis,
+        'source_execution': source_execution, 'reference_execution_kind': 'base',
         'model_identity': identity, 'source_model_identity':row.get('model_identity',{}), 'binding': binding, 'context_sha256': request['context_sha256'],
         'verifier_sha256': request['verifier_sha256'], 'verification_key':verification_key(request), 'training_ready': False,
         'remaining': ['explicit_study_partition', 'typed_reference_target'], 'production_eligible': False}
@@ -88,6 +106,12 @@ def qualify(row, identity, binding, evidence=None, *, source_class='unknown'):
         elif (evidence.get('verification_key') != verification_key(request) or evidence.get('reference_execution') is not True or
               evidence.get('binding') != binding):
             status, reasons = 'rejected', ['verification_binding_mismatch']
+        elif route(row) == 'reference_imitation' and (evidence.get('objective') != 'reference_imitation' or
+                evidence.get('semantic_verification') != 'model_assessed'):
+            status, reasons = 'rejected', ['imitation_evidence_objective_mismatch']
+        elif route(row) == 'reference_imitation':
+            status, reasons = 'approved', ['original_reference_captured_for_model_assessed_imitation']
+            result['semantic_verification'] = 'model_assessed'
         else:
             verdicts = evidence.get('roles', {})
             result['verification_summary']={role:{name:verdict.get(name) for name in

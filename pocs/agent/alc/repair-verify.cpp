@@ -17,8 +17,15 @@ static bool grounding_conclusive(const common_agent_grounding_result & checked) 
     return !unknown && checked.summary.find("matched original execution")==std::string::npos;
 }
 
-static json verify(const json & row) {
+static json verify(const json & input) {
+    auto row = input;
     const auto & spec = row.at("verifier");
+    if (row.at("parser_valid").get<bool>() && spec.contains("decision_binding")) {
+        common_agent_tool_call model_call{row.at("tool_call").at("name"), row.at("tool_call").at("arguments").dump()}, execution_call;
+        if (!common_agent_apply_learning_decision_binding(spec, model_call, execution_call))
+            throw std::runtime_error("invalid host decision binding");
+        row["tool_call"] = {{"name",execution_call.name},{"arguments",json::parse(execution_call.arguments_json)}};
+    }
     if(spec.value("semantic_kind","")=="grounded_answer") {
         common_agent_grounding_result checked;bool parsed=false;
         if(!common_agent_verify_learning_grounded_answer(spec,row.value("text",""),checked,parsed))

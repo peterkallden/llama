@@ -1,4 +1,6 @@
 #include "agent-server-context-host.h"
+#include "agent-alc-adapter.h"
+#include "../../../src/llama-model.h"
 
 #include "../cli/agent-cli-inference.h"
 #include "agent/adaptation/flydelta/flydelta-activation.h"
@@ -9,6 +11,7 @@
 #include "common.h"
 #include "server-context.h"
 #include "ggml-backend.h"
+#include "hash/hash.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -93,6 +96,10 @@ common_agent_server_context_host_config make_agent_server_context_host_config(
         options.experimental_recirculation_auto_reuse,
         options.recirculation_journal,
         options.recirculation_model_profile_fingerprint,
+        options.alc_artifact,
+        options.alc_artifact_sha256,
+        options.collect_execution_identity,
+        options.learning_profile_id,
     };
 }
 
@@ -167,6 +174,12 @@ bool common_agent_server_context_host::start(
         error = "experimental recirculation reuse needs a journal, model fingerprint and isolated CPU slot";
         return false;
     }
+    if (!config.alc_artifact.empty() && (!config.context_key.load_key.mmproj.empty() ||
+            config.experimental_recirculation_auto_reuse || config.per_sequence_cvec_batch ||
+            config.per_sequence_factorized_cvec_batch)) {
+        error = "ALC requires an unmodified text-model context without experimental interventions";
+        return false;
+    }
     server_context_host_trace("start-enter", &config);
     stop();
     initialize_server_context_host_once();
@@ -230,6 +243,16 @@ bool common_agent_server_context_host::start(
     current_context_key = config.context_key;
     current_load_key = config.context_key.load_key;
     instance = std::make_unique<common_agent_server_context_running_instance>();
+    if (!config.alc_artifact.empty()) {
+        try {
+            instance->alc = common_agent_alc_adapter::load(config.alc_artifact,
+                config.alc_artifact_sha256, current_load_key.model);
+        } catch (const std::exception & exception) {
+            error = exception.what();
+            instance.reset();
+            return false;
+        }
+    }
     instance->server = std::make_unique<server_context>();
     instance->server->set_per_sequence_cvec_batch_enabled(
         config.per_sequence_cvec_batch);
@@ -244,6 +267,59 @@ bool common_agent_server_context_host::start(
         error = "failed to load resident server_context model: " + current_load_key.model;
         instance.reset();
         return false;
+    }
+    if (instance->alc) {
+        try {
+            instance->alc->bind(instance->server->get_llama_context());
+            if (server_context_host_trace_enabled()) {
+                std::fprintf(stderr,
+                    "agent server_context host trace: event=alc-bound version=%s artifact_sha256=%s layer=%u\n",
+                    instance->alc->version().c_str(), config.alc_artifact_sha256.c_str(),
+                    instance->alc->predictor().layer);
+            }
+            LOG_INF("ALC enabled: version=%s artifact_sha256=%s layer=%u (base weights frozen)\n",
+                instance->alc->version().c_str(), config.alc_artifact_sha256.c_str(),
+                instance->alc->predictor().layer);
+        } catch (const std::exception & exception) {
+            error = exception.what();
+            instance.reset();
+            return false;
+        }
+    }
+    if (config.collect_execution_identity) {
+        try {
+            auto identity = std::make_shared<common_learning_execution_identity>();
+            identity->kind = instance->alc ? "alc" : "base";
+            identity->model_sha256 = hash_sha256_file(current_load_key.model);
+            identity->profile_id = config.learning_profile_id;
+            const auto digest = [](const std::string & text) { return hash_sha256_hex(text.data(), text.size()); };
+            identity->tokenizer_fingerprint = digest("gguf-tokenizer:" + identity->model_sha256);
+            identity->template_fingerprint = digest(common_chat_templates_source(instance->server->get_meta().chat_params.tmpls.get()));
+            if (instance->alc) {
+                identity->alc_version = instance->alc->version();
+                identity->alc_artifact_sha256 = config.alc_artifact_sha256;
+            }
+            // Hash actual host execution settings once, never per token.
+            nlohmann::ordered_json execution{{"model", identity->model_sha256},
+                {"template", identity->template_fingerprint}, {"alc", identity->alc_artifact_sha256},
+                {"context", llama_n_ctx(instance->server->get_llama_context())},
+                {"gpu_layers", instance->params.n_gpu_layers}, {"threads", instance->params.cpuparams.n_threads},
+                {"cache_k", int(instance->params.cache_type_k)}, {"cache_v", int(instance->params.cache_type_v)}};
+            const auto * loaded_model = llama_get_model(instance->server->get_llama_context());
+            execution["effective_gpu_layers"] = loaded_model->n_gpu_layers();
+            execution["weight_layer_devices"] = nlohmann::ordered_json::array();
+            for (int layer = 0; layer < llama_model_n_layer(loaded_model); ++layer) {
+                const auto device = loaded_model->dev_layer(layer);
+                execution["weight_layer_devices"].push_back(device ? ggml_backend_dev_name(device) : "none");
+            }
+            execution["temperature"] = instance->params.sampling.temp;
+            execution["sampling_seed_policy"] = instance->params.sampling.seed;
+            identity->execution_context_fingerprint = digest(execution.dump());
+            instance->execution_identity = std::move(identity);
+        } catch (const std::exception & exception) {
+            // Identity failure must not change generation or invent a reference.
+            LOG_WRN("learning execution identity unavailable: %s\n", exception.what());
+        }
     }
     server_context_host_trace("after-load-model", &config);
 
@@ -365,7 +441,7 @@ bool common_agent_server_context_host::build_inference_session(
     session.capabilities.gbnf_grammar = true;
     // This denotes transport support for model-internal requests; FlyDelta
     // lifecycle and host bindings are configured separately.
-    session.capabilities.flydelta_internal = true;
+    session.capabilities.flydelta_internal = !instance->alc;
     if (session.templates != nullptr) {
         const auto caps = common_chat_templates_get_caps(session.templates);
         session.capabilities.native_tool_calls = caps.value("supports_tool_calls", false);
@@ -378,7 +454,7 @@ bool common_agent_server_context_host::build_inference_session(
         session.capabilities.image,
         session.capabilities.audio,
         llama_model_get_vocab(llama_get_model(context)),
-        static_cast<size_t>(meta.slot_n_ctx));
+        static_cast<size_t>(meta.slot_n_ctx), bool(instance->alc), instance->execution_identity);
     if (current_config.experimental_recirculation_auto_reuse &&
             current_config.recirculation_journal &&
             !current_config.recirculation_model_profile_fingerprint.empty()) {
@@ -496,6 +572,10 @@ bool common_agent_server_context_host_run_flydelta_arm_batch(
     result = {};
     if (!host || !binding.prepare_arm || !binding.finalize_arm) {
         error = "resident FlyDelta host binding is incomplete";
+        return false;
+    }
+    if (!host->config().alc_artifact.empty()) {
+        error = "FlyDelta/reference execution requires a context without ALC";
         return false;
     }
     if (!common_flydelta_arm_batch_request_validate(request, error)) {

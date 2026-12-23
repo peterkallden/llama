@@ -214,6 +214,22 @@ std::string common_tool_family_selection_schema(
     if (!family_ids.empty()) {
         schema["properties"]["families"]["items"]["enum"] = std::move(family_ids);
     }
+    // Sampling and host validation share the same two coherent decisions.
+    // A tool-free decision cannot carry families, and a tool decision needs one.
+    auto no_tools = schema;
+    no_tools["properties"]["needs_tools"]["const"] = false;
+    no_tools["properties"]["families"]["maxItems"] = 0;
+    json branches = json::array({no_tools});
+    if (!families.empty()) {
+        auto use_tools = schema;
+        use_tools["properties"]["needs_tools"]["const"] = true;
+        use_tools["properties"]["families"]["minItems"] = 1;
+        branches.push_back(std::move(use_tools));
+    }
+    // Keep the shared field declarations visible to the flat codec. Bounds
+    // live in the branches so schema projection can intersect them coherently.
+    schema["properties"]["families"].erase("maxItems");
+    schema["oneOf"] = std::move(branches);
     return schema.dump();
 }
 

@@ -27,7 +27,9 @@ def cases_for(request):
         scenario = 'qualification-' + key(chat)[:24]
         if scenario in roles.values(): raise ValueError('qualification roles share a model input')
         roles[role] = scenario
-        cases.append({'scenario': scenario, 'split': 'discovery', 'chat': chat})
+        split = request.get('producer_split','discovery') if request.get('route')=='reference_imitation' else 'discovery'
+        if split == 'retention': split = 'validation'  # Preserve producer_split separately; never train.
+        cases.append({'scenario': scenario, 'split': split, 'chat': chat})
     return cases, roles
 
 
@@ -68,6 +70,12 @@ def verify_run(folder, request, execution):
         raise ValueError('cached reference boundary differs')
     cached = logits(capture / 'observed.jsonl')
     if cached != logits(capture / 'disabled.jsonl'): raise ValueError('cached observer changes reference logits')
+    if request.get('route') == 'reference_imitation':
+        validate_execution(reference.manifest, execution)
+        evidence = {'verification_key':verification_key(request),'binding':request['binding'],
+            'reference_execution':True,'objective':'reference_imitation','semantic_verification':'model_assessed'}
+        if value['evidence'] != evidence: raise ValueError('cached imitation evidence differs')
+        return evidence
     report = summarize_material(folder / 'native/native.jsonl', cases, cached, ['identity'], 0)
     validate_execution(report['execution'],execution)
     validate_response_contracts(report,cases)
@@ -96,7 +104,7 @@ def execution_identity(execution):
             'libraries':libraries}
 
 
-def execute(folder, request, execution):
+def capture_inputs(folder, request, execution):
     cases, roles = cases_for(request)
     folder.mkdir(parents=True, exist_ok=False)
     source_hashes = snapshot_sources(folder)
@@ -118,6 +126,17 @@ def execute(folder, request, execution):
     if set(reference.records)!={case['scenario'] for case in cases}: raise ValueError('requested reference boundary is missing')
     if reference.manifest['architecture'] != request['binding']['architecture'] or reference.manifest['width'] != request['binding']['width']:
         raise ValueError('reference boundary differs')
+    return cases, roles, source_hashes, inputs, reference, cached
+
+
+def execute(folder, request, execution):
+    cases, roles, source_hashes, inputs, reference, cached = capture_inputs(folder, request, execution)
+    if request.get("route") == "reference_imitation":
+        validate_execution(reference.manifest,execution)
+        evidence = {"verification_key":verification_key(request),"binding":request["binding"],
+            "reference_execution":True,"objective":"reference_imitation","semantic_verification":"model_assessed"}
+        return complete_run(folder,request,execution,inputs,source_hashes,evidence)
+    capture = folder / "capture"
     native = folder / 'native'; native.mkdir()
     parent = {'model': execution['model'], 'model_sha256': request['binding']['model_sha256'],
         'prior_config': {'binding': request['binding']}, 'max_prompt_tokens': execution['max_prompt_tokens']}
@@ -143,12 +162,16 @@ def execute(folder, request, execution):
     receipts = scores(folder, protocol, report,timeout=execution['timeout_seconds'])
     evidence = {'verification_key': verification_key(request), 'binding': request['binding'], 'reference_execution': True,
                 'roles': {role: receipts[scenario] for role, scenario in roles.items()}}
+    return complete_run(folder,request,execution,inputs,source_hashes,evidence)
+
+
+def complete_run(folder, request, execution, inputs, source_hashes, evidence):
     verify_bindings(inputs); verify_sources(source_hashes)
     artifacts = {str(p.relative_to(folder)): digest(p) for p in folder.rglob('*')
                  if p.is_file() and 'sources' not in p.relative_to(folder).parts}
     write(folder / 'verification.json', {'schema': 'alc-frozen-qualification-run.v1', 'verification_key': verification_key(request),
         'execution_identity': execution_identity(execution),
-        'origin':{name:request.get(name,'unknown' if name=='source_class' else None) for name in ('source_ref','scope','candidate_key','task_key','family','source_class','producer_split')},
+        'origin':{name:request.get(name,'unknown' if name=='source_class' else None) for name in ('source_ref','scope','candidate_key','task_key','family','source_class','producer_split','objective')},
         'sources': source_hashes, 'input_bindings': inputs,
         'artifacts': artifacts, 'evidence': evidence})
     return verify_run(folder, request, execution)
