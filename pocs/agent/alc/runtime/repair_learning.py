@@ -123,9 +123,11 @@ def positive_target_errors(parameters, pairs):
     return np.asarray([np.asarray(p['target_after'],float)-np.asarray(p['base_before'],float)-predict(parameters,p['base_before']) for p in pairs])
 
 
-def fit_learning_states(parameters,pairs,replay,binding,penalty,objective='positive_state'):
+def fit_learning_states(parameters,pairs,replay,binding,penalty,objective='positive_state', *, prior='encoder'):
     """Host adapter for verified repairs and original positive-only targets."""
-    if objective!='positive_state':return fit_repairs(parameters,pairs,replay,binding,penalty,objective)
+    if objective!='positive_state':
+        if prior != 'encoder':raise ValueError('function prior requires positive-state objective')
+        return fit_repairs(parameters,pairs,replay,binding,penalty,objective)
     converted=[]
     for pair in pairs:
         if pair.get('kind')=='verified_repair_state':
@@ -141,7 +143,7 @@ def fit_learning_states(parameters,pairs,replay,binding,penalty,objective='posit
         else:raise ValueError('unsupported verified state objective')
         converted.append({**copy.deepcopy(pair),'kind':'cross_context_state_candidate'})
     from learning.positive_state import fit_positive_states
-    return fit_positive_states(parameters,converted,replay,binding,penalty)
+    return fit_positive_states(parameters,converted,replay,binding,penalty,prior=prior)
 
 
 def learning_target_errors(parameters,pairs):

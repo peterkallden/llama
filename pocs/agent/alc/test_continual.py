@@ -143,9 +143,9 @@ class ContinualTests(unittest.TestCase):
             learner=self.make(Path(name));learner.observe([observation('one',[1.,1.],[1.,0.])]);learner.update()
             learner.observe([observation('two',[2.,1.],[1.,0.])])
             original=update_predictor
-            def race(*args):
+            def race(*args, **kwargs):
                 learner.rollback('v00000000')
-                return original(*args)
+                return original(*args, **kwargs)
             with patch('learning.sideband.update_predictor',side_effect=race):
                 with self.assertRaisesRegex(ValueError,'changed during training'):learner.prepare_update()
             self.assertEqual(learner.status()['current'],'v00000000')

@@ -330,3 +330,33 @@ These new review modes govern the model-assessed imitation path; they do not
 retroactively revoke approvals or reconfigure separately authorized existing
 FlyDelta/verified-study workers. Collecting sources does not activate ALC or
 modify the frozen original weights.
+
+
+### Representation consolidation
+
+Optional algebraic/statistical consolidation runs inside the existing repair
+study and is staged by the same background learning cycle. Reorganized factors
+require fresh candidate-bound validation through `prepare_consolidated`; the
+old append-only preparation contract is preserved. Consolidated versions inherit
+a composed-function prior for subsequent updates, rather than silently reverting
+to coordinate-dependent encoder regularization. See
+[Versioned latent consolidation](../research/alc/latent-consolidation.md).
+
+
+### Preserving learned corrections
+
+Consolidation studies now apply a preservation eligibility gate before the
+existing Pareto selection. It defaults to zero lost corrections, zero unknown
+verdicts and complete coverage of the declared protected set. Study config may
+set `preservation.max_lost`, `max_unknown`, `min_coverage` and `max_cases`.
+Previously verified successes and their proof references survive in the same
+versioned repair replay independently of reservoir sampling. Later jobs restore
+the original verifier/case adapters; unavailable evidence stays unknown.
+
+Preparation and publication bind preservation receipts to the exact candidate
+and retained source scope. Ordinary reference-imitation updates can still be
+prepared, but publication over a protected version requires preservation
+validation too. Unregistered legacy repair replay is explicitly unresolved; no
+historical success is inferred from fitting targets. These checks do not claim
+independent generalization or alter original model weights. See the
+[implementation and evidence](../research/alc/results/2026-12-24-preservation-gate.md).

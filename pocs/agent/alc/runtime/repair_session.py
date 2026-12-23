@@ -5,9 +5,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from artifacts.captures import read_reference_capture
 from artifacts.learning_material import key
-from artifacts.predictors import export_model
+from artifacts.predictors import export_model, predictor_identity
 from artifacts.provenance import digest, write, verify_bindings, snapshot_sources
 from evaluation.growth_selection import behavioral_metrics
+from evaluation.preservation import policy as preservation_policy, validate_entry, verify_receipt
 from learning.repair_stream import run_repair_stream
 from learning.sideband import normalize_observation
 from pareto import Candidate, analyze, policy_from_dict
@@ -27,6 +28,11 @@ def load_job(path):
     if not isinstance(data['subjects'],list) or len(data['subjects'])>128 or len(data['batches'])>16:
         raise ValueError('study subject/update budget exceeded')
     if len(config['growth_dimensions'])>4:raise ValueError('growth candidate budget exceeded')
+    if 'consolidation' in config:
+        from learning.consolidation import configuration
+        checked=configuration(config['consolidation'])
+        if 'functional' in checked['methods']:raise ValueError('functional study integration requires a validated metric adapter')
+    if 'preservation' in config:preservation_policy(config['preservation'])
     policy=policy_from_dict(config['acceptance_policy'])
     ready=study_readiness(data['subjects'],config['requirements'])
     if ready['ready']:validate_schedule(data['subjects'],data['batches'],config['minimum_updates'])
@@ -159,7 +165,49 @@ def validate_locked(final_rows,calibration_rows,subjects,size,policy):
         'scope':'locked final repairs and calibration retention; no final-set alternative selection'}
 
 
-def run_session(job_path,output,parameters,binding,original_replay,repair_replay=None,evaluator_factory=EvidenceEvaluator,admit=admit_subjects):
+
+def preserve_sources(subjects,data,inputs):
+    """Keep only proof references for later re-admission, not copied teacher arrays."""
+    raw={s['id']:s for s in data['subjects']}
+    for subject in subjects:
+        subject['_preservation_source']=copy.deepcopy(raw[subject['id']])
+        folder=Path(subject.get('qualification_run','/nonexistent-preservation-proof')).resolve()
+        subject['_preservation_bindings']={p:sha for p,sha in {**data['input_bindings'],**inputs}.items()
+            if Path(p).resolve().is_relative_to(folder)}
+
+
+def restore_preserved(replay,data,binding,output,admit):
+    """Rehydrate protected native adapters through the same proof admission path.
+
+    Unavailable/changed evidence remains in the registry and therefore unknown;
+    it is never dropped from the guard's declared denominator.
+    """
+    registry=(replay or {}).get('preservation')
+    if registry is None:return [],{},{},[]
+    if registry.get('schema')!='alc-preservation-registry.v1':raise ValueError('invalid preservation registry')
+    subjects=[];adapters={};bindings={};errors=[]
+    held_tasks={s['task_key'] for s in data['subjects'] if s['split'] in ('calibration','evaluation')}
+    held_families={s['family'] for s in data['subjects'] if s['split'] in ('calibration','evaluation')}
+    for item in registry['cases']:
+        validate_entry(item);spec=copy.deepcopy(item['subject'])
+        if spec['task_key'] in held_tasks or (data['config']['requirements']['split_unit']=='family' and spec['family'] in held_families):
+            raise ValueError('protected correction overlaps held-out study subjects')
+        spec['id']='preserved-'+item['case_key'];spec['split']='train'
+        try:
+            verify_bindings(item['input_bindings'])
+            folder=output/'preserved'/item['case_key'];folder.mkdir(parents=True,exist_ok=False)
+            restored,tools,_,inputs=admit({'subjects':[spec],'input_bindings':item['input_bindings']},binding,folder)
+            if len(restored)!=1 or restored[0]['id']!=spec['id']:raise ValueError('preserved admission coverage differs')
+            restored[0]['_preservation_source']=copy.deepcopy(item['subject'])
+            restored[0]['_preservation_bindings']=copy.deepcopy(item['input_bindings'])
+            subjects.extend(restored);adapters.update(tools);bindings.update(inputs)
+            bindings.update(item['input_bindings'])
+        except (ValueError,OSError) as error:
+            errors.append({'case_key':item['case_key'],'reason':str(error)[:4096]})
+    return subjects,adapters,bindings,errors
+
+
+def run_session(job_path,output,parameters,binding,original_replay,repair_replay=None,evaluator_factory=EvidenceEvaluator,admit=admit_subjects,update_prior="encoder"):
     data,policy,ready=load_job(job_path);output=Path(output);output.mkdir(parents=True,exist_ok=False)
     bindings={str(Path(job_path).resolve()):digest(job_path),**data['input_bindings']}
     sources=snapshot_sources(output);write(output/'job.json',data)
@@ -167,8 +215,14 @@ def run_session(job_path,output,parameters,binding,original_replay,repair_replay
         result={'schema':'alc-repair-session-results.v1','readiness':ready,'updates':[],'selected':None,
             'training_executed':False,'model_execution':False,'production_eligible':False,'validation':{'accepted':False}}
         write(output/'results.json',result);return result
+    if update_prior=='function':data['config']['update_prior']='function'
     subjects,adapters,original,inputs=admit(data,binding,output);bindings.update(inputs)
+    preserve_sources(subjects,data,inputs)
+    restored,old_adapters,old_inputs,preservation_errors=restore_preserved(repair_replay,data,binding,output,admit)
+    adapters.update(old_adapters);bindings.update(old_inputs)
     protected={scenario for s in subjects if s['split'] in ('calibration','evaluation') for scenario in s.get('_source_scenarios',[])}
+    if any(protected & set(s.get('_source_scenarios',[s['case']['scenario']])) for s in restored):
+        raise ValueError('protected model input overlaps held-out study sources')
     held_tasks={s['task_key'] for s in subjects if s['split'] in ('calibration','evaluation')}
     held_families={s['family'] for s in subjects if s['split'] in ('calibration','evaluation')}
     if any(r['source'].get('scenario') in protected or r['source'].get('task_key') in held_tasks
@@ -176,21 +230,39 @@ def run_session(job_path,output,parameters,binding,original_replay,repair_replay
         raise ValueError('original replay overlaps held-out study subjects')
     parent,_=export_model(output,'parent',parameters)
     evaluate=evaluator_factory(output/'measurements',adapters,parent)
-    checkpoints={}
+    checkpoints={};checkpoint_parameters={}
     def retain(identity,values,metadata):
         folder=output/'checkpoints'/identity;folder.mkdir(parents=True,exist_ok=False)
         artifact,_=export_model(folder,'parameters',values)
         write(folder/'manifest.json',{'artifact':artifact,'metadata':metadata,'production_eligible':False})
-        checkpoints[identity]=artifact
-    report=run_repair_stream(parameters,subjects,data['batches'],original_replay,binding,data['config'],policy,evaluate,retain,initial_replay=repair_replay)
+        checkpoints[identity]=artifact;checkpoint_parameters[identity]={k:v.copy() for k,v in values.items()}
+    report=run_repair_stream(parameters,subjects,data['batches'],original_replay,binding,data['config'],policy,evaluate,retain,initial_replay=repair_replay,protected_subjects=restored)
     selected=None;validation={'accepted':False,'reason':'no feasible calibration candidate'}
     last=report['updates'][-1]
     if last['selection']['adaptive']['selected'] is not None:
         identity='adaptive/step-'+str(last['step']);selected=checkpoints[identity]
         validation=validate_locked(report['final'][identity],report['locked_calibration']['adaptive'],subjects,selected['parameter_bytes'],policy)
+        gate=last['selection']['adaptive'].get('preservation',{}).get(last['selection']['adaptive']['selected'])
+        if gate is not None:
+            verify_receipt(gate,predictor_identity(checkpoint_parameters[identity]))
+            validation['preservation']=copy.deepcopy(gate)
+    representation_change=None
+    if selected and data['config'].get('consolidation'):
+        candidate=checkpoint_parameters[identity]
+        representation_change={'parent_identity':predictor_identity(parameters),
+            'candidate_identity':predictor_identity(candidate),'parent_rank':len(parameters['decoder']),
+            'rank':len(candidate['decoder']),'parent_parameter_bytes':sum(v.nbytes for v in parameters.values()),
+            'parameter_bytes':selected['parameter_bytes'],'calibration_inherited':False,
+            'update_prior':'function','selection':last['selection']['adaptive'],
+            'steps':[{'step':u['step'],'selected':u['selection']['adaptive']['selected'],
+                'consolidation':None if u['selection']['adaptive']['selected'] is None else
+                    u['candidates'][u['selection']['adaptive']['selected']].get('consolidation'),
+                'acquired_repair_retention':u['acquired_repair_retention']} for u in report['updates']],
+            'continuation_scope':'subsequent stream batches use composed-function prior; no future success inferred'}
+        validation['representation_identity']=representation_change['candidate_identity']
     verify_bindings(bindings)
     result={'schema':'alc-repair-session-results.v1','study':report,'selected':selected,'validation':validation,
-        'original_observations':original,'input_bindings':bindings,'sources':sources,
+        'representation_change':representation_change,'preservation_recovery_errors':preservation_errors,'original_observations':original,'input_bindings':bindings,'sources':sources,
         'training_executed':True,'model_execution':getattr(evaluate,'model_execution',True),'production_eligible':False,
         'output_bindings':{str(p.resolve()):digest(p) for p in output.rglob('*') if p.is_file() and 'sources' not in p.relative_to(output).parts}}
     write(output/'results.json',result)

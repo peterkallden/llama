@@ -52,3 +52,14 @@ class GrowthSelectionTests(unittest.TestCase):
         self.assertEqual(metrics['retention_regression_rate'],0.)
         self.assertEqual(metrics['format_failure_rate'],0.)
         self.assertEqual(metrics['format_applicable_observations'],1)
+
+
+    def test_functional_limits_use_observed_magnitudes_and_missing_stays_unknown(self):
+        rows=observations()
+        for row in rows:row['functional_metrics']={'logit_rmse':.2,'logit_max_abs':1.,'kl_reference_to_candidate':.01}
+        metrics=behavioral_metrics(rows)
+        self.assertEqual(metrics['kl_reference_to_candidate_max'],.01)
+        p=Policy((Objective('kl_reference_to_candidate_max'),),(Limit('kl_reference_to_candidate_max',upper=.005),))
+        self.assertIsNone(select_growth({'x':10},{'x':rows},['r','old'],p)['selected'])
+        del rows[0]['functional_metrics']
+        self.assertNotIn('kl_reference_to_candidate_max',behavioral_metrics(rows))

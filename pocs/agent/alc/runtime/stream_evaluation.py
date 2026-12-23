@@ -60,6 +60,11 @@ class NativeStreamEvaluator:
                     'known':value['known'],'passed':value['passed'],'reference_known':old['known'],'reference_passed':old['passed'],
                     'parser_checked':value['parser_checked'],'parser_valid':value['parser_valid'],
                     'format_applicable':value['format_applicable'],'measurement_kind':'observed_behavior'})
+            for subject,row in zip(subjects,rows):
+                comparisons=[c for c in report.get('comparisons',[]) if c['scenario']==subject['case']['scenario'] and c['arm']==name]
+                endpoint=[c for c in comparisons if c.get('step')==0]
+                if len(endpoint)==1:
+                    row['functional_metrics']={k:endpoint[0][k] for k in ('logit_max_abs','logit_rmse','kl_reference_to_candidate')}
             result[name]=rows
         write(folder/'behavioral-receipts.json',result)
         return result

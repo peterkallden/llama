@@ -31,3 +31,15 @@ def load_predictor(artifact):
     verify_artifact(artifact)
     with np.load(artifact['path'], allow_pickle=False) as archive:
         return dict(archive)
+
+
+def predictor_identity(parameters):
+    """Identity of the stored representation, independent of archive metadata."""
+    import hashlib
+    import json
+    h = hashlib.sha256()
+    for name in sorted(parameters):
+        value = np.ascontiguousarray(parameters[name])
+        h.update(json.dumps([name, value.dtype.str, value.shape], separators=(',', ':')).encode())
+        h.update(value.tobytes())
+    return h.hexdigest()

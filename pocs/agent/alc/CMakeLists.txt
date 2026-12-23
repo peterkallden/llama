@@ -50,6 +50,12 @@ if (BUILD_TESTING)
     set_tests_properties(llama-agent-alc-functional-ctest PROPERTIES LABELS "agent;alc;model-free")
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if (Python3_Interpreter_FOUND)
+        foreach(ALC_TEST refactor consolidation preservation)
+            add_test(NAME llama-agent-alc-${ALC_TEST}-ctest
+                COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_${ALC_TEST}.py)
+            set_tests_properties(llama-agent-alc-${ALC_TEST}-ctest PROPERTIES
+                LABELS "agent;alc;model-free" SKIP_RETURN_CODE 77)
+        endforeach()
         add_test(NAME llama-agent-alc-runtime-export-ctest
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_runtime_export.py)
         set_tests_properties(llama-agent-alc-runtime-export-ctest PROPERTIES

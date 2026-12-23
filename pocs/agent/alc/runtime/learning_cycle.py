@@ -109,10 +109,13 @@ def tick(config_path,runner=execute):
                         if learner.status()['current']!=record['parent']:
                             record.update(status='stale');atomic_json(state_path,state);continue
                         data,_,_=load_job(job)
-                        record['version']=learner.prepare_validated(load_predictor(result['selected']),expected_parent=record['parent'],
+                        change=result.get('representation_change')
+                        prepare=learner.prepare_consolidated if change is not None else learner.prepare_validated
+                        extra={'consolidation':change} if change is not None else {}
+                        record['version']=prepare(load_predictor(result['selected']),expected_parent=record['parent'],
                             max_parameter_bytes=data['config']['max_parameter_bytes'],
                             validation={**result['validation'],'receipt_sha256':receipt},
-                            repair_replay=result['study']['repair_replay'],original_observations=result['original_observations'])
+                            repair_replay=result['study']['repair_replay'],original_observations=result['original_observations'],**extra)
                     record['status']='prepared';atomic_json(state_path,state)
                 if config['automatic_publication']:
                     learner.publish(record['version']);record['status']='published';atomic_json(state_path,state)

@@ -14,10 +14,10 @@ def run(job,output,store,parent):
     with learner.store.locked():
         state=learner.store.state()
         if state['current']!=parent:raise ValueError('study parent is no longer active')
-        parameters,_,replay=learner._version(state);config=learner.store.config()
+        parameters,manifest,replay=learner._version(state);config=learner.store.config()
     rng=np.random.default_rng();rng.bit_generator.state=copy.deepcopy(replay['rng_state'])
     original=sample(replay['observations'],config['replay_sample'],rng)
-    return run_session(job,output,parameters,config['binding'],original,replay.get('repairs'))
+    return run_session(job,output,parameters,config['binding'],original,replay.get('repairs'),update_prior=manifest['diagnostics'].get('update_prior','encoder'))
 
 
 if __name__=='__main__':

@@ -11,7 +11,7 @@ from types import MappingProxyType
 from typing import Any, Mapping
 import uuid
 import numpy as np
-from artifacts.predictors import export_model, load_predictor, predict
+from artifacts.predictors import export_model, load_predictor, predict, predictor_identity
 from artifacts.provenance import digest
 from artifacts.sideband_store import VersionStore, atomic_json
 from numerics.incremental import update_predictor
@@ -103,6 +103,8 @@ class ContinualSideband:
         folder, manifest, replay = self.store.version(name,state['versions'][name])
         parameters = load_predictor({**manifest['artifact'],'path':str(folder/'parameters.npz')})
         validate_parameters(parameters)
+        if manifest.get('representation_identity',predictor_identity(parameters)) != predictor_identity(parameters):
+            raise ValueError('version representation identity changed')
         return parameters, manifest, replay
 
     def _write_version(self, name, parent, parameters, replay, fresh_keys, diagnostics):
@@ -115,6 +117,7 @@ class ContinualSideband:
             atomic_json(temporary/'replay.json',replay)
             manifest = {'schema':'alc-sideband-version.v1','version':name,'parent':parent,'artifact':receipt,
                 'config_sha256':digest(root/'config.json'),'replay_sha256':digest(temporary/'replay.json'),
+                'representation_identity':predictor_identity(parameters),
                 'fresh_keys':fresh_keys,'diagnostics':diagnostics,'created_utc':datetime.now(timezone.utc).isoformat()}
             atomic_json(temporary/'manifest.json',manifest)
             destination = root/'versions'/name
@@ -144,13 +147,16 @@ class ContinualSideband:
         rng = np.random.default_rng();rng.bit_generator.state = replay['rng_state']
         old = sample(replay['observations'],config['replay_sample'],rng);rows = fresh+old
         before = np.asarray([r['before'] for r in rows]);after = np.asarray([r['after'] for r in rows]);weights = np.asarray([r['weight'] for r in rows])
-        start = time.perf_counter();candidate = update_predictor(parameters,before,after,weights,config['penalty'])
+        prior = parent['diagnostics'].get('update_prior','encoder')
+        start = time.perf_counter();candidate = update_predictor(parameters,before,after,weights,config['penalty'],prior=prior)
         validate_parameters(candidate)
         memory, seen = reservoir(replay['observations'],replay['seen'],fresh,config['replay_capacity'],rng)
         limit = 4*config['replay_capacity']+config['max_pending']
         next_replay = {**copy.deepcopy(replay),'observations':memory,'seen':seen,'rng_state':rng.bit_generator.state,
                        'recent_keys':(replay['recent_keys']+[r['key'] for r in fresh])[-limit:]}
-        diagnostics = {'kind':'proximal_update','fresh_observations':len(fresh),'replay_observations':len(old),
+        diagnostics = {'kind':'proximal_update','update_prior':prior,
+            'requires_preservation_validation':bool(replay.get('repairs',{}).get('preservation',{}).get('cases') or replay.get('repairs',{}).get('preservation',{}).get('unresolved_legacy')),
+            'fresh_observations':len(fresh),'replay_observations':len(old),
             'penalty':config['penalty'],'training_seconds':time.perf_counter()-start,
             'updated_parameter':'raw' if 'raw' in parameters else 'encoder','decoder_and_normalization_frozen':True,
             'max_parameter_bytes':sum(v.nbytes for v in parameters.values())}
@@ -166,12 +172,28 @@ class ContinualSideband:
             self.store.save_and_collect(state)
             return name
 
+    def prepare_consolidated(self, parameters, *, consolidation, **kwargs):
+        """Stage restructured factors only with fresh, candidate-bound validation.
+
+        Publication, activation, replay and rollback use the existing version store.
+        No old calibration is inherited by a changed representation.
+        """
+        return self._prepare_validated(parameters, consolidation=consolidation, **kwargs)
+
     def prepare_validated(self, parameters, *, expected_parent, max_parameter_bytes,
                           validation, repair_replay, original_observations=()):
+        return self._prepare_validated(parameters, expected_parent=expected_parent,
+            max_parameter_bytes=max_parameter_bytes, validation=validation,
+            repair_replay=repair_replay, original_observations=original_observations,
+            consolidation=None)
+
+    def _prepare_validated(self, parameters, *, expected_parent, max_parameter_bytes,
+                          validation, repair_replay, original_observations=(), consolidation=None):
         """Stage a host-validated repair result; publication is still a separate CAS.
 
         Validation is a host receipt, not a numerical/task oracle in this class.
-        Existing decoder axes and normalization stay fixed; capacity can only append.
+        Normalization stays fixed. The compatibility entry preserves old decoder
+        axes; only the consolidation entry accepts candidate-bound restructuring.
         """
         if validation.get('accepted') is not True or not validation.get('receipt_sha256'):
             raise ValueError('bound successful validation required')
@@ -184,11 +206,31 @@ class ContinualSideband:
         with self.store.locked():
             state=self.store.state();config=self.store.config()
             if state['current']!=expected_parent:raise ValueError('active version changed during validation')
-            parent,_,replay=self._version(state)
+            parent,parent_manifest,replay=self._version(state)
             if width!=config['binding']['width'] or set(candidate)!=set(parent):raise ValueError('validated predictor boundary changed')
             for name in ('input_mean','input_scale','target_mean'):
                 if not np.array_equal(candidate[name],parent[name]):raise ValueError('validated normalization changed')
-            if 'decoder' in parent:
+            from evaluation.preservation import verify_transition
+            if consolidation is not None or validation.get('preservation') is not None or replay.get('repairs',{}).get('preservation'):
+                verify_transition(replay.get('repairs'),repair_replay,validation.get('preservation'),predictor_identity(candidate))
+            if consolidation is not None:
+                if 'decoder' not in parent or 'decoder' not in candidate:
+                    raise ValueError('consolidation requires compact factors')
+                identity = predictor_identity(candidate)
+                if (consolidation.get('parent_identity') != predictor_identity(parent)
+                        or consolidation.get('candidate_identity') != identity
+                        or validation.get('representation_identity') != identity
+                        or consolidation.get('calibration_inherited') is not False
+                        or not consolidation.get('selection')
+                        or consolidation.get('update_prior') != 'function'):
+                    raise ValueError('fresh candidate-bound consolidation validation required')
+                from numerics.refactor import operator_distance
+                consolidation=copy.deepcopy(consolidation)
+                consolidation.update(parent_rank=len(parent['decoder']),rank=rank,
+                    parent_parameter_bytes=sum(v.nbytes for v in parent.values()),
+                    parameter_bytes=sum(v.nbytes for v in candidate.values()),
+                    lineage_operator_change=operator_distance(parent['encoder'],parent['decoder'],candidate['encoder'],candidate['decoder']))
+            elif 'decoder' in parent:
                 n=len(parent['decoder'])
                 if rank<n or not np.array_equal(candidate['decoder'][:n],parent['decoder']):raise ValueError('growth must retain existing decoder axes')
             elif candidate['raw'].shape!=parent['raw'].shape:raise ValueError('full predictor dimensions changed')
@@ -206,16 +248,25 @@ class ContinualSideband:
             while (self.store.root/'versions'/f"v{state['next_version']:08d}").exists():state['next_version']+=1
             name=f"v{state['next_version']:08d}";state['next_version']+=1
             self._write_version(name,expected_parent,candidate,next_replay,[],
-                {'kind':'validated_repair_stream','max_parameter_bytes':max_parameter_bytes,'validation':copy.deepcopy(validation)})
+                {'kind':'consolidated' if consolidation is not None else 'validated_repair_stream',
+                 'update_prior':'function' if consolidation is not None else parent_manifest['diagnostics'].get('update_prior','encoder'),
+                 'max_parameter_bytes':max_parameter_bytes,'validation':copy.deepcopy(validation),
+                 'consolidation':copy.deepcopy(consolidation)})
             state['versions'][name]=digest(self.store.root/'versions'/name/'manifest.json')
             self.store.save_and_collect(state)
             return name
 
     def publish(self, version):
         with self.store.locked():
-            state = self.store.state();_,manifest,_ = self._version(state,version)
+            state = self.store.state();parameters,manifest,next_replay = self._version(state,version)
             if state['current'] == version:return version
             if manifest['parent'] != state['current']:raise ValueError('stale candidate cannot replace the active version')
+            _,_,parent_replay=self._version(state)
+            protected=parent_replay.get('repairs',{}).get('preservation',{})
+            if protected.get('cases') or protected.get('unresolved_legacy'):
+                from evaluation.preservation import verify_transition
+                verify_transition(parent_replay.get('repairs'),next_replay.get('repairs'),
+                    manifest['diagnostics'].get('validation',{}).get('preservation'),predictor_identity(parameters))
             keys = manifest['fresh_keys']
             if [r['key'] for r in state['pending'][:len(keys)]] != keys:raise ValueError('candidate input queue no longer matches')
             state['pending'] = state['pending'][len(keys):];state['current'] = version
