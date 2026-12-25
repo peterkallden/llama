@@ -743,6 +743,11 @@ requirements generically. The starter library covers these host-tool domains:
   identical arguments reuse retained evidence until an intervening write. A
   changed sample basis permits another read. Repeated reads feed the existing
   bounded no-progress choice recovery rather than issuing another backend call.
+  Package v74 aligns Eurostat's analysis and quality handoffs with the v4
+  workflows supplied by the starter bundle; join remains v2. The regression
+  check resolves every continuation link to a locally supplied workflow against
+  its actual revision. External-package targets remain supported by the general
+  package contract.
   The query supports case-insensitive text
   `contains` predicates, so the original request can narrow titles before the
   model chooses only among returned `/code` values; it then retrieves that

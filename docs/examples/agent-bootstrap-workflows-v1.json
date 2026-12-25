@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v73",
+  "version": "v74",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -872,12 +872,12 @@
     },
     {
       "id": "eurostat-catalog-discovery-path-v3",
-      "source_revision": "agent-workflows-starter@v73",
+      "source_revision": "agent-workflows-starter@v74",
       "workflow_ref": "workflow://eurostat/catalog-discovery",
-      "workflow_revision": "v9",
+      "workflow_revision": "v10",
       "preferred_thinking_mode": "deliberate",
       "family": "dataset",
-      "graph_revision": "eurostat-catalog-discovery-graph@v9",
+      "graph_revision": "eurostat-catalog-discovery-graph@v10",
       "required_capabilities": [
         "web.fetch",
         "dataset.inspect",
@@ -892,7 +892,7 @@
           "from_transition": "inspect-toc-schema",
           "from_terminal_state": "catalog_schema_ready",
           "workflow_ref": "workflow://eurostat/metadata-resolution",
-          "workflow_revision": "v11",
+          "workflow_revision": "v12",
           "bindings": [
             {
               "transition": "search-catalogue",
@@ -962,12 +962,12 @@
     },
     {
       "id": "eurostat-metadata-resolution-path-v2",
-      "source_revision": "agent-workflows-starter@v73",
+      "source_revision": "agent-workflows-starter@v74",
       "workflow_ref": "workflow://eurostat/metadata-resolution",
-      "workflow_revision": "v11",
+      "workflow_revision": "v12",
       "preferred_thinking_mode": "deliberate",
       "family": "openapi",
-      "graph_revision": "eurostat-metadata-resolution-graph@v11",
+      "graph_revision": "eurostat-metadata-resolution-graph@v12",
       "allowed_tools": [
         "eurostat_sdmx.getStructure",
         "dataset.inspect",
@@ -990,7 +990,7 @@
           "from_transition": "inspect-content-constraint",
           "from_terminal_state": "metadata_materialized",
           "workflow_ref": "workflow://eurostat/data-retrieval",
-          "workflow_revision": "v8",
+          "workflow_revision": "v9",
           "bindings": [
             {
               "transition": "request-observations",
@@ -1179,13 +1179,13 @@
     },
     {
       "id": "eurostat-data-retrieval-path-v2",
-      "source_revision": "agent-workflows-starter@v24",
+      "source_revision": "agent-workflows-starter@v74",
       "workflow_ref": "workflow://eurostat/data-retrieval",
-      "workflow_revision": "v8",
+      "workflow_revision": "v9",
       "preferred_thinking_mode": "deliberate",
       "require_declared_claims": true,
       "family": "openapi",
-      "graph_revision": "eurostat-data-retrieval-graph@v8",
+      "graph_revision": "eurostat-data-retrieval-graph@v9",
       "allowed_tools": [
         "eurostat.getData",
         "dataset.inspect",
@@ -1204,13 +1204,13 @@
           "from_transition": "materialize-json-stat",
           "from_terminal_state": "json_stat_dataset_ready",
           "workflow_ref": "workflow://dataset/analysis",
-          "workflow_revision": "v2"
+          "workflow_revision": "v4"
         },
         {
           "from_transition": "materialize-json-stat",
           "from_terminal_state": "json_stat_dataset_ready",
           "workflow_ref": "workflow://dataset/quality",
-          "workflow_revision": "v2"
+          "workflow_revision": "v4"
         },
         {
           "from_transition": "materialize-json-stat",
@@ -3325,7 +3325,7 @@
       "workflow_bindings": [
         {
           "workflow_ref": "workflow://eurostat/catalog-discovery",
-          "workflow_revision": "v9"
+          "workflow_revision": "v10"
         }
       ],
       "next_action": "clarify-statistical-intent",
@@ -3401,7 +3401,7 @@
       "workflow_bindings": [
         {
           "workflow_ref": "workflow://eurostat/metadata-resolution",
-          "workflow_revision": "v11"
+          "workflow_revision": "v12"
         }
       ],
       "next_action": "resolve-dataflow-structure",
@@ -3478,7 +3478,7 @@
       "workflow_bindings": [
         {
           "workflow_ref": "workflow://eurostat/data-retrieval",
-          "workflow_revision": "v8"
+          "workflow_revision": "v9"
         }
       ],
       "next_action": "request-observations",
