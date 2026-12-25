@@ -262,11 +262,13 @@ bool repeats_workflow_review_read(const common_plan_state & plan,
     const auto reuse=schema.is_object()?schema.value("x-agent-read-reuse",json::object()):json::object();
     const auto proposed=nlohmann::json::parse(arguments,nullptr,false);
     const auto reusable_actions=reuse.value("actions",json::array());
+    const bool identity_read=reuse.is_object() && reuse.contains("identity_argument") &&
+        proposed.is_object() && proposed.contains(reuse.value("identity_argument",std::string{}));
     const bool versioned=reuse.is_object() && reuse.contains("generation_argument") &&
         proposed.is_object() && proposed.contains(reuse.value("generation_argument",std::string{})) &&
         std::find(reusable_actions.begin(),reusable_actions.end(),proposed.value("action",std::string{}))!=reusable_actions.end();
     if (!view || !view->is_read_only(tool.name) || !payload.is_object() ||
-            (!payload.contains("review_request") && !versioned)) return false;
+            (!payload.contains("review_request") && !versioned && !identity_read)) return false;
     if (!proposed.is_object()) return false;
     const size_t first=plan.route_binding ? std::min(plan.route_binding->workflow_step_start_index,plan.steps.size()) : 0;
     for (size_t index=plan.steps.size();index>first;--index) {
@@ -278,7 +280,7 @@ bool repeats_workflow_review_read(const common_plan_state & plan,
         if (step.tool_call->name!=tool.name) continue;
         auto previous=nlohmann::json::parse(step.tool_call->arguments_json,nullptr,false);
         for (const auto & recorded:plan.observations) {
-            if (versioned) break;
+            if (versioned || identity_read) break;
             if (recorded.source!="workflow_arguments" || recorded.id!="workflow_arguments:"+step.id) continue;
             const auto value=nlohmann::json::parse(recorded.summary,nullptr,false);
             if (value.is_object() && value.contains("arguments")) previous=value["arguments"];
@@ -1289,6 +1291,45 @@ bool select_agent_planning_workflow_transition_arguments(
     json merged;
     bool changed = false;
     if (!common_agent_runtime_apply_host_tool_arguments_to_json(current, tool->name, fixed, merged, changed, error)) return false;
+    const auto sampling = json::parse(tool->parameters).value("x-agent-sample-from-query",json::object());
+    if (!merged.contains("match") && merged.contains("dataset") && sampling.contains("tool") && tool_view) {
+        // Derive only a single text predicate from the latest successful empty
+        // query of this exact dataset. Keep the original query as evidence.
+        for (auto step_it=plan.steps.rbegin();step_it!=plan.steps.rend();++step_it) {
+            const auto * step=&*step_it;
+            if (!step->tool_call || step->status!=common_plan_step_status::completed) continue;
+            if (!tool_view->is_read_only(step->tool_call->name)) break;
+            if (step->tool_call->name!=sampling.at("tool")) continue;
+            const auto it=std::find_if(plan.observations.rbegin(),plan.observations.rend(),[&](const auto & item) {
+                const auto * owner=common_plan_find_tool_observation_step(plan,item);
+                return owner && owner->id==step->id && item.source==step->tool_call->name &&
+                    common_plan_workflow_observation_is_usable(item);
+            });
+            if (it==plan.observations.rend()) break;
+            auto input=json::parse(step->tool_call->arguments_json,nullptr,false);
+            for (const auto & recorded : plan.observations) {
+                if (recorded.source!="workflow_arguments" || recorded.id!="workflow_arguments:"+step->id) continue;
+                const auto value=json::parse(recorded.summary,nullptr,false);
+                if (value.is_object() && value.contains("arguments")) input=value["arguments"];
+            }
+            if (!input.is_object() || input.value("dataset",json{})!=merged["dataset"]) continue;
+            const auto payload=json::parse(it->summary,nullptr,false);
+            const auto result=payload.is_object() ? payload.value("result",json::object()) : json::object();
+            const auto rows=result.is_object() ? result.value("rows",json{}) : json{};
+            const auto predicates=input.value("where",json::array());
+            if (rows.is_array() && rows.empty() && predicates.is_array() && predicates.size()==1) {
+                const auto & predicate=predicates.front();
+                const auto op=predicate.is_object() ? predicate.value("operator",std::string{}) : std::string{};
+                if (predicate.is_object() && (op=="=" || op=="contains") && predicate.value("field",json{}).is_string() &&
+                        predicate.value("value",json{}).is_string() && !predicate["value"].get<std::string>().empty() &&
+                        predicate["value"].get<std::string>().size()<=256 && predicate["field"].get<std::string>().size()<=256) {
+                    merged["match"]={{"field",predicate["field"]},{"text",predicate["value"]}};
+                    current.tool_argument_bindings.push_back({tool->name,json{{"match",merged["match"]}}.dump(),"workflow-sample-basis",false});
+                }
+            }
+            break;
+        }
+    }
     if (!transition.model_supplies_arguments) {
         // A deterministic transition carries host-canonical arguments. The
         // chat tool schema may instead be a model-facing projection (for

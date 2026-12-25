@@ -1,3 +1,4 @@
+#include "agent/dataset/dataset-sampling.h"
 #include "agent/tooling/adapters/families/workspace-patch-group.h"
 #include "agent/tooling/adapters/families/development-discovery.h"
 #include "agent/context/observation-projection.h"
@@ -411,6 +412,20 @@ public:
 };
 
 int main() {
+    {
+        using json=nlohmann::ordered_json;
+        const json values={{"columns",{"title","code"}},{"rows",json::array({
+            json::array({"Population density","a"}),json::array({"Population density by region","b"}),
+            json::array({"Unrelated statistic","c"})})}};
+        const auto contains=common_agent_match_sample_rows(values,"title","population density",false,5);
+        assert(contains.size()==2 && contains[0][1]=="a");
+        const auto fuzzy=common_agent_match_sample_rows(values,"title","populaton densitty",true,1);
+        assert(fuzzy.size()==1 && fuzzy[0][1]=="a");
+        assert(common_agent_match_sample_rows(values,"missing","population",true,5).empty());
+        assert(common_agent_match_sample_rows(values,"title","unrelated phrase",true,5).empty());
+        assert(values["rows"].size()==3); // Never mutate evidence or invent values.
+    }
+
     common_agent_development_target_profile target_profile;
     target_profile.build_program = "cmake";
     target_profile.build_arguments = {"--build", "/workspace/writable/build", "--target", "agent-pack"};
@@ -2629,6 +2644,21 @@ int main() {
     result = foundation_registry.execute({"dataset.sample", R"({"dataset":"dataset://analysis/sales","rows":1})"});
     assert(result.ok && foundation_data.last_operation == "data.query" &&
            foundation_data.last_request.find("dataset://analysis/sales") != std::string::npos);
+    result = foundation_registry.execute({"dataset.sample", R"({"dataset":"dataset://analysis/sales","rows":1,"match":{"field":"name","text":"ALPHA"}})"});
+    assert(result.ok);
+    {
+        const auto sampled=nlohmann::json::parse(result.output);
+        const auto query=nlohmann::json::parse(foundation_data.last_request);
+        assert(query["where"][0]["operator"]=="contains" && query["where"][0]["value"]=="ALPHA");
+        assert(sampled["sampling"]["method"]=="case_insensitive_contains" && sampled["sampling"]["suggestions_only"]==true);
+        assert(sampled["rows"].size()==1 && sampled["rows"][0]["name"]=="alpha");
+    }
+    result = foundation_registry.execute({"dataset.sample", R"({"dataset":"dataset://analysis/sales","rows":1,"match":{"field":"name","text":"alpa"}})"});
+    assert(result.ok && nlohmann::json::parse(result.output)["sampling"]["method"]=="ascii_token_edit_distance");
+    assert(nlohmann::json::parse(result.output)["rows"][0]["name"]=="alpha");
+    assert(nlohmann::json::parse(foundation_data.last_request)["max_result_rows"]==256);
+    result = foundation_registry.execute({"dataset.sample", R"({"dataset":"dataset://analysis/sales","match":{"field":"missing","text":"alpha"}})"});
+    assert(!result.ok && result.failure_code=="tool.dataset.sample.unknown_field");
     result = foundation_registry.execute({"dataset.sample", R"({"resource":"resource://uploads/sales.csv","rows":1})"});
     assert(result.ok && foundation_data.last_operation == "data.query");
     const auto resource_sample_query = nlohmann::json::parse(foundation_data.last_request);

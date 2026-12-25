@@ -3,6 +3,7 @@
 #include "agent/tooling/adapters/support/adapter-support.h"
 #include "agent/tooling/catalog/model-projection.h"
 #include "json-schema-validator.h"
+#include "agent/dataset/dataset-sampling.h"
 
 #include <algorithm>
 #include <atomic>
@@ -589,6 +590,42 @@ common_tool_execution_result execute_data_backend(
     return common_adapter_success_json(parsed);
 }
 
+common_tool_execution_result sample_matching_values(const common_native_tool_bindings & bindings,
+        const std::string & dataset, const json & match, size_t limit) {
+    common_agent_dataset_descriptor descriptor;
+    common_tool_execution_result failure;
+    if (!common_authorize_dataset_reference(bindings,dataset,descriptor,failure)) return failure;
+    const auto field=match.at("field").get<std::string>();
+    const auto text=match.at("text").get<std::string>();
+    if (std::none_of(descriptor.columns.begin(),descriptor.columns.end(),[&](const auto & column) { return column.name==field; }))
+        return common_adapter_validation_failure("tool.dataset.sample.unknown_field","Unknown sample field: "+field+". Inspect dataset.schema for available columns.");
+    json query={{"dataset",dataset},{"limit",limit},{"max_result_rows",limit},{"max_scan_rows",10000},
+        {"where",json::array({{{"field",field},{"operator","contains"},{"value",text}}})}};
+    auto response=execute_data_backend(bindings,"data.query",query.dump());
+    if (!response.ok) return response;
+    auto result=json::parse(response.output);
+    auto rows=common_agent_match_sample_rows(result,field,text,false,limit);
+    const bool contains_scan_truncated=result.value("scan_truncated",false);
+    std::string method="case_insensitive_contains";
+    if (rows.empty()) {
+        query.erase("where"); query["limit"]=256; query["max_result_rows"]=256;
+        response=execute_data_backend(bindings,"data.query",query.dump());
+        if (!response.ok) return response;
+        result=json::parse(response.output);
+        rows=common_agent_match_sample_rows(result,field,text,true,limit+1);
+        method="ascii_token_edit_distance";
+    }
+    const bool match_truncated=rows.size()>limit;
+    while (rows.size()>limit) rows.erase(rows.size()-1);
+    result["rows"]=rows; result["row_count"]=rows.size();
+    result["result_truncated"]=result.value("result_truncated",false) || match_truncated;
+    result["sampling"]={{"dataset",dataset},{"field",field},{"text",text},{"method",method},
+        {"suggestions_only",true},{"contains_scan_truncated",contains_scan_truncated},
+        {"candidate_limit",method=="ascii_token_edit_distance" ? 256 : limit},{"max_scan_rows",10000},
+        {"max_token_edits",2},{"max_query_tokens",16},{"fuzzy_value_chars",1024}};
+    return common_adapter_success_json(result);
+}
+
 bool select_dataset_reference(const json & arguments, std::string & dataset, std::string & error) {
     const bool has_dataset = arguments.contains("dataset") && arguments["dataset"].is_string();
     const bool has_path = arguments.contains("path") && arguments["path"].is_string();
@@ -952,6 +989,11 @@ bool common_try_register_data_tool_adapter(
                         "resource materializer returned no dataset reference", "The resource could not be sampled as a dataset.");
                 }
                 const size_t rows = std::min<size_t>(arguments.value("rows", 20), 100);
+                if (arguments.contains("match")) {
+                    auto sampled=sample_matching_values(bindings,descriptor["dataset"].get<std::string>(),arguments["match"],rows);
+                    sampled.dataset_refs=materialized.dataset_refs;
+                    return sampled;
+                }
                 auto sampled = execute_data_backend(bindings, "data.query", json({
                     {"dataset", descriptor["dataset"]}, {"limit", rows},
                     {"max_result_rows", rows}, {"max_scan_rows", 10000}}).dump());
@@ -960,8 +1002,10 @@ bool common_try_register_data_tool_adapter(
             }
             if (arguments.contains("dataset")) {
                 const size_t rows = std::min<size_t>(arguments.value("rows", 20), 100);
+                if (arguments.contains("match")) return sample_matching_values(bindings,arguments["dataset"].get<std::string>(),arguments["match"],rows);
                 return execute_data_backend(bindings, "data.query", json({{"dataset", arguments["dataset"]}, {"limit", rows}, {"max_result_rows", rows}, {"max_scan_rows", 10000}}).dump());
             }
+            if (arguments.contains("match")) return common_adapter_validation_failure("tool.dataset.sample.match_requires_dataset","Targeted sampling requires a materialized dataset or resource.");
             if (!arguments.contains("path") || !arguments["path"].is_string()) return common_adapter_validation_failure("tool.dataset.sample.invalid_arguments", "dataset.sample requires dataset or path");
             std::filesystem::path path;
             if (!dataset_file(bindings, arguments["path"].get<std::string>(), path, error)) return common_adapter_not_found_failure("tool.dataset.sample.unavailable", std::move(error), "Dataset is unavailable.");

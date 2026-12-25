@@ -1294,6 +1294,64 @@ void issued_cursor_contracts() {
         transition,R"({"query":"different"})",args,error) && args.empty(),"cursor crossed its query identity");
 }
 
+struct sample_view final : agent_tool_view {
+    std::vector<common_chat_tool> tools;
+    const std::vector<common_chat_tool> & chat_tools() const override { return tools; }
+    bool exposes_tool(const std::string &) const override { return true; }
+    bool is_read_only(const std::string & name) const override { return name!="workspace.update"; }
+    bool is_policy_gated(const std::string &) const override { return false; }
+    bool validate(const agent_tool_call & call,std::string & error) const override { error.clear();return json::parse(call.arguments_json).contains("dataset"); }
+    agent_tool_result call(const agent_tool_call &,std::string &) override { require(false,"sampling selector dispatched a tool");return {}; }
+    bool supports_async_call(const std::string &) const override { return false; }
+    bool begin_call_async(const agent_tool_call &,agent_tool_pending_call &,std::string &) override { return false; }
+    bool poll_call_async(const agent_tool_pending_call &,bool &,agent_tool_result &,std::string &) override { return false; }
+    bool cancel_call_async(const agent_tool_pending_call &,std::string &) override { return false; }
+};
+void targeted_sample_contracts() {
+    common_tool_catalog catalog;common_tool_bootstrap_result bootstrap;std::string error;
+    require(catalog.bootstrap("minimal",bootstrap,error),error);
+    const auto * definition=catalog.find_definition("dataset.sample");require(definition!=nullptr,"sample contract absent");
+    common_chat_tool sample{"dataset.sample",definition->description,definition->input_schema_json};
+    sample_view view;view.tools={sample};
+    common_agent_request request;common_agent_generation_config config;scripted_inference inference;
+    common_plan_state plan;
+    common_plan_step query;query.id="query";query.status=common_plan_step_status::completed;
+    query.tool_call=common_plan_tool_call{"data.query",R"({"dataset":"dataset://fixture","where":[{"field":"title","operator":"=","value":"population density"}]})"};
+    plan.steps.push_back(query);
+    common_plan_observation empty{"tool:query:data.query","data.query",R"({"ok":true,"result":{"rows":[]}})",1.0f};
+    plan.observations.push_back(empty);
+    common_plan_workflow_transition transition;transition.tool_name=sample.name;
+    const std::string seed=R"({"dataset":"dataset://fixture","rows":5})";std::string args;
+    require(select_agent_planning_workflow_transition_arguments(inference,config,request,{sample},plan,empty,transition,seed,args,error,&view),error);
+    require(json::parse(args)["match"]==json{{"field","title"},{"text","population density"}},"empty query did not narrow sample");
+    require(query.tool_call->arguments_json==plan.steps.front().tool_call->arguments_json,"original query changed");
+    common_plan_step sampled;sampled.id="sample";sampled.status=common_plan_step_status::completed;
+    sampled.tool_call=common_plan_tool_call{sample.name,args};plan.steps.push_back(sampled);
+    common_plan_observation retained{"tool:sample:dataset.sample",sample.name,R"({"ok":true,"result":{"rows":[{"title":"Population density"}],"result_truncated":true}})",1.0f};
+    plan.observations.push_back(retained);
+    require(!select_agent_planning_workflow_transition_arguments(inference,config,request,{sample},plan,empty,transition,seed,args,error,&view) &&
+        error.rfind("workflow.no_progress:",0)==0,"identical sample was redispatched");
+    auto next_query=query;next_query.id="query2";next_query.tool_call->arguments_json=R"({"dataset":"dataset://fixture","where":[{"field":"title","operator":"=","value":"other"}]})";
+    plan.steps.push_back(next_query);auto next_empty=empty;next_empty.id="tool:query2:data.query";plan.observations.push_back(next_empty);
+    require(select_agent_planning_workflow_transition_arguments(inference,config,request,{sample},plan,next_empty,transition,seed,args,error,&view) &&
+        json::parse(args)["match"]["text"]=="other","changed query did not permit a new sample");
+    require(select_agent_planning_workflow_transition_arguments(inference,config,request,{sample},plan,next_empty,transition,
+        R"({"dataset":"dataset://different","rows":5})",args,error,&view) && !json::parse(args).contains("match"),"sample inherited another dataset's predicate");
+    require(select_agent_planning_workflow_transition_arguments(inference,config,request,{sample},plan,next_empty,transition,
+        R"({"dataset":"dataset://fixture","rows":5,"match":{"field":"title","text":"explicit"}})",args,error,&view) &&
+        json::parse(args)["match"]["text"]=="explicit","explicit sample basis was overwritten");
+    auto multi=next_query;multi.id="query3";multi.tool_call->arguments_json=R"({"dataset":"dataset://fixture","where":[{"field":"title","operator":"=","value":"other"},{"field":"type","operator":"=","value":"table"}]})";
+    plan.steps.push_back(multi);auto multi_empty=empty;multi_empty.id="tool:query3:data.query";plan.observations.push_back(multi_empty);
+    require(select_agent_planning_workflow_transition_arguments(inference,config,request,{sample},plan,multi_empty,transition,seed,args,error,&view) &&
+        !json::parse(args).contains("match"),"sample silently dropped additional predicates");
+    common_plan_step write;write.id="write";write.status=common_plan_step_status::completed;write.tool_call=common_plan_tool_call{"workspace.update","{}"};plan.steps.push_back(write);
+    require(select_agent_planning_workflow_transition_arguments(inference,config,request,{sample},plan,retained,transition,sampled.tool_call->arguments_json,args,error,&view),
+        "intervening write incorrectly reused an old read: "+error);
+    require(select_agent_planning_workflow_transition_arguments(inference,config,request,{sample},plan,retained,transition,seed,args,error,&view) &&
+        !json::parse(args).contains("match"),"sample inherited a predicate across a write without an observation");
+    require(inference.requests.empty(),"host sampling basis required model inference");
+}
+
 void package_contracts() {
     std::ifstream input(std::string(LLAMA_AGENT_SOURCE_DIR) + "/docs/examples/agent-investigation-workflows-v1.json");
     std::stringstream text; text << input.rdbuf(); common_agent_bootstrap_package package; std::string error;
@@ -1456,7 +1514,7 @@ int main(int argc, char ** argv) {
     const std::string group = argv[1];
     if (group == "formats") { selection_formats(); workflow_argument_budget_contracts(); }
     else if (group == "dataset-handles") { workflow_action_dataset_handles(); dataset_projection_contracts(); result_requirement_selection(); }
-    else if (group == "continuation") { resource_argument_contracts(); resumed_resource_review_contract(); transitions_and_resume(); automatic_resume_capacity(); preplan_question_contract(); preplan_driver_contract(); research_input_context_contract(); review_read_progress_contracts(); review_entry_contracts(); issued_cursor_contracts(); workflow_no_progress_contracts(); }
+    else if (group == "continuation") { targeted_sample_contracts(); resource_argument_contracts(); resumed_resource_review_contract(); transitions_and_resume(); automatic_resume_capacity(); preplan_question_contract(); preplan_driver_contract(); research_input_context_contract(); review_read_progress_contracts(); review_entry_contracts(); issued_cursor_contracts(); workflow_no_progress_contracts(); }
     else if (group == "blueprint") blueprint_and_publication_context();
     else if (group == "package") { package_contracts(); debug_workflow_contracts(); }
     else require(false, "unknown contract group");

@@ -424,6 +424,21 @@ std::vector<common_tool_definition> builtin_definitions() {
                 {"description","Issued target handle from the current stop. Omit only when the host has exactly one candidate."}};
             definition.model_input_schema_json = schema.dump();
         }
+        if (definition.name == "dataset.sample" || definition.name == "dataset.schema") {
+            for (auto * text : {&definition.input_schema_json, &definition.model_input_schema_json}) {
+                auto schema = json::parse(*text);
+                schema["x-agent-read-reuse"] = {{"identity_argument","dataset"}};
+                if (definition.name == "dataset.sample") {
+                    schema["properties"]["match"] = {{"type","object"},{"additionalProperties",false},
+                        {"required",{"field","text"}}, {"properties",{
+                            {"field",{{"type","string"},{"minLength",1},{"maxLength",256}}},
+                            {"text",{{"type","string"},{"minLength",1},{"maxLength",256}}}}},
+                        {"description","Inspect lexical suggestions for a text field: case-insensitive contains first, bounded fuzzy fallback. Suggestions are not results of the original query."}};
+                    schema["x-agent-sample-from-query"] = {{"tool","data.query"}};
+                }
+                *text = schema.dump();
+            }
+        }
         if (definition.name == "debug.inspect") {
             for (auto * text : {&definition.input_schema_json, &definition.model_input_schema_json}) {
                 auto schema = json::parse(*text);
@@ -518,7 +533,7 @@ std::vector<common_tool_definition> builtin_definitions() {
     set_model_result_schema("dataset.select", R"({"type":"object","properties":{"dataset":{"type":"string","x-agent-type":"dataset_ref"},"name":{"type":"string"}}})");
     set_model_result_schema("dataset.inspect", R"({"type":"object","properties":{"dataset":{"type":"string","x-agent-type":"dataset_ref"},"resource":{"type":"string","x-agent-type":"resource_ref"},"name":{"type":"string"},"rows":{"type":"integer"},"columns":{"type":"integer"}}})");
     set_model_result_schema("dataset.schema", R"({"type":"object","properties":{"columns":{"type":"array","items":{"type":"object"}}}})");
-    set_model_result_schema("dataset.sample", R"({"type":"object","properties":{"columns":{"type":"array","items":{"type":"string"}},"rows":{"type":"array","items":{"type":"object"}}}})");
+    set_model_result_schema("dataset.sample", R"({"type":"object","properties":{"sampling":{"type":"object","additionalProperties":true},"columns":{"type":"array","items":{"type":"string"}},"rows":{"type":"array","items":{"type":"object"}}}})");
     set_model_result_schema("dataset.validate", R"({"type":"object","properties":{"valid":{"type":"boolean"},"violations":{"type":"array","items":{"type":"object"}}}})");
     set_model_result_schema("statistics.describe", R"({"type":"object","properties":{"dataset":{"type":"string"},"selected_columns":{"type":"array","items":{"type":"string"}},"columns":{"type":"array","description":"per-column count, null_count, min, max, mean and stddev","items":{"type":"object"}},"groups":{"type":"array","description":"the same statistics for each requested group","items":{"type":"object"}},"group_by":{"type":"array","items":{"type":"string"}},"scanned_rows":{"type":"integer"},"scan_truncated":{"type":"boolean"}}})");
     set_model_result_schema("statistics.outliers", R"({"type":"object","properties":{"method":{"type":"string"},"multiplier":{"type":"number"},"columns":{"type":"array","description":"per-column IQR thresholds and matching rows","items":{"type":"object"}},"group_by":{"type":"array","items":{"type":"string"}},"scanned_rows":{"type":"integer"},"scan_truncated":{"type":"boolean"}}})");

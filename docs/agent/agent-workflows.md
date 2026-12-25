@@ -730,6 +730,19 @@ requirements generically. The starter library covers these host-tool domains:
   selected by the model for an explicit linked entry belong to that entry's
   persisted step. They do not become route-wide constraints on later calls to
   the same tool; declared handoff bindings and host constraints remain active.
+  Package v73 narrows `dataset.sample` from the latest successful empty query
+  of the same dataset when that query has one text equality/contains predicate.
+  The original query is retained unchanged. Samples first use case-insensitive
+  substring matching; if empty, they rank lexical suggestions from at most 256
+  observed rows using bounded ASCII token edit distance. The sampling result
+  identifies the method, field, text and scan limits; suggestions do not establish
+  semantic equivalence or availability. Backend scans remain bounded to 10,000
+  rows, so an empty sample never proves absence. Explicit `match` arguments
+  override this automatic basis; multiple predicates are not silently relaxed.
+  Dataset schema/sample reads opt into the existing workflow read-reuse guard:
+  identical arguments reuse retained evidence until an intervening write. A
+  changed sample basis permits another read. Repeated reads feed the existing
+  bounded no-progress choice recovery rather than issuing another backend call.
   The query supports case-insensitive text
   `contains` predicates, so the original request can narrow titles before the
   model chooses only among returned `/code` values; it then retrieves that

@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v72",
+  "version": "v73",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -872,12 +872,12 @@
     },
     {
       "id": "eurostat-catalog-discovery-path-v3",
-      "source_revision": "agent-workflows-starter@v72",
+      "source_revision": "agent-workflows-starter@v73",
       "workflow_ref": "workflow://eurostat/catalog-discovery",
-      "workflow_revision": "v8",
+      "workflow_revision": "v9",
       "preferred_thinking_mode": "deliberate",
       "family": "dataset",
-      "graph_revision": "eurostat-catalog-discovery-graph@v8",
+      "graph_revision": "eurostat-catalog-discovery-graph@v9",
       "required_capabilities": [
         "web.fetch",
         "dataset.inspect",
@@ -892,7 +892,7 @@
           "from_transition": "inspect-toc-schema",
           "from_terminal_state": "catalog_schema_ready",
           "workflow_ref": "workflow://eurostat/metadata-resolution",
-          "workflow_revision": "v10",
+          "workflow_revision": "v11",
           "bindings": [
             {
               "transition": "search-catalogue",
@@ -962,12 +962,12 @@
     },
     {
       "id": "eurostat-metadata-resolution-path-v2",
-      "source_revision": "agent-workflows-starter@v72",
+      "source_revision": "agent-workflows-starter@v73",
       "workflow_ref": "workflow://eurostat/metadata-resolution",
-      "workflow_revision": "v10",
+      "workflow_revision": "v11",
       "preferred_thinking_mode": "deliberate",
       "family": "openapi",
-      "graph_revision": "eurostat-metadata-resolution-graph@v10",
+      "graph_revision": "eurostat-metadata-resolution-graph@v11",
       "allowed_tools": [
         "eurostat_sdmx.getStructure",
         "dataset.inspect",
@@ -1101,7 +1101,7 @@
             },
             {
               "id": "sample",
-              "description": "Inspect a small sample of original catalogue values to understand naming and structure; a sample is not an exhaustive search.",
+              "description": "Inspect observed field values related to the previous empty query. The host can narrow examples using substring matching and bounded lexical suggestions; these are not results of the original query.",
               "to": "catalogue_sample_pending",
               "max_uses": 1
             },
@@ -1138,7 +1138,7 @@
           "from": "catalogue_inspected",
           "to": "catalogue_retry_pending",
           "kind": "model_choice",
-          "model_instruction": "Use the observed original catalogue schema or sample to decide how to search next. Do not treat sampled rows as a complete candidate search.",
+          "model_instruction": "Use the actual field values and sampling method to reformulate the query. A repeated identical sample provides no new evidence; reuse the retained examples. Suggestions do not prove semantic compatibility.",
           "choices": [
             {
               "id": "schema",
@@ -1148,7 +1148,7 @@
             },
             {
               "id": "sample",
-              "description": "Inspect a small sample of original catalogue values to understand naming and structure; a sample is not an exhaustive search.",
+              "description": "Inspect observed field values related to the previous empty query. The host can narrow examples using substring matching and bounded lexical suggestions; these are not results of the original query.",
               "to": "catalogue_sample_pending",
               "max_uses": 1
             },
@@ -3325,7 +3325,7 @@
       "workflow_bindings": [
         {
           "workflow_ref": "workflow://eurostat/catalog-discovery",
-          "workflow_revision": "v8"
+          "workflow_revision": "v9"
         }
       ],
       "next_action": "clarify-statistical-intent",
@@ -3401,7 +3401,7 @@
       "workflow_bindings": [
         {
           "workflow_ref": "workflow://eurostat/metadata-resolution",
-          "workflow_revision": "v10"
+          "workflow_revision": "v11"
         }
       ],
       "next_action": "resolve-dataflow-structure",
