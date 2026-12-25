@@ -4,6 +4,7 @@
 #include "memory/memory-in-memory.h"
 #include "plan/plan-blueprint.h"
 #include "plan/plan-in-memory.h"
+#include "plan/plan-workflow-state.h"
 
 #ifdef NDEBUG
 #undef NDEBUG
@@ -294,7 +295,7 @@ int main() {
     assert(common_agent_package_parse_json(starter_file_text.str(), checked_in_starter, error));
     assert(error.empty());
     assert(checked_in_starter.name == "agent-workflows-starter" &&
-        checked_in_starter.version == "v71");
+        checked_in_starter.version == "v72");
     const auto has_workflow = [&](const std::string & ref) {
         return std::any_of(checked_in_starter.workflows.begin(), checked_in_starter.workflows.end(),
             [&](const auto & workflow) { return workflow.definition.workflow_ref == ref; });
@@ -547,7 +548,7 @@ int main() {
             return workflow.definition.workflow_ref == "workflow://eurostat/metadata-resolution";
         });
     assert(roundtrip_eurostat_metadata != checked_in_roundtrip.workflows.end());
-    assert(roundtrip_eurostat_metadata->definition.workflow_revision == "v9");
+    assert(roundtrip_eurostat_metadata->definition.workflow_revision == "v10");
     assert(roundtrip_eurostat_metadata->definition.transitions.size() == metadata_definition.transitions.size());
     assert(roundtrip_full_text_workflow->definition.transitions[1].choices.size() == 3);
     assert(roundtrip_full_text_workflow->definition.transitions[2].argument_bindings.size() == 1);
@@ -566,12 +567,12 @@ int main() {
             return workflow.definition.workflow_ref == "workflow://eurostat/catalog-discovery";
         });
     assert(roundtrip_eurostat_catalog != checked_in_roundtrip.workflows.end());
-    assert(roundtrip_eurostat_catalog->definition.workflow_revision == "v7");
+    assert(roundtrip_eurostat_catalog->definition.workflow_revision == "v8");
     assert(roundtrip_eurostat_catalog->definition.transitions.size() == 3);
     assert(roundtrip_eurostat_catalog->definition.transitions[1].argument_bindings.size() == 1);
     assert(roundtrip_eurostat_catalog->definition.transitions[2].tool_name == "dataset.schema");
     assert(roundtrip_eurostat_catalog->definition.transitions[2].argument_bindings.size() == 1);
-    assert(roundtrip_eurostat_catalog->definition.continuation_links.front().target_workflow_revision == "v9");
+    assert(roundtrip_eurostat_catalog->definition.continuation_links.front().target_workflow_revision == "v10");
     const auto roundtrip_eurostat_data = std::find_if(
         checked_in_roundtrip.workflows.begin(), checked_in_roundtrip.workflows.end(),
         [](const auto & workflow) {
@@ -768,7 +769,7 @@ int main() {
             return workflow.definition.workflow_ref == "workflow://eurostat/catalog-discovery";
         });
     assert(eurostat_catalog_workflow != checked_in_starter.workflows.end());
-    assert(eurostat_catalog_workflow->definition.workflow_revision == "v7");
+    assert(eurostat_catalog_workflow->definition.workflow_revision == "v8");
     assert(eurostat_catalog_workflow->definition.continuation_links.size() == 1);
     assert(eurostat_catalog_workflow->definition.continuation_links.front().source_transition_id == "inspect-toc-schema");
     assert(eurostat_catalog_workflow->definition.continuation_links.front().source_terminal_state == "catalog_schema_ready");
@@ -781,8 +782,8 @@ int main() {
     const auto eurostat_metadata_workflow = std::find_if(checked_in_starter.workflows.begin(), checked_in_starter.workflows.end(),
         [](const auto & workflow) { return workflow.definition.workflow_ref == "workflow://eurostat/metadata-resolution"; });
     assert(eurostat_metadata_workflow != checked_in_starter.workflows.end());
-    assert(eurostat_metadata_workflow->definition.workflow_revision == "v9");
-    assert(eurostat_metadata_workflow->definition.transitions.size() == 6);
+    assert(eurostat_metadata_workflow->definition.workflow_revision == "v10");
+    assert(eurostat_metadata_workflow->definition.transitions.size() == 11);
     assert(eurostat_metadata_workflow->definition.transitions[0].id == "search-catalogue");
     assert(eurostat_metadata_workflow->definition.transitions[0].model_supplies_arguments);
     assert(eurostat_metadata_workflow->definition.transitions[0].tool_name == "data.query");
@@ -806,6 +807,29 @@ int main() {
     assert(eurostat_constraint_arguments.value("version", std::string{}) == "1.0");
     assert(eurostat_metadata_workflow->definition.continuation_links.front().source_transition_id == "inspect-content-constraint");
     assert(eurostat_metadata_workflow->definition.continuation_links.front().argument_bindings.front().source_transition_id == "choose-dataflow");
+    // Empty search results permit investigation and retry, never candidate selection.
+    const auto & catalogue_recovery = eurostat_metadata_workflow->definition.transitions[6];
+    assert(catalogue_recovery.id == "assess-catalogue-search");
+    assert(eurostat_metadata_workflow->definition.transitions[1].from_state == "catalogue_candidates_ready");
+    common_plan_observation empty_catalogue{"empty", "data.query",
+        R"({"ok":true,"result":{"columns":["code","title"],"rows":[]}})", 1.0f};
+    common_plan_observation found_catalogue{"found", "data.query",
+        R"({"ok":true,"result":{"columns":["code","title"],"rows":[["observed-code","Observed title"]]}})", 1.0f};
+    for (const auto & choice : catalogue_recovery.choices) {
+        assert(common_plan_workflow_choice_available(empty_catalogue,choice) == (choice.id != "select"));
+        assert(common_plan_workflow_choice_available(found_catalogue,choice));
+        if (choice.id != "select") assert(choice.max_uses > 0);
+    }
+    const auto & inspection_recovery = eurostat_metadata_workflow->definition.transitions[9];
+    assert(inspection_recovery.id == "assess-catalogue-inspection");
+    assert(std::none_of(inspection_recovery.choices.begin(),inspection_recovery.choices.end(),
+        [](const auto & choice) { return choice.id == "select"; }));
+    // Inspection uses the original catalogue handoff, not an empty derived result.
+    const auto & catalogue_bindings = eurostat_catalog_workflow->definition.continuation_links.front().argument_bindings;
+    assert(catalogue_bindings.size() == 3);
+    for (const auto & binding : catalogue_bindings) {
+        assert(binding.target_json_pointer == "/dataset" && binding.source_json_pointer == "/result/dataset");
+    }
     const auto eurostat_data_workflow = std::find_if(checked_in_starter.workflows.begin(),
         checked_in_starter.workflows.end(), [](const auto & workflow) {
             return workflow.definition.workflow_ref == "workflow://eurostat/data-retrieval";

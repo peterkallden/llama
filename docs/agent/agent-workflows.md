@@ -717,7 +717,20 @@ requirements generically. The starter library covers these host-tool domains:
   host-materialized catalogue. Its compact DSL accepts `where: title
   "population density"` as a host-defined case-insensitive `contains`
   predicate; explicit operators remain available for other comparisons. The
-  query supports case-insensitive text
+  Package v72 adds a model-owned recovery decision after catalogue queries.
+  Empty rows disable candidate selection but still permit inspection of the
+  original catalogue schema, a five-row sample, a reformulated query, or a
+  terminal `catalogue_unresolved` outcome. Inspection is bound to the original
+  catalogue handoff, not a derived query result. Schema/sample choices are
+  bounded to one use per decision and search retries to two uses per decision;
+  ordinary execution budgets also apply. Sample rows do not directly enter
+  candidate selection: the model searches again before choosing a code.
+  A query with no matches is a successful observation, not a fabricated tool
+  failure, and the host does not rewrite the model's predicate. Arguments
+  selected by the model for an explicit linked entry belong to that entry's
+  persisted step. They do not become route-wide constraints on later calls to
+  the same tool; declared handoff bindings and host constraints remain active.
+  The query supports case-insensitive text
   `contains` predicates, so the original request can narrow titles before the
   model chooses only among returned `/code` values; it then retrieves that
   code's SDMX dataflow using Eurostat's fixed dataflow version `1.0` and

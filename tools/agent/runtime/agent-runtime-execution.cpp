@@ -2224,8 +2224,14 @@ static bool transition_to_workflow(
         error = "linked workflow action selection failed: " + action_error;
         return false;
     }
-    action.action->lifetime = common_agent_tool_argument_binding_lifetime::workflow_route;
-    route_bindings.push_back(*action.action);
+    // Explicit graph entries persist their resolved arguments in the first
+    // step below. Do not promote model-selected fields to route constraints:
+    // a later transition using the same tool must be able to change them.
+    // Declared handoff bindings and host-owned seeds remain in route_bindings.
+    if (target_transition == nullptr) {
+        action.action->lifetime = common_agent_tool_argument_binding_lifetime::workflow_route;
+        route_bindings.push_back(*action.action);
+    }
     workflow_request.tool_argument_bindings = route_bindings;
     std::vector<common_plan_step> dataset_steps;
     if (selected.workflow_definition->family == "dataset" && target_transition == nullptr) {

@@ -541,7 +541,111 @@ void run_capacity_rollover(size_t tool_budget = 4, bool reject_partial = false, 
     check(result.plan_id && result.plan_id->find("-next-")!=std::string::npos,"no successor plan was executed");
 }
 
+// A linked entry's model arguments belong to its step, while the declared
+// dataset binding remains authoritative for later calls to the same tool.
+class query_retry_view final : public agent_tool_view {
+public:
+    std::vector<common_chat_tool> tools = {{"catalog.query", "Query a catalogue",
+        R"({"type":"object","additionalProperties":false,"required":["query"],"properties":{"query":{"type":"string"},"dataset":{"type":"string"}}})"},
+        {"catalog.list","List the catalogue",R"({"type":"object","additionalProperties":false,"properties":{}})"}};
+    std::vector<std::string> queries;
+    const std::vector<common_chat_tool> & chat_tools() const override { return tools; }
+    bool exposes_tool(const std::string & name) const override { return name == "catalog.query" || name == "catalog.list"; }
+    bool is_read_only(const std::string &) const override { return true; }
+    bool is_policy_gated(const std::string &) const override { return false; }
+    bool validate(const agent_tool_call & call, std::string & error) const override {
+        error.clear(); return exposes_tool(call.name) && (call.name == "catalog.list" || json::parse(call.arguments_json).contains("query"));
+    }
+    agent_tool_result call(const agent_tool_call & call, std::string & error) override {
+        check(validate(call,error),"invalid query fixture call");
+        const auto args = json::parse(call.arguments_json);
+        queries.push_back(call.name == "catalog.list" ? std::string("discover") : args.at("query").get<std::string>());
+        if (queries.size() > 1) check(args.value("dataset",std::string{}) == "fixture-catalogue",
+            "retry lost the declared dataset binding");
+        agent_tool_result result; result.ok = true; result.tool_name = call.name; result.tool_call_id = call.id;
+        result.content_json = R"({"ok":true,"result":{"dataset":"fixture-catalogue","rows":[]}})"; return result;
+    }
+    bool supports_async_call(const std::string &) const override { return false; }
+    bool begin_call_async(const agent_tool_call &,agent_tool_pending_call &,std::string &) override { return false; }
+    bool poll_call_async(const agent_tool_pending_call &,bool &,agent_tool_result &,std::string &) override { return false; }
+    bool cancel_call_async(const agent_tool_pending_call &,std::string &) override { return false; }
+};
+class query_retry_model final : public common_agent_inference {
+public:
+    size_t queries = 0;
+    bool generate(const common_agent_generation_request & request,common_agent_generation_result & result) override {
+        result = {}; result.status = common_agent_generation_status::completed;
+        result.stop_reason = common_agent_generation_stop_reason::eos;
+        if (request.purpose == common_agent_generation_purpose::operation_selection) {
+            bool query_visible = false;
+            for (const auto & message : request.messages)
+                query_visible = query_visible || message.content.find("  query (") != std::string::npos;
+            bool listing = false;
+            for (const auto & message : request.messages)
+                listing = listing || message.content.find("open! catalog.list") != std::string::npos;
+            result.content = listing ? "open! catalog.list" : "open! catalog.query";
+            if (query_visible) result.content += std::string("\nquery: ") + (++queries == 1 ? "first" : "second");
+        } else if (request.purpose == common_agent_generation_purpose::reflection) {
+            result.content = "reflect accept\nassurance_action accept\ntask_outcome satisfied\nready_to_answer true";
+        } else if (request.purpose == common_agent_generation_purpose::draft) result.content = "Search attempts completed.";
+        else throw std::runtime_error("unexpected query retry generation purpose");
+        return true;
+    }
+};
+void run_linked_query_retry() {
+    auto document = json::parse(package_json);
+    document["name"] = "query-retry";
+    document["workflows"] = json::array({
+        {{"id","discover"},{"workflow_ref","workflow://query/discover"},{"workflow_revision","v1"},
+         {"graph_revision","discover-v1"},{"family","openapi"},{"allowed_tools",{"catalog.list"}},
+         {"start_state","start"},{"terminal_states",{"done"}},
+         {"transitions",json::array({{{"id","discover"},{"from","start"},{"to","done"},{"tool","catalog.list"},{"arguments","{}"}}})},
+         {"continuation_links",json::array({{{"from_terminal_state","done"},{"workflow_ref","workflow://query/search"},{"workflow_revision","v1"},
+          {"bindings",json::array({{{"transition","first"},{"tool","catalog.query"},{"target","/dataset"},{"source","/result/dataset"}}})}}})}},
+        {{"id","search"},{"workflow_ref","workflow://query/search"},{"workflow_revision","v1"},
+         {"graph_revision","search-v1"},{"family","openapi"},{"allowed_tools",{"catalog.query"}},
+         {"start_state","first"},{"terminal_states",{"done"}},
+         {"transitions",json::array({
+          {{"id","first"},{"from","first"},{"to","second"},{"tool","catalog.query"},{"arguments","{}"},{"model_supplies_arguments",true}},
+          {{"id","second"},{"from","second"},{"to","done"},{"tool","catalog.query"},{"arguments","{}"},{"model_supplies_arguments",true}}})}}
+    });
+    document["blueprints"] = json::array({{{"id","discover"},{"goal","Query and retry"},{"success_criteria","Both queries execute"},
+      {"workflow_policy","required"},{"workflow_bindings",json::array({{{"workflow_ref","workflow://query/discover"},{"workflow_revision","v1"}}})},
+      {"steps",json::array({{{"id","discover"},{"title","Discover"},{"objective","Find catalogue"}}})}}});
+    document["blueprints"].push_back({{"id","search"},{"goal","Query and retry"},{"success_criteria","Both queries execute"},
+      {"workflow_policy","required"},{"workflow_bindings",json::array({{{"workflow_ref","workflow://query/search"},{"workflow_revision","v1"}}})},
+      {"steps",json::array({{{"id","search"},{"title","Search"},{"objective","Search the catalogue twice"}}})}});
+    std::string error; common_agent_bootstrap_package package;
+    check(common_agent_package_parse_json(document.dump(),package,error),error);
+    common_memory_in_memory_store memories; common_plan_in_memory_store plans;
+    check(memories.open("",error) && plans.open("",error),error);
+    common_agent_bootstrap_config bootstrap; bootstrap.namespace_id="local"; bootstrap.session_id="default"; bootstrap.install_procedures=false;
+    common_agent_bootstrap_result installed;
+    check(common_agent_install_bootstrap_package(memories,plans,bootstrap,package,{},installed,error),error);
+    std::vector<common_blueprint_candidate> blueprints;
+    for (const auto & installed_id : installed.installed_blueprint_ids) {
+        const auto definition=plans.get(installed_id,error); check(definition.has_value(),error);
+        blueprints.push_back(common_agent_template_candidate(installed_id.substr(installed_id.rfind(':')+1),*definition));
+    }
+    query_retry_view view; query_retry_model inference;
+    common_agent_runtime_tooling tooling; tooling.tools=view.tools; tooling.tool_view=&view; tooling.profile_tools_active=true;
+    common_agent_runtime_policy policy; policy.max_iterations=8; policy.max_tool_rounds=8; policy.enable_reflection=true; policy.max_reflection_rounds=2;
+    common_agent_runtime_config config; config.max_continuations=2; config.generation_config.n_predict=256;
+    common_agent_orchestration_config orchestration; orchestration.agent_plan="off"; orchestration.agent_blueprint="discover"; orchestration.prompt="Search and retry";
+    common_agent_scope scope; scope.namespace_id="local"; scope.session_id="default"; scope.turn_id="query-retry"; scope.plan_scope=common_plan_scope::turn;
+    std::string id; std::vector<common_memory_hit> hits;
+    common_agent_runtime_driver_execution execution{memories,plans,inference,policy,config,orchestration,id,scope,blueprints,std::nullopt,hits,common_memory_scope::session,false,tooling};
+    execution.tool_output_format=common_agent_tool_output_format::compact_dsl;
+    common_agent_result result;
+    const bool ok = run_agent_runtime_driver(execution,result,error);
+    check(ok,error+": "+result.error);
+    if (view.queries.size() != 3) for (const auto & event : result.trace)
+        std::fprintf(stderr,"retry trace: %s\n",event.detail.c_str());
+    check(view.queries == std::vector<std::string>({"discover","first","second"}),"linked entry arguments were frozen into the retry: " + json(view.queries).dump());
+}
+
 int main() {
+    run_linked_query_retry();
     run_workflow_call_return(false);
     run_workflow_call_return(true);
     run_capacity_rollover();

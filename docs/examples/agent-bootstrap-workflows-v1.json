@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v71",
+  "version": "v72",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -872,12 +872,12 @@
     },
     {
       "id": "eurostat-catalog-discovery-path-v3",
-      "source_revision": "agent-workflows-starter@v24",
+      "source_revision": "agent-workflows-starter@v72",
       "workflow_ref": "workflow://eurostat/catalog-discovery",
-      "workflow_revision": "v7",
+      "workflow_revision": "v8",
       "preferred_thinking_mode": "deliberate",
       "family": "dataset",
-      "graph_revision": "eurostat-catalog-discovery-graph@v7",
+      "graph_revision": "eurostat-catalog-discovery-graph@v8",
       "required_capabilities": [
         "web.fetch",
         "dataset.inspect",
@@ -892,11 +892,23 @@
           "from_transition": "inspect-toc-schema",
           "from_terminal_state": "catalog_schema_ready",
           "workflow_ref": "workflow://eurostat/metadata-resolution",
-          "workflow_revision": "v9",
+          "workflow_revision": "v10",
           "bindings": [
             {
               "transition": "search-catalogue",
               "tool": "data.query",
+              "target": "/dataset",
+              "source": "/result/dataset"
+            },
+            {
+              "transition": "inspect-catalogue-schema",
+              "tool": "dataset.schema",
+              "target": "/dataset",
+              "source": "/result/dataset"
+            },
+            {
+              "transition": "sample-catalogue-values",
+              "tool": "dataset.sample",
               "target": "/dataset",
               "source": "/result/dataset"
             }
@@ -950,23 +962,25 @@
     },
     {
       "id": "eurostat-metadata-resolution-path-v2",
-      "source_revision": "agent-workflows-starter@v24",
+      "source_revision": "agent-workflows-starter@v72",
       "workflow_ref": "workflow://eurostat/metadata-resolution",
-      "workflow_revision": "v9",
+      "workflow_revision": "v10",
       "preferred_thinking_mode": "deliberate",
       "family": "openapi",
-      "graph_revision": "eurostat-metadata-resolution-graph@v9",
+      "graph_revision": "eurostat-metadata-resolution-graph@v10",
       "allowed_tools": [
         "eurostat_sdmx.getStructure",
         "dataset.inspect",
         "dataset.sample",
-        "data.query"
+        "data.query",
+        "dataset.schema"
       ],
       "required_capabilities": [
         "openapi.read",
         "dataset.inspect",
         "dataset.sample",
-        "data.query"
+        "data.query",
+        "dataset.schema"
       ],
       "optional_capabilities": [
         "artifact.export"
@@ -993,7 +1007,8 @@
       ],
       "start_state": "dataflow_candidate_selected",
       "terminal_states": [
-        "metadata_materialized"
+        "metadata_materialized",
+        "catalogue_unresolved"
       ],
       "transitions": [
         {
@@ -1007,7 +1022,7 @@
         },
         {
           "id": "choose-dataflow",
-          "from": "catalogue_searched",
+          "from": "catalogue_candidates_ready",
           "to": "dataflow_code_selected",
           "kind": "model_choice",
           "candidates": "/result/rows",
@@ -1062,6 +1077,103 @@
               "source": "/resources/0/uri"
             }
           ]
+        },
+        {
+          "id": "assess-catalogue-search",
+          "from": "catalogue_searched",
+          "to": "catalogue_candidates_ready",
+          "kind": "model_choice",
+          "model_instruction": "Inspect the actual search outcome. If no rows were returned, investigate the schema or sample values, reformulate the search, or report the gap. A valid query with no matches is not a tool failure.",
+          "choices": [
+            {
+              "id": "select",
+              "description": "The returned catalogue rows contain plausible candidates; select one for metadata inspection. An empty result cannot be selected.",
+              "to": "catalogue_candidates_ready",
+              "requires": [
+                "/result/rows/0"
+              ]
+            },
+            {
+              "id": "schema",
+              "description": "Inspect available catalogue columns before deciding how to search.",
+              "to": "catalogue_schema_pending",
+              "max_uses": 1
+            },
+            {
+              "id": "sample",
+              "description": "Inspect a small sample of original catalogue values to understand naming and structure; a sample is not an exhaustive search.",
+              "to": "catalogue_sample_pending",
+              "max_uses": 1
+            },
+            {
+              "id": "search-again",
+              "description": "Reformulate the catalogue query using observed columns and values. Empty results do not prove the requested measure is unavailable.",
+              "to": "catalogue_retry_pending",
+              "max_uses": 2
+            },
+            {
+              "id": "stop",
+              "description": "Report the unresolved catalogue search and its limits without inventing a code or statistic.",
+              "to": "catalogue_unresolved",
+              "max_uses": 1
+            }
+          ]
+        },
+        {
+          "id": "inspect-catalogue-schema",
+          "from": "catalogue_schema_pending",
+          "to": "catalogue_inspected",
+          "tool": "dataset.schema",
+          "arguments": "{}"
+        },
+        {
+          "id": "sample-catalogue-values",
+          "from": "catalogue_sample_pending",
+          "to": "catalogue_inspected",
+          "tool": "dataset.sample",
+          "arguments": "{\"rows\":5}"
+        },
+        {
+          "id": "assess-catalogue-inspection",
+          "from": "catalogue_inspected",
+          "to": "catalogue_retry_pending",
+          "kind": "model_choice",
+          "model_instruction": "Use the observed original catalogue schema or sample to decide how to search next. Do not treat sampled rows as a complete candidate search.",
+          "choices": [
+            {
+              "id": "schema",
+              "description": "Inspect available catalogue columns before deciding how to search.",
+              "to": "catalogue_schema_pending",
+              "max_uses": 1
+            },
+            {
+              "id": "sample",
+              "description": "Inspect a small sample of original catalogue values to understand naming and structure; a sample is not an exhaustive search.",
+              "to": "catalogue_sample_pending",
+              "max_uses": 1
+            },
+            {
+              "id": "search-again",
+              "description": "Reformulate the catalogue query using observed columns and values. Empty results do not prove the requested measure is unavailable.",
+              "to": "catalogue_retry_pending",
+              "max_uses": 2
+            },
+            {
+              "id": "stop",
+              "description": "Report the unresolved catalogue search and its limits without inventing a code or statistic.",
+              "to": "catalogue_unresolved",
+              "max_uses": 1
+            }
+          ]
+        },
+        {
+          "id": "retry-catalogue-search",
+          "from": "catalogue_retry_pending",
+          "to": "catalogue_searched",
+          "tool": "data.query",
+          "arguments": "{\"select\":[\"code\",\"title\",\"type\",\"data start\",\"data end\"],\"limit\":64,\"max_result_rows\":64}",
+          "model_supplies_arguments": true,
+          "model_instruction": "Reformulate the search from the actual catalogue schema, values and previous outcome. Use a bounded query for the requested statistical concept; do not assume an exact title. Case-insensitive contains is available. Do not invent columns or codes. Verify geography and time later from metadata."
         }
       ]
     },
@@ -3213,7 +3325,7 @@
       "workflow_bindings": [
         {
           "workflow_ref": "workflow://eurostat/catalog-discovery",
-          "workflow_revision": "v7"
+          "workflow_revision": "v8"
         }
       ],
       "next_action": "clarify-statistical-intent",
@@ -3289,7 +3401,7 @@
       "workflow_bindings": [
         {
           "workflow_ref": "workflow://eurostat/metadata-resolution",
-          "workflow_revision": "v9"
+          "workflow_revision": "v10"
         }
       ],
       "next_action": "resolve-dataflow-structure",
