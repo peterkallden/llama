@@ -330,9 +330,19 @@ bool parse_condition_expression(
         }
         return true;
     }
-    std::istringstream stream(text);
-    std::string field, op, operand;
-    if (!(stream >> field >> std::quoted(op)) || field.empty() || field.size() > 128) {
+    // Symbolic comparisons are tokens even without surrounding whitespace.
+    // Leave quoted operands untouched; their contents may contain operators.
+    const auto field_end = text.find_first_of(" \t\r\n=!<>");
+    std::string field = text.substr(0,field_end), op, operand;
+    std::istringstream stream(field_end == std::string::npos ? std::string{} : text.substr(field_end));
+    stream >> std::ws;
+    if (stream.peek() == '=' || stream.peek() == '!' || stream.peek() == '<' || stream.peek() == '>') {
+        op += char(stream.get());
+        if (stream.peek() == '=') op += char(stream.get());
+    } else {
+        stream >> std::quoted(op);
+    }
+    if (field.empty() || field.size() > 128 || op.empty()) {
         error = "dataset condition expression requires field and operator";
         return false;
     }

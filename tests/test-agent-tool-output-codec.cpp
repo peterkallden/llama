@@ -334,6 +334,20 @@ void test_condition_expressions_and_continuations() {
     assert(!parse("where: amount >= 4\n&& amount >= 5"));
 
     nlohmann::ordered_json result;
+    for (const auto & expression : {"geo=\"SE\" AND time=\"2020\"", "geo = \"SE\" AND time = \"2020\""}) {
+        assert(common_agent_dataset_parse_condition_expression(expression,result,error));
+        assert(result.size()==2 && result[0]["field"]=="geo" && result[0]["value"]=="SE" && result[1]["value"]=="2020");
+    }
+    for (const auto & op : {"=","!=",">",">=","<","<="}) {
+        assert(common_agent_dataset_parse_condition_expression(std::string("value")+op+"25.2",result,error));
+        assert(result[0]["operator"]==op && result[0]["value"]==25.2);
+    }
+    assert(common_agent_dataset_parse_condition_expression("title=\"A=B AND C>2\"",result,error));
+    assert(result[0]["value"]=="A=B AND C>2");
+    assert(common_agent_dataset_parse_condition_expression("geo=\"SE\" OR geo=\"NO\"",result,error));
+    assert(result[0]["operator"]=="in" && result[0]["value"].size()==2);
+    assert(!common_agent_dataset_parse_condition_expression("value==2",result,error));
+    assert(!common_agent_dataset_parse_condition_expression("value!2",result,error));
     assert(common_agent_dataset_parse_condition_expression(
         "(region = \"north\" OR region = \"east\") AND amount >= 4", result, error));
     assert(result.size() == 2 && result[0]["value"] == nlohmann::ordered_json({"north", "east"}));
