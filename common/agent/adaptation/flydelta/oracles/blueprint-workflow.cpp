@@ -9,7 +9,8 @@ using json = nlohmann::ordered_json;
 namespace {
 
 bool valid_terminal(const std::string & tool) {
-    return tool == "data.query" || tool == "data.filter" ||
+    return tool == "dataset.schema" || tool == "dataset.sample" ||
+        tool == "data.query" || tool == "data.filter" ||
         tool == "data.aggregate" || tool == "data.join" ||
         tool == "data.transform" || tool == "statistics.describe" ||
         tool == "statistics.outliers" || tool == "statistics.value_counts";

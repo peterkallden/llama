@@ -10,7 +10,8 @@
 namespace {
 
 bool is_dataset_operation(const std::string & name) {
-    return name == "data.query" || name == "data.filter" ||
+    return name == "dataset.schema" || name == "dataset.sample" ||
+        name == "data.query" || name == "data.filter" ||
         name == "data.aggregate" || name == "data.join" ||
         name == "data.transform" || name == "statistics.describe" ||
         name == "statistics.outliers" || name == "statistics.value_counts";

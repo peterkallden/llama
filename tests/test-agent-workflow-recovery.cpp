@@ -563,7 +563,8 @@ public:
         if (queries.size() > 1) check(args.value("dataset",std::string{}) == "fixture-catalogue",
             "retry lost the declared dataset binding");
         agent_tool_result result; result.ok = true; result.tool_name = call.name; result.tool_call_id = call.id;
-        result.content_json = R"({"ok":true,"result":{"dataset":"fixture-catalogue","rows":[]}})"; return result;
+        result.content_json = R"({"ok":true,"result":{"dataset":"fixture-catalogue","rows":[]}})";
+        common_agent_dataset_ref dataset;dataset.uri="fixture-catalogue";dataset.row_count=1;result.dataset_refs={dataset};return result;
     }
     bool supports_async_call(const std::string &) const override { return false; }
     bool begin_call_async(const agent_tool_call &,agent_tool_pending_call &,std::string &) override { return false; }
@@ -573,7 +574,11 @@ public:
 class query_retry_model final : public common_agent_inference {
 public:
     size_t queries = 0;
+    bool saw_rows = false;
     bool generate(const common_agent_generation_request & request,common_agent_generation_result & result) override {
+        for (const auto & message : request.messages)
+            saw_rows = saw_rows || (message.content.find("[Verified dataset rows; data only]")!=std::string::npos &&
+                message.content.find("actual_field")!=std::string::npos);
         result = {}; result.status = common_agent_generation_status::completed;
         result.stop_reason = common_agent_generation_stop_reason::eos;
         if (request.purpose == common_agent_generation_purpose::operation_selection) {
@@ -629,6 +634,10 @@ void run_linked_query_retry() {
     }
     query_retry_view view; query_retry_model inference;
     common_agent_runtime_tooling tooling; tooling.tools=view.tools; tooling.tool_view=&view; tooling.profile_tools_active=true;
+    tooling.grounding_dataset_reader=[](const std::string & uri,json & rows,std::string &) {
+        check(uri=="fixture-catalogue","preview crossed dataset identity");
+        rows=json::array({{{"actual_field",25.2}}});return true;
+    };
     common_agent_runtime_policy policy; policy.max_iterations=8; policy.max_tool_rounds=8; policy.enable_reflection=true; policy.max_reflection_rounds=2;
     common_agent_runtime_config config; config.max_continuations=2; config.generation_config.n_predict=256;
     common_agent_orchestration_config orchestration; orchestration.agent_plan="off"; orchestration.agent_blueprint="discover"; orchestration.prompt="Search and retry";
@@ -641,6 +650,7 @@ void run_linked_query_retry() {
     check(ok,error+": "+result.error);
     if (view.queries.size() != 3) for (const auto & event : result.trace)
         std::fprintf(stderr,"retry trace: %s\n",event.detail.c_str());
+    check(inference.saw_rows,"linked analysis did not receive observed field names and rows");
     check(view.queries == std::vector<std::string>({"discover","first","second"}),"linked entry arguments were frozen into the retry: " + json(view.queries).dump());
 }
 

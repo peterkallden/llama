@@ -68,7 +68,8 @@ std::vector<common_chat_tool> workflow_action_candidates_impl(
         route.workflow_definition->family == "dataset";
     std::vector<common_chat_tool> selected;
     for (const auto & tool : route_tools) {
-        if (dataset_workflow && tool.name.rfind("dataset.", 0) == 0) {
+        if (dataset_workflow && tool.name.rfind("dataset.", 0) == 0 &&
+                tool.name != "dataset.schema" && tool.name != "dataset.sample") {
             // Dataset resolution and inspection are deterministic A* prefix
             // transitions; the model chooses the requested terminal operation.
             continue;

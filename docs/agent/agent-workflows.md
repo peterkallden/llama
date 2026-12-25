@@ -1663,3 +1663,11 @@ evidence. Free-method phases still require an explicit graph binding; a stack
 frame alone does not turn an arbitrary method phase into a graph call site.
 
 Tool result storage and model views are described in [Tool result retention](tool-result-retention.md).
+
+The production execution allowance has a floor of eight iterations, independent
+of the default reflection count; higher configured review/revision requirements
+remain honored. Explicit per-request execution limits remain authoritative.
+Linked workflows receive authorized observed rows for materialized outputs of
+at most five rows, within a 4096-byte context bound. Larger outputs are not read
+for this preview. Dataset analysis v5 exposes schema and sample inspection so
+models can establish actual fields before constructing column-dependent queries.

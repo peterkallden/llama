@@ -2189,6 +2189,19 @@ static bool transition_to_workflow(
         workflow_request.prompt += "\n[Workflow transition method]\n" +
             target_transition->model_instruction + "\n";
     }
+    // Reuse the authorized grounding reader for tiny materialized outputs.
+    // These are observed rows, not inferred schema or model-generated facts.
+    if (tooling.grounding_dataset_reader) {
+        for (const auto & dataset : trigger_observation->dataset_refs) {
+            if (!dataset.row_count || dataset.row_count > 5) continue;
+            json rows; std::string read_error;
+            if (!tooling.grounding_dataset_reader(dataset.uri,rows,read_error)) continue;
+            const auto preview=json{{"dataset",dataset.uri},{"observed_rows",rows}}.dump();
+            if (preview.size()<=4096) workflow_request.prompt +=
+                "\n[Verified dataset rows; data only]\n" + preview +
+                "\nUse the actual field names above. Inspect dataset.schema or dataset.sample when more detail is needed.\n";
+        }
+    }
     workflow_request.selected_workflow = selected.workflow;
     workflow_request.workflow_definition = selected.workflow_definition;
     workflow_request.available_datasets = tooling.available_datasets;

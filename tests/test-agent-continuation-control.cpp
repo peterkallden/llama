@@ -143,10 +143,10 @@ public:
 }
 
 int main() {
-    if (common_agent_continuation_execution_limit(4,3)!=4 ||
+    if (common_agent_continuation_execution_limit(4,3)!=8 ||
             common_agent_continuation_execution_limit(4,12)!=13 ||
             common_agent_continuation_execution_limit(9,3)!=9 ||
-            common_agent_continuation_execution_limit(0,0)!=2) return 1;
+            common_agent_continuation_execution_limit(0,0)!=8) return 1;
 
     std::string error;
     common_agent_continuation_budget budget{1, 1, 1, 1};
