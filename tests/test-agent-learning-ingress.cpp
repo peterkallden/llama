@@ -152,6 +152,33 @@ int main() {
         CHECK(value.at("objective") == "reference_imitation");
     }
     CHECK(approved);
+    // Large replay-only grammars must not consume the review prompt budget.
+    auto budget_owner = owner; budget_owner.turn_id = "review-budget";
+    auto budget_producer = make_agent_learning_ingress(&store,budget_owner,{});
+    auto budget_request = request;
+    budget_request.grammar = std::string(70000, 'g');
+    budget_producer->decision(budget_request,result,{1,"model","reflection"});
+    auto budget_config = review_config;
+    budget_config.learning_review.max_context_chars = 2048;
+    const auto calls_before_budget = reviewer.calls;
+    CHECK(agent_review_learning(reviewer,budget_owner,budget_config,budget_producer,completed,true,error));
+    CHECK(reviewer.calls == calls_before_budget + 1);
+    // Actual messages, candidate output and host checks still enforce the bound.
+    budget_request.messages.front().content = std::string(4096, 'x');
+    auto oversized_owner = owner; oversized_owner.turn_id = "review-oversized";
+    auto oversized_producer = make_agent_learning_ingress(&store,oversized_owner,{});
+    oversized_producer->decision(budget_request,result,{1,"model","reflection"});
+    CHECK(agent_review_learning(reviewer,oversized_owner,budget_config,oversized_producer,completed,true,error));
+    CHECK(reviewer.calls == calls_before_budget + 1);
+    auto oversized_output_owner = owner; oversized_output_owner.turn_id = "review-oversized-output";
+    auto oversized_output_producer = make_agent_learning_ingress(&store,oversized_output_owner,{});
+    auto large_output = result; large_output.content = std::string(4096, 'o');
+    oversized_output_producer->decision(request,large_output,{1,"model","reflection"});
+    CHECK(agent_review_learning(reviewer,oversized_output_owner,budget_config,oversized_output_producer,completed,true,error));
+    CHECK(reviewer.calls == calls_before_budget + 1);
+    auto large_host = completed; large_host.error = std::string(4096, 'e');
+    CHECK(agent_review_learning(reviewer,budget_owner,budget_config,budget_producer,large_host,false,error) == false);
+    CHECK(reviewer.calls == calls_before_budget + 1);
     review_config.learning_review.mode = "ask";
     auto asking = owner; asking.interaction = std::make_shared<common_agent_interaction_state>();
     CHECK(agent_review_learning(reviewer,asking,review_config,producer,completed,true,error));

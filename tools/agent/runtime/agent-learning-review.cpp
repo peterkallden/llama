@@ -84,8 +84,20 @@ bool agent_review_learning(common_agent_inference & inference, const common_agen
     }
     if (policy.mode == "collect_only" || result.input_required) return outcome;
     try {
+        json host = {{"task_completed",outcome},{"task_error",result.error.empty() ? error : result.error},{"failures",json::array()}};
+        for (const auto & failure : result.failures) host["failures"].push_back({{"code",failure.code},
+            {"tool",failure.tool_name},{"stage",failure.stage},{"summary",failure.safe_summary}});
+        if (result.research_verification) {
+            const auto & checks = *result.research_verification;
+            host["research_contract_checks"] = {{"answer_sufficient",checks.answer_sufficient},
+                {"revision_required",checks.revision_required},{"more_research_required",checks.more_research_required},
+                {"unsupported_claims",checks.unsupported_claims},{"contradicted_claims",checks.contradicted_claims},
+                {"unresolved_gaps",checks.unresolved_gaps},{"evidence_ids",checks.evidence_ids},{"summary",checks.summary}};
+        }
+        if (result.review_progress) host["review_progress"] = {{"accepted",result.review_progress->accepted},
+            {"paused",result.review_progress->paused}};
         json candidates = json::array();
-        size_t bytes = 0;
+        json examples = json::array();
         const auto observed = producer->review_candidates();
         for (auto entry = observed.rbegin(); entry != observed.rend(); ++entry) {
             const auto & candidate = *entry;
@@ -95,9 +107,16 @@ bool agent_review_learning(common_agent_inference & inference, const common_agen
             if (output.value("status",std::string{}) != "completed" || output.value("stop",std::string{}) != "eos" ||
                     output.value("content",std::string{}).empty() || !observation.value("replayable_text_input",false) ||
                     (identity.value("kind",std::string("unknown")) != "base" && identity.value("kind",std::string("unknown")) != "alc") || identity.value("model_sha256",std::string{}).empty()) continue;
-            const auto size = candidate.dump().size();
-            if (bytes + size > policy.max_context_chars) continue;
-            candidates.push_back(candidate); bytes += size;
+            // Budget the exact user payload sent to the reviewer, not the replay
+            // envelope (which also contains tools, grammar and execution metadata).
+            examples.push_back({{"source_ref",candidate.at("source_ref")},{"stage",observation.at("stage")},
+                {"original_messages",observation.at("context").at("messages")},
+                {"candidate_output",output.at("content")}});
+            if (json{{"examples",examples},{"host_checks",host}}.dump().size() > policy.max_context_chars) {
+                examples.erase(examples.size() - 1);
+                continue;
+            }
+            candidates.push_back(candidate);
             if (candidates.size() == policy.max_candidates) break;
         }
         if (candidates.empty()) return outcome;
@@ -126,25 +145,6 @@ bool agent_review_learning(common_agent_inference & inference, const common_agen
             "repeat with consecutive indexes for other examples. Scores are in [0,1]. "
             "Quote text values, for example reviews[0].reason: \"A short explanation with spaces\". Contract: " +
             common_render_compact_tool_schema(schema.dump(),validation)};
-        json host = {{"task_completed",outcome},{"task_error",result.error.empty() ? error : result.error},{"failures",json::array()}};
-        for (const auto & failure : result.failures) host["failures"].push_back({{"code",failure.code},
-            {"tool",failure.tool_name},{"stage",failure.stage},{"summary",failure.safe_summary}});
-        if (result.research_verification) {
-            const auto & checks = *result.research_verification;
-            host["research_contract_checks"] = {{"answer_sufficient",checks.answer_sufficient},
-                {"revision_required",checks.revision_required},{"more_research_required",checks.more_research_required},
-                {"unsupported_claims",checks.unsupported_claims},{"contradicted_claims",checks.contradicted_claims},
-                {"unresolved_gaps",checks.unresolved_gaps},{"evidence_ids",checks.evidence_ids},{"summary",checks.summary}};
-        }
-        if (result.review_progress) host["review_progress"] = {{"accepted",result.review_progress->accepted},
-            {"paused",result.review_progress->paused}};
-        json examples = json::array();
-        for (const auto & candidate : candidates) {
-            const auto & observation = candidate.at("observation");
-            examples.push_back({{"source_ref",candidate.at("source_ref")},{"stage",observation.at("stage")},
-                {"original_messages",observation.at("context").at("messages")},
-                {"candidate_output",observation.at("output").at("content")}});
-        }
         common_chat_msg user{"user",json{{"examples",examples},{"host_checks",host}}.dump()};
         auto review_request = make_agent_runtime_generation_request(request,common_agent_generation_purpose::memory_learning,
             {system,user},make_agent_runtime_generation_options(config.generation_config,policy.n_predict));

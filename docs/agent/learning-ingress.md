@@ -276,6 +276,14 @@ always overrides this default; policies containing only thresholds inherit it.
 checks, model assessment and thresholds. Stage overrides inherit unspecified
 global thresholds. Changing the review policy requires a daemon restart.
 
+`max_context_chars` bounds the UTF-8 bytes of the serialized review user payload:
+selected examples (source reference, stage, original messages and candidate output)
+plus host checks and JSON framing. The existing configuration name is retained for
+compatibility. Replay-only grammar, tool definitions and execution metadata remain
+in the saved observation but do not consume this budget. Oversized examples are
+skipped without truncation. A separate token-capacity check covers both system and
+user messages and reserves space for the assessment output.
+
 Only complete, identified, replayable text generations enter assessment. The
 model receives exact bounded source observations plus available host failure
 checks. It returns compact DSL constrained by the existing schema grammar
