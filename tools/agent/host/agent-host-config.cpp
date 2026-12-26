@@ -648,6 +648,7 @@ bool parse_agent_host_config_json(
         read_optional(runtime, "memory_learn_min_reuse", config.memory_learn_min_reuse);
         read_optional(runtime, "plan_show_summary", config.plan_show_summary);
         read_optional(runtime, "agent_trace", config.agent_trace);
+        read_optional(runtime, "generation_trace", config.generation_trace);
         if (runtime.contains("adaptation") && runtime["adaptation"].is_object()) {
             const auto & adaptation = runtime["adaptation"];
             read_optional(adaptation, "capture", config.adaptation_capture);
@@ -1894,6 +1895,7 @@ nlohmann::ordered_json agent_host_config_to_json(
             {"memory_learn_min_reuse", config.memory_learn_min_reuse},
             {"plan_show_summary", config.plan_show_summary},
             {"agent_trace", config.agent_trace},
+            {"generation_trace", config.generation_trace},
             {"adaptation", {
                 {"capture", config.adaptation_capture},
                 {"source_class", config.adaptation_source_class},
@@ -3001,6 +3003,7 @@ void apply_agent_host_config_to_daemon_options(
     options.memory_learn_min_reuse = config.memory_learn_min_reuse;
     options.plan_show_summary = config.plan_show_summary;
     options.agent_trace = config.agent_trace;
+    options.generation_trace = config.generation_trace;
     options.adaptation_capture = config.adaptation_capture;
     options.adaptation_source_class = config.adaptation_source_class;
     options.adaptation_collection_allowed = config.adaptation_collection_allowed;
@@ -3156,6 +3159,7 @@ void apply_agent_host_config_to_args(
     options.memory_learn_min_reuse = config.memory_learn_min_reuse;
     options.plan_show_summary = config.plan_show_summary;
     options.agent_trace = config.agent_trace;
+    options.generation_trace = config.generation_trace;
 }
 
 bool select_agent_host_stdio_mcp_provider(

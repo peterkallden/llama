@@ -14,11 +14,11 @@ int main() {
             roundtrip.runtime_context_size != 0 || roundtrip.context_budgets.resource_chunk_max_bytes != 0 ||
             agent_host_config_to_json(config)["runtime"]["context_budgets"].contains("resource_chunk_max_bytes") ||
             !roundtrip.context_budgets.configured_prompt_values.empty()) return 2;
-    json explicit_config = {{"runtime", {{"context_size", 8192},
+    json explicit_config = {{"runtime", {{"generation_trace", true}, {"context_size", 8192},
         {"context_budgets", {{"memory_chars", 4096}}}}}};
     if (!parse_agent_host_config_json(explicit_config, config, error) || config.runtime_context_size != 8192 ||
             !parse_agent_host_config_json(agent_host_config_to_json(config), roundtrip, error) ||
-            roundtrip.runtime_context_size != 8192 ||
+            roundtrip.runtime_context_size != 8192 || !roundtrip.generation_trace ||
             roundtrip.context_budgets.configured_prompt_values.count("memory_chars") != 1 ||
             roundtrip.context_budgets.configured_prompt_values.size() != 1) return 3;
     explicit_config["runtime"]["context_size"] = -1;
