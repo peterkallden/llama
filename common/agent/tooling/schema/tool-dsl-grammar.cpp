@@ -292,7 +292,16 @@ public:
                     error = "invalid DSL flat directive"; return "invalid";
                 }
                 // Positional/named directive parsing remains owned by the codec.
-                const auto start = line(literal(annotation["directive"].get<std::string>()) + " \": \" directive-value");
+                std::string directive_value = "directive-value";
+                const auto slots = annotation.value("positional", json::array());
+                const auto properties = item.value("properties", json::object());
+                if (!slots.empty() && slots[0].is_string()) {
+                    const auto slot = properties.value(slots[0].get<std::string>(), json::object());
+                    const auto type = slot.value("type", std::string{});
+                    if (!type.empty() && type != "array" && type != "object")
+                        directive_value = "scalar-directive-value";
+                }
+                const auto start = line(literal(annotation["directive"].get<std::string>()) + " \": \" " + directive_value);
                 if (annotation.value("condition_expression", false)) {
                     const auto continuation = line("[ \\t]* \"& \" directive-value");
                     directive = repeat(rule(start + " (" + continuation + ")*",
@@ -517,6 +526,7 @@ boolean-value ::= "true" | "false"
 integer-value ::= "-"? ("0" | [1-9] [0-9]*)
 number-value ::= integer-value ("." [0-9]+)? ([eE] [+-]? [0-9]+)?
 scalar-value ::= string-value | number-value | boolean-value | "null" | binding
+scalar-directive-value ::= [^ \t\n\r\[{] [^\n\r]*
 directive-value ::= [^\n\r]+
 char ::= [^"\\\x00-\x1f] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F]{4})
 )gbnf";

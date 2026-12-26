@@ -503,7 +503,8 @@ bool parse_flat_directive_value(
                 ? slot_schema.value("type", std::string{}) : std::string{};
             if (slot_value.is_object() ||
                     (slot_value.is_array() && slot_type != "array" && !slot_type.empty())) {
-                error = "flat DSL directive slot does not match its declared scalar/array type";
+                error = "flat DSL directive " + annotation.value("directive", std::string{}) +
+                    " slot " + field + " expects " + slot_type + "; use the declared positional or named slots";
                 return false;
             }
             object[field] = std::move(slot_value);
