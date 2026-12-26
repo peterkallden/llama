@@ -1671,3 +1671,10 @@ Linked workflows receive authorized observed rows for materialized outputs of
 at most five rows, within a 4096-byte context bound. Larger outputs are not read
 for this preview. Dataset analysis v5 exposes schema and sample inspection so
 models can establish actual fields before constructing column-dependent queries.
+
+Plan storage defaults to 20 steps. The dependency depth limit is also 20.
+Linked workflow admission checks the entire
+materialized chain against remaining capacity before publishing a route change.
+When capacity is insufficient and continuation budget remains, the existing
+prior-work successor mechanism retains the pending workflow identity and entry
+arguments alongside source-plan evidence; execution budgets are carried forward.

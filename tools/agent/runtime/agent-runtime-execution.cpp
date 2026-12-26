@@ -1690,7 +1690,7 @@ static bool transition_to_workflow(
         const std::string & original_prompt,
         bool budget_available,
         common_agent_continuation_outcome & resolution,
-        std::string & error) {
+        std::string & error, json & capacity_pending) {
     error.clear();
     resolution = common_agent_continuation_outcome::failed;
     if (!plan.workflow_definition ||
@@ -2281,6 +2281,15 @@ static bool transition_to_workflow(
         return false;
     }
 
+    if (dataset_steps.size()>common_plan_remaining_capacity(plan,execution.plan_store.policy_limits()).steps) {
+        capacity_pending={{"workflow_ref",selected.workflow_definition->workflow_ref},
+            {"workflow_revision",selected.workflow_definition->workflow_revision},
+            {"entry_tool",action.action->tool_name},{"entry_arguments",json::parse(action.action->arguments_json)},
+            {"required_steps",dataset_steps.size()}};
+        error="workflow continuation exceeds remaining plan storage";
+        return false;
+    }
+
     common_plan_route_binding binding;
     binding.route_id = selected.id;
     binding.blueprint_ref = selected.blueprint_logical_id;
@@ -2511,6 +2520,26 @@ bool run_agent_runtime_driver(
                 execution.policy.deliberation_policy.max_plan_revisions, static_cast<int>(saved->budget.revisions_remaining));
         } else if (saved) carried_budget = saved->budget;
     }
+    const auto prepare_successor = [&](const common_plan_state & prior,
+            const std::optional<common_agent_continuation_budget> & budget, const json & pending) {
+        json checkpoint={{"schema","prior-work.v2"},{"source_plan_id",prior.id},
+            {"source_plan_version",prior.version},{"goal",prior.goal},
+            {"context",common_plan_render_context(prior,{8192,true})},
+            {"evidence_fingerprint",common_agent_synthesis_evidence_fingerprint(prior)}};
+        if (!pending.is_null()) checkpoint["pending_workflow"]=pending;
+        checkpoint["method"]={{"blueprint_id",prior.derived_from_plan_id.value_or(std::string{})},
+            {"revision",prior.source_revision},{"phase_review_required",prior.phase_review_required}};
+        for (const auto & observation:prior.observations)
+            if (observation.source=="blueprint_outline" || observation.source=="method_phase_review")
+                checkpoint["method"][observation.source]={{"source_plan_id",prior.id},
+                    {"source_plan_version",prior.version},{"observation_id",observation.id}};
+        execution.orchestration_config.prior_work_checkpoint=common_plan_observation{
+            "prior-work:"+prior.id+":"+std::to_string(prior.version),"prior_work_checkpoint",checkpoint.dump(),1.0f};
+        carried_budget=budget;
+        execution.current_plan_id=prior.id+"-next-"+std::to_string(continuation_count+1);
+        aggregate.error.clear(); aggregate.plan_storage_exhausted=false;
+        ++continuation_count;
+    };
     // Resource slices are not plan/reflection continuations. Bound their
     // work separately while retaining the ordinary turn deadline and cancel.
     constexpr size_t max_resource_chunks_per_turn = 64;
@@ -2950,22 +2979,7 @@ bool run_agent_runtime_driver(
                     continuation_count < execution.runtime_config.max_continuations && slice.plan_id) {
                 auto prior=execution.plan_store.get(*slice.plan_id,error);
                 if (!prior) return fail_with_partial_result(error);
-                json checkpoint={{"schema","prior-work.v2"},{"source_plan_id",prior->id},
-                    {"source_plan_version",prior->version},{"goal",prior->goal},
-                    {"context",common_plan_render_context(*prior,{8192,true})},
-                    {"evidence_fingerprint",common_agent_synthesis_evidence_fingerprint(*prior)}};
-                checkpoint["method"]={{"blueprint_id",prior->derived_from_plan_id.value_or(std::string{})},
-                    {"revision",prior->source_revision},{"phase_review_required",prior->phase_review_required}};
-                for (const auto & observation:prior->observations)
-                    if (observation.source=="blueprint_outline" || observation.source=="method_phase_review")
-                        checkpoint["method"][observation.source]={{"source_plan_id",prior->id},
-                            {"source_plan_version",prior->version},{"observation_id",observation.id}};
-                execution.orchestration_config.prior_work_checkpoint=common_plan_observation{
-                    "prior-work:"+prior->id+":"+std::to_string(prior->version),"prior_work_checkpoint",checkpoint.dump(),1.0f};
-                carried_budget=slice.remaining_continuation_budget;
-                execution.current_plan_id=prior->id+"-next-"+std::to_string(continuation_count+1);
-                aggregate.error.clear(); aggregate.plan_storage_exhausted=false;
-                ++continuation_count;
+                prepare_successor(*prior,slice.remaining_continuation_budget,json{});
                 continue;
             }
             result = std::move(aggregate);
@@ -3054,10 +3068,17 @@ bool run_agent_runtime_driver(
             if (!plan) return fail_with_partial_result(plan_error.empty()
                 ? "dataset workflow handoff could not load the active plan" : plan_error);
             auto resolution = common_agent_continuation_outcome::failed;
+            json capacity_pending;
             if (!transition_to_workflow(execution, *plan, original_prompt,
                     continuation_count < execution.runtime_config.max_continuations &&
                     (!carried_budget || (carried_budget->executions_remaining &&
-                        carried_budget->tool_calls_remaining)), resolution, error)) {
+                        carried_budget->tool_calls_remaining)), resolution, error, capacity_pending)) {
+                if (!capacity_pending.is_null() && carried_budget && carried_budget->executions_remaining &&
+                        carried_budget->revisions_remaining && continuation_count<execution.runtime_config.max_continuations) {
+                    prepare_successor(*plan,carried_budget,capacity_pending);
+                    error.clear();
+                    continue;
+                }
                 return fail_with_partial_result(error);
             }
             if (resolution==common_agent_continuation_outcome::transitioned) ++continuation_count;

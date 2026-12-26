@@ -2,7 +2,7 @@
 #include "plan/plan-types.h"
 
 struct common_plan_policy_config {
-    size_t max_steps = 16, max_dependency_depth = 16, max_observations = 32, max_string_length = 4096;
+    size_t max_steps = 20, max_dependency_depth = 20, max_observations = 32, max_string_length = 4096;
     bool require_evidence_for_completion = true;
     size_t max_resource_chunk_observations = 1024;
     // Host control proofs have a separate bounded budget on graph workflows.

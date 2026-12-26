@@ -8,6 +8,7 @@
 #include "memory/memory-in-memory.h"
 #include "plan/plan-in-memory.h"
 #include "plan/plan-scheduler.h"
+#include "plan/plan-policy.h"
 #include "test-plan-route-entry.h"
 #ifdef LLAMA_RECOVERY_TEST_SQLITE
 #include "plan/sqlite/plan-sqlite.h"
@@ -655,6 +656,15 @@ void run_linked_query_retry() {
 }
 
 int main() {
+    check(common_plan_policy_config{}.max_steps==20,"production plan step default differs from test default");
+    {
+        common_plan_state occupied;occupied.steps.resize(14);
+        common_plan_policy_config old_limit;old_limit.max_steps=16;
+        check(common_plan_remaining_capacity(occupied,old_limit).steps<3,"three-step handoff unexpectedly fits old limit");
+        check(common_plan_remaining_capacity(occupied,common_plan_policy_config{}).steps>=3,"three-step handoff does not fit new default");
+        check(common_plan_policy_config{}.max_dependency_depth>=20,"dependency depth cannot accommodate the permitted step chain");
+    }
+
     run_linked_query_retry();
     run_workflow_call_return(false);
     run_workflow_call_return(true);
