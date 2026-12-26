@@ -24,6 +24,7 @@ struct common_flydelta_dataset_blueprint_request {
     // path or unregistered dataset name is never promoted to a dataset ref.
     std::string second_dataset_ref;
     std::string second_dataset_name;
+    bool source_selected = false;
     bool schema_known = false;
     bool second_schema_known = false;
     std::string terminal_tool;

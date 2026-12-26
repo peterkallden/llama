@@ -2281,11 +2281,16 @@ static bool transition_to_workflow(
         return false;
     }
 
-    if (dataset_steps.size()>common_plan_remaining_capacity(plan,execution.plan_store.policy_limits()).steps) {
+    const auto admission_capacity=common_plan_remaining_capacity(plan,execution.plan_store.policy_limits());
+    const size_t required_controls=1+dataset_steps.size()+selected.workflow_definition->verification_checks.size()+
+        2*selected.workflow_definition->result_contracts.size();
+    if (dataset_steps.size()>admission_capacity.steps || dataset_steps.size()>admission_capacity.observations ||
+            required_controls>admission_capacity.workflow_control) {
         capacity_pending={{"workflow_ref",selected.workflow_definition->workflow_ref},
             {"workflow_revision",selected.workflow_definition->workflow_revision},
             {"entry_tool",action.action->tool_name},{"entry_arguments",json::parse(action.action->arguments_json)},
-            {"required_steps",dataset_steps.size()}};
+            {"required_steps",dataset_steps.size()},{"required_observations",dataset_steps.size()},
+            {"required_controls",required_controls}};
         error="workflow continuation exceeds remaining plan storage";
         return false;
     }

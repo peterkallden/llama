@@ -1678,3 +1678,10 @@ materialized chain against remaining capacity before publishing a route change.
 When capacity is insufficient and continuation budget remains, the existing
 prior-work successor mechanism retains the pending workflow identity and entry
 arguments alongside source-plan evidence; execution budgets are carried forward.
+
+Host-owned workflow proof sources retain their separate control-observation
+budget across graph and generic workflow handoffs. Admission accounts for the
+new chain's tool observations and control proofs as well as steps. Limit errors
+identify evidence, workflow-control or resource-chunk capacity. Already resolved
+dataset identities can enter the dataset planner after selection; known schemas
+are reused, and repeated-read feedback directs the model to retained evidence.

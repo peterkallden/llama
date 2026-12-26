@@ -467,7 +467,7 @@ common_agent_workflow_continuation_provider make_agent_workflow_graph_continuati
                     auto payload = json::parse(observation.summary, nullptr, false);
                     if (payload.is_object()) {
                         payload["host_recovery"] = {{"rejected_choice", choice}, {"reason", error},
-                            {"instruction", "Use the current verified state and choose another declared action; preserve pending analysis and reporting."}};
+                            {"instruction", "Reuse the retained observation for the completed read; do not request the same information again. If search candidates were already returned, assess those candidates rather than restarting discovery. Choose another declared action while preserving pending analysis and reporting."}};
                         observation.summary = payload.dump();
                     }
                     error.clear();

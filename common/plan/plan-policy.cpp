@@ -25,10 +25,10 @@ const char * common_plan_operation_kind_name(common_plan_operation_kind kind) {
 }
 
 bool common_plan_workflow_control_observation(const common_plan_state & plan, const common_plan_observation & observation) {
-    if (plan.phase_review_required &&
-            (observation.source == "method_phase_review" || observation.source == "response_review")) return true;
-    if (!plan.workflow_definition || plan.workflow_definition->transitions.empty()) return false;
-    for (const auto * source : {"workflow_arguments", "workflow_verification", "workflow_choice",
+    (void) plan;
+    // These sources are host-owned. Their budget category must survive route
+    // changes, including handoffs to workflows without an explicit graph.
+    for (const auto * source : {"method_phase_review", "workflow_arguments", "workflow_verification", "workflow_choice",
             "workflow_grounding_policy", "workflow_terminal_choice", "artifact_continuation",
             "workflow_handoff", "workflow_continuation_resolution", "response_review"})
         if (observation.source == source) return true;
@@ -302,7 +302,7 @@ common_plan_policy_result common_plan_policy::validate(const common_plan_state &
     if (op.kind == common_plan_operation_kind::complete_plan) { if (!plan_transition(plan.status, common_plan_status::completed)) return deny("illegal plan state transition"); for (const auto & step : plan.steps) if (!step.optional && step.status != common_plan_step_status::completed && step.status != common_plan_step_status::skipped && !common_plan_workflow_failure_handled(plan, step)) return deny("mandatory steps remain incomplete"); }
     if (op.kind == common_plan_operation_kind::fail_plan && !plan_transition(plan.status, common_plan_status::failed)) return deny("illegal plan state transition");
     if (op.kind == common_plan_operation_kind::record_observation) {
-        if (!op.observation) return deny("invalid or excessive observation");
+        if (!op.observation) return deny("observation payload is missing");
         const auto is_chunk = [](const common_plan_observation & observation) {
             return observation.source == "resource_chunk_planned" ||
                 observation.source == "resource_chunk" || observation.source == "resource_chunk_unresolved";
@@ -314,12 +314,16 @@ common_plan_policy_result common_plan_policy::validate(const common_plan_state &
         const size_t chunk_count = std::count_if(plan.observations.begin(), plan.observations.end(), is_chunk);
         const bool control = common_plan_workflow_control_observation(plan, *op.observation);
         const auto capacity = common_plan_remaining_capacity(plan, config);
-        if ((chunk && chunk_count >= config.max_resource_chunk_observations) ||
-                (!chunk && (control ? capacity.workflow_control == 0 : capacity.observations == 0)))
-            return deny("invalid or excessive observation");
+        if (chunk && chunk_count >= config.max_resource_chunk_observations)
+            return deny("resource chunk observation limit reached");
+        if (!chunk && control && capacity.workflow_control == 0)
+            return deny("workflow control observation limit reached");
+        if (!chunk && !control && capacity.observations == 0)
+            return deny("evidence observation limit reached");
     }
     if (op.kind == common_plan_operation_kind::record_observation && op.observation && !op.host_authorized &&
             (op.observation->source == "prior_work_checkpoint" || op.observation->source == "method_phase_review" ||
+             op.observation->source == "response_review" ||
              op.observation->source == "blueprint_outline" ||
              op.observation->source == "workflow_verification" || op.observation->source == "workflow_arguments" ||
              op.observation->source == "workflow_choice" ||

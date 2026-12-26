@@ -54,7 +54,7 @@ bool common_flydelta_propose_dataset_blueprint_workflow(
     proposal_request.workflow_ref = request.workflow_ref;
     proposal_request.workflow_revision = request.workflow_revision;
     proposal_request.graph_revision = request.graph_revision;
-    proposal_request.start_state = "source-unselected";
+    proposal_request.start_state = request.source_selected ? "source-selected" : "source-unselected";
     proposal_request.goal_state = "operation-resolved";
     proposal_request.max_expansions = request.max_expansions;
     proposal_request.max_path_length = request.max_path_length;

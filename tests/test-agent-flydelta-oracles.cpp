@@ -820,6 +820,14 @@ int main() {
         dataset_proposal.canonical_steps[1].tool_name == "dataset.inspect" &&
         dataset_proposal.canonical_steps[2].tool_name == "data.aggregate");
 
+    auto selected_request=dataset_request;selected_request.source_selected=true;
+    common_flydelta_workflow_proposal selected_proposal;
+    CHECK(common_flydelta_propose_dataset_blueprint_workflow(selected_request,selected_proposal,error));
+    CHECK(selected_proposal.proposed && selected_proposal.canonical_steps.size()==2 &&
+        selected_proposal.canonical_steps.front().tool_name=="dataset.inspect");
+    selected_request.schema_known=true;
+    CHECK(common_flydelta_propose_dataset_blueprint_workflow(selected_request,selected_proposal,error));
+    CHECK(selected_proposal.canonical_steps.size()==1 && selected_proposal.canonical_steps.front().tool_name=="data.aggregate");
     dataset_request.schema_known = true;
     common_flydelta_workflow_proposal cached_schema_proposal;
     CHECK(common_flydelta_propose_dataset_blueprint_workflow(

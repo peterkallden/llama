@@ -188,6 +188,12 @@ int main() {
     terminal.to_state="done";terminal.tool_name="repository.read";
     workflow.transitions.push_back(terminal);capacity_plan.workflow_definition=workflow;
     for(size_t i=0;i<5;++i) capacity_plan.observations.push_back({"control-"+std::to_string(i),"workflow_arguments","{}",1.0f});
+    auto legacy_plan=capacity_plan;legacy_plan.workflow_definition->transitions.clear();
+    require(common_plan_remaining_capacity(legacy_plan,limits).observations==2 &&
+        common_plan_remaining_capacity(legacy_plan,limits).workflow_control==3,
+        "workflow handoff reclassified historical host proofs as evidence");
+    auto plain_plan=capacity_plan;plain_plan.workflow_definition.reset();
+    require(common_plan_remaining_capacity(plain_plan,limits).observations==2,"removing route changed proof accounting");
     const auto capacity=common_plan_remaining_capacity(capacity_plan,limits);
     require(capacity.observations==2 && capacity.workflow_control==3,"host control records consumed the evidence budget");
     require(!common_agent_workflow_storage_available(capacity_plan,limits,error),"control budget was not reserved before dispatch");
@@ -196,6 +202,15 @@ int main() {
     fake.plan_id=capacity_plan.id;fake.expected_version=capacity_plan.version;
     fake.observation=common_plan_observation{"invented","workflow_choice","{}",1.0f};
     require(!policy.validate(capacity_plan,fake).allowed,"model-authored control record bypassed host authority");
+    fake.plan_id=plain_plan.id;fake.expected_version=plain_plan.version;
+    fake.observation->source="response_review";
+    require(!policy.validate(plain_plan,fake).allowed,"plain-plan review proof bypassed host authority");
+    fake.host_authorized=true;
+    require(policy.validate(plain_plan,fake).allowed,"historical controls blocked a legitimate plain-plan proof");
+    for (size_t i=0;i<2;++i) plain_plan.observations.push_back({"evidence-"+std::to_string(i),"data.query","{}",1.0f});
+    fake.observation->source="data.query";
+    require(policy.validate(plain_plan,fake).reason=="evidence observation limit reached","evidence exhaustion was not identified");
+
 
     common_plan_state plan;
     plan.id = "recovery"; plan.phase_review_required = true;

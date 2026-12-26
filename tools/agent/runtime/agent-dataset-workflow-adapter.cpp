@@ -158,6 +158,7 @@ common_blueprint_instance_materializer make_agent_dataset_workflow_materializer(
             out.workflow_revision = selected->workflow_revision;
             out.max_path_length = terminal == "data.join" ? 8 : 4;
             out.dataset_ref = dataset->ref.uri;
+            out.source_selected = true;
             out.dataset_name = dataset->ref.name;
             out.schema_known = !dataset->columns.empty();
             out.terminal_tool = terminal;
