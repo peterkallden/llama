@@ -2898,7 +2898,7 @@ bool run_agent_runtime_driver(
                         execution.runtime_config.generation_config, *choice_request, allowed,
                         plan, observation, transition, seed, arguments, argument_error,
                         execution.tooling.tool_view);
-                });
+                }, execution.tooling.tools, execution.tooling.tool_view);
             request.workflow_continuation = [choice_request, continuation](const common_plan_state & plan,
                     const std::string & completed, const common_plan_observation & observation,
                     common_agent_workflow_continuation & next, std::string & failure) {
@@ -2912,7 +2912,7 @@ bool run_agent_runtime_driver(
                     // read. Otherwise the user's original instruction can look
                     // unfinished again as soon as the update result is replaced.
                     auto actions = json::array();
-                    for (auto item = plan.observations.rbegin(); item != plan.observations.rend() && actions.size() < 4; ++item) {
+                    for (auto item = plan.observations.rbegin(); item != plan.observations.rend() && actions.size() < 12; ++item) {
                         const auto * step = common_plan_find_tool_observation_step(plan, *item);
                         if (!step || !step->tool_call || step->status != common_plan_step_status::completed ||
                                 item->source != step->tool_call->name || !common_plan_workflow_observation_is_usable(*item)) continue;
@@ -2921,6 +2921,7 @@ bool run_agent_runtime_driver(
                         const auto result = value.contains("result") ? value["result"] : value;
                         const auto brief = common_agent_project_observation_json(result, 0, 3, 8, 2, 128);
                         actions.push_back({{"tool", item->source}, {"observation_id", item->id},
+                            {"arguments", json::parse(step->tool_call->arguments_json, nullptr, false)},
                             {"execution_status", "completed"},
                             {"result_complete", !value.value("result_truncated", false)},
                             {"projection_complete", brief == result},

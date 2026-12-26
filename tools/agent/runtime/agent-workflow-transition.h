@@ -5,6 +5,8 @@
 
 #include <functional>
 
+class agent_tool_view;
+
 // The selector receives only host-recorded candidates from one observation.
 // It returns an exact candidate id; the transition runtime validates it again
 // before placing it into the next host-owned tool call.
@@ -26,7 +28,8 @@ using common_agent_workflow_argument_selector = std::function<bool(
 common_agent_workflow_continuation_provider make_agent_workflow_graph_continuation(
         common_agent_route_candidate route,
         common_agent_workflow_choice_selector select_choice = {},
-        common_agent_workflow_argument_selector select_arguments = {});
+        common_agent_workflow_argument_selector select_arguments = {},
+        std::vector<common_chat_tool> reusable_tools = {}, const agent_tool_view * tool_view = nullptr);
 
 // Finds the first host-approved transition on the cheapest bounded graph path.
 // It is used at initial materialization and is deterministic for equal costs.

@@ -3,7 +3,9 @@
 #include "json-schema-validator.h"
 #include "agent/artifact/artifact-contract.h"
 #include "plan/plan-workflow-state.h"
+#include "plan/plan-context.h"
 #include "hash/hash.h"
+#include "../tooling/agent-tool-provider.h"
 
 #include <algorithm>
 #include <limits>
@@ -340,9 +342,10 @@ bool common_agent_workflow_static_tool_arguments(
 common_agent_workflow_continuation_provider make_agent_workflow_graph_continuation(
         common_agent_route_candidate route,
         common_agent_workflow_choice_selector select_choice,
-        common_agent_workflow_argument_selector select_arguments) {
+        common_agent_workflow_argument_selector select_arguments,
+        std::vector<common_chat_tool> reusable_tools, const agent_tool_view * tool_view) {
     return [route = std::move(route), select_choice = std::move(select_choice),
-            select_arguments = std::move(select_arguments)](
+            select_arguments = std::move(select_arguments), reusable_tools = std::move(reusable_tools), tool_view](
             const common_plan_state & plan, const std::string & completed_step_id,
             const common_plan_observation & input_observation,
             common_agent_workflow_continuation & steps, std::string & error) {
@@ -382,10 +385,43 @@ common_agent_workflow_continuation_provider make_agent_workflow_graph_continuati
                 if (!select_choice) { error = "workflow graph needs a model choice selector"; return false; }
                 std::set<std::string> ids;
                 auto available = *next;
+                const auto fulfilled_read = [&](const auto & option) {
+                    const auto * operation = common_agent_workflow_next_transition(definition, option.to_state, &route.resolved_tools);
+                    if (!operation || operation->kind != common_plan_workflow_transition_kind::tool) return false;
+                    const auto tool = std::find_if(reusable_tools.begin(), reusable_tools.end(), [&](const auto & t) { return t.name == operation->tool_name; });
+                    if (tool == reusable_tools.end()) return false;
+                    const auto schema = json::parse(tool->parameters, nullptr, false);
+                    if (!schema.is_object()) return false;
+                    const auto reuse = schema.value("x-agent-read-reuse", json::object());
+                    const auto identity = reuse.value("identity_argument", std::string{});
+                    if (identity.empty() || !tool_view || !tool_view->is_read_only(tool->name)) return false;
+                    auto args = json::parse(operation->arguments_template_json, nullptr, false);
+                    std::string ignored;
+                    if (!args.is_object() || !replace_previous(args, completed_step_id, choice) ||
+                        !resolve_argument_bindings(args, plan, *operation, observation, ignored) ||
+                        args.size() != 1 || !args.contains(identity)) return false;
+                    // Only identity-only reads are eligible. Any completed operation
+                    // without an explicit reuse contract conservatively invalidates reuse.
+                    for (auto it = plan.steps.rbegin(); it != plan.steps.rend(); ++it) {
+                        if (it->status != common_plan_step_status::completed || !it->tool_call) continue;
+                        const auto prior_tool = std::find_if(reusable_tools.begin(), reusable_tools.end(), [&](const auto & t) { return t.name == it->tool_call->name; });
+                        if (prior_tool == reusable_tools.end() || !tool_view->is_read_only(prior_tool->name)) return false;
+                        const auto prior_schema = json::parse(prior_tool->parameters, nullptr, false);
+                        if (!prior_schema.is_object()) return false;
+                        if (it->tool_call->name != tool->name || json::parse(it->tool_call->arguments_json, nullptr, false) != args) continue;
+                        for (const auto & proof : plan.observations) {
+                            const auto * owner = common_plan_find_tool_observation_step(plan, proof);
+                            if (!owner || owner->id != it->id || proof.source != tool->name || !common_plan_workflow_observation_is_usable(proof)) continue;
+                            const auto value = json::parse(proof.summary, nullptr, false);
+                            if (value.is_object() && !value.value("result_truncated", false)) return true;
+                        }
+                    }
+                    return false;
+                };
                 if (!next->choices.empty()) {
                     available.choices.erase(std::remove_if(available.choices.begin(), available.choices.end(),
                         [&](const auto & option) {
-                            return rejected_choices.count(option.id) || decision_states.count(next->id + "=" + option.id) ||
+                            return fulfilled_read(option) || rejected_choices.count(option.id) || decision_states.count(next->id + "=" + option.id) ||
                                 (option.max_uses && completed_choice_uses(plan, next->id, option.id) >= option.max_uses);
                         }), available.choices.end());
                     for (const auto & option : available.choices) {
