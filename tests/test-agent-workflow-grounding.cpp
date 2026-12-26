@@ -196,6 +196,13 @@ int main() {
         common_agent_verify_declared_claims(claims, fields, verified).passed &&
         verified[0].source_location == "/result/columns/0/count",
         "inline scalar claim lost its exact evidence position");
+    auto repeated_claims = claims;
+    repeated_claims.push_back(claims.front());
+    const auto duplicate_check = common_agent_verify_declared_claims(repeated_claims, fields, verified);
+    require(!duplicate_check.passed && duplicate_check.summary.find("duplicate declared evidence handle E1") != std::string::npos,
+        "duplicate evidence was misreported as an unsupported value");
+    require(common_agent_grounded_draft_grammar(fields).find("claim{1,16}") == std::string::npos,
+        "grounded grammar still permits repeated handles");
     claims[0]["value"] = 0;
     require(!common_agent_verify_declared_claims(claims, fields, verified).passed,
         "a fabricated zero matched the executed count");

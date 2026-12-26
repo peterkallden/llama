@@ -683,7 +683,10 @@ json common_agent_workflow_claim_handles(const common_agent_request & request, c
                 self(self, value[index], pointer + "/" + std::to_string(index), depth + 1);
         }
     };
-    append(append, result, wrapped ? "/result" : "", 0);
+    if (result.is_object() && result.contains("rows") && result["rows"].is_array() &&
+            result.contains("columns") && result["columns"].is_array())
+        append(append, result["rows"], wrapped ? "/result/rows" : "/rows", 0);
+    else append(append, result, wrapped ? "/result" : "", 0);
     return handles;
 }
 
@@ -693,8 +696,8 @@ std::string common_agent_grounded_draft_schema() {
 
 std::string common_agent_grounded_draft_grammar(const json & handles) {
     if (!handles.is_array() || handles.empty()) return {};
-    std::string grammar = "root ::= answer (\"\\n\" answer){0,7} claim{1,16}\n"
-        "answer ::= \"answer: \" [^\\n\\r]{1,16384}\nclaim ::= ";
+    std::string grammar = "root ::= answer (\"\\n\" answer){0,7} claims\n"
+        "answer ::= \"answer: \" [^\\n\\r]{1,16384}\nclaims ::= ";
     bool first = true;
     for (const auto & handle : handles) {
         std::string literal = "\nclaim: " + handle.at("handle").get<std::string>() +
@@ -706,7 +709,7 @@ std::string common_agent_grounded_draft_grammar(const json & handles) {
                 literal += "\ndimension: " + json(field.key()).dump() + " " + json(code).dump();
             }
         }
-        if (!first) grammar += " | ";
+        if (!first) grammar += " ";
         first = false;
         grammar += json(literal).dump();
     }
@@ -785,6 +788,13 @@ common_agent_grounding_result common_agent_verify_declared_claims(const json & c
         const auto found = std::find_if(handles.begin(), handles.end(), [&](const auto & handle) {
             return claim.is_object() && claim.contains("handle") && claim["handle"] == handle["handle"];
         });
+        if (found != handles.end() && seen.count((*found)["handle"].get<std::string>())) {
+            outcome.passed = false;
+            const auto reason = "duplicate declared evidence handle " + (*found)["handle"].get<std::string>();
+            outcome.summary += reason + "; ";
+            outcome.records.push_back({{"status", "unknown"}, {"handle", claim["handle"]}, {"reason", reason}});
+            continue;
+        }
         const bool result_field = found != handles.end() && found->value("kind", std::string{}) == "result_field";
         bool matching_dimensions = found != handles.end();
         if (!result_field && matching_dimensions) {
