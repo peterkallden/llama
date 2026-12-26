@@ -1523,7 +1523,12 @@ bool select_agent_planning_workflow_candidate(
             display.push_back({{"id", id}, {"display_name", display_name}, {"attributes", candidate_fields}});
         }
     }
-    if (ids.empty() || ids.size() > 32) { error = "workflow candidate selection has no bounded ids"; return false; }
+    if (ids.empty()) { error = "workflow candidate selection found no usable candidate identifiers"; return false; }
+    if (ids.size() > 32) {
+        error = "workflow candidate selection found " + std::to_string(ids.size()) +
+            " unique identifiers; narrow or page the source query to at most 32 candidates";
+        return false;
+    }
     json schema = {{"type", "object"}, {"additionalProperties", false},
         {"required", json::array({"id"})}, {"properties", {{"id", {{"type", "string"}, {"enum", ids}}}}}};
     std::string choice_instruction = transition.choices.empty()
