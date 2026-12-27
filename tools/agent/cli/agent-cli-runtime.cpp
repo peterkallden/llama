@@ -2284,7 +2284,22 @@ public:
         if (grounded) {
             system.content += grounded_json
                 ? " Return a JSON object with answer:string and claims:[{handle:string,value:number,unit:string,dimensions:object}]. Declare numeric claims using the supplied host evidence handles. For result_field handles use handle and value only, including null for undefined measures and boolean coverage flags. Include all required handles and disclose limitations. Never invent a unit or dimensions."
-                : " Return only compact DSL. Write a natural-language answer after the answer: prefix; text is a placeholder, never copy it literally. Then declare each supplied handle exactly once, in the supplied order, using claim: HANDLE, value: NUMBER, unit: UNIT and repeated dimension: NAME CODE fields for each declared numeric claim. Use the supplied host evidence handles; declare their dimension codes and unit. For result_field handles, returned preserves the original field name and content; copy that content into the claim value. Use only claim and value; null means an undefined measure, and a coverage flag declares a limitation. Include all required handles; disclose partial coverage and undefined measures in the answer. Their source position and operation identify the fact. Do not invent units or dimensions. No tool calls.";
+                : " Write a direct answer to the user on a line beginning with `answer: `. "
+                  "Then append the evidence block below exactly once and stop.\n";
+            if (!grounded_json) {
+                system.content += "\nEvidence block:\n";
+                for (const auto & handle : grounding_handles) {
+                    system.content += "claim: " + handle["handle"].get<std::string>() +
+                        "\nvalue: " + handle["value"].dump() + "\n";
+                    if (handle.value("kind", std::string{}) != "result_field") {
+                        system.content += "unit: " + handle["unit"].dump() + "\n";
+                        for (const auto & field : handle["dimensions"].items()) {
+                            const auto code = field.value().is_string() ? field.value().get<std::string>() : field.value().dump();
+                            system.content += "dimension: " + json(field.key()).dump() + " " + json(code).dump() + "\n";
+                        }
+                    }
+                }
+            }
             grounded_schema = grounded_json ? common_agent_grounded_draft_schema() : std::string{};
         }
         common_chat_msg user;
