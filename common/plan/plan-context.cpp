@@ -415,6 +415,17 @@ std::string common_plan_render_tool_observations(
         if (payload.is_object() && (payload.contains("failure") ||
                 (payload.contains("ok") && payload["ok"] != true))) continue;
         std::string metadata = "  status: completed\n";
+        if (step && step->tool_call) {
+            auto arguments = plan_context_json::parse(step->tool_call->arguments_json, nullptr, false);
+            for (const auto & recorded : plan.observations) {
+                if (recorded.source != "workflow_arguments" || recorded.id != "workflow_arguments:" + step->id) continue;
+                const auto proof = plan_context_json::parse(recorded.summary, nullptr, false);
+                if (proof.is_object() && proof.contains("arguments")) arguments = proof["arguments"];
+            }
+            if (arguments.is_object()) metadata += "  executed_arguments: " +
+                common_plan_escape_context_text(arguments.dump()) + "\n";
+        }
+
         if (observation.source == "debug.inspect" && step && step->tool_call) {
             const auto arguments = plan_context_json::parse(step->tool_call->arguments_json, nullptr, false);
             if (arguments.is_object()) for (const auto * field : {"action", "stop_generation", "reference"}) {

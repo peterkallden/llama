@@ -189,6 +189,9 @@ int main() {
         "stable legacy action alias could not resolve its observation");
     require(common_agent_workflow_requires_claims(analyzed), "declared numeric operation lost its claim requirement");
     const auto fields = common_agent_workflow_claim_handles({}, analyzed);
+    require(fields[0]["executed_arguments"]["dataset"] == "dataset://orders" &&
+        fields[0]["dataset"] == "dataset://orders" && fields[0].contains("result_columns"),
+        "inline evidence lost its executed query and source columns");
     require(fields.size() == 2 && fields[0]["kind"] == "result_field" &&
         !fields[0].contains("unit") && !fields[0].contains("dimensions"),
         "inline results invented a dataset-cell unit or required a dataset reader");

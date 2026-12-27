@@ -656,6 +656,16 @@ json common_agent_workflow_claim_handles(const common_agent_request & request, c
     // and JSON position instead of inventing a dataset, unit or source URI.
     const auto payload = json::parse(observed->summary, nullptr, false);
     if (!payload.is_object()) return handles;
+    json executed_arguments = json::object();
+    const auto * executed_step = common_plan_find_tool_observation_step(plan, *observed);
+    if (executed_step && executed_step->tool_call) {
+        executed_arguments = json::parse(executed_step->tool_call->arguments_json, nullptr, false);
+        for (const auto & proof : plan.observations) {
+            if (proof.source != "workflow_arguments" || proof.id != "workflow_arguments:" + executed_step->id) continue;
+            const auto value = json::parse(proof.summary, nullptr, false);
+            if (value.is_object() && value.contains("arguments")) executed_arguments = value["arguments"];
+        }
+    }
     const bool wrapped = payload.contains("result");
     const auto & result = wrapped ? payload["result"] : payload;
     const auto append = [&](auto && self, const json & value, const std::string & pointer, size_t depth) -> void {
@@ -671,6 +681,12 @@ json common_agent_workflow_claim_handles(const common_agent_request & request, c
                         result.value("result_truncated", json(false)) == true)) ? "partial" : "unspecified"},
                 {"dataset", result.is_object() && result.contains("dataset") && result["dataset"].is_string() ? result["dataset"] : json("")},
                 {"source_resource", ""}, {"content_hash", ""}};
+            if (executed_arguments.is_object()) {
+                handle["executed_arguments"] = executed_arguments;
+                if (handle["dataset"] == "" && executed_arguments.value("dataset", json{}).is_string())
+                    handle["dataset"] = executed_arguments["dataset"];
+            }
+            if (result.is_object() && result.contains("columns")) handle["result_columns"] = result["columns"];
             if (handles.dump().size() + handle.dump().size() <= 8192) handles.push_back(std::move(handle));
         } else if (value.is_object()) {
             for (const auto & field : value.items()) {

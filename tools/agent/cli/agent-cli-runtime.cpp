@@ -2307,7 +2307,7 @@ public:
             auto visible = json::array();
             for (const auto & handle : grounding_handles) {
                 json item = {{"handle", handle["handle"]}, {"value", handle["value"]}, {"status", handle["status"]}};
-                for (const auto * field : {"kind", "unit", "dimensions", "operation", "source_location", "dataset", "coverage", "column", "measure", "limitation", "group"}) {
+                for (const auto * field : {"kind", "unit", "dimensions", "operation", "source_location", "dataset", "coverage", "column", "measure", "limitation", "group", "executed_arguments", "result_columns"}) {
                     if (handle.contains(field)) item[field] = handle[field];
                 }
                 visible.push_back(std::move(item));
