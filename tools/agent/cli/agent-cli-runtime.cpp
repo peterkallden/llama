@@ -2284,7 +2284,7 @@ public:
         if (grounded) {
             system.content += grounded_json
                 ? " Return a JSON object with answer:string and claims:[{handle:string,value:number,unit:string,dimensions:object}]. Declare numeric claims using the supplied host evidence handles. For result_field handles use handle and value only, including null for undefined measures and boolean coverage flags. Include all required handles and disclose limitations. Never invent a unit or dimensions."
-                : " Return only compact DSL. Write a natural-language answer after the answer: prefix; text is a placeholder, never copy it literally. Then declare each supplied handle exactly once, in the supplied order, using claim: HANDLE, value: NUMBER, unit: UNIT and repeated dimension: NAME CODE fields for each declared numeric claim. Use the supplied host evidence handles; declare their dimension codes and unit. For result_field handles use only claim and value; null means an undefined measure, and a coverage flag declares a limitation. Include all required handles; disclose partial coverage and undefined measures in the answer. Their source position and operation identify the fact. Do not invent units or dimensions. No tool calls.";
+                : " Return only compact DSL. Write a natural-language answer after the answer: prefix; text is a placeholder, never copy it literally. Then declare each supplied handle exactly once, in the supplied order, using claim: HANDLE, value: NUMBER, unit: UNIT and repeated dimension: NAME CODE fields for each declared numeric claim. Use the supplied host evidence handles; declare their dimension codes and unit. For result_field handles, result preserves the original field name and content; copy that content into the claim value. Use only claim and value; null means an undefined measure, and a coverage flag declares a limitation. Include all required handles; disclose partial coverage and undefined measures in the answer. Their source position and operation identify the fact. Do not invent units or dimensions. No tool calls.";
             grounded_schema = grounded_json ? common_agent_grounded_draft_schema() : std::string{};
         }
         common_chat_msg user;
@@ -2309,6 +2309,10 @@ public:
                 json item = {{"handle", handle["handle"]}, {"value", handle["value"]}, {"status", handle["status"]}};
                 for (const auto * field : {"kind", "unit", "dimensions", "operation", "source_location", "dataset", "coverage", "column", "measure", "limitation", "group", "executed_arguments", "result_columns"}) {
                     if (handle.contains(field)) item[field] = handle[field];
+                }
+                if (handle.value("kind", std::string{}) == "result_field" && handle.contains("source_field")) {
+                    item["result"] = json::object({{handle["source_field"].get<std::string>(), handle["value"]}});
+                    item.erase("value");
                 }
                 visible.push_back(std::move(item));
             }

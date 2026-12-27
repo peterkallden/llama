@@ -4,6 +4,7 @@
 #include "json-schema-validator.h"
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <map>
 #include <iomanip>
 #include <set>
@@ -681,6 +682,26 @@ json common_agent_workflow_claim_handles(const common_agent_request & request, c
                         result.value("result_truncated", json(false)) == true)) ? "partial" : "unspecified"},
                 {"dataset", result.is_object() && result.contains("dataset") && result["dataset"].is_string() ? result["dataset"] : json("")},
                 {"source_resource", ""}, {"content_hash", ""}};
+            // Preserve source semantics independently of the verifier's scalar.
+            const auto separator = pointer.rfind('/');
+            std::string source_field = separator == std::string::npos ? pointer : pointer.substr(separator + 1);
+            for (const auto & escape : {std::pair<std::string,std::string>{"~1", "/"}, {"~0", "~"}}) {
+                size_t at = 0;
+                while ((at = source_field.find(escape.first, at)) != std::string::npos) {
+                    source_field.replace(at, escape.first.size(), escape.second); at += escape.second.size();
+                }
+            }
+            // Positional cells use the returned column name, not their index.
+            if (result.is_object() && result.contains("columns") && result["columns"].is_array() &&
+                    pointer.find("/rows/") != std::string::npos && !source_field.empty() &&
+                    source_field.find_first_not_of("0123456789") == std::string::npos) {
+                const auto index = std::strtoull(source_field.c_str(), nullptr, 10);
+                if (index < result["columns"].size() && result["columns"][index].is_string()) {
+                    source_field = result["columns"][index].get<std::string>();
+                    handle["column"] = source_field;
+                }
+            }
+            handle["source_field"] = source_field;
             if (executed_arguments.is_object()) {
                 handle["executed_arguments"] = executed_arguments;
                 if (handle["dataset"] == "" && executed_arguments.value("dataset", json{}).is_string())
