@@ -614,6 +614,46 @@ json common_agent_workflow_claim_handles(const common_agent_request & request, c
     const auto * observed = declared ? declared : common_plan_workflow_observation(plan, {}, true);
     if (!observed) observed = common_plan_workflow_observation(plan, {});
     if (!observed) return handles;
+    const auto envelope = json::parse(observed->summary, nullptr, false);
+    const auto descriptor = envelope.is_object() ? envelope.value("result", envelope) : json{};
+    // A materialization receipt describes a table. Obtain named cells using
+    // the existing bounded reader instead of promoting receipt counters.
+    if (descriptor.is_object() && descriptor.value("dataset", json{}).is_string() &&
+            descriptor.value("rows", json{}).is_number() && descriptor.value("columns", json{}).is_number()) {
+        if (!request.grounding_dataset_reader) {
+            if (diagnostic) *diagnostic = "materialized result requires the bounded dataset reader";
+            return handles;
+        }
+        const auto uri = descriptor["dataset"].get<std::string>();
+        json rows; std::string read_error;
+        if (!request.grounding_dataset_reader(uri, rows, read_error) || !rows.is_array()) {
+            if (diagnostic) *diagnostic = read_error;
+            return handles;
+        }
+        for (size_t index = 0; index < rows.size(); ++index) {
+            const auto & row = rows[index];
+            if (!row.is_object()) continue;
+            for (const auto & cell : row.items()) {
+                if (!cell.value().is_number()) continue;
+                if (handles.size() >= 16) return handles;
+                std::string token;
+                for (char ch : cell.key()) token += ch == '~' ? "~0" : ch == '/' ? "~1" : std::string(1, ch);
+                const auto location = uri + "#/rows/" + std::to_string(index) + "/" + token;
+                json handle = {{"handle", "E" + std::to_string(handles.size() + 1)},
+                    {"kind", "result_field"}, {"value", cell.value()}, {"status", nullptr},
+                    {"column", cell.key()}, {"source_field", cell.key()}, {"operation", observed->source},
+                    {"evidence_id", observed->id}, {"dataset", uri}, {"source_location", location},
+                    {"source_resource", ""}, {"content_hash", ""},
+                    {"evidence_fingerprint", fingerprint(observed->id + location + row.dump())},
+                    {"executed_arguments", {{"dataset", uri}}},
+                    {"returned_context", {{"metadata", {{"rows", rows.size()}, {"columns", row.size()}}},
+                        {"records", json::array({row})}}}};
+                if (handles.dump().size() + handle.dump().size() > 8192) return handles;
+                handles.push_back(std::move(handle));
+            }
+        }
+        return handles;
+    }
     for (const auto & dataset : observed->dataset_refs) {
         if (inline_claims || !request.grounding_dataset_reader) break;
         json rows;

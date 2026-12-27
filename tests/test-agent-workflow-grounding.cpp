@@ -195,6 +195,20 @@ int main() {
     require(presented["metadata"]["rows"] == 1 && presented["metadata"]["columns"] == 1 &&
         presented["records"][0]["geo"] == "SE" && presented["records"][0]["time"] == "2020" &&
         presented["records"][0]["value"] == 25.2, "query context was detached from its returned record");
+    auto materialized = analyzed;
+    materialized.observations.back().summary = R"({"ok":true,"result":{"dataset":"dataset://orders","rows":1,"columns":4}})";
+    common_agent_request materialized_request;
+    materialized_request.grounding_dataset_reader = [](const std::string & uri, nlohmann::ordered_json & rows, std::string &) {
+        rows = nlohmann::ordered_json::parse(R"([{"geo":"SE","time":"2020","unit":"PER_KM2","value":25.2}])");
+        return uri == "dataset://orders";
+    };
+    const auto table_cells = common_agent_workflow_claim_handles(materialized_request, materialized);
+    require(table_cells.size() == 1 && table_cells[0]["value"] == 25.2 &&
+        table_cells[0]["column"] == "value" &&
+        table_cells[0]["returned_context"]["records"][0]["geo"] == "SE",
+        "materialization receipt counters replaced the named table cells");
+    require(common_agent_workflow_claim_handles({}, materialized).empty(),
+        "unread table promoted its receipt counters into answer evidence");
     const auto fields = common_agent_workflow_claim_handles({}, analyzed);
     require(fields[0]["source_field"] == "count", "numeric evidence lost its original count field");
     require(fields[0]["executed_arguments"]["dataset"] == "dataset://orders" &&
