@@ -2325,6 +2325,7 @@ public:
                     item["returned"] = {{"value", handle["value"]}};
                     item.erase("value");
                 }
+                if (handle.contains("returned_context")) item["returned"] = handle["returned_context"];
                 visible.push_back(std::move(item));
             }
             user.content += "\n[Host numeric evidence handles]\n" + visible.dump();

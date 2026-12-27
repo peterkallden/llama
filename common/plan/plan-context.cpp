@@ -1,3 +1,4 @@
+#include "result-context.h"
 #include "plan/plan-context.h"
 #include "plan/plan-workflow-state.h"
 #include "utf8-bounds.h"
@@ -411,7 +412,7 @@ std::string common_plan_render_tool_observations(
         if (observation.source.empty() || observation.id.rfind("tool:", 0) != 0) continue;
         const auto * step = common_plan_find_tool_observation_step(plan, observation);
         if (step && step->status != common_plan_step_status::completed) continue;
-        const auto payload = plan_context_json::parse(observation.summary, nullptr, false);
+        auto payload = plan_context_json::parse(observation.summary, nullptr, false);
         if (payload.is_discarded()) continue;
         if (payload.is_object() && (payload.contains("failure") ||
                 (payload.contains("ok") && payload["ok"] != true))) continue;
@@ -423,6 +424,8 @@ std::string common_plan_render_tool_observations(
                 const auto proof = plan_context_json::parse(recorded.summary, nullptr, false);
                 if (proof.is_object() && proof.contains("arguments")) arguments = proof["arguments"];
             }
+            if (arguments.is_object() && payload.is_object() && payload.contains("result"))
+                payload["result"] = common_result_context(payload["result"], arguments);
             if (arguments.is_object()) metadata += "  requested: " +
                 common_plan_escape_context_text(arguments.dump()) + "\n";
         }

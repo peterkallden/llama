@@ -1,3 +1,4 @@
+#include "result-context.h"
 #include "agent/grounding/workflow-grounding.h"
 #include "agent/thinking/deliberation-policy.h"
 #include "plan/plan-workflow-verification.h"
@@ -188,6 +189,12 @@ int main() {
     require(common_plan_workflow_observation(analyzed, "execute-operation") != nullptr,
         "stable legacy action alias could not resolve its observation");
     require(common_agent_workflow_requires_claims(analyzed), "declared numeric operation lost its claim requirement");
+    const auto presented = common_result_context(
+        nlohmann::json::parse(R"({"columns":["value"],"rows":[[25.2]]})"),
+        nlohmann::json::parse(R"({"where":[{"field":"geo","operator":"=","value":"SE"},{"field":"time","operator":"=","value":"2020"}]})"));
+    require(presented["metadata"]["rows"] == 1 && presented["metadata"]["columns"] == 1 &&
+        presented["records"][0]["geo"] == "SE" && presented["records"][0]["time"] == "2020" &&
+        presented["records"][0]["value"] == 25.2, "query context was detached from its returned record");
     const auto fields = common_agent_workflow_claim_handles({}, analyzed);
     require(fields[0]["source_field"] == "count", "numeric evidence lost its original count field");
     require(fields[0]["executed_arguments"]["dataset"] == "dataset://orders" &&

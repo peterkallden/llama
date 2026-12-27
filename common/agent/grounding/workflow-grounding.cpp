@@ -1,3 +1,4 @@
+#include "result-context.h"
 #include "workflow-grounding.h"
 #include "plan/plan-context.h"
 #include "plan/plan-workflow-state.h"
@@ -702,6 +703,14 @@ json common_agent_workflow_claim_handles(const common_agent_request & request, c
                 }
             }
             handle["source_field"] = source_field;
+            const auto view = common_result_context(result, executed_arguments);
+            if (view.contains("records") && pointer.find("/rows/") != std::string::npos) {
+                const auto row_start = pointer.find("/rows/") + 6;
+                const auto row_index = std::strtoull(pointer.c_str() + row_start, nullptr, 10);
+                if (row_index < view["records"].size())
+                    handle["returned_context"] = {{"metadata", view["metadata"]},
+                        {"records", json::array({view["records"][row_index]})}};
+            } else if (view.contains("metadata")) handle["returned_context"] = {{"metadata", view["metadata"]}};
             if (executed_arguments.is_object()) {
                 handle["executed_arguments"] = executed_arguments;
                 if (handle["dataset"] == "" && executed_arguments.value("dataset", json{}).is_string())
