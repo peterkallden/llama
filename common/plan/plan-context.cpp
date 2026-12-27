@@ -130,7 +130,7 @@ static void append_statistics_observation(
         return;
     }
     if (tool_name == "statistics.outliers") {
-        append_flat_observation_value(out, "", result, fact_count, max_facts);
+        append_flat_observation_value(out, "returned", result, fact_count, max_facts);
         return;
     }
     if (result.contains("columns") && result["columns"].is_array()) {
@@ -301,6 +301,7 @@ static std::string render_flat_observation(
         if (lines.eof() && rendered.size() <= budget) return rendered;
         // If resource identifiers do not fit, use the generic bounded projection.
     }
+    out << "  returned:\n";
     size_t fact_count = 0;
     // The character allocation is the effective bound. A fixed field count
     // used to discard later records in otherwise small, complete result sets
@@ -422,7 +423,7 @@ std::string common_plan_render_tool_observations(
                 const auto proof = plan_context_json::parse(recorded.summary, nullptr, false);
                 if (proof.is_object() && proof.contains("arguments")) arguments = proof["arguments"];
             }
-            if (arguments.is_object()) metadata += "  executed_arguments: " +
+            if (arguments.is_object()) metadata += "  requested: " +
                 common_plan_escape_context_text(arguments.dump()) + "\n";
         }
 
