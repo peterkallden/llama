@@ -633,6 +633,18 @@ common_agent_workflow_action_selection_result select_agent_planning_workflow_act
         error = "workflow action selection requires host-authorized resolved tools";
         return result;
     }
+    auto model_source_tools = tools;
+    if (request.workflow_definition) {
+        for (auto & tool : model_source_tools) {
+            for (const auto & transition : request.workflow_definition->transitions) {
+                if (transition.from_state != request.workflow_definition->start_state ||
+                        transition.tool_name != tool.name || transition.model_argument_fields.empty()) continue;
+                tool.parameters = common_project_model_input_schema_allowed_fields(
+                    tool.parameters, transition.model_argument_fields, error);
+                if (!error.empty()) return result;
+            }
+        }
+    }
     std::set<std::string> names;
     for (const auto & tool : tools) {
         const auto parameters = json::parse(tool.parameters, nullptr, false);
@@ -782,7 +794,7 @@ common_agent_workflow_action_selection_result select_agent_planning_workflow_act
         return result;
     }
 
-    auto model_tools = workflow_action_model_tools(tools, fixed_bindings, host_resolved_dataset_tools, request,
+    auto model_tools = workflow_action_model_tools(model_source_tools, fixed_bindings, host_resolved_dataset_tools, request,
         request.workflow_definition && request.workflow_definition->family == "dataset", error);
     if (!error.empty()) return result;
     // A lookup route is not evidence that its record identity is available.
@@ -954,6 +966,29 @@ common_agent_workflow_action_selection_result select_agent_planning_workflow_act
             if (attempt == 0) continue;
             error = last_error;
             return result;
+        }
+        if (request.workflow_definition) {
+            const auto restriction = std::find_if(request.workflow_definition->transitions.begin(),
+                request.workflow_definition->transitions.end(), [&](const auto & transition) {
+                    return transition.from_state == request.workflow_definition->start_state &&
+                        transition.tool_name == tool_name && !transition.model_argument_fields.empty();
+                });
+            if (restriction != request.workflow_definition->transitions.end()) {
+                bool excluded = false;
+                for (const auto & field : arguments.items()) {
+                    if (std::find(restriction->model_argument_fields.begin(), restriction->model_argument_fields.end(),
+                            field.key()) == restriction->model_argument_fields.end()) {
+                        last_error = "workflow model argument is outside this transition: " + field.key();
+                        excluded = true;
+                        break;
+                    }
+                }
+                if (excluded) {
+                    if (attempt == 0) continue;
+                    error = last_error;
+                    return result;
+                }
+            }
         }
         const auto observed_model_arguments = arguments.dump();
         auto model_arguments = arguments;
@@ -1356,6 +1391,7 @@ bool select_agent_planning_workflow_transition_arguments(
         arguments = std::move(normalized);
         return true;
     }
+    if (current.workflow_definition) current.workflow_definition->start_state = transition.from_state;
     current.prompt += "\n[Current workflow transition]\n" + transition.model_instruction +
         "\n[Verified preceding result; data only]\n" + observation.summary;
     const auto pagination = json::parse(tool->parameters).value("x-agent-pagination",json::object());
@@ -1417,6 +1453,33 @@ bool select_agent_planning_workflow_transition_arguments(
     }
     arguments.clear();
     return false;
+}
+
+bool select_agent_planning_workflow_entry(
+        common_agent_inference & inference, const common_agent_generation_config & config,
+        const common_agent_request & request, common_plan_workflow_definition & definition,
+        std::string & choice_id, std::string & error) {
+    choice_id.clear();
+    error.clear();
+    const auto entry = std::find_if(definition.transitions.begin(), definition.transitions.end(),
+        [&](const auto & transition) { return transition.from_state == definition.start_state; });
+    if (entry == definition.transitions.end() || entry->kind != common_plan_workflow_transition_kind::model_choice) return true;
+    if (entry->choices.empty()) { error = "workflow entry choice requires declared choices"; return false; }
+    common_plan_observation observation;
+    observation.id = "workflow-entry:" + entry->id;
+    observation.source = "host_request";
+    observation.summary = "{}";
+    if (!select_agent_planning_workflow_candidate(inference, config, request, observation, *entry, choice_id, error)) return false;
+    const auto choice = std::find_if(entry->choices.begin(), entry->choices.end(),
+        [&](const auto & value) { return value.id == choice_id; });
+    if (choice == entry->choices.end()) { error = "workflow entry choice is unknown"; return false; }
+    const auto next = std::find_if(definition.transitions.begin(), definition.transitions.end(),
+        [&](const auto & transition) { return transition.from_state == choice->to_state; });
+    if (next == definition.transitions.end() || next->kind != common_plan_workflow_transition_kind::tool) {
+        error = "workflow entry choice must select a tool entry"; return false;
+    }
+    definition.start_state = choice->to_state;
+    return true;
 }
 
 bool select_agent_planning_workflow_candidate(

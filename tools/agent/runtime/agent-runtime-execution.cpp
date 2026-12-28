@@ -2046,6 +2046,11 @@ static bool transition_to_workflow(
     // A linked continuation must materialize executable target work before
     // switching the route binding; otherwise the existing final answer could
     // become ready without doing the linked workflow's work.
+    auto entry_request = make_agent_runtime_driver_request(execution);
+    entry_request.workflow_definition = selected.workflow_definition;
+    std::string entry_choice;
+    if (!select_agent_planning_workflow_entry(execution.inference, execution.runtime_config.generation_config,
+            entry_request, *selected.workflow_definition, entry_choice, error)) return false;
     const common_plan_workflow_transition * target_transition = nullptr;
     if (!selected.workflow_definition->transitions.empty()) {
         target_transition = common_agent_workflow_next_transition(
@@ -2351,6 +2356,12 @@ static bool transition_to_workflow(
                 {"source_fingerprint", binding.continuation_source_fingerprint},
                 {"target_revision", selected.workflow_definition->workflow_revision}}.dump(),
             1.0f, {trigger_observation->id}, trigger_observation->resource_refs, 0, trigger_observation->dataset_refs};
+    }
+    if (!entry_choice.empty() && handoff) {
+        auto snapshot = json::parse(handoff->summary);
+        snapshot["entry_choice"] = {{"choice", entry_choice},
+            {"start_state", selected.workflow_definition->start_state}};
+        handoff->summary = snapshot.dump();
     }
     std::optional<common_plan_workflow_call_frame> call_frame;
     if (selected_link != nullptr && selected_link->returns_to_caller) {

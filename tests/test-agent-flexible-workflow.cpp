@@ -1380,6 +1380,52 @@ void targeted_sample_contracts() {
     require(inference.requests.empty(),"host sampling basis required model inference");
 }
 
+void workflow_model_field_contracts() {
+    common_agent_request request;
+    request.prompt = "Find papers about energy.";
+    request.tool_output_format = common_agent_tool_output_format::compact_dsl;
+    common_agent_generation_config config;
+    common_plan_workflow_definition definition;
+    definition.start_state = "choose";
+    common_plan_workflow_transition choice;
+    choice.id = "method"; choice.from_state = "choose";
+    choice.kind = common_plan_workflow_transition_kind::model_choice;
+    choice.choices.push_back({"text", "Search text", "query", {}});
+    definition.transitions.push_back(choice);
+    common_plan_workflow_transition query;
+    query.id = "query"; query.from_state = "query"; query.to_state = "done";
+    query.tool_name = "catalog.list"; query.model_supplies_arguments = true;
+    query.model_argument_fields = {"search"};
+    definition.transitions.push_back(query);
+    scripted_inference selector;
+    selector.replies = {"open! selection.candidate\nid: text"};
+    std::string selected, error;
+    require(select_agent_planning_workflow_entry(selector, config, request, definition, selected, error), error);
+    require(selected == "text" && definition.start_state == "query", "entry choice did not select the tool state");
+    request.workflow_definition = definition;
+    common_chat_tool tool{"catalog.list", "Search catalog",
+        R"({"type":"object","properties":{"search":{"type":"string"},"filter":{"type":"string"},"per_page":{"type":"integer"}},"additionalProperties":false})"};
+    scripted_inference generator;
+    generator.replies = {"open! catalog.list\nsearch: energy"};
+    common_agent_tool_argument_binding binding;
+    binding.tool_name = tool.name; binding.arguments_json = R"({"per_page":2})";
+    const auto action = select_agent_planning_workflow_action(generator, config, request, {tool}, {binding}, {},
+        request.tool_output_format, error);
+    require(action.action.has_value(), error);
+    scripted_inference invalid_generator;
+    invalid_generator.replies = {"open! catalog.list\nsearch: energy\nfilter: invented",
+        "open! catalog.list\nsearch: energy"};
+    const auto corrected = select_agent_planning_workflow_action(invalid_generator, config, request, {tool}, {binding}, {},
+        request.tool_output_format, error);
+    require(corrected.action && !json::parse(corrected.action->arguments_json).contains("filter"),
+        "excluded model argument reached execution");
+    const auto args = json::parse(action.action->arguments_json);
+    require(args["search"] == "energy" && args["per_page"] == 2 && !args.contains("filter"),
+        "workflow projection changed host binding or admitted an excluded field");
+    require(generator.requests.front().grammar.find("filter") == std::string::npos,
+        "excluded field remained in model grammar");
+}
+
 void package_contracts() {
     std::ifstream input(std::string(LLAMA_AGENT_SOURCE_DIR) + "/docs/examples/agent-investigation-workflows-v1.json");
     std::stringstream text; text << input.rdbuf(); common_agent_bootstrap_package package; std::string error;
@@ -1451,10 +1497,15 @@ void package_contracts() {
     require(common_agent_workflow_path_eligible(search,definition,"text-underlay",names,available,error),
         "document actor analysis lost its existing text path");
     for (const auto & blueprint : package.blueprints) require(!blueprint.workflow_bindings.front().phase_bindings.empty(), "blueprint phases are unbound");
+    auto & field_transition = package.workflows.front().definition.transitions.front();
+    field_transition.model_supplies_arguments = true;
+    field_transition.model_argument_fields = {"query"};
     std::string exported;
     require(common_agent_package_to_json(package, exported, error), error);
     common_agent_bootstrap_package restored;
     require(common_agent_package_parse_json(exported, restored, error), error);
+    require(restored.workflows.front().definition.transitions.front().model_argument_fields == std::vector<std::string>{"query"},
+        "workflow model argument fields were lost in package round trip");
     require(std::any_of(restored.workflows.front().definition.transitions.begin(), restored.workflows.front().definition.transitions.end(),
         [](const auto & t){return t.review_only;}), "package codec dropped review authority");
     require(restored.blueprints.front().workflow_bindings.front().phase_bindings == package.blueprints.front().workflow_bindings.front().phase_bindings,
@@ -1540,7 +1591,7 @@ void package_contracts() {
 int main(int argc, char ** argv) {
     require(argc == 2, "choose formats, dataset-handles, continuation, blueprint or package");
     const std::string group = argv[1];
-    if (group == "formats") { selection_formats(); workflow_argument_budget_contracts(); }
+    if (group == "formats") { selection_formats(); workflow_argument_budget_contracts(); workflow_model_field_contracts(); }
     else if (group == "dataset-handles") { workflow_action_dataset_handles(); dataset_projection_contracts(); result_requirement_selection(); }
     else if (group == "continuation") { targeted_sample_contracts(); resource_argument_contracts(); resumed_resource_review_contract(); transitions_and_resume(); automatic_resume_capacity(); preplan_question_contract(); preplan_driver_contract(); research_input_context_contract(); review_read_progress_contracts(); review_entry_contracts(); issued_cursor_contracts(); workflow_no_progress_contracts(); }
     else if (group == "blueprint") blueprint_and_publication_context();

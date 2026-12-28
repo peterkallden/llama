@@ -97,3 +97,9 @@ std::string common_project_model_input_schema_without_bound_fields(
     const std::string & schema_json,
     const std::vector<std::string> & fields,
     std::string & error);
+
+// Project a workflow's explicitly allowed top-level model fields.
+std::string common_project_model_input_schema_allowed_fields(
+    const std::string & schema_json,
+    const std::vector<std::string> & fields,
+    std::string & error);

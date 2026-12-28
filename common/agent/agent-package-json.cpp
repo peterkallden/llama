@@ -112,6 +112,23 @@ bool workflow_graph(const json & item, common_plan_workflow_definition & definit
         transition.candidate_id_json_pointer = source.value("candidate_id", std::string("/id"));
         transition.model_supplies_arguments = source.value("model_supplies_arguments", false);
         transition.model_instruction = source.value("model_instruction", std::string{});
+        if (source.contains("model_argument_fields")) {
+            if (!source["model_argument_fields"].is_array() || source["model_argument_fields"].empty() ||
+                    source["model_argument_fields"].size() > 64) {
+                error = "model_argument_fields must be a nonempty bounded array"; return false;
+            }
+            for (const auto & field : source["model_argument_fields"]) {
+                if (!field.is_string() || field.get<std::string>().empty() ||
+                        field.get<std::string>().size() > 128 ||
+                        std::find(transition.model_argument_fields.begin(), transition.model_argument_fields.end(), field.get<std::string>()) != transition.model_argument_fields.end()) {
+                    error = "model_argument_fields must contain unique nonempty field names"; return false;
+                }
+                transition.model_argument_fields.push_back(field.get<std::string>());
+            }
+            if (!transition.model_supplies_arguments) {
+                error = "model_argument_fields requires model_supplies_arguments"; return false;
+            }
+        }
         transition.artifact_profile_ref = source.value("artifact_profile_ref", std::string{});
         transition.artifact_profile_revision = source.value("artifact_profile_revision", std::string{});
         transition.artifact_section_id = source.value("artifact_section_id", std::string{});
@@ -791,6 +808,7 @@ bool common_agent_package_to_json(const common_agent_bootstrap_package & package
                     {"kind", workflow_transition_kind_name(transition.kind)}, {"arguments", transition.arguments_template_json}, {"cost", transition.cost}};
                 if (!transition.tool_name.empty()) item["tool"] = transition.tool_name;
                 if (transition.model_supplies_arguments) item["model_supplies_arguments"] = true;
+                if (!transition.model_argument_fields.empty()) item["model_argument_fields"] = transition.model_argument_fields;
                 if (transition.optional_availability) item["optional_availability"] = true;
                 if (transition.review_only) item["review_only"] = true;
                 if (transition.review_mutation_allowed) item["review_mutation_allowed"] = true;

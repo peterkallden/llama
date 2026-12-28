@@ -129,6 +129,7 @@ json serialize_workflow_definition(const common_plan_workflow_definition & defin
                 {"failure_terminal_state", transition.failure_terminal_state},
                 {"handled_http_statuses", transition.handled_http_statuses},
                 {"model_instruction", transition.model_instruction},
+                {"model_argument_fields", transition.model_argument_fields},
                 {"artifact_profile_ref", transition.artifact_profile_ref},
                 {"artifact_profile_revision", transition.artifact_profile_revision},
                 {"artifact_section_id", transition.artifact_section_id},
@@ -209,6 +210,7 @@ common_plan_workflow_definition parse_workflow_definition(const json & definitio
         transition.failure_terminal_state = item.value("failure_terminal_state", std::string{});
         transition.handled_http_statuses = item.value("handled_http_statuses", std::vector<int>{});
         transition.model_instruction = item.value("model_instruction", std::string{});
+        transition.model_argument_fields = item.value("model_argument_fields", std::vector<std::string>{});
         transition.artifact_profile_ref = item.value("artifact_profile_ref", std::string{});
         transition.artifact_profile_revision = item.value("artifact_profile_revision", std::string{});
         transition.artifact_section_id = item.value("artifact_section_id", std::string{});

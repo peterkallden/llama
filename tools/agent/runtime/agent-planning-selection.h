@@ -86,6 +86,15 @@ bool select_agent_planning_workflow_transition_arguments(
 
 // Choose one exact entity id from a host-recorded observation.  The caller
 // validates the result against the same observation before binding it.
+// Resolve an optional declared entry choice before materializing its tool step.
+bool select_agent_planning_workflow_entry(
+    common_agent_inference & inference,
+    const common_agent_generation_config & config,
+    const common_agent_request & request,
+    common_plan_workflow_definition & definition,
+    std::string & choice,
+    std::string & error);
+
 bool select_agent_planning_workflow_candidate(
     common_agent_inference & inference,
     const common_agent_generation_config & generation_config,

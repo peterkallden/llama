@@ -250,6 +250,8 @@ struct common_plan_workflow_transition {
     // The graph fixes this action's tool and host-owned argument seeds while
     // the model supplies request-dependent arguments at this transition.
     bool model_supplies_arguments = false;
+    // Empty preserves the complete tool contract for existing workflows.
+    std::vector<std::string> model_argument_fields;
     // Optional bounded guidance for a model-supplied action at this exact
     // transition. It narrows the method, never the tool or host authority.
     std::string model_instruction;

@@ -863,3 +863,27 @@ std::string common_project_model_input_schema_without_bound_fields(
     if (!remove(remove, schema, 0)) return {};
     return schema.dump();
 }
+
+std::string common_project_model_input_schema_allowed_fields(
+        const std::string & schema_json, const std::vector<std::string> & fields, std::string & error) {
+    error.clear();
+    if (fields.empty()) return schema_json;
+    auto schema = json::parse(schema_json, nullptr, false);
+    if (!schema.is_object() || !schema.contains("properties") || !schema["properties"].is_object()) {
+        error = "workflow model fields require an object with declared properties";
+        return {};
+    }
+    for (const auto & field : fields) if (!schema["properties"].contains(field)) {
+        error = "workflow model field is absent from tool contract: " + field;
+        return {};
+    }
+    std::vector<std::string> excluded;
+    for (const auto & field : schema["properties"].items()) {
+        if (std::find(fields.begin(), fields.end(), field.key()) == fields.end()) excluded.push_back(field.key());
+    }
+    auto projected = common_project_model_input_schema_without_bound_fields(schema_json, excluded, error);
+    if (!error.empty()) return {};
+    schema = json::parse(projected);
+    schema["additionalProperties"] = false;
+    return schema.dump();
+}

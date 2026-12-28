@@ -2677,6 +2677,20 @@ public:
             const auto schema = planner_tool_schema_for_request(tool,scoped_request,true);
             if (!schema.is_object()) { error="reflection tool projection failed"; return result; }
             tool.parameters=schema.dump();
+            if (plan.workflow_definition) {
+                for (const auto & step : plan.steps) {
+                    if (step.status != common_plan_step_status::failed || !step.semantic_alias ||
+                            !step.tool_call || step.tool_call->name != tool.name) continue;
+                    const auto marker = step.semantic_alias->substr(step.semantic_alias->find_last_of(',') + 1);
+                    for (const auto & transition : plan.workflow_definition->transitions) {
+                        if (transition.tool_name != tool.name || transition.model_argument_fields.empty() ||
+                                (marker != transition.id && marker != "workflow-transition:" + transition.id)) continue;
+                        tool.parameters = common_project_model_input_schema_allowed_fields(
+                            tool.parameters, transition.model_argument_fields, error);
+                        if (!error.empty()) return result;
+                    }
+                }
+            }
         }
         common_chat_msg system;
         system.role = "system";
@@ -2727,8 +2741,11 @@ public:
         // planning turn. Keep it small; an evidence-repair decision delegates
         // contract-heavy planning to the existing planner on demand.
         if (restricted_failure_review || argument_repair_required) {
-            user.content = evidence_references.project_context(render_reflection_plan_context(plan, 1400, 8192)) +
-                render_reflection_failed_tool_observations(plan, 3600);
+            user.content = evidence_references.project_context(render_reflection_plan_context(plan, 1400, 8192));
+            // Continuation context already carries the complete API failure and
+            // failed arguments together. Avoid a second truncated copy in repair.
+            if (!argument_repair_required || !request.continuation_budget)
+                user.content += render_reflection_failed_tool_observations(plan, 3600);
         }
         if (argument_repair_required) {
             user.content += "\n[User request]\n" + request.prompt +

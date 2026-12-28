@@ -266,6 +266,16 @@ void projection_contracts() {
     const auto value = nlohmann::ordered_json::parse(projected);
     require(!value["properties"].contains("dataset") && value["required"] == nlohmann::ordered_json::array({"column"}) &&
         value["allOf"][0]["required"].empty(), "host-owned input still required in a branch");
+    const auto restricted = common_project_model_input_schema_allowed_fields(schema, {"column"}, error);
+    require(!restricted.empty() && error.empty(), error);
+    std::string normalized;
+    require(common_schema_normalize_and_validate_object(R"({"column":"year"})", restricted, normalized, error), error);
+    require(!common_schema_normalize_and_validate_object(R"({"column":"year","dataset":"invented"})", restricted, normalized, error),
+        "workflow model contract accepted an excluded field");
+    require(common_project_model_input_schema_allowed_fields(schema, {"unknown"}, error).empty() && !error.empty(),
+        "workflow accepted a field absent from the tool contract");
+    require(common_project_model_input_schema_allowed_fields(schema, {}, error) == schema && error.empty(),
+        "legacy workflow model contract changed");
     const common_chat_tool tool{"lookup", "Lookup", projected, "{}"};
     const auto grammar = common_build_tool_dsl_grammar({tool}, common_tool_dsl_grammar_form::action, error);
     require(!grammar.empty() && matches(grammar, "open! lookup\ncolumn: amount") &&

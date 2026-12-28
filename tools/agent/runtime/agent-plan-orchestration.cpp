@@ -746,6 +746,12 @@ bool maybe_select_agent_route(
     if (context.tool_argument_bindings != nullptr) {
         request.tool_argument_bindings = *context.tool_argument_bindings;
     }
+    std::string entry_choice;
+    if (selected_route.workflow_definition) {
+        if (!select_agent_planning_workflow_entry(context.inference, context.generation_config, request,
+                *selected_route.workflow_definition, entry_choice, error)) return false;
+        request.workflow_definition = selected_route.workflow_definition;
+    }
     std::optional<common_agent_tool_argument_binding> workflow_action;
     std::optional<common_plan_workflow_transition> initial_artifact_transition;
     if (selected_route.kind == common_agent_route_kind::blueprint_workflow) {
@@ -882,7 +888,7 @@ bool maybe_select_agent_route(
         const auto action = workflow_action;
         const auto artifact_entry = initial_artifact_transition;
         const auto graph_definition = selected_route.workflow_definition;
-        selection_config.materialize_instance = [workflow_materializer, action, artifact_entry, graph_definition, host_orientation](
+        selection_config.materialize_instance = [workflow_materializer, action, artifact_entry, graph_definition, host_orientation, entry_choice](
                 const common_agent_request & materialization_request,
                 const common_plan_state & instance,
                 common_plan_state & materialized,
@@ -902,6 +908,15 @@ bool maybe_select_agent_route(
                 }
             }
             common_plan_state out = instance;
+            if (graph_definition) out.workflow_definition = graph_definition;
+            if (!entry_choice.empty()) {
+                common_plan_observation choice_observation;
+                choice_observation.id = instance.id + ":workflow-entry-choice";
+                choice_observation.source = "workflow_entry_choice";
+                choice_observation.summary = nlohmann::ordered_json{{"choice", entry_choice},
+                    {"start_state", graph_definition->start_state}}.dump();
+                out.observations.push_back(std::move(choice_observation));
+            }
             out.kind = common_plan_kind::task;
             out.observations.push_back(common_plan_make_blueprint_outline(instance, instance.id));
             out.steps.clear();

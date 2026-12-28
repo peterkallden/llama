@@ -554,6 +554,19 @@ closed. Eurostat's catalogue workflow uses this for its English TOC request
 (`accept: text/plain`, bounded `max_bytes`); the next transition binds the
 returned resource reference into `dataset.inspect`.
 
+A model-supplied tool transition may declare a nonempty `model_argument_fields`
+array containing unique top-level tool input names. The model sees only these
+fields in its input contract and compact DSL grammar. Host bindings remain
+separate and the complete execution contract still validates the resulting call.
+Omitting the array preserves the existing tool input contract. Unknown field
+names are configuration errors. Argument repair uses the failed transition's
+same field restriction.
+
+A workflow can begin with a `model_choice` using declared choices whose targets
+are tool entry states. The host records the selected choice and persists the
+resolved entry state with the plan. Topic interpretation and provider-specific
+parameter choices belong in workflow declarations.
+
 A tool transition, at entry or later in the graph, may set `model_supplies_arguments: true`. The
 workflow still fixes the tool and validates its host-owned seed arguments, but
 the bounded action selector may add request-dependent arguments. This is
