@@ -479,6 +479,7 @@ bool operation_response_media_types(
             break;
         }
     }
+    if (!response.is_object()) return true;
     const auto content = response.value("content", nlohmann::json::object());
     if (!content.is_object()) return true;
     // Prefer JSON when it is declared, otherwise preserve the spec's
