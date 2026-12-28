@@ -1,4 +1,5 @@
 #include "agent-openapi-http.h"
+#include "utf8-bounds.h"
 
 #include <cpp-httplib/httplib.h>
 
@@ -805,7 +806,7 @@ agent_openapi_executor make_agent_openapi_http_executor(agent_host_openapi_provi
             }
             if (!detail.empty()) {
                 constexpr size_t limit = 1800;
-                if (detail.size() > limit) detail = detail.substr(0, limit) + " [API error excerpt truncated]";
+                if (detail.size() > limit) detail = detail.substr(0, common_utf8_prefix_bytes(detail, limit)) + " [API error excerpt truncated]";
                 result.safe_summary += " API response (untrusted data): " + detail;
                 error += "; " + detail;
             }
