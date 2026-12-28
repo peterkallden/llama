@@ -898,6 +898,24 @@ character ::= [^"\\\n\r] | "\\" ["\\/bfnrt]
 )gbnf";
 }
 
+std::string common_reflection_review_grammar(const std::vector<std::string> & excerpt_handles) {
+    auto grammar = common_reflection_review_grammar();
+    if (excerpt_handles.empty()) {
+        const auto choice = grammar.find(" | part\n");
+        grammar.erase(choice, 7);
+    } else {
+        const auto field = grammar.find("observation_id=\" text");
+        grammar.replace(field, std::string("observation_id=\" text").size(), "observation_id=\" excerpt-handle");
+        grammar += "excerpt-handle ::= ";
+        for (size_t i = 0; i < excerpt_handles.size(); ++i) {
+            if (i) grammar += " | ";
+            grammar += nlohmann::ordered_json(nlohmann::ordered_json(excerpt_handles[i]).dump()).dump();
+        }
+        grammar += "\n";
+    }
+    return grammar;
+}
+
 // Completion claims in a stop response may only repeat host-verified work.
 // Normalize them before any plan operations can be applied.
 bool common_reflection_validate_bounded_stop(common_reflection_result & result,

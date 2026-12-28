@@ -9,6 +9,19 @@
 #include <set>
 #include <limits>
 
+bool common_agent_review_supports_excerpt(const common_plan_state & plan, const common_plan_observation & observed) {
+    if (!common_plan_workflow_observation_is_usable(observed)) return false;
+    const auto * read = common_plan_find_tool_observation_step(plan, observed);
+    if (!read || !read->tool_call || read->status != common_plan_step_status::completed ||
+            read->tool_call->name != observed.source) return false;
+    const auto payload = nlohmann::ordered_json::parse(observed.summary, nullptr, false);
+    const auto body = payload.is_object() ? payload.value("result", payload) : nlohmann::ordered_json{};
+    return body.is_object() && body.contains("content") && body["content"].is_string() &&
+        body.contains("resource") && body["resource"].is_object() &&
+        body["resource"].contains("uri") && body["resource"]["uri"].is_string() &&
+        !body["resource"]["uri"].get_ref<const std::string &>().empty();
+}
+
 namespace {
 bool validate_review_part(const common_plan_state & plan,common_agent_review_part & part,std::string & error) {
     const auto observed=std::find_if(plan.observations.begin(),plan.observations.end(),
@@ -23,8 +36,7 @@ bool validate_review_part(const common_plan_state & plan,common_agent_review_par
     const auto payload=nlohmann::ordered_json::parse(observed->summary,nullptr,false);
     const auto body=payload.is_object()?payload.value("result",payload):nlohmann::ordered_json{};
     const auto content=body.is_object()?body.value("content",nlohmann::ordered_json{}):nlohmann::ordered_json{};
-    if (!body.is_object() || !body.contains("content") || !body["content"].is_string() ||
-            !body.contains("resource") || !body["resource"].is_object()) {
+    if (!common_agent_review_supports_excerpt(plan, *observed)) {
         error="excerpt parts require resource content with a host resource identity; omit parts for repository/workspace reads and assess them through phase_reviews or revision_guidance";
         return false;
     }

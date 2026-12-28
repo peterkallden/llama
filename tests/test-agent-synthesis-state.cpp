@@ -113,6 +113,12 @@ int main() {
     report_plan.observations.push_back({"tool:read-report:resource.read","resource.read",
         R"({"ok":true,"result":{"resource":{"uri":"resource://report-r3"},"content":"Timeline: authentication observed. Coverage remains limited."}})",1.0f});
     common_reflection_result partial;partial.structured_review=true;partial.task_outcome="satisfied";
+    require(common_agent_review_supports_excerpt(report_plan, report_plan.observations.back()),
+        "resource text read was excluded from excerpt review");
+    auto dataset_observation = report_plan.observations.back();
+    dataset_observation.summary = R"({"result":{"columns":["value"],"rows":[[25.2]]}})";
+    require(!common_agent_review_supports_excerpt(report_plan, dataset_observation),
+        "structured dataset result was offered as a resource text excerpt");
     partial.parts.push_back({"tool:read-report:resource.read","Timeline: authentication observed.","reviewed",
         "Matches the saved observation",{"tool:read-report:resource.read"},"resource://invented","invented"});
     partial.parts.push_back({"tool:read-report:resource.read","Coverage remains limited.","requires_work",

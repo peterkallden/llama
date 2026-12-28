@@ -393,3 +393,9 @@ recorded as provided, without certifying its quality. Budget-finalization errors
 also include the action, outcome and original guidance so a rejected partial
 answer can be diagnosed from the terminal error. Review prompts request a concise
 explanation of the defect, supporting evidence and correction.
+
+Excerpt review eligibility is shared across deliberate and research review.
+The host offers compact part output only for completed reads with literal
+content and a nonempty resource URI. Its grammar restricts excerpt observation
+handles to that eligible set. Dataset metadata and query results remain usable
+as evidence for issues and guidance without being eligible text excerpts.

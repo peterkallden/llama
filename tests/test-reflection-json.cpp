@@ -27,6 +27,14 @@ int main() {
     llama_grammar_parser review_grammar;
     CHECK_CONTRACT(review_grammar.parse(common_reflection_review_grammar().c_str()));
     CHECK_CONTRACT(review_grammar.symbol_ids.count("root") == 1);
+    llama_grammar_parser no_excerpts, scoped_excerpts;
+    const auto no_excerpt_grammar = common_reflection_review_grammar({});
+    CHECK_CONTRACT(no_excerpts.parse(no_excerpt_grammar.c_str()));
+    CHECK_CONTRACT(no_excerpt_grammar.find(" | part\n") == std::string::npos);
+    const auto scoped_grammar = common_reflection_review_grammar({"e2", "e7"});
+    CHECK_CONTRACT(scoped_excerpts.parse(scoped_grammar.c_str()));
+    CHECK_CONTRACT(scoped_grammar.find("observation_id=\" excerpt-handle") != std::string::npos);
+    CHECK_CONTRACT(scoped_grammar.find("excerpt-handle ::= ") != std::string::npos);
     common_reflection_result result;
     std::string error;
     CHECK_CONTRACT(common_reflection_parse_json(R"({"decision":"accept","parts":[{"observation_id":"e1","excerpt":"Observed event","status":"reviewed","reason":"Matches saved evidence","evidence_ids":["e2"]}]})",result,error));

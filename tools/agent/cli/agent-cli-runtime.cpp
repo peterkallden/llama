@@ -2672,6 +2672,11 @@ public:
         common_chat_msg user;
         user.role = "user";
         const common_reflection_evidence_references evidence_references(plan);
+        std::vector<std::string> excerpt_handles;
+        for (const auto & observation : plan.observations)
+            if (common_agent_review_supports_excerpt(plan, observation))
+                excerpt_handles.push_back(evidence_references.project(observation.id));
+
         const bool failed_mandatory_tool_step = std::any_of(plan.steps.begin(), plan.steps.end(), [&](const common_plan_step & step) {
             return common_plan_step_effective_mode(step) == common_plan_step_mode::tool &&
                 !step.optional && step.status == common_plan_step_status::failed && !common_plan_workflow_failure_handled(plan, step);
@@ -2744,12 +2749,14 @@ public:
                     reflection_bounded_text(request.reflection_followup_context, 4096);
             user.content += evidence_references.project_context(common_agent_render_synthesis_state(
                 common_agent_resolve_synthesis_state(plan,request.synthesis_state),"final_review"));
+            if (excerpt_handles.empty()) user.content += "\nNo resource text excerpts are eligible in this review. Assess dataset results through evidence references and guidance; omit parts.\n";
             user.content += "\n[Previous review checklist; reassess against the current draft and evidence]\n"+
                 evidence_references.project_context(common_agent_review_checklist_json(request.review_checklist).dump())+
                 "\nFor structured review, identify prior blockers that are resolved with resolved_issue_ids; "
                 "retain unresolved ones using previous_issue_id. Omitted prior blockers remain unresolved. Supply issues only for blocking defects, advisory_notes for style. "
                 "Reassess factual objections if the evidence fingerprint changed. Never invent issue or evidence identities.\n";
-            if(compact_dsl_output) user.content +=
+            if(compact_dsl_output && !excerpt_handles.empty()) user.content +=
+                "Eligible excerpt observation handles: " + json(excerpt_handles).dump() + "\n" +
                 "DSL excerpt assessment: part observation_id=\"eN\" excerpt=\"exact inspected text\" status=\"reviewed\" reason=\"assessment\" evidence_ids=[\"eN\"]. "
                 "DSL checklist: issue description=\"blocking defect\" correction=\"specific correction\" previous_issue_id=\"prior ID\" "
                 "(omit previous_issue_id for new defects; optional evidence_ids=[\"host evidence ID\"]); "
@@ -2985,7 +2992,7 @@ public:
                         return unavailable;
                     }
                 } else if (!restricted_failure_review) {
-                    generation_request.grammar = common_reflection_review_grammar();
+                    generation_request.grammar = common_reflection_review_grammar(excerpt_handles);
                 } else {
                     // These are the exact host-declared output decisions above,
                     // not a classification of the user's request.
