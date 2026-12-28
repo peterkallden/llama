@@ -791,6 +791,24 @@ agent_openapi_executor make_agent_openapi_http_executor(agent_host_openapi_provi
             result.retryable = openapi_http_failure_retryable(response->status);
             result.safe_summary = openapi_http_status_summary(response->status);
             error = "OpenAPI request returned HTTP " + std::to_string(response->status);
+            const auto api_error = nlohmann::ordered_json::parse(response->body, nullptr, false);
+            std::string detail;
+            if (api_error.is_object()) {
+                for (const auto * field : {"message", "detail", "error", "errors"}) {
+                    const auto found = api_error.find(field);
+                    if (found == api_error.end() || found->is_null()) continue;
+                    if (!detail.empty()) detail += " ";
+                    detail += std::string(field) + "=" + found->dump();
+                }
+            } else if (result.mime_type.find("text/plain") != std::string::npos) {
+                detail = response->body;
+            }
+            if (!detail.empty()) {
+                constexpr size_t limit = 1800;
+                if (detail.size() > limit) detail = detail.substr(0, limit) + " [API error excerpt truncated]";
+                result.safe_summary += " API response (untrusted data): " + detail;
+                error += "; " + detail;
+            }
             result.raw_diagnostic = error;
             const std::string rate_limit_info = rate_limit_diagnostics(*response);
             if (!rate_limit_info.empty()) {
