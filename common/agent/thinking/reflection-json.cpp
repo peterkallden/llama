@@ -588,7 +588,20 @@ bool common_reflection_parse_compact_dsl(
     json additions = json::array();
     json replacements = json::array();
     json operations = json::array();
-    std::istringstream input(text);
+    std::string review_text = text;
+    const std::vector<std::pair<std::string, std::string>> assessments = {
+        {"reflect supported", "reflect action accept"},
+        {"reflect incorrect", "reflect action revise_response"},
+        {"reflect missing", "reflect action revise_plan"},
+    };
+    for (const auto & assessment : assessments) {
+        if (review_text.compare(0, assessment.first.size(), assessment.first) == 0 &&
+                (review_text.size() == assessment.first.size() || review_text[assessment.first.size()] == '\n')) {
+            review_text.replace(0, assessment.first.size(), assessment.second);
+            break;
+        }
+    }
+    std::istringstream input(review_text);
     std::string line;
     bool have_decision = false;
     size_t operation_count = 0;

@@ -43,6 +43,12 @@ int main() {
     CHECK_CONTRACT(prior_grammar.find("issue-id ::= ") != std::string::npos);
     common_reflection_result result;
     std::string error;
+    CHECK_CONTRACT(common_reflection_parse_compact_dsl("reflect supported", result, error));
+    CHECK_CONTRACT(result.decision == common_reflection_decision::accept);
+    CHECK_CONTRACT(common_reflection_parse_compact_dsl("reflect incorrect\nguidance \"Correct the unit\"", result, error));
+    CHECK_CONTRACT(result.next_action == common_agent_reflection_next_action::revise_response);
+    CHECK_CONTRACT(common_reflection_parse_compact_dsl("reflect missing\nguidance \"Retrieve the requested year\"", result, error));
+    CHECK_CONTRACT(result.next_action == common_agent_reflection_next_action::revise_plan);
     CHECK_CONTRACT(common_reflection_parse_json(R"({"decision":"accept","parts":[{"observation_id":"e1","excerpt":"Observed event","status":"reviewed","reason":"Matches saved evidence","evidence_ids":["e2"]}]})",result,error));
     CHECK_CONTRACT(result.parts.size()==1 && result.parts.front().status=="reviewed");
     CHECK_CONTRACT(common_reflection_parse_compact_dsl("reflect accept\npart observation_id=\"e1\" excerpt=\"Observed event\" status=\"reviewed\" reason=\"Matches saved evidence\" evidence_ids=[\"e2\"]",result,error));
