@@ -385,3 +385,11 @@ Learning capture retains the original model output. The existing grounded-claim
 imitation producer requires model-authored claims, so these prose-only answers
 do not qualify through that producer. Host-generated fields must not be presented
 as model-generated training targets. Other learning producers are unchanged.
+
+Response-review traces retain the review action, task outcome, revision guidance
+and checklist. `review_explanation_status` identifies missing guidance or the
+literal copied placeholder `specific correction`. Other nonempty guidance is
+recorded as provided, without certifying its quality. Budget-finalization errors
+also include the action, outcome and original guidance so a rejected partial
+answer can be diagnosed from the terminal error. Review prompts request a concise
+explanation of the defect, supporting evidence and correction.

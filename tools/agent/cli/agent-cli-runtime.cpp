@@ -2796,7 +2796,7 @@ public:
                     "Compare the draft with the request and verified evidence. "
                     "Return `reflect action accept` when the draft directly satisfies the request using that evidence; "
                     "Otherwise return `reflect action revise_response` "
-                    "or `reflect action revise_plan`, followed by `guidance \"specific correction\"`. "
+                    "or `reflect action revise_plan`. Then write guidance followed by a quoted, concise explanation of the actual defect and the correction needed, citing the affected finding or evidence. "
                     "Use revise_response for wording or synthesis with sufficient evidence; use revise_plan "
                     "when sources, operations or evidence need further work. Use assurance_action fail_bounded "
                     "when no supported correction is available. Return `reflect action fail_bounded` to stop.\n";

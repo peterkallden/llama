@@ -661,7 +661,10 @@ int main() {
     assert(closed_plan && closed_plan->status == common_plan_status::active);
     assert(!common_plan_tool_execution_closed(*closed_plan));
     assert(closed_result.limit_reached);
-    assert(closed_result.error == "budget-limited partial answer did not pass final review");
+    assert(closed_result.error.find("budget-limited partial answer did not pass final review") == 0);
+    assert(closed_result.error.find("; action=") != std::string::npos);
+    assert(closed_result.error.find("; task_outcome=") != std::string::npos);
+    assert(closed_result.error.find("; guidance=") != std::string::npos);
     // The exhausted turn cannot admit a newly proposed tool call. Keep the
     // original plan resumable rather than persisting over-budget work.
     assert(closed_plan->steps.size() == 3);

@@ -2022,6 +2022,10 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
         payload["checklist"]=common_agent_review_checklist_json(checklist);
         if (!task_outcome.empty()) payload["task_outcome"] = task_outcome;
         if (!review_guidance.empty()) payload["revision_guidance"] = review_guidance;
+        const bool concrete_guidance = std::any_of(review_guidance.begin(), review_guidance.end(),
+            [](const std::string & item) { return !item.empty() && item != "specific correction"; });
+        payload["review_explanation_status"] = concrete_guidance ? "provided" : "missing_or_placeholder";
+
         payload["synthesis_state"]=common_agent_synthesis_state_json(common_agent_resolve_synthesis_state(plan,request.synthesis_state));
         operation.observation->summary=payload.dump();
         append_trace(result, common_runtime_trace_stage::reflection,
@@ -3818,7 +3822,14 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
                 guidance=reflection.revision_guidance;
                 continue;
             }
-            stop_unverified_response("budget-limited partial answer did not pass final review");
+            std::string review_failure = "budget-limited partial answer did not pass final review";
+            review_failure += "; action=" + std::string(common_agent_reflection_next_action_name(reflection.next_action));
+            review_failure += "; task_outcome=" + reflection.task_outcome;
+            review_failure += "; guidance=" + json(reflection.revision_guidance).dump();
+            if (reflection.revision_guidance.empty() ||
+                    (reflection.revision_guidance.size() == 1 && reflection.revision_guidance.front() == "specific correction"))
+                review_failure += "; model supplied no concrete correction";
+            stop_unverified_response(review_failure);
             break;
         }
         if (reflection.decision == common_reflection_decision::abort ||
