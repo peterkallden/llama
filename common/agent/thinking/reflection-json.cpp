@@ -793,6 +793,7 @@ bool common_reflection_parse_compact_dsl(
             operations.push_back({{"kind", verb}, {"target_id", argument}});
             ++operation_count;
         } else if (verb == "task_outcome") {
+            if (normalized.contains(verb)) { error = "reflection DSL requires a single task_outcome"; return false; }
             if (argument != "satisfied" && argument != "remaining" && argument != "blocked") {
                 error = "reflection DSL task_outcome must be satisfied, remaining or blocked"; return false;
             }
@@ -884,15 +885,16 @@ bool common_reflection_parse_compact_dsl(
 }
 
 std::string common_reflection_review_grammar() {
-    return R"gbnf(root ::= ("reflect action accept" | "reflect action fail_bounded" | revision) followup{0,24}
+    return R"gbnf(root ::= (stop | ("reflect action accept" | revision) ("\ntask_outcome " ("satisfied" | "remaining" | "blocked"))?) followup{0,24}
+stop ::= "reflect action fail_bounded" "\ntask_outcome blocked" ("\nguidance " text | issue)
 revision ::= "reflect action " action ("\nguidance " text | issue)
-followup ::= "\nresolved " text | "\nadvisory " text | "\ntask_outcome " ("satisfied" | "remaining" | "blocked") | issue | phase | part
+followup ::= "\nresolved " text | "\nadvisory " text | issue | phase | part
 part ::= "\npart observation_id=" text " excerpt=" text " status=" part-status " reason=" text " evidence_ids=[" (text (", " text){0,7})? "]"
 part-status ::= "\"reviewed\"" | "\"requires_work\"" | "\"unreviewed\""
 phase ::= "\nphase phase_id=" text " status=" text " reason=" text (" evidence_ids=[" text (", " text){0,7} "]")? (" next_work_kind=" work-kind " next_work_goal=" text)?
 work-kind ::= "\"inspect_source\"" | "\"external_lookup\"" | "\"reason\""
 issue ::= "\nissue description=" text " correction=" text (" previous_issue_id=" text)? (" evidence_ids=[" text (", " text){0,7} "]")?
-action ::= "revise_response" | "revise_plan" | "fail_bounded" | "escalate_deliberate" | "escalate_research"
+action ::= "revise_response" | "revise_plan" | "escalate_deliberate" | "escalate_research"
 text ::= "\"" character{1,512} "\""
 character ::= [^"\\\n\r] | "\\" ["\\/bfnrt]
 )gbnf";

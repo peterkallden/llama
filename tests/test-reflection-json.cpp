@@ -46,6 +46,7 @@ int main() {
     CHECK_CONTRACT(result.task_outcome == "remaining");
     CHECK_CONTRACT(common_reflection_parse_compact_dsl("reflect accept\ntask_outcome blocked", result, error));
     CHECK_CONTRACT(result.task_outcome == "blocked");
+    CHECK_CONTRACT(!common_reflection_parse_compact_dsl("reflect action fail_bounded\ntask_outcome blocked\ntask_outcome remaining", result, error));
     CHECK_CONTRACT(!common_reflection_parse_json(R"({"decision":"accept","task_outcome":"unknown"})", result, error));
     CHECK_CONTRACT(common_reflection_parse_json(R"({"decision":"revise","phase_reviews":[{"phase_id":"method:knowledge","status":"remaining","reason":"Inspect primary documentation","evidence_ids":[]}]})",result,error));
     CHECK_CONTRACT(result.phase_reviews.size()==1 && result.phase_reviews.front().phase_id=="method:knowledge");
