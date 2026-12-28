@@ -1085,7 +1085,7 @@
           "from": "catalogue_searched",
           "to": "catalogue_candidates_ready",
           "kind": "model_choice",
-          "model_instruction": "Inspect the actual search outcome. If no rows were returned, investigate the schema or sample values, reformulate the search, or report the gap. A valid query with no matches is not a tool failure.",
+          "model_instruction": "Inspect the actual search outcome. When returned rows identify a plausible candidate, select it for metadata inspection. Request another read only for a specific missing fact. If no rows were returned, investigate the schema or sample values, reformulate the search, or report the gap. A valid query with no matches is not a tool failure.",
           "choices": [
             {
               "id": "select",
@@ -1103,7 +1103,7 @@
             },
             {
               "id": "sample",
-              "description": "Inspect observed field values related to the previous empty query. The host can narrow examples using substring matching and bounded lexical suggestions; these are not results of the original query.",
+              "description": "Inspect observed field values when the current query does not identify a suitable candidate. The host can narrow examples using substring matching and bounded lexical suggestions; these are not results of the original query.",
               "to": "catalogue_sample_pending",
               "max_uses": 1
             },
@@ -1150,7 +1150,7 @@
             },
             {
               "id": "sample",
-              "description": "Inspect observed field values related to the previous empty query. The host can narrow examples using substring matching and bounded lexical suggestions; these are not results of the original query.",
+              "description": "Inspect observed field values when the current query does not identify a suitable candidate. The host can narrow examples using substring matching and bounded lexical suggestions; these are not results of the original query.",
               "to": "catalogue_sample_pending",
               "max_uses": 1
             },

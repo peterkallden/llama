@@ -1219,6 +1219,15 @@ void review_read_progress_contracts() {
     require(select(R"({"uri":"resource://retained","offset":0})"),"review blocked a read after a state mutation: "+error);
     plan.steps.pop_back();plan.route_binding=common_plan_route_binding{};plan.route_binding->workflow_step_start_index=1;
     require(select(R"({"uri":"resource://retained","offset":0})"),"prior route read blocked a new authorized route");
+    plan.route_binding.reset();
+    review.summary=R"({"ok":true})";
+    reusable_schema["x-agent-read-reuse"]={{"identity_argument","uri"}};
+    read.parameters=reusable_schema.dump();view.tools={read};
+    require(!select(R"({"uri":"resource://retained","offset":0})") &&
+        error.rfind("workflow.no_progress:",0)==0,
+        "identity read replayed complete matching arguments outside review");
+    require(select(R"({"uri":"resource://retained","offset":128})"),
+        "identity read suppressed a changed query position");
     require(inference.requests.empty(),"deterministic review-read guard invoked inference");
 }
 
@@ -1254,6 +1263,25 @@ void review_entry_contracts() {
     require(common_plan_workflow_is_terminal(plan,graph),"review aliases did not replay through their declared graph");
     plan.status=common_plan_status::completed;
     require(!provider(plan,done.id,observed,next,error),"review reopened an accepted completed plan");
+
+    // Empty templates receive their identity later through host bindings.
+    auto bound_graph=graph;
+    bound_graph.transitions[1].choices.push_back({"finish","Use retained evidence","done",{}});
+    route.workflow_definition=bound_graph;plan.workflow_definition=bound_graph;
+    plan.status=common_plan_status::active;
+    common_chat_tool retained_read{"resource.read","Read",R"({"type":"object","x-agent-read-reuse":{"identity_argument":"uri"}})"};
+    canonical_resource_view retained_view;retained_view.tools={retained_read};
+    bool filtered=false;
+    auto filtered_provider=make_agent_workflow_graph_continuation(route,
+        [&](const auto &,const auto & available,std::string & id,std::string & failure) {
+            filtered=available.choices.size()==1 && available.choices.front().id=="finish";
+            id="finish";failure.clear();return true;
+        },
+        [&](const auto &,const auto &,const auto &,const auto &,std::string &,std::string & failure) {
+            failure="workflow.no_progress: host-bound read is already retained";return false;
+        },{retained_read},&retained_view);
+    require(filtered_provider(plan,done.id,observed,next,error) && filtered && next.empty(),
+        "unbound read template bypassed fulfilled-read filtering: "+error);
 
     // Discovery has no selected case until a real host identity is available.
     common_agent_request request;request.tool_output_format=common_agent_tool_output_format::native;

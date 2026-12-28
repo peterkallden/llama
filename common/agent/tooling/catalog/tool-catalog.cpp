@@ -424,7 +424,7 @@ std::vector<common_tool_definition> builtin_definitions() {
                 {"description","Issued target handle from the current stop. Omit only when the host has exactly one candidate."}};
             definition.model_input_schema_json = schema.dump();
         }
-        if (definition.name == "dataset.sample" || definition.name == "dataset.schema") {
+        if (definition.name == "dataset.sample" || definition.name == "dataset.schema" || definition.name == "data.query") {
             for (auto * text : {&definition.input_schema_json, &definition.model_input_schema_json}) {
                 auto schema = json::parse(*text);
                 schema["x-agent-read-reuse"] = {{"identity_argument","dataset"}};

@@ -398,9 +398,18 @@ common_agent_workflow_continuation_provider make_agent_workflow_graph_continuati
                     auto args = json::parse(operation->arguments_template_json, nullptr, false);
                     std::string ignored;
                     if (!args.is_object() || !replace_previous(args, completed_step_id, choice) ||
-                        !resolve_argument_bindings(args, plan, *operation, observation, ignored) ||
-                        args.size() != 1 || !args.contains(identity)) return false;
-                    // Only identity-only reads are eligible. Any completed operation
+                        !resolve_argument_bindings(args, plan, *operation, observation, ignored)) return false;
+                    // Deterministic reads still receive host argument bindings in
+                    // the execution selector. Apply that same path before offering
+                    // an already fulfilled read to the model.
+                    if (!operation->model_supplies_arguments && select_arguments) {
+                        std::string bound;
+                        if (!select_arguments(plan, observation, *operation, args.dump(), bound, ignored))
+                            return ignored.rfind("workflow.no_progress:", 0) == 0;
+                        args = json::parse(bound, nullptr, false);
+                    }
+                    if (!args.is_object() || !args.contains(identity)) return false;
+                    // Compare complete bound arguments. Any completed operation
                     // without an explicit reuse contract conservatively invalidates reuse.
                     for (auto it = plan.steps.rbegin(); it != plan.steps.rend(); ++it) {
                         if (it->status != common_plan_step_status::completed || !it->tool_call) continue;

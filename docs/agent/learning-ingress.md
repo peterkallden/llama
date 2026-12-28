@@ -404,3 +404,10 @@ Dataset review uses the existing saved query or inspection observation and its
 evidence handle. The reviewer compares the answer with returned fields, values
 and executed arguments. No additional read is required to re-establish a source
 link already recorded by the host. Defects use existing issues and evidence IDs.
+
+Workflow read reuse resolves deterministic host argument bindings before offering
+read choices. Dataset schema, samples and queries share the existing explicit
+read-reuse contract. Only identical completed arguments with retained successful,
+untruncated evidence suppress a repeated read. Changed filters, positions or
+intervening writes remain eligible. The workflow reconsiders its declared choices
+using retained evidence when an identical query adds no progress.
