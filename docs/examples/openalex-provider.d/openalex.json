@@ -1,9 +1,6 @@
 {
   "type": "openapi",
   "id": "openalex",
-  "additional_families": [
-    "research"
-  ],
   "enabled": true,
   "required": true,
   "prefix": "openalex",
@@ -22,7 +19,6 @@
           "search",
           "filter"
         ],
-        "default_projection": "id,display_name,publication_year,doi,best_oa_location,content_urls,abstract_inverted_index",
         "result_view": {
           "kind": "collection",
           "fields": {
@@ -52,11 +48,11 @@
             }
           },
           "resource_scope": "session"
-        }
+        },
+        "default_projection": "id,display_name,publication_year,doi,best_oa_location,content_urls,abstract_inverted_index"
       },
       "getWork": {
         "enabled": true,
-        "default_projection": "id,display_name,publication_year,publication_date,doi,authorships,best_oa_location,has_content,content_urls,abstract_inverted_index",
         "result_view": {
           "kind": "object",
           "fields": {
@@ -91,11 +87,11 @@
             "if_starts_with": "10.",
             "prepend": "https://doi.org/"
           }
-        }
+        },
+        "default_projection": "id,display_name,publication_year,publication_date,doi,authorships,best_oa_location,has_content,content_urls,abstract_inverted_index"
       },
       "listAuthors": {
         "enabled": true,
-        "default_projection": "id,display_name,works_count,cited_by_count,orcid,last_known_institutions",
         "result_view": {
           "kind": "collection",
           "fields": {
@@ -110,11 +106,11 @@
           "max_bytes": 16384,
           "items_pointer": "/results",
           "max_items": 5
-        }
+        },
+        "default_projection": "id,display_name,works_count,cited_by_count,orcid,last_known_institutions"
       },
       "getAuthor": {
         "enabled": true,
-        "default_projection": "id,display_name,works_count,cited_by_count,orcid,last_known_institutions",
         "result_view": {
           "kind": "object",
           "fields": {
@@ -127,11 +123,11 @@
           "materialize": "resource",
           "max_text_bytes": 1200,
           "max_bytes": 16384
-        }
+        },
+        "default_projection": "id,display_name,works_count,cited_by_count,orcid,last_known_institutions"
       },
       "listInstitutions": {
         "enabled": true,
-        "default_projection": "id,display_name,country_code,works_count,ror",
         "result_view": {
           "kind": "collection",
           "fields": {
@@ -146,11 +142,11 @@
           "max_bytes": 16384,
           "items_pointer": "/results",
           "max_items": 5
-        }
+        },
+        "default_projection": "id,display_name,country_code,works_count,ror"
       },
       "getInstitution": {
         "enabled": true,
-        "default_projection": "id,display_name,country_code,works_count,ror",
         "result_view": {
           "kind": "object",
           "fields": {
@@ -163,11 +159,11 @@
           "materialize": "resource",
           "max_text_bytes": 1200,
           "max_bytes": 16384
-        }
+        },
+        "default_projection": "id,display_name,country_code,works_count,ror"
       },
       "listTopics": {
         "enabled": true,
-        "default_projection": "id,display_name,works_count,subfield,field,domain",
         "result_view": {
           "kind": "collection",
           "fields": {
@@ -180,11 +176,11 @@
           "max_bytes": 16384,
           "items_pointer": "/results",
           "max_items": 5
-        }
+        },
+        "default_projection": "id,display_name,works_count,subfield,field,domain"
       },
       "getTopic": {
         "enabled": true,
-        "default_projection": "id,display_name,works_count,subfield,field,domain",
         "result_view": {
           "kind": "object",
           "fields": {
@@ -195,12 +191,16 @@
           "materialize": "resource",
           "max_text_bytes": 1200,
           "max_bytes": 16384
-        }
+        },
+        "default_projection": "id,display_name,works_count,subfield,field,domain"
       }
     }
   },
   "limits": {
     "default_page_size": 5,
     "max_page_size": 10
-  }
+  },
+  "additional_families": [
+    "research"
+  ]
 }
