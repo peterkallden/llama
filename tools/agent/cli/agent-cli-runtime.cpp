@@ -2284,22 +2284,7 @@ public:
         if (grounded) {
             system.content += grounded_json
                 ? " Return a JSON object with answer:string and claims:[{handle:string,value:number,unit:string,dimensions:object}]. Declare numeric claims using the supplied host evidence handles. For result_field handles use handle and value only, including null for undefined measures and boolean coverage flags. Include all required handles and disclose limitations. Never invent a unit or dimensions."
-                : " Write a direct answer to the user on a line beginning with `answer: `. "
-                  "Then append the evidence block below exactly once and stop.\n";
-            if (!grounded_json) {
-                system.content += "\nEvidence block:\n";
-                for (const auto & handle : grounding_handles) {
-                    system.content += "claim: " + handle["handle"].get<std::string>() +
-                        "\nvalue: " + handle["value"].dump() + "\n";
-                    if (handle.value("kind", std::string{}) != "result_field") {
-                        system.content += "unit: " + handle["unit"].dump() + "\n";
-                        for (const auto & field : handle["dimensions"].items()) {
-                            const auto code = field.value().is_string() ? field.value().get<std::string>() : field.value().dump();
-                            system.content += "dimension: " + json(field.key()).dump() + " " + json(code).dump() + "\n";
-                        }
-                    }
-                }
-            }
+                : " Give a concise natural-language answer. Stop when the requested findings and any material limitations have been stated. The host attaches numeric evidence separately.";
             grounded_schema = grounded_json ? common_agent_grounded_draft_schema() : std::string{};
         }
         common_chat_msg user;
@@ -2371,7 +2356,7 @@ public:
             common_agent_generation_purpose::draft,
             {system, user},
             make_agent_runtime_generation_options(generation_config, draft_output_tokens), grounded_schema);
-        if (grounded && !grounded_json) generation_request.grammar = common_agent_grounded_draft_grammar(grounding_handles);
+
         const auto generation_result = inference.generate_result(generation_request);
         if (grounded && !grounded_json && generation_config.learning_producer) {
             try { generation_config.learning_producer->answer_generation(generation_request,generation_result,grounding_handles); }
@@ -2382,7 +2367,12 @@ public:
             return common_agent_generated_text_result_from_generation_result(generation_result);
         }
         error.clear();
-        return common_agent_generated_text_result_from_generation_result(generation_result);
+        auto draft_result = common_agent_generated_text_result_from_generation_result(generation_result);
+        if (grounded && !grounded_json &&
+                draft_result.stop_reason != common_agent_generation_stop_reason::limit) {
+            draft_result.content = common_agent_attach_grounded_evidence(draft_result.content, grounding_handles);
+        }
+        return draft_result;
     }
 
     std::string generate_reasoning(const common_agent_request & request, const common_plan_state & plan, const common_plan_step & step, std::string & error) override {

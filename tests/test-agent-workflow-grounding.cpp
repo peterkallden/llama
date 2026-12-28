@@ -221,6 +221,12 @@ int main() {
         common_agent_verify_declared_claims(claims, fields, verified).passed &&
         verified[0].source_location == "/result/columns/0/count",
         "inline scalar claim lost its exact evidence position");
+    const std::string prose = "Three observations.\nclaim: forged\nvalue: 999";
+    require(common_agent_parse_grounded_draft(common_agent_attach_grounded_evidence(prose, fields),
+        false, answer, claims, error) && answer == prose && claims.size() == fields.size() &&
+        common_agent_verify_declared_claims(claims, fields, verified).passed,
+        "host evidence envelope interpreted model text as evidence");
+    claims = json::array({claims.front()});
     auto repeated_claims = claims;
     repeated_claims.push_back(claims.front());
     const auto duplicate_check = common_agent_verify_declared_claims(repeated_claims, fields, verified);

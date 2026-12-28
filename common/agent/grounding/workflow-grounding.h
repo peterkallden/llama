@@ -42,3 +42,7 @@ common_agent_grounding_result common_agent_collect_workflow_learning_checks(
 std::string common_agent_replay_workflow_learning_check(
     const nlohmann::ordered_json &, const nlohmann::ordered_json & arguments,
     const nlohmann::ordered_json & result);
+
+// Wrap prose as data and attach host evidence without attributing it to the model.
+std::string common_agent_attach_grounded_evidence(const std::string & answer,
+    const nlohmann::ordered_json & handles);

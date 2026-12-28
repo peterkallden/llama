@@ -368,3 +368,20 @@ validation too. Unregistered legacy repair replay is explicitly unresolved; no
 historical success is inferred from fitting targets. These checks do not claim
 independent generalization or alter original model weights. See the
 [implementation and evidence](../research/alc/results/2026-12-24-preservation-gate.md).
+
+### Host-attached answer evidence
+
+For compact dataset answers, the model generates natural-language prose.
+The host serializes the existing numeric evidence handles into the response
+envelope consumed by the ordinary grounding and workflow checks. This applies
+to all dataset sources. Model text is always serialized as answer text, even
+when a line resembles a claim field.
+
+Host-attached records establish the source values, not the correctness of every
+sentence. Final workflow checks and response review still apply. Output-limited
+generations remain incomplete and receive no completed evidence envelope.
+
+Learning capture retains the original model output. The existing grounded-claim
+imitation producer requires model-authored claims, so these prose-only answers
+do not qualify through that producer. Host-generated fields must not be presented
+as model-generated training targets. Other learning producers are unchanged.

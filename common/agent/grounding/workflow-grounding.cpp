@@ -953,3 +953,25 @@ std::string common_agent_render_result_requirements(const common_plan_state & pl
         "If the analysis is insufficient or misdirected, request bounded analysis repair rather than merely rewriting the answer.\n";
     return text;
 }
+
+std::string common_agent_attach_grounded_evidence(const std::string & answer, const json & handles) {
+    std::istringstream lines(answer);
+    std::string line, envelope;
+    while (std::getline(lines, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (!line.empty()) envelope += "answer: " + line + "\n";
+    }
+    for (const auto & handle : handles) {
+        envelope += "claim: " + handle["handle"].get<std::string>() +
+            "\nvalue: " + handle["value"].dump() + "\n";
+        if (handle.value("kind", std::string{}) != "result_field") {
+            envelope += "unit: " + handle["unit"].dump() + "\n";
+            for (const auto & field : handle["dimensions"].items()) {
+                const auto code = field.value().is_string()
+                    ? field.value().get<std::string>() : field.value().dump();
+                envelope += "dimension: " + json(field.key()).dump() + " " + json(code).dump() + "\n";
+            }
+        }
+    }
+    return envelope;
+}
