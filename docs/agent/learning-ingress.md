@@ -399,3 +399,8 @@ The host offers compact part output only for completed reads with literal
 content and a nonempty resource URI. Its grammar restricts excerpt observation
 handles to that eligible set. Dataset metadata and query results remain usable
 as evidence for issues and guidance without being eligible text excerpts.
+
+Dataset review uses the existing saved query or inspection observation and its
+evidence handle. The reviewer compares the answer with returned fields, values
+and executed arguments. No additional read is required to re-establish a source
+link already recorded by the host. Defects use existing issues and evidence IDs.
