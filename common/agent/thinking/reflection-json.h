@@ -23,7 +23,8 @@ bool common_reflection_parse_compact_dsl(
 
 // Compact model review uses the same assurance actions as the JSON contract.
 std::string common_reflection_review_grammar();
-std::string common_reflection_review_grammar(const std::vector<std::string> & excerpt_handles);
+std::string common_reflection_review_grammar(const std::vector<std::string> & excerpt_handles,
+        const std::vector<std::string> & issue_ids = {});
 
 // Validate stop bookkeeping against the host plan and remove redundant completions.
 bool common_reflection_validate_bounded_stop(common_reflection_result &,

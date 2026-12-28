@@ -900,7 +900,8 @@ character ::= [^"\\\n\r] | "\\" ["\\/bfnrt]
 )gbnf";
 }
 
-std::string common_reflection_review_grammar(const std::vector<std::string> & excerpt_handles) {
+std::string common_reflection_review_grammar(const std::vector<std::string> & excerpt_handles,
+        const std::vector<std::string> & issue_ids) {
     auto grammar = common_reflection_review_grammar();
     if (excerpt_handles.empty()) {
         const auto choice = grammar.find(" | part\n");
@@ -912,6 +913,21 @@ std::string common_reflection_review_grammar(const std::vector<std::string> & ex
         for (size_t i = 0; i < excerpt_handles.size(); ++i) {
             if (i) grammar += " | ";
             grammar += nlohmann::ordered_json(nlohmann::ordered_json(excerpt_handles[i]).dump()).dump();
+        }
+        grammar += "\n";
+    }
+    const std::string resolved = R"("\nresolved " text)";
+    const std::string previous = R"((" previous_issue_id=" text)?)";
+    if (issue_ids.empty()) {
+        grammar.erase(grammar.find(resolved), resolved.size() + 3);
+        grammar.erase(grammar.find(previous), previous.size());
+    } else {
+        grammar.replace(grammar.find(resolved), resolved.size(), R"("\nresolved " issue-id)");
+        grammar.replace(grammar.find(previous), previous.size(), R"((" previous_issue_id=" issue-id)?)");
+        grammar += "issue-id ::= ";
+        for (size_t i = 0; i < issue_ids.size(); ++i) {
+            if (i) grammar += " | ";
+            grammar += nlohmann::ordered_json(nlohmann::ordered_json(issue_ids[i]).dump()).dump();
         }
         grammar += "\n";
     }

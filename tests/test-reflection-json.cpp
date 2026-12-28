@@ -35,6 +35,12 @@ int main() {
     CHECK_CONTRACT(scoped_excerpts.parse(scoped_grammar.c_str()));
     CHECK_CONTRACT(scoped_grammar.find("observation_id=\" excerpt-handle") != std::string::npos);
     CHECK_CONTRACT(scoped_grammar.find("excerpt-handle ::= ") != std::string::npos);
+    CHECK_CONTRACT(no_excerpt_grammar.find("previous_issue_id") == std::string::npos);
+    CHECK_CONTRACT(no_excerpt_grammar.find("resolved ") == std::string::npos);
+    llama_grammar_parser prior_issue;
+    const auto prior_grammar = common_reflection_review_grammar({}, {"issue-1"});
+    CHECK_CONTRACT(prior_issue.parse(prior_grammar.c_str()));
+    CHECK_CONTRACT(prior_grammar.find("issue-id ::= ") != std::string::npos);
     common_reflection_result result;
     std::string error;
     CHECK_CONTRACT(common_reflection_parse_json(R"({"decision":"accept","parts":[{"observation_id":"e1","excerpt":"Observed event","status":"reviewed","reason":"Matches saved evidence","evidence_ids":["e2"]}]})",result,error));

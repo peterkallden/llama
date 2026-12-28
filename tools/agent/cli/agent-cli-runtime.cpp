@@ -2750,7 +2750,8 @@ public:
             user.content += evidence_references.project_context(common_agent_render_synthesis_state(
                 common_agent_resolve_synthesis_state(plan,request.synthesis_state),"final_review"));
             if (excerpt_handles.empty()) user.content += "\nNo resource text excerpts are eligible in this review. Assess dataset results through evidence references and guidance; omit parts.\n";
-            user.content += "\n[Previous review checklist; reassess against the current draft and evidence]\n"+
+            if (request.review_checklist.round || !request.review_checklist.blocking.empty())
+                user.content += "\n[Previous review checklist; reassess against the current draft and evidence]\n"+
                 evidence_references.project_context(common_agent_review_checklist_json(request.review_checklist).dump())+
                 "\nFor structured review, identify prior blockers that are resolved with resolved_issue_ids; "
                 "retain unresolved ones using previous_issue_id. Omitted prior blockers remain unresolved. Supply issues only for blocking defects, advisory_notes for style. "
@@ -3001,7 +3002,9 @@ public:
                         return unavailable;
                     }
                 } else if (!restricted_failure_review) {
-                    generation_request.grammar = common_reflection_review_grammar(excerpt_handles);
+                    std::vector<std::string> issue_ids;
+                    for (const auto & issue : request.review_checklist.blocking) issue_ids.push_back(issue.id);
+                    generation_request.grammar = common_reflection_review_grammar(excerpt_handles, issue_ids);
                 } else {
                     // These are the exact host-declared output decisions above,
                     // not a classification of the user's request.
