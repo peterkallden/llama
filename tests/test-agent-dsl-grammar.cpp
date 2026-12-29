@@ -349,6 +349,12 @@ void catalog_contracts() {
         std::vector<common_chat_tool> tools;
         for (const auto & definition : definitions) tools.push_back({definition.name, definition.description,
             common_tool_model_input_schema(definition), common_tool_model_result_schema(definition)});
+        for (const auto & tool : tools) if (tool.name == "data.aggregate") {
+            const auto action_grammar = common_build_tool_dsl_grammar({tool}, common_tool_dsl_grammar_form::action, error);
+            require(error.empty() && !matches(action_grammar, "open! data.aggregate\ndataset: d1") &&
+                matches(action_grammar, "open! data.aggregate\nmeasures[0].function: count"),
+                "aggregate grammar did not require a measure while allowing an inferred dataset: " + error);
+        }
         for (const auto & tool : tools) if (tool.name == "investigate.source.attach") {
             const auto action_grammar = common_build_tool_dsl_grammar({tool}, common_tool_dsl_grammar_form::action, error);
             require(error.empty() && !matches(action_grammar, "open! investigate.source.attach\ncase_id: case-1\nexpected_revision: 2") &&
