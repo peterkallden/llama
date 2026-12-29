@@ -856,7 +856,20 @@ std::string common_project_model_input_schema_without_bound_fields(
                 error = "model input alternatives must be nonempty arrays";
                 return false;
             }
+            const auto original = *branches;
             for (auto & branch : *branches) if (!self(self, branch, depth + 1)) return false;
+            if (std::string(key) == "oneOf" && *branches != original) {
+                // Removing host fields can make formerly exclusive branches
+                // overlap. The model supplies a partial call; exclusivity is
+                // enforced on the merged call by the original execution schema.
+                auto alternatives = *branches;
+                node.erase("oneOf");
+                if (!node.contains("anyOf")) node["anyOf"] = std::move(alternatives);
+                else {
+                    if (!node.contains("allOf")) node["allOf"] = json::array();
+                    node["allOf"].push_back({{"anyOf", std::move(alternatives)}});
+                }
+            }
         }
         return true;
     };

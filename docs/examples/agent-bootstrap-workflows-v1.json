@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v79",
+  "version": "v80",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -507,11 +507,11 @@
     },
     {
       "id": "openalex-work-search-path-v4",
-      "source_revision": "agent-workflows-starter@v79",
+      "source_revision": "agent-workflows-starter@v80",
       "workflow_ref": "workflow://openalex/work-search",
-      "workflow_revision": "v10",
+      "workflow_revision": "v11",
       "family": "openapi",
-      "graph_revision": "openalex-work-search-graph@v10",
+      "graph_revision": "openalex-work-search-graph@v11",
       "resource_read_policy": "chunked",
       "required_capabilities": [
         "openapi.read",
@@ -672,7 +672,7 @@
           "tool": "openalex.listWorks",
           "arguments": "{}",
           "model_supplies_arguments": true,
-          "model_instruction": "Supply only the scholarly search terms from the user request in search. The host supplies page size and projection. Do not turn analysis instructions into search terms.",
+          "model_instruction": "Supply only the scholarly search terms from the user request in search. The host supplies page size and projection. Do not turn analysis instructions into search terms. Quote natural-language search phrases and preserve their spaces. Do not turn a phrase into an identifier with underscores.",
           "model_argument_fields": [
             "search"
           ]
@@ -684,7 +684,7 @@
           "tool": "openalex.listWorks",
           "arguments": "{}",
           "model_supplies_arguments": true,
-          "model_instruction": "Put the requested topic in search. Put explicitly requested publication years, dates or entity identifiers in filter using API field:value syntax. For a publication year use publication_year:YEAR. Preserve the topic when adding the requested filter.",
+          "model_instruction": "Put the requested topic in search. Put explicitly requested publication years, dates or entity identifiers in filter using API field:value syntax. For a publication year use publication_year:YEAR. Preserve the topic when adding the requested filter. Quote natural-language search phrases and preserve their spaces. Do not turn a phrase into an identifier with underscores.",
           "model_argument_fields": [
             "search",
             "filter"
@@ -3282,7 +3282,7 @@
     },
     {
       "id": "openalex-work-search-v4",
-      "source_revision": "agent-workflows-starter@v79",
+      "source_revision": "agent-workflows-starter@v80",
       "selection_description": "Find bounded scholarly-work candidates from a configured OpenAlex provider.",
       "purpose": "Turn a research question into a traceable, bounded set of scholarly records.",
       "goal": "Return relevant OpenAlex work candidates with their retrieved bibliographic metadata.",
@@ -3299,7 +3299,7 @@
       "workflow_bindings": [
         {
           "workflow_ref": "workflow://openalex/work-search",
-          "workflow_revision": "v10"
+          "workflow_revision": "v11"
         }
       ],
       "next_action": "scope-search",

@@ -243,6 +243,17 @@ void array_ambiguity_contracts() {
 
 void projection_contracts() {
     {
+        const std::string source = R"({"type":"object","properties":{"dataset":{"type":"string"},"resource":{"type":"string"},"path":{"type":"string"}},"oneOf":[{"required":["dataset"]},{"required":["resource"]},{"required":["path"]}]})";
+        std::string error, normalized;
+        const auto projected = common_project_model_input_schema_without_bound_fields(source,
+            {"dataset", "resource", "path"}, error);
+        require(common_schema_normalize_and_validate_object("{}", projected, normalized, error),
+            "host-bound source alternatives rejected an empty model contribution");
+        require(common_schema_normalize_and_validate_object(R"({"dataset":"dataset://current"})", source, normalized, error), error);
+        require(!common_schema_normalize_and_validate_object(R"({"dataset":"dataset://current","resource":"resource://other"})", source, normalized, error),
+            "projecting a partial call weakened the original source exclusivity");
+    }
+    {
         std::string error;
         std::string normalized;
         const auto alternatives = common_project_model_input_schema_parameter_requirements(
