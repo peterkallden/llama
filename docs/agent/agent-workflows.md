@@ -594,6 +594,9 @@ for the shared method catalog. Their selection descriptions cover files, SQL
 results and API results. They bind only generic dataset workflows; grouped
 counts require an available dataset, while joins require two available datasets.
 They do not require an OpenAlex provider or an OpenAlex continuation link.
+Existing dataset handoffs from web research, literature/entity search and
+Eurostat retrieval also declare grouped counts as an eligible continuation,
+subject to the same dataset-context and capability checks.
 
 Both dataset analysis and grouped counts declare `data.aggregate` as numeric
 evidence. The existing grounding path retains executed arguments and evidence

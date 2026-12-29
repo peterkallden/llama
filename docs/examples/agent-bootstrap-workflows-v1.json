@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v81",
+  "version": "v82",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -460,12 +460,12 @@
     },
     {
       "id": "web-research-path-v4",
-      "source_revision": "agent-workflows-starter@v24",
+      "source_revision": "agent-workflows-starter@v82",
       "workflow_ref": "workflow://web/research",
-      "workflow_revision": "v5",
+      "workflow_revision": "v6",
       "preferred_thinking_mode": "research",
       "family": "web",
-      "graph_revision": "web-research-graph@v5",
+      "graph_revision": "web-research-graph@v6",
       "resource_read_policy": "chunked",
       "required_capabilities": [
         "web.search",
@@ -479,7 +479,8 @@
       "continuation_workflow_targets": [
         "workflow://dataset/analysis",
         "workflow://dataset/quality",
-        "workflow://dataset/join"
+        "workflow://dataset/join",
+        "workflow://dataset/group-count"
       ],
       "required_context": [
         "context.network.allowed"
@@ -887,11 +888,11 @@
     },
     {
       "id": "openalex-literature-review-path-v3",
-      "source_revision": "agent-workflows-starter@v47",
+      "source_revision": "agent-workflows-starter@v82",
       "workflow_ref": "workflow://openalex/literature-review",
-      "workflow_revision": "v6",
+      "workflow_revision": "v7",
       "family": "openapi",
-      "graph_revision": "openalex-literature-review-graph@v6",
+      "graph_revision": "openalex-literature-review-graph@v7",
       "resource_read_policy": "chunked",
       "required_capabilities": [
         "openapi.read"
@@ -903,7 +904,8 @@
       "continuation_workflow_targets": [
         "workflow://dataset/analysis",
         "workflow://dataset/quality",
-        "workflow://dataset/join"
+        "workflow://dataset/join",
+        "workflow://dataset/group-count"
       ],
       "continuation_links": [
         {
@@ -943,11 +945,11 @@
     },
     {
       "id": "openalex-entity-filtered-search-path-v2",
-      "source_revision": "agent-workflows-starter@v11",
+      "source_revision": "agent-workflows-starter@v82",
       "workflow_ref": "workflow://openalex/entity-filtered-work-search",
-      "workflow_revision": "v2",
+      "workflow_revision": "v3",
       "family": "openapi",
-      "graph_revision": "openalex-entity-filtered-work-search-graph@v2",
+      "graph_revision": "openalex-entity-filtered-work-search-graph@v3",
       "required_capabilities": [
         "openapi.read"
       ],
@@ -958,7 +960,8 @@
       "continuation_workflow_targets": [
         "workflow://dataset/analysis",
         "workflow://dataset/quality",
-        "workflow://dataset/join"
+        "workflow://dataset/join",
+        "workflow://dataset/group-count"
       ],
       "required_context": [
         "context.openapi.available"
@@ -1285,7 +1288,7 @@
           "from_transition": "inspect-content-constraint",
           "from_terminal_state": "metadata_materialized",
           "workflow_ref": "workflow://eurostat/data-retrieval",
-          "workflow_revision": "v10",
+          "workflow_revision": "v11",
           "bindings": [
             {
               "transition": "request-observations",
@@ -1474,13 +1477,13 @@
     },
     {
       "id": "eurostat-data-retrieval-path-v2",
-      "source_revision": "agent-workflows-starter@v75",
+      "source_revision": "agent-workflows-starter@v82",
       "workflow_ref": "workflow://eurostat/data-retrieval",
-      "workflow_revision": "v10",
+      "workflow_revision": "v11",
       "preferred_thinking_mode": "deliberate",
       "require_declared_claims": true,
       "family": "openapi",
-      "graph_revision": "eurostat-data-retrieval-graph@v10",
+      "graph_revision": "eurostat-data-retrieval-graph@v11",
       "allowed_tools": [
         "eurostat.getData",
         "dataset.inspect",
@@ -1511,6 +1514,12 @@
           "from_transition": "materialize-json-stat",
           "from_terminal_state": "json_stat_dataset_ready",
           "workflow_ref": "workflow://dataset/join",
+          "workflow_revision": "v2"
+        },
+        {
+          "from_transition": "materialize-json-stat",
+          "from_terminal_state": "json_stat_dataset_ready",
+          "workflow_ref": "workflow://dataset/group-count",
           "workflow_revision": "v2"
         }
       ],
@@ -3114,7 +3123,7 @@
     },
     {
       "id": "web-research-v4",
-      "source_revision": "agent-workflows-starter@v24",
+      "source_revision": "agent-workflows-starter@v82",
       "selection_description": "Research a question using bounded search and source retrieval.",
       "purpose": "Build a traceable answer from sources that directly support its claims.",
       "goal": "Answer the research question from retrieved source evidence.",
@@ -3131,7 +3140,7 @@
       "workflow_bindings": [
         {
           "workflow_ref": "workflow://web/research",
-          "workflow_revision": "v5"
+          "workflow_revision": "v6"
         }
       ],
       "constraints": [
@@ -3421,7 +3430,7 @@
     },
     {
       "id": "openalex-literature-review-v3",
-      "source_revision": "agent-workflows-starter@v47",
+      "source_revision": "agent-workflows-starter@v82",
       "selection_description": "Build a bounded, reproducible literature-review candidate set from configured OpenAlex search.",
       "purpose": "Support a student or researcher who needs a transparent starting set for further reading or analysis.",
       "goal": "Produce a bounded literature-review artifact or resource with explicit scope and selection limits.",
@@ -3439,7 +3448,7 @@
       "workflow_bindings": [
         {
           "workflow_ref": "workflow://openalex/literature-review",
-          "workflow_revision": "v6"
+          "workflow_revision": "v7"
         }
       ],
       "next_action": "define-review-scope",
@@ -3489,7 +3498,7 @@
     },
     {
       "id": "openalex-entity-filtered-work-search-v2",
-      "source_revision": "agent-workflows-starter@v11",
+      "source_revision": "agent-workflows-starter@v82",
       "selection_description": "Search OpenAlex works by title or text, author, institution, research topic and publication year.",
       "purpose": "Turn a research question into a traceable, bounded set of works using text and structured metadata.",
       "goal": "Return works grounded in explicit search terms, host-returned entity identities and OpenAlex filters.",
@@ -3507,7 +3516,7 @@
       "workflow_bindings": [
         {
           "workflow_ref": "workflow://openalex/entity-filtered-work-search",
-          "workflow_revision": "v2"
+          "workflow_revision": "v3"
         }
       ],
       "next_action": "resolve-entity",
@@ -3813,7 +3822,7 @@
     },
     {
       "id": "eurostat-data-retrieval-v2",
-      "source_revision": "agent-workflows-starter@v24",
+      "source_revision": "agent-workflows-starter@v82",
       "selection_description": "Fetch a metadata-validated Eurostat JSON-stat response and continue with standard dataset analysis.",
       "purpose": "Retrieve bounded observations while preserving Eurostat query provenance and status metadata.",
       "goal": "Create a host dataset from JSON-stat and answer the statistical question using the ordinary dataset workflows.",
@@ -3832,7 +3841,7 @@
       "workflow_bindings": [
         {
           "workflow_ref": "workflow://eurostat/data-retrieval",
-          "workflow_revision": "v10"
+          "workflow_revision": "v11"
         }
       ],
       "next_action": "request-observations",

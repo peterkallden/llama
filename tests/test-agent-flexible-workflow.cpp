@@ -1569,6 +1569,19 @@ void reusable_dataset_blueprint_contracts() {
     common_agent_bootstrap_package package;
     std::string error;
     require(common_agent_package_parse_json(text.str(), package, error), error);
+    for (const auto * source : {"workflow://web/research", "workflow://openalex/literature-review",
+            "workflow://openalex/entity-filtered-work-search", "workflow://eurostat/data-retrieval"}) {
+        const auto workflow = std::find_if(package.workflows.begin(), package.workflows.end(), [&](const auto & value) {
+            return value.definition.workflow_ref == source;
+        });
+        require(workflow != package.workflows.end(), "shared dataset producer is missing");
+        const auto & definition = workflow->definition;
+        require(std::find(definition.continuation_workflow_targets.begin(), definition.continuation_workflow_targets.end(),
+                "workflow://dataset/group-count") != definition.continuation_workflow_targets.end() ||
+            std::any_of(definition.continuation_links.begin(), definition.continuation_links.end(), [](const auto & link) {
+                return link.target_workflow_ref == "workflow://dataset/group-count";
+            }), "dataset producer cannot offer the shared grouped-count method");
+    }
     common_plan_in_memory_store store;
     common_memory_in_memory_store memory;
     require(store.open("", error) && memory.open("", error), error);
