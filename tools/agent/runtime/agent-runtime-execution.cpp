@@ -1,3 +1,4 @@
+#include "agent/grounding/workflow-grounding.h"
 #include "agent/context/observation-projection.h"
 #include "agent/interaction-native.h"
 #include "agent/interaction.h"
@@ -2185,6 +2186,14 @@ static bool transition_to_workflow(
                 common_agent_tool_argument_binding_lifetime::workflow_route});
         }
     }
+    if (selected.workflow_definition->family == "dataset") {
+        std::vector<common_chat_tool> dataset_tools;
+        for (const auto & tool : tooling.tools) {
+            if (std::find(selected.resolved_tools.begin(), selected.resolved_tools.end(), tool.name) !=
+                    selected.resolved_tools.end()) dataset_tools.push_back(tool);
+        }
+        if (!common_agent_bind_materialized_dataset(*trigger_observation, dataset_tools, route_bindings, error)) return false;
+    }
     auto workflow_request = make_agent_runtime_driver_request(execution);
     workflow_request.prompt = original_prompt;
     const auto source_preview = trigger_observation->summary.substr(0, 4096);
@@ -2248,7 +2257,10 @@ static bool transition_to_workflow(
     // Declared handoff bindings and host-owned seeds remain in route_bindings.
     if (target_transition == nullptr) {
         action.action->lifetime = common_agent_tool_argument_binding_lifetime::workflow_route;
-        route_bindings.push_back(*action.action);
+        // The dataset materializer uses the first operation binding as its
+        // terminal action. Source constraints for other tools do not select
+        // an operation; keep the explicitly selected action first.
+        route_bindings.insert(route_bindings.begin(), *action.action);
     }
     workflow_request.tool_argument_bindings = route_bindings;
     std::vector<common_plan_step> dataset_steps;

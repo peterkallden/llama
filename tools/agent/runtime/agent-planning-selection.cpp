@@ -1,3 +1,4 @@
+#include <regex>
 #include "agent/interaction.h"
 #include "agent/investigation/investigation-context.h"
 #include "agent/agent-context-allocation.h"
@@ -1503,6 +1504,18 @@ bool select_agent_planning_workflow_candidate(
         for (const auto & choice : transition.choices) {
             const bool available = common_plan_workflow_choice_available(observation, choice);
             if (!available) continue;
+            if (!choice.request_pattern.empty()) {
+                if (choice.request_pattern.size() > 512 || choice.request_pattern.find('\0') != std::string::npos) {
+                    error = "workflow request_pattern exceeds its bounded contract";
+                    return false;
+                }
+                try {
+                    if (!std::regex_search(request.prompt, std::regex(choice.request_pattern))) continue;
+                } catch (const std::regex_error &) {
+                    error = "workflow request_pattern is invalid";
+                    return false;
+                }
+            }
             ids.push_back(choice.id);
             display.push_back({{"id", choice.id}, {"description", choice.description}});
         }
@@ -1703,10 +1716,18 @@ common_agent_route_selection_result select_agent_planning_route(
         {"properties", {{"route_id", {{"type", "string"}, {"enum", ids}}},
             {"confidence", {{"type", "number"}, {"minimum", 0.0}, {"maximum", 1.0}}}}}};
     if (may_clarify) schema["properties"]["question"] = {{"type", "string"}, {"maxLength", 4096}};
+    const bool explain_continuation = continuation_choice &&
+        request.tool_output_format == common_agent_tool_output_format::compact_dsl;
+    if (explain_continuation) {
+        schema["properties"]["reason"] = {{"type","string"},{"minLength",1},{"maxLength",256}};
+        schema["required"].push_back("reason");
+    }
     const std::string selection_method = continuation_choice
         ? "Choose whether the completed observations are sufficient for the user's request. "
           "normal-plan means finish with the current evidence and disclose its limits; it does not start a new plan. "
-          "Choose a continuation when the request calls for additional supported work. "
+          "Assess acquisition and each requested analysis or verification separately. "
+          "Choose a continuation for any requested result that has not been produced. "
+          "When the user requests a method, assess its executed outcome before finishing. "
         : "Match the complete requested outcome to each route's goal, success criteria and terminal outcomes. "
           "A discovery-only route covers a broader analysis task only when its declared continuation supports the remaining work. "
           "Otherwise choose normal-plan, which can plan the needed operations. "
@@ -1718,11 +1739,26 @@ common_agent_route_selection_result select_agent_planning_route(
         "Do not invent blueprints, workflows, tools, datasets, or arguments. " +
         (may_clarify ? std::string("Choose __clarify__ with a self-contained question only when a missing user decision materially changes the requested outcome or next step and cannot be established from available evidence. This does not request execution permission. ") : std::string{}) + selection_method +
         "Consider each entry objective and prerequisite; do not invent missing identifiers or inputs.\n" + available};
+    if (explain_continuation) system.content +=
+        "\nBefore choosing, give one sentence identifying the requested result still missing from the completed observations, "
+        "or stating how the observations establish every requested result. Return reason before route_id and confidence.";
     common_chat_msg user{"user", "[User request]\n" + request.prompt};
     common_agent_generation_request selection_request;
     if (!prepare_selection_request(request, generation_config,
             common_agent_generation_purpose::route_selection, {system, user},
             std::max(generation_config.n_predict, 64), "selection.route", schema, selection_request, error)) return result;
+    if (explain_continuation) {
+        selection_request.grammar = R"gbnf(root ::= "open! selection.route\nreason: " text "\nroute_id: " route "\nconfidence: " confidence
+text ::= "\"" character{1,256} "\""
+character ::= [^"\\\n\r] | "\\" ["\\/bfnrt]
+confidence ::= "0" ("." [0-9]{1,6})? | "1" ("." "0"{1,6})?
+route ::= )gbnf";
+        for (size_t index = 0; index < ids.size(); ++index) {
+            if (index) selection_request.grammar += " | ";
+            selection_request.grammar += json(json(ids[index]).dump()).dump();
+        }
+        selection_request.grammar += "\n";
+    }
     const auto generation_result = inference.generate_result(selection_request);
     result.generation = common_agent_generated_text_result_from_generation_result(generation_result);
     if (!common_agent_generation_succeeded(generation_result)) {
@@ -1745,7 +1781,7 @@ common_agent_route_selection_result select_agent_planning_route(
     }
     result.route_id = selected;
     result.confidence = value.value("confidence", 0.0f);
-    result.reason = "model selected a host-compiled route";
+    result.reason = value.value("reason", std::string("model selected a host-compiled route"));
     return result;
 }
 

@@ -1,3 +1,4 @@
+#include <regex>
 #include "plan/plan-workflow-binding.h"
 #include "agent/agent-package-json.h"
 #include "agent/grounding/workflow-grounding.h"
@@ -164,6 +165,18 @@ bool workflow_graph(const json & item, common_plan_workflow_definition & definit
                 choice.id = choice_source.value("id", std::string{});
                 choice.description = choice_source.value("description", std::string{});
                 choice.to_state = choice_source.value("to", std::string{});
+                if (choice_source.contains("request_pattern")) {
+                    if (!choice_source["request_pattern"].is_string()) {
+                        error = "workflow request_pattern must be a string"; return false;
+                    }
+                    choice.request_pattern = choice_source["request_pattern"].get<std::string>();
+                    if (choice.request_pattern.empty() || choice.request_pattern.size() > 512 ||
+                            choice.request_pattern.find('\0') != std::string::npos) {
+                        error = "workflow request_pattern exceeds its bounded contract"; return false;
+                    }
+                    try { (void) std::regex(choice.request_pattern); }
+                    catch (const std::regex_error &) { error = "workflow request_pattern is invalid"; return false; }
+                }
                 if (choice_source.contains("max_uses")) {
                     if (!choice_source["max_uses"].is_number_integer() ||
                             choice_source["max_uses"].get<int64_t>() < 1 ||
@@ -835,6 +848,7 @@ bool common_agent_package_to_json(const common_agent_bootstrap_package & package
                             choice_json["requires"] = choice.required_observation_json_pointers;
                         }
                         if (choice.max_uses) choice_json["max_uses"] = choice.max_uses;
+                        if (!choice.request_pattern.empty()) choice_json["request_pattern"] = choice.request_pattern;
                         item["choices"].push_back(std::move(choice_json));
                     }
                 }

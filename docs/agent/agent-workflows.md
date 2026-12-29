@@ -562,11 +562,32 @@ Omitting the array preserves the existing tool input contract. Unknown field
 names are configuration errors. Argument repair uses the failed transition's
 same field restriction.
 
+A declared choice may include a bounded ECMAScript `request_pattern`. The
+choice is offered only when the request text matches the pattern, in addition
+to its observation prerequisites. This is a lexical prerequisite for available
+input values. The model still interprets the user's intended constraint.
+Patterns are validated during package import and preserved in plan storage.
+
 A workflow can begin with a `model_choice` using declared choices whose targets
 are tool entry states. Entry selection includes a bounded, one-sentence decision explanation before
 the choice ID in compact DSL. Generation traces retain this explanation. The
 host records the selected choice and persists the resolved entry state with the plan. Topic interpretation and provider-specific
 parameter choices belong in workflow declarations.
+
+A dataset-family handoff after `dataset.inspect` carries a single host-issued
+dataset identity into tools whose `dataset` input is typed as `dataset_ref`.
+The model-facing contract omits this bound input. Explicit bindings retain
+precedence. Multiple source references and multi-input operations keep their
+existing selection rules. Partial query results do not implicitly replace the
+materialized source identity.
+
+The starter package includes `workflow://dataset/group-count` for row counts
+by a single category column. It reads the resolved dataset schema, asks the
+model to select an observed column name, and binds that selection to the
+existing `data.aggregate` operation with a row-count measure. Source workflows
+can link to this method using the materialized dataset reference. Its counts
+cover the selected dataset, including any page or sample limits inherited from
+the source.
 
 A tool transition, at entry or later in the graph, may set `model_supplies_arguments: true`. The
 workflow still fixes the tool and validates its host-owned seed arguments, but

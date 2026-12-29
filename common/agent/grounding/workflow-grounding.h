@@ -46,3 +46,11 @@ std::string common_agent_replay_workflow_learning_check(
 // Wrap prose as data and attach host evidence without attributing it to the model.
 std::string common_agent_attach_grounded_evidence(const std::string & answer,
     const nlohmann::ordered_json & handles);
+
+// Carry a single materialized source identity into dataset tool arguments.
+// Explicit bindings remain authoritative.
+bool common_agent_bind_materialized_dataset(
+    const common_plan_observation & source,
+    const std::vector<common_chat_tool> & tools,
+    std::vector<common_agent_tool_argument_binding> & bindings,
+    std::string & error);

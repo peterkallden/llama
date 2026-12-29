@@ -230,6 +230,8 @@ struct common_plan_workflow_transition {
         std::vector<std::string> required_observation_json_pointers;
         // Zero permits repeated selection; otherwise count completed route steps.
         size_t max_uses = 0;
+        // Optional lexical prerequisite in the request, declared by the workflow.
+        std::string request_pattern;
     };
     std::vector<choice> choices;
     // For tool transitions, bind target argument JSON pointers from the

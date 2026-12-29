@@ -354,6 +354,15 @@ void catalog_contracts() {
             require(error.empty() && !matches(action_grammar, "open! data.aggregate\ndataset: d1") &&
                 matches(action_grammar, "open! data.aggregate\nmeasures[0].function: count"),
                 "aggregate grammar did not require a measure while allowing an inferred dataset: " + error);
+            require(!matches(action_grammar, "open! data.aggregate\nmeasure: count(column=\"id\")"),
+                "aggregate grammar admitted unsupported function-call directive syntax");
+            for (const auto & valid : {"open! data.aggregate\nmeasure: count id",
+                    "open! data.aggregate\nmeasure: function=count column=id"}) {
+                require(matches(action_grammar, valid), "typed scalar directive was rejected");
+                common_agent_tool_call call;
+                require(common_parse_model_tool_call(common_agent_tool_output_format::compact_dsl,
+                    valid, {tool}, call, error), error);
+            }
         }
         for (const auto & tool : tools) if (tool.name == "investigate.source.attach") {
             const auto action_grammar = common_build_tool_dsl_grammar({tool}, common_tool_dsl_grammar_form::action, error);

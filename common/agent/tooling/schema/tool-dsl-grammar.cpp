@@ -257,6 +257,41 @@ public:
         return sequence(fields, nonempty);
     }
 
+    std::string scalar_directive(const json & item, const json & slots) {
+        const auto properties = item.value("properties", json::object());
+        const auto required = item.value("required", json::array());
+        if (!slots.is_array() || !required.is_array()) {
+            error = "invalid scalar directive slots or requirements"; return "invalid";
+        }
+        std::vector<field_group> named;
+        for (const auto & property : properties.items()) {
+            const auto content = literal(property.key()) + " \"=\" " + scalar(property.value());
+            named.push_back({rule("([ \\t]+ | [ \\t]* \",\" [ \\t]*) " + content, content),
+                std::find(required.begin(), required.end(), json(property.key())) != required.end()});
+        }
+        const auto named_form = sequence(named, true);
+        std::string alternatives = first(named_form);
+        size_t minimum = 1;
+        bool positional_complete = !slots.empty();
+        for (const auto & name : required) {
+            const auto found = std::find(slots.begin(), slots.end(), name);
+            if (found == slots.end()) { positional_complete = false; break; }
+            minimum = std::max(minimum, static_cast<size_t>(found - slots.begin()) + 1);
+        }
+        if (positional_complete) {
+            std::string prefix;
+            for (size_t index = 0; index < slots.size(); ++index) {
+                if (!slots[index].is_string() || !properties.contains(slots[index].get<std::string>())) {
+                    error = "directive positional slot is undeclared"; return "invalid";
+                }
+                if (!prefix.empty()) prefix += " [ \\t]+ ";
+                prefix += scalar(properties[slots[index].get<std::string>()]);
+                if (index + 1 >= minimum) alternatives += " | (" + prefix + ")";
+            }
+        }
+        return rule(alternatives);
+    }
+
     std::string field(const json & schema, const std::string & path, size_t depth) {
         if (!schema.is_object() || depth > 12) { error = "invalid or excessively nested DSL field schema"; return "invalid"; }
         if (schema.contains("type") && schema["type"].is_array()) {
@@ -301,6 +336,17 @@ public:
                     if (!type.empty() && type != "array" && type != "object")
                         directive_value = "scalar-directive-value";
                 }
+                const bool scalar_slots = properties.is_object() && !properties.empty() &&
+                    std::all_of(properties.begin(), properties.end(), [](const auto & property) {
+                        if (!property.is_object()) return false;
+                        const auto type = property.value("type", json());
+                        const auto scalar_type = [](const auto & value) { return value != "array" && value != "object"; };
+                        const bool scalar_types = type.is_array()
+                            ? std::all_of(type.begin(), type.end(), scalar_type) : scalar_type(type);
+                        return !property.contains("oneOf") && !property.contains("anyOf") && !property.contains("allOf") && scalar_types;
+                    });
+                if (!annotation.value("condition_expression", false) && scalar_slots)
+                    directive_value = scalar_directive(item, slots);
                 const auto start = line(literal(annotation["directive"].get<std::string>()) + " \": \" " + directive_value);
                 if (annotation.value("condition_expression", false)) {
                     const auto continuation = line("[ \\t]* \"& \" directive-value");

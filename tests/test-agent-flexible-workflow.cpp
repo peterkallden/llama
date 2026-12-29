@@ -7,6 +7,7 @@
 #include "tools/agent/tooling/agent-selection-contract.h"
 #include "tools/agent/tooling/agent-tool-provider.h"
 #include "agent/agent-package-json.h"
+#include "agent/grounding/workflow-grounding.h"
 #include "agent/template-library.h"
 #include "agent/input-resources.h"
 #include "agent/interaction.h"
@@ -296,6 +297,11 @@ void selection_formats() {
     }), "continuation choice did not describe the finish option");
 
     request.tool_output_format = common_agent_tool_output_format::compact_dsl;
+    scripted_inference explained_continuation;
+    explained_continuation.replies = {"open! selection.route\nreason: \"Every requested result is present.\"\nroute_id: \"normal-plan\"\nconfidence: 0.9"};
+    const auto explained = select_agent_planning_route(explained_continuation, config, request, catalog, error, true);
+    require(explained.route_id == normal.id && explained.reason == "Every requested result is present.",
+        "continuation lost its bounded decision explanation: " + error);
     scripted_inference invalid;
     invalid.replies = {R"({"route_id":"normal-plan","confidence":0.9})"};
     require(!select_agent_planning_route(invalid, config, request, catalog, error).route_id && !error.empty(),
@@ -1391,6 +1397,7 @@ void workflow_model_field_contracts() {
     choice.id = "method"; choice.from_state = "choose";
     choice.kind = common_plan_workflow_transition_kind::model_choice;
     choice.choices.push_back({"text", "Search text", "query", {}});
+    choice.choices.push_back({"dated", "Use an explicitly supplied year", "query", {}, 0, R"(\b[0-9]{4}\b)"});
     definition.transitions.push_back(choice);
     common_plan_workflow_transition query;
     query.id = "query"; query.from_state = "query"; query.to_state = "done";
@@ -1402,6 +1409,22 @@ void workflow_model_field_contracts() {
     std::string selected, error;
     require(select_agent_planning_workflow_entry(selector, config, request, definition, selected, error), error);
     require(selected == "text" && definition.start_state == "query", "entry choice did not select the tool state");
+    require(selector.requests.front().messages.back().content.find("\"id\":\"dated\"") == std::string::npos,
+        "request prerequisite exposed a value-dependent choice without a value");
+    auto dated_definition = definition;
+    dated_definition.start_state = "choose";
+    auto dated_request = request;
+    dated_request.prompt = "Find papers published in 2021.";
+    scripted_inference dated_selector;
+    dated_selector.replies = {"open! selection.candidate\nreason: \"The user supplied 2021.\"\nid: dated"};
+    require(select_agent_planning_workflow_entry(dated_selector, config, dated_request, dated_definition, selected, error), error);
+    require(selected == "dated", "request prerequisite rejected a supplied value");
+    auto invalid_definition = definition;
+    invalid_definition.start_state = "choose";
+    scripted_inference invalid_selector;
+    invalid_selector.replies = {"open! selection.candidate\nreason: \"Invented year.\"\nid: dated"};
+    require(!select_agent_planning_workflow_entry(invalid_selector, config, request, invalid_definition, selected, error),
+        "selector accepted a choice whose request prerequisite was absent");
     request.workflow_definition = definition;
     common_chat_tool tool{"catalog.list", "Search catalog",
         R"({"type":"object","properties":{"search":{"type":"string"},"filter":{"type":"string"},"per_page":{"type":"integer"}},"additionalProperties":false})"};
@@ -1424,6 +1447,86 @@ void workflow_model_field_contracts() {
         "workflow projection changed host binding or admitted an excluded field");
     require(generator.requests.front().grammar.find("filter") == std::string::npos,
         "excluded field remained in model grammar");
+}
+
+void materialized_dataset_handoff_contracts() {
+    common_plan_observation source{"current", "dataset.inspect",
+        R"({"ok":true,"result":{"dataset":"dataset://current"}})", 1.0f};
+    common_agent_dataset_ref ref;
+    ref.uri = "dataset://current";
+    source.dataset_refs.push_back(ref);
+    const common_chat_tool query{"table.query", "Query the selected dataset",
+        R"({"type":"object","properties":{"dataset":{"type":"string","x-agent-type":"dataset_ref"}}})"};
+    const common_chat_tool join{"table.join", "Join two explicitly selected inputs",
+        R"({"type":"object","properties":{"left":{"type":"string","x-agent-type":"dataset_ref"},"right":{"type":"string","x-agent-type":"dataset_ref"}}})"};
+    std::vector<common_agent_tool_argument_binding> bindings;
+    std::string error;
+    require(common_agent_bind_materialized_dataset(source, {query, join}, bindings, error), error);
+    require(bindings.size() == 1 && bindings.front().tool_name == query.name &&
+        json::parse(bindings.front().arguments_json)["dataset"] == ref.uri &&
+        bindings.front().lifetime == common_agent_tool_argument_binding_lifetime::workflow_route,
+        "handoff did not pin the current dataset or bound an ambiguous join input");
+    bindings = {{query.name, R"({"dataset":"dataset://explicit"})", "caller", false}};
+    require(common_agent_bind_materialized_dataset(source, {query}, bindings, error) && bindings.size() == 1 &&
+        json::parse(bindings.front().arguments_json)["dataset"] == "dataset://explicit",
+        "automatic handoff replaced an explicit source binding");
+    bindings.clear();
+    auto invalid = source;
+    invalid.summary = R"({"ok":true,"result":{"dataset":"dataset://stale"}})";
+    require(!common_agent_bind_materialized_dataset(invalid, {query}, bindings, error) && bindings.empty(),
+        "handoff admitted a mismatched source identity");
+    auto partial = source;
+    partial.source = "data.query";
+    require(common_agent_bind_materialized_dataset(partial, {query}, bindings, error) && bindings.empty(),
+        "partial query results were treated as a materialized dataset");
+    auto ambiguous = source;
+    ambiguous.dataset_refs.push_back(ref);
+    require(common_agent_bind_materialized_dataset(ambiguous, {query}, bindings, error) && bindings.empty(),
+        "handoff arbitrarily selected one of multiple sources");
+    const common_chat_tool malformed{"invalid", "Invalid schema", "not-json"};
+    require(!common_agent_bind_materialized_dataset(source, {query, malformed}, bindings, error) && bindings.empty(),
+        "failed handoff left partial argument bindings");
+}
+
+void grouped_count_workflow_contracts() {
+    std::ifstream input(std::string(LLAMA_AGENT_SOURCE_DIR) + "/docs/examples/agent-bootstrap-workflows-v1.json");
+    std::stringstream text;
+    text << input.rdbuf();
+    common_agent_bootstrap_package package;
+    std::string error;
+    require(common_agent_package_parse_json(text.str(), package, error), error);
+    const auto workflow = std::find_if(package.workflows.begin(), package.workflows.end(), [](const auto & value) {
+        return value.definition.workflow_ref == "workflow://dataset/group-count";
+    });
+    require(workflow != package.workflows.end(), "grouped count workflow is missing");
+    common_agent_route_candidate route;
+    route.id = "grouped-count";
+    route.resolved_tools = {"dataset.schema", "data.aggregate"};
+    route.workflow_definition = workflow->definition;
+    common_plan_state plan;
+    plan.id = "count-plan";
+    plan.workflow_definition = workflow->definition;
+    plan.route_binding = common_plan_route_binding{};
+    plan.route_binding->route_id = route.id;
+    common_plan_step schema{"schema", "Inspect schema", "Inspect grouping columns"};
+    schema.status = common_plan_step_status::completed;
+    schema.tool_call = common_plan_tool_call{"dataset.schema", R"({"dataset":"dataset://fixture/records"})"};
+    schema.semantic_alias = "workflow-transition:inspect-group-schema";
+    plan.steps.push_back(schema);
+    common_plan_observation observation{"tool:schema:dataset.schema", "dataset.schema",
+        R"({"ok":true,"result":{"dataset":"dataset://fixture/records","columns":[{"name":"category","type":"string"},{"name":"amount","type":"number"}]}})", 1.0f};
+    plan.observations.push_back(observation);
+    const auto continuation = make_agent_workflow_graph_continuation(route,
+        [](const auto &, const auto &, std::string & choice, std::string & failure) {
+            choice = "category"; failure.clear(); return true;
+        });
+    common_agent_workflow_continuation next;
+    require(continuation(plan, schema.id, observation, next, error) && next.size() == 1, error);
+    require(next.front().tool_call && next.front().tool_call->name == "data.aggregate", "grouped count changed its operation");
+    const auto args = json::parse(next.front().tool_call->arguments_json);
+    require(args["dataset"] == "dataset://fixture/records" && args["group_by"] == json::array({"category"}) &&
+        args["measures"] == json::array({json{{"function","count"},{"column","*"},{"as","count"}}}),
+        "grouped count lost the source identity, grouping selection or fixed row-count measure");
 }
 
 void package_contracts() {
@@ -1500,10 +1603,26 @@ void package_contracts() {
     auto & field_transition = package.workflows.front().definition.transitions.front();
     field_transition.model_supplies_arguments = true;
     field_transition.model_argument_fields = {"query"};
+    auto & patterned_choice = *std::find_if(package.workflows.front().definition.transitions.begin(),
+        package.workflows.front().definition.transitions.end(), [](const auto & transition) { return !transition.choices.empty(); });
+    patterned_choice.choices.front().request_pattern = R"(\b[0-9]{4}\b)";
     std::string exported;
     require(common_agent_package_to_json(package, exported, error), error);
     common_agent_bootstrap_package restored;
     require(common_agent_package_parse_json(exported, restored, error), error);
+    const auto restored_choice = std::find_if(restored.workflows.front().definition.transitions.begin(),
+        restored.workflows.front().definition.transitions.end(), [](const auto & transition) { return !transition.choices.empty(); });
+    require(restored_choice != restored.workflows.front().definition.transitions.end() &&
+        restored_choice->choices.front().request_pattern == patterned_choice.choices.front().request_pattern,
+        "workflow request prerequisite was lost during export");
+    auto invalid_pattern = json::parse(exported);
+    for (auto & transition : invalid_pattern["workflows"][0]["transitions"]) if (transition.contains("choices")) {
+        transition["choices"][0]["request_pattern"] = "(";
+        break;
+    }
+    common_agent_bootstrap_package invalid_package;
+    require(!common_agent_package_parse_json(invalid_pattern.dump(), invalid_package, error),
+        "invalid request prerequisite pattern was imported");
     require(restored.workflows.front().definition.transitions.front().model_argument_fields == std::vector<std::string>{"query"},
         "workflow model argument fields were lost in package round trip");
     require(std::any_of(restored.workflows.front().definition.transitions.begin(), restored.workflows.front().definition.transitions.end(),
@@ -1591,7 +1710,7 @@ void package_contracts() {
 int main(int argc, char ** argv) {
     require(argc == 2, "choose formats, dataset-handles, continuation, blueprint or package");
     const std::string group = argv[1];
-    if (group == "formats") { selection_formats(); workflow_argument_budget_contracts(); workflow_model_field_contracts(); }
+    if (group == "formats") { selection_formats(); workflow_argument_budget_contracts(); workflow_model_field_contracts(); materialized_dataset_handoff_contracts(); grouped_count_workflow_contracts(); }
     else if (group == "dataset-handles") { workflow_action_dataset_handles(); dataset_projection_contracts(); result_requirement_selection(); }
     else if (group == "continuation") { targeted_sample_contracts(); resource_argument_contracts(); resumed_resource_review_contract(); transitions_and_resume(); automatic_resume_capacity(); preplan_question_contract(); preplan_driver_contract(); research_input_context_contract(); review_read_progress_contracts(); review_entry_contracts(); issued_cursor_contracts(); workflow_no_progress_contracts(); }
     else if (group == "blueprint") blueprint_and_publication_context();

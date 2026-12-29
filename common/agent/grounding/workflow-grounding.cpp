@@ -975,3 +975,39 @@ std::string common_agent_attach_grounded_evidence(const std::string & answer, co
     }
     return envelope;
 }
+
+bool common_agent_bind_materialized_dataset(
+        const common_plan_observation & source, const std::vector<common_chat_tool> & tools,
+        std::vector<common_agent_tool_argument_binding> & bindings, std::string & error) {
+    error.clear();
+    if (source.source != "dataset.inspect" || source.dataset_refs.size() != 1) return true;
+    const auto envelope = json::parse(source.summary, nullptr, false);
+    if (!envelope.is_object() || !envelope.value("ok", false)) return true;
+    const auto result = envelope.value("result", json::object());
+    const auto & uri = source.dataset_refs.front().uri;
+    if (!result.is_object() || result.value("dataset", json{}) != uri || uri.empty()) {
+        error = "materialized dataset handoff does not match its host-issued reference";
+        return false;
+    }
+    auto resolved = bindings;
+    for (const auto & tool : tools) {
+        const auto schema = json::parse(tool.parameters, nullptr, false);
+        if (!schema.is_object()) { error = "dataset handoff tool schema is invalid"; return false; }
+        const auto properties = schema.value("properties", json::object());
+        if (!properties.is_object() || !properties.contains("dataset") ||
+                !properties["dataset"].is_object() ||
+                properties["dataset"].value("x-agent-type", std::string{}) != "dataset_ref") continue;
+        bool explicit_source = false;
+        for (const auto & binding : bindings) {
+            if (binding.tool_name != tool.name) continue;
+            const auto arguments = json::parse(binding.arguments_json, nullptr, false);
+            if (!arguments.is_object()) { error = "dataset handoff binding is invalid"; return false; }
+            explicit_source = explicit_source || arguments.contains("dataset");
+        }
+        if (!explicit_source) resolved.push_back({tool.name, json{{"dataset",uri}}.dump(),
+            "workflow-dataset:" + source.id, false,
+            common_agent_tool_argument_binding_lifetime::workflow_route});
+    }
+    bindings = std::move(resolved);
+    return true;
+}

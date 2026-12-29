@@ -141,7 +141,7 @@ json serialize_workflow_definition(const common_plan_workflow_definition & defin
                 item["choices"] = json::array();
                 for (const auto & choice : transition.choices) item["choices"].push_back({
                     {"id", choice.id}, {"description", choice.description}, {"to", choice.to_state},
-                    {"requires", choice.required_observation_json_pointers}, {"max_uses", choice.max_uses}});
+                    {"requires", choice.required_observation_json_pointers}, {"max_uses", choice.max_uses}, {"request_pattern", choice.request_pattern}});
             }
             if (!transition.argument_bindings.empty()) {
                 item["bindings"] = json::array();
@@ -224,6 +224,7 @@ common_plan_workflow_definition parse_workflow_definition(const json & definitio
             choice.to_state = choice_json.value("to", std::string{});
             choice.required_observation_json_pointers = choice_json.value("requires", std::vector<std::string>{});
             choice.max_uses = choice_json.value("max_uses", size_t(0));
+            choice.request_pattern = choice_json.value("request_pattern", std::string{});
             transition.choices.push_back(std::move(choice));
         }
         for (const auto & binding_json : item.value("bindings", json::array())) transition.argument_bindings.push_back({
