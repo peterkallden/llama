@@ -320,7 +320,7 @@ void selection_formats() {
 
     common_plan_workflow_transition transition;
     transition.choices.push_back({"inspect", "Inspect empty or nonempty observed records", "inspect", {"/count", "/items", "/complete"}});
-    common_plan_observation observation{"choice-source", "investigate.events", R"({"count":0,"items":[],"complete":false})", 1.0f};
+    common_plan_observation observation{"choice-source", "investigate.events", R"({"count":0,"items":[],"complete":false,"retained_evidence":"prior-step-context"})", 1.0f};
     require(common_plan_workflow_choice_available(observation, transition.choices.front()),
         "zero/false/empty observations were confused with missing fields");
     scripted_inference choice;
@@ -330,6 +330,26 @@ void selection_formats() {
     require(selected == "inspect" && choice.requests.front().json_schema.empty(), "workflow choice escaped DSL");
     require(choice.requests.front().messages[1].content.find("Reuse sufficient retained evidence")!=std::string::npos,
         "workflow action choice used the record-matching acquisition prompt");
+    require(choice.requests.front().messages.back().content.find("prior-step-context") != std::string::npos,
+        "workflow action choice lost retained execution context");
+
+    common_plan_workflow_transition column_choice;
+    column_choice.candidate_json_pointer = "/result/columns";
+    column_choice.candidate_id_json_pointer = "/name";
+    common_plan_observation columns{"columns", "dataset.schema",
+        R"({"ok":true,"result":{"dataset":"dataset://current","columns":[{"name":"key","type":"string"},{"name":"period","type":"integer"}]},"host_completed_actions":[{"unrelated":"old-action"}],"retained_evidence":"unrelated-history"})", 1.0f};
+    auto column_request = request;
+    column_request.prompt = "Count rows by period.";
+    scripted_inference column_selector;
+    column_selector.replies = {"open! selection.candidate\nid: period"};
+    require(select_agent_planning_workflow_candidate(column_selector, config, column_request, columns,
+        column_choice, selected, error), error);
+    const auto & record_prompt = column_selector.requests.front().messages.back().content;
+    require(selected == "period" && record_prompt.find("dataset://current") != std::string::npos &&
+        record_prompt.find("period") != std::string::npos && record_prompt.find("integer") != std::string::npos &&
+        record_prompt.find("old-action") == std::string::npos && record_prompt.find("unrelated-history") == std::string::npos &&
+        columns.summary.find("unrelated-history") != std::string::npos,
+        "record selection lost current candidate context or repeated unrelated action history");
 
     observation.summary = R"({"ok":false,"count":0,"items":[],"complete":false})";
     require(!common_plan_workflow_choice_available(observation, transition.choices.front()),
