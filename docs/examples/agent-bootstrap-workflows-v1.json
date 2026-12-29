@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v78",
+  "version": "v79",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -507,11 +507,11 @@
     },
     {
       "id": "openalex-work-search-path-v4",
-      "source_revision": "agent-workflows-starter@v78",
+      "source_revision": "agent-workflows-starter@v79",
       "workflow_ref": "workflow://openalex/work-search",
-      "workflow_revision": "v9",
+      "workflow_revision": "v10",
       "family": "openapi",
-      "graph_revision": "openalex-work-search-graph@v9",
+      "graph_revision": "openalex-work-search-graph@v10",
       "resource_read_policy": "chunked",
       "required_capabilities": [
         "openapi.read",
@@ -536,27 +536,27 @@
               "from_transition": "materialize-works"
             }
           ],
-          "optional": true
+          "optional": false
         },
         {
           "from_transition": "materialize-works-next-method",
           "workflow_ref": "workflow://dataset/analysis",
           "workflow_revision": "v6",
-          "optional": true,
+          "optional": false,
           "from_terminal_state": "analysis_requested"
         },
         {
           "from_transition": "materialize-works-next-method",
           "workflow_ref": "workflow://dataset/quality",
           "workflow_revision": "v4",
-          "optional": true,
+          "optional": false,
           "from_terminal_state": "quality_requested"
         },
         {
           "from_transition": "materialize-works-next-method",
           "workflow_ref": "workflow://dataset/join",
           "workflow_revision": "v2",
-          "optional": true,
+          "optional": false,
           "from_terminal_state": "join_requested"
         },
         {
@@ -564,7 +564,7 @@
           "from_terminal_state": "fulltext_requested",
           "workflow_ref": "workflow://openalex/full-text-evidence",
           "workflow_revision": "v7",
-          "optional": true,
+          "optional": false,
           "bindings": [
             {
               "transition": "get-work",
@@ -590,27 +590,27 @@
               "from_transition": "materialize-filtered-works"
             }
           ],
-          "optional": true
+          "optional": false
         },
         {
           "from_transition": "materialize-filtered-works-next-method",
           "workflow_ref": "workflow://dataset/analysis",
           "workflow_revision": "v6",
-          "optional": true,
+          "optional": false,
           "from_terminal_state": "analysis_requested"
         },
         {
           "from_transition": "materialize-filtered-works-next-method",
           "workflow_ref": "workflow://dataset/quality",
           "workflow_revision": "v4",
-          "optional": true,
+          "optional": false,
           "from_terminal_state": "quality_requested"
         },
         {
           "from_transition": "materialize-filtered-works-next-method",
           "workflow_ref": "workflow://dataset/join",
           "workflow_revision": "v2",
-          "optional": true,
+          "optional": false,
           "from_terminal_state": "join_requested"
         },
         {
@@ -618,7 +618,7 @@
           "from_terminal_state": "fulltext_requested",
           "workflow_ref": "workflow://openalex/full-text-evidence",
           "workflow_revision": "v7",
-          "optional": true,
+          "optional": false,
           "bindings": [
             {
               "transition": "get-work",
@@ -3282,7 +3282,7 @@
     },
     {
       "id": "openalex-work-search-v4",
-      "source_revision": "agent-workflows-starter@v78",
+      "source_revision": "agent-workflows-starter@v79",
       "selection_description": "Find bounded scholarly-work candidates from a configured OpenAlex provider.",
       "purpose": "Turn a research question into a traceable, bounded set of scholarly records.",
       "goal": "Return relevant OpenAlex work candidates with their retrieved bibliographic metadata.",
@@ -3299,7 +3299,7 @@
       "workflow_bindings": [
         {
           "workflow_ref": "workflow://openalex/work-search",
-          "workflow_revision": "v9"
+          "workflow_revision": "v10"
         }
       ],
       "next_action": "scope-search",

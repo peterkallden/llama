@@ -954,8 +954,9 @@ blueprints:
 
 After materializing a work search, the model chooses a declared remaining
 method: grouped row counts, other dataset analysis, quality, join, full text,
-or discovery complete. Terminal method choices scope the existing continuation
-links. Group counts reuse the generic dataset method; source bindings retain
+or discovery complete. Terminal method choices scope required continuation
+links; choosing a method is not followed by another optional finish decision.
+Group counts reuse the generic dataset method; source bindings retain
 the materialized acquisition behind the host-validated choice. No provider
 selection or question interpretation is added to the host.
 
