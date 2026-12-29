@@ -1581,6 +1581,17 @@ void reusable_dataset_blueprint_contracts() {
             std::any_of(definition.continuation_links.begin(), definition.continuation_links.end(), [](const auto & link) {
                 return link.target_workflow_ref == "workflow://dataset/group-count";
             }), "dataset producer cannot offer the shared grouped-count method");
+        if (definition.workflow_ref == "workflow://eurostat/data-retrieval") {
+            require(definition.require_declared_claims &&
+                std::all_of(definition.continuation_links.begin(), definition.continuation_links.end(),
+                    [](const auto & link) { return link.optional; }) &&
+                std::any_of(definition.verification_checks.begin(), definition.verification_checks.end(), [](const auto & check) {
+                    return check.id == "metadata-supports-query" && check.required;
+                }) &&
+                std::any_of(definition.verification_checks.begin(), definition.verification_checks.end(), [](const auto & check) {
+                    return check.id == "returned-dimensions-match" && check.required;
+                }), "verified retrieval forced another analysis or lost its required evidence guards");
+        }
     }
     common_plan_in_memory_store store;
     common_memory_in_memory_store memory;

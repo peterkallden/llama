@@ -597,6 +597,10 @@ They do not require an OpenAlex provider or an OpenAlex continuation link.
 Existing dataset handoffs from web research, literature/entity search and
 Eurostat retrieval also declare grouped counts as an eligible continuation,
 subject to the same dataset-context and capability checks.
+Eurostat retrieval offers those methods optionally after its required metadata,
+dimension, status and returned-code checks have passed. A retrieval-and-inspection
+request can finish with the verified rows instead of being forced into another
+analytical query.
 
 Both dataset analysis and grouped counts declare `data.aggregate` as numeric
 evidence. The existing grounding path retains executed arguments and evidence

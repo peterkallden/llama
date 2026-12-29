@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v82",
+  "version": "v83",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -1288,7 +1288,7 @@
           "from_transition": "inspect-content-constraint",
           "from_terminal_state": "metadata_materialized",
           "workflow_ref": "workflow://eurostat/data-retrieval",
-          "workflow_revision": "v11",
+          "workflow_revision": "v12",
           "bindings": [
             {
               "transition": "request-observations",
@@ -1477,13 +1477,13 @@
     },
     {
       "id": "eurostat-data-retrieval-path-v2",
-      "source_revision": "agent-workflows-starter@v82",
+      "source_revision": "agent-workflows-starter@v83",
       "workflow_ref": "workflow://eurostat/data-retrieval",
-      "workflow_revision": "v11",
+      "workflow_revision": "v12",
       "preferred_thinking_mode": "deliberate",
       "require_declared_claims": true,
       "family": "openapi",
-      "graph_revision": "eurostat-data-retrieval-graph@v11",
+      "graph_revision": "eurostat-data-retrieval-graph@v12",
       "allowed_tools": [
         "eurostat.getData",
         "dataset.inspect",
@@ -1502,25 +1502,29 @@
           "from_transition": "materialize-json-stat",
           "from_terminal_state": "json_stat_dataset_ready",
           "workflow_ref": "workflow://dataset/analysis",
-          "workflow_revision": "v6"
+          "workflow_revision": "v6",
+          "optional": true
         },
         {
           "from_transition": "materialize-json-stat",
           "from_terminal_state": "json_stat_dataset_ready",
           "workflow_ref": "workflow://dataset/quality",
-          "workflow_revision": "v4"
+          "workflow_revision": "v4",
+          "optional": true
         },
         {
           "from_transition": "materialize-json-stat",
           "from_terminal_state": "json_stat_dataset_ready",
           "workflow_ref": "workflow://dataset/join",
-          "workflow_revision": "v2"
+          "workflow_revision": "v2",
+          "optional": true
         },
         {
           "from_transition": "materialize-json-stat",
           "from_terminal_state": "json_stat_dataset_ready",
           "workflow_ref": "workflow://dataset/group-count",
-          "workflow_revision": "v2"
+          "workflow_revision": "v2",
+          "optional": true
         }
       ],
       "required_context": [
@@ -3822,7 +3826,7 @@
     },
     {
       "id": "eurostat-data-retrieval-v2",
-      "source_revision": "agent-workflows-starter@v82",
+      "source_revision": "agent-workflows-starter@v83",
       "selection_description": "Fetch a metadata-validated Eurostat JSON-stat response and continue with standard dataset analysis.",
       "purpose": "Retrieve bounded observations while preserving Eurostat query provenance and status metadata.",
       "goal": "Create a host dataset from JSON-stat and answer the statistical question using the ordinary dataset workflows.",
@@ -3841,7 +3845,7 @@
       "workflow_bindings": [
         {
           "workflow_ref": "workflow://eurostat/data-retrieval",
-          "workflow_revision": "v11"
+          "workflow_revision": "v12"
         }
       ],
       "next_action": "request-observations",
