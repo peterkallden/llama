@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v80",
+  "version": "v81",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -5010,8 +5010,8 @@
     },
     {
       "id": "dataset-group-count-v1",
-      "source_revision": "agent-workflows-starter@v76",
-      "selection_description": "Count rows per value of one dataset column. Use for a frequency table or counts grouped by a single field.",
+      "source_revision": "agent-workflows-starter@v81",
+      "selection_description": "Count rows per value of one column in any host-resolved dataset, including CSV files, SQL results and API results. Use for frequency tables or grouped counts.",
       "purpose": "Produce grouped row counts from a resolved dataset and its observed schema.",
       "goal": "Report the count for each observed value of the requested grouping column.",
       "success_criteria": "The grouping column comes from the source schema and each reported count comes from the executed aggregation over the selected dataset.",
@@ -5065,6 +5065,90 @@
           "objective": "Report the returned categories and counts within the selected dataset scope.",
           "depends_on": [
             "count-groups"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dataset-join-v1",
+      "source_revision": "agent-workflows-starter@v81",
+      "selection_description": "Join two host-resolved datasets on verified key columns. Use for matching records, relational joins and lookup enrichment across files, SQL results or API results.",
+      "purpose": "Combine two established dataset sources without guessing their identities, join keys or row-match semantics.",
+      "goal": "Join two resolved datasets according to the requested matching relationship and explain the verified result.",
+      "success_criteria": "Both source identities and key columns are established from host evidence; the requested join type is explicit; result size, unmatched records and any bounded-scan limitations are disclosed.",
+      "required_capabilities": [
+        "tool.dataset",
+        "workflow.dataset"
+      ],
+      "workflow_policy": "required",
+      "procedure_refs": [
+        "data-understanding-v1",
+        "choose-data-operation-v1",
+        "analysis-evidence-v1"
+      ],
+      "workflow_bindings": [
+        {
+          "workflow_ref": "workflow://dataset/join",
+          "workflow_revision": "v2"
+        }
+      ],
+      "next_action": "resolve-sources",
+      "constraints": [
+        {
+          "id": "join-source-authority",
+          "description": "Use two distinct host-authorized dataset identities. Resolve key columns from both schemas before joining.",
+          "hard": true
+        },
+        {
+          "id": "join-result-scope",
+          "description": "Preserve the requested join direction and type. Disclose row multiplication, missing matches and scan limits supported by the result.",
+          "hard": true
+        }
+      ],
+      "steps": [
+        {
+          "id": "resolve-sources",
+          "title": "Resolve both sources",
+          "objective": "Resolve the left and right datasets through host-owned dataset authority."
+        },
+        {
+          "id": "inspect-join-keys",
+          "title": "Inspect join keys",
+          "objective": "Establish matching key columns and relevant types from both source schemas.",
+          "depends_on": [
+            "resolve-sources"
+          ]
+        },
+        {
+          "id": "choose-join",
+          "title": "Establish join semantics",
+          "objective": "Choose the key mapping and join type required by the user.",
+          "depends_on": [
+            "inspect-join-keys"
+          ]
+        },
+        {
+          "id": "execute-join",
+          "title": "Execute the bounded join",
+          "objective": "Run the existing host-validated join and retain its result as evidence.",
+          "depends_on": [
+            "choose-join"
+          ]
+        },
+        {
+          "id": "verify-join",
+          "title": "Verify the joined result",
+          "objective": "Check source identities, output cardinality, missing matches and material limits.",
+          "depends_on": [
+            "execute-join"
+          ]
+        },
+        {
+          "id": "answer",
+          "title": "Explain the joined result",
+          "objective": "Present the verified result and its scope.",
+          "depends_on": [
+            "verify-join"
           ]
         }
       ]

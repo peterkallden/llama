@@ -1563,6 +1563,74 @@ void grouped_count_workflow_contracts() {
         "grouped count lost the source identity, grouping selection or fixed row-count measure");
 }
 
+void reusable_dataset_blueprint_contracts() {
+    std::ifstream input(std::string(LLAMA_AGENT_SOURCE_DIR) + "/docs/examples/agent-bootstrap-workflows-v1.json");
+    std::stringstream text; text << input.rdbuf();
+    common_agent_bootstrap_package package;
+    std::string error;
+    require(common_agent_package_parse_json(text.str(), package, error), error);
+    common_plan_in_memory_store store;
+    common_memory_in_memory_store memory;
+    require(store.open("", error) && memory.open("", error), error);
+    common_agent_bootstrap_config config;
+    config.namespace_id = "local"; config.session_id = "dataset-methods"; config.install_procedures = false;
+    common_agent_bootstrap_result installed;
+    require(common_agent_install_bootstrap_package(memory, store, config, package, {}, installed, error), error);
+    std::vector<common_blueprint_candidate> candidates;
+    for (const auto & id : installed.installed_blueprint_ids) {
+        const auto definition = store.get(id, error);
+        require(definition.has_value(), error);
+        candidates.push_back(common_agent_template_candidate(id.substr(id.rfind(':') + 1), *definition));
+    }
+    common_tool_catalog tools;
+    common_tool_bootstrap_result bootstrapped;
+    require(tools.bootstrap("analysis", bootstrapped, error), error);
+    common_agent_runtime_tooling tooling;
+    tooling.profile_tools_active = true;
+    for (const auto & tool : tools.load_profile("analysis", error)) {
+        const auto & name = tool.name;
+        if (name.rfind("dataset.", 0) != 0 && name.rfind("data.", 0) != 0 &&
+                name.rfind("statistics.", 0) != 0 && name != "artifact.export") continue;
+        tooling.tools.push_back({name, tool.description, tool.input_schema_json, tool.result_schema_json});
+        tooling.capabilities.push_back(name); tooling.capability_tools[name] = {name};
+    }
+    require(error.empty(), error);
+    tooling.capabilities.push_back("dataset.resolve");
+    tooling.capability_tools["dataset.resolve"] = {"dataset.select"};
+    tooling.available_context = {"context.dataset.available"};
+    common_agent_request request;
+    request.namespace_id = "local"; request.session_id = "dataset-methods";
+    request.plan_scope = common_plan_scope::session;
+    request.prompt = "Analyse the registered tables.";
+    common_agent_scope scope;
+    scope.namespace_id = "local"; scope.session_id = "dataset-methods"; scope.plan_scope = request.plan_scope;
+    common_agent_route_catalog catalog;
+    const auto offered = [&](const std::string & blueprint, const std::string & workflow) {
+        return std::any_of(catalog.candidates.begin(), catalog.candidates.end(), [&](const auto & route) {
+            return route.blueprint_logical_id == blueprint && route.workflow && route.workflow->workflow_ref == workflow;
+        });
+    };
+    require(compile_agent_route_catalog(request, store, scope, candidates, tooling, {}, catalog, error), error);
+    require(offered("dataset-group-count-v1", "workflow://dataset/group-count") &&
+        offered("dataset-analysis-v2", "workflow://dataset/analysis") &&
+        offered("dataset-quality-v2", "workflow://dataset/quality") &&
+        !offered("dataset-join-v1", "workflow://dataset/join"),
+        "shared dataset methods require OpenAlex or join lacks its multiple-source prerequisite");
+    require(std::none_of(catalog.candidates.begin(), catalog.candidates.end(), [](const auto & route) {
+        return route.workflow_definition && route.workflow_definition->family == "openapi";
+    }), "dataset-only host acquired an OpenAPI workflow");
+    tooling.available_context.push_back("context.dataset.multiple_available");
+    require(compile_agent_route_catalog(request, store, scope, candidates, tooling, {}, catalog, error) &&
+        offered("dataset-join-v1", "workflow://dataset/join"), "dedicated join blueprint was not discoverable");
+    tooling.tools.erase(std::remove_if(tooling.tools.begin(), tooling.tools.end(),
+        [](const auto & tool) { return tool.name == "data.aggregate"; }), tooling.tools.end());
+    tooling.capabilities.erase(std::remove(tooling.capabilities.begin(), tooling.capabilities.end(), "data.aggregate"), tooling.capabilities.end());
+    tooling.capability_tools.erase("data.aggregate");
+    require(compile_agent_route_catalog(request, store, scope, candidates, tooling, {}, catalog, error) &&
+        !offered("dataset-group-count-v1", "workflow://dataset/group-count") &&
+        offered("dataset-join-v1", "workflow://dataset/join"), "method discovery ignored the host capability boundary");
+}
+
 void package_contracts() {
     std::ifstream input(std::string(LLAMA_AGENT_SOURCE_DIR) + "/docs/examples/agent-investigation-workflows-v1.json");
     std::stringstream text; text << input.rdbuf(); common_agent_bootstrap_package package; std::string error;
@@ -1744,7 +1812,7 @@ void package_contracts() {
 int main(int argc, char ** argv) {
     require(argc == 2, "choose formats, dataset-handles, continuation, blueprint or package");
     const std::string group = argv[1];
-    if (group == "formats") { selection_formats(); workflow_argument_budget_contracts(); workflow_model_field_contracts(); materialized_dataset_handoff_contracts(); grouped_count_workflow_contracts(); }
+    if (group == "formats") { selection_formats(); workflow_argument_budget_contracts(); workflow_model_field_contracts(); materialized_dataset_handoff_contracts(); grouped_count_workflow_contracts(); reusable_dataset_blueprint_contracts(); }
     else if (group == "dataset-handles") { workflow_action_dataset_handles(); dataset_projection_contracts(); result_requirement_selection(); }
     else if (group == "continuation") { targeted_sample_contracts(); resource_argument_contracts(); resumed_resource_review_contract(); transitions_and_resume(); automatic_resume_capacity(); preplan_question_contract(); preplan_driver_contract(); research_input_context_contract(); review_read_progress_contracts(); review_entry_contracts(); issued_cursor_contracts(); workflow_no_progress_contracts(); }
     else if (group == "blueprint") blueprint_and_publication_context();

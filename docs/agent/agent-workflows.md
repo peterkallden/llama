@@ -589,6 +589,12 @@ can link to this method using the materialized dataset reference. Its counts
 cover the selected dataset, including any page or sample limits inherited from
 the source.
 
+`dataset-group-count-v1` and `dataset-join-v1` are standalone blueprint entries
+for the shared method catalog. Their selection descriptions cover files, SQL
+results and API results. They bind only generic dataset workflows; grouped
+counts require an available dataset, while joins require two available datasets.
+They do not require an OpenAlex provider or an OpenAlex continuation link.
+
 Both dataset analysis and grouped counts declare `data.aggregate` as numeric
 evidence. The existing grounding path retains executed arguments and evidence
 locations for verification and adds named returned records with their source
