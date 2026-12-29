@@ -2295,7 +2295,7 @@ public:
         if (grounded) {
             system.content += grounded_json
                 ? " Return a JSON object with answer:string and claims:[{handle:string,value:number,unit:string,dimensions:object}]. Declare numeric claims using the supplied host evidence handles. For result_field handles use handle and value only, including null for undefined measures and boolean coverage flags. Include all required handles and disclose limitations. Never invent a unit or dimensions."
-                : " Give a concise natural-language answer. Stop when the requested findings and any material limitations have been stated. The host attaches numeric evidence separately.";
+                : " Give a concise qualitative summary and disclose material limitations. The host appends the exact numerical findings with their source context. Do not repeat, infer or calculate numerical values in prose. Stop after the summary.";
             grounded_schema = grounded_json ? common_agent_grounded_draft_schema() : std::string{};
         }
         common_chat_msg user;

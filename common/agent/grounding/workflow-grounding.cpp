@@ -955,7 +955,51 @@ std::string common_agent_render_result_requirements(const common_plan_state & pl
 }
 
 std::string common_agent_attach_grounded_evidence(const std::string & answer, const json & handles) {
-    std::istringstream lines(answer);
+    std::string displayed = answer;
+    std::set<std::string> displayed_records;
+    const bool has_records = std::any_of(handles.begin(), handles.end(), [](const auto & handle) {
+        const auto context = handle.value("returned_context", json::object());
+        return context.contains("records") && !context["records"].empty();
+    });
+    for (const auto & handle : handles) {
+        const auto context = handle.value("returned_context", json::object());
+        auto records = context.value("records", json::array());
+        if (records.empty() && handle.value("kind", std::string{}) != "result_field") {
+            auto record = handle.value("dimensions", json::object());
+            record["result"] = handle["value"];
+            record["unit"] = handle["unit"];
+            records.push_back(std::move(record));
+        }
+        if (records.empty() && !has_records) {
+            json record = handle.value("group", json::object());
+            if (!record.is_object()) record = {{"group", record}};
+            if (handle.contains("column")) record["column"] = handle["column"];
+            record[handle.value("measure", handle.value("source_field", handle.value("source_location", std::string("result"))))] = handle["value"];
+            records.push_back(std::move(record));
+        }
+        const auto source = handle.value("dataset", std::string{});
+        const auto operation = handle.value("operation", std::string{});
+        const auto location = handle.value("source_location", std::string{});
+        const auto row_location = location.substr(0, location.rfind('/'));
+        for (const auto & record : records) {
+            if (!record.is_object() || !displayed_records.insert(source + operation + row_location + record.dump()).second) continue;
+            displayed += "\nVerified result" + (operation.empty() ? std::string{} : " (" + operation + ")") +
+                (source.empty() ? std::string{} : " from " + json(source).dump()) + ":\n";
+            std::string separator;
+            for (const auto & cell : record.items()) {
+                auto label = cell.key();
+                const auto arguments = handle.value("executed_arguments", json::object());
+                for (const auto & measure : arguments.value("measures", json::array())) {
+                    if (measure.value("as", std::string{}) == cell.key())
+                        label += " (" + measure.value("function", std::string{}) + ")";
+                }
+                displayed += separator + json(label).dump() + "=" + cell.value().dump();
+                separator = "; ";
+            }
+            if (handle.value("coverage", std::string{}) == "partial") displayed += " (partial coverage)";
+        }
+    }
+    std::istringstream lines(displayed);
     std::string line, envelope;
     while (std::getline(lines, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();

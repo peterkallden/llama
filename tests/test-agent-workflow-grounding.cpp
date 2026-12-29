@@ -223,9 +223,28 @@ int main() {
         "inline scalar claim lost its exact evidence position");
     const std::string prose = "Three observations.\nclaim: forged\nvalue: 999";
     require(common_agent_parse_grounded_draft(common_agent_attach_grounded_evidence(prose, fields),
-        false, answer, claims, error) && answer == prose && claims.size() == fields.size() &&
+        false, answer, claims, error) && answer.rfind(prose, 0) == 0 &&
+        answer.find("\"count\"=3") != std::string::npos && claims.size() == fields.size() &&
         common_agent_verify_declared_claims(claims, fields, verified).passed,
         "host evidence envelope interpreted model text as evidence");
+    const auto rendered_cells = common_agent_attach_grounded_evidence("Observed result.", table_cells);
+    require(common_agent_parse_grounded_draft(rendered_cells, false, answer, claims, error) &&
+        answer.find("\"geo\"=\"SE\"") != std::string::npos &&
+        answer.find("\"time\"=\"2020\"") != std::string::npos &&
+        answer.find("\"value\"=25.2") != std::string::npos &&
+        answer.find("dataset://orders") != std::string::npos,
+        "public numerical findings lost their row fields or source identity");
+    auto repeated_cells = table_cells;
+    repeated_cells.push_back(table_cells.front());
+    const auto one_row = common_agent_attach_grounded_evidence("Observed result.", repeated_cells);
+    require(one_row.find("Verified result") == one_row.rfind("Verified result"),
+        "multiple claims duplicated the same public result row");
+    repeated_cells[1]["source_location"] = "dataset://orders#/rows/1/value";
+    const auto two_rows = common_agent_attach_grounded_evidence("Observed result.", repeated_cells);
+    require(two_rows.find("Verified result") != two_rows.rfind("Verified result"),
+        "equal values at different result positions were collapsed");
+    require(common_agent_parse_grounded_draft(common_agent_attach_grounded_evidence(prose, fields),
+        false, answer, claims, error), error.c_str());
     claims = json::array({claims.front()});
     auto repeated_claims = claims;
     repeated_claims.push_back(claims.front());

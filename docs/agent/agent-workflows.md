@@ -590,9 +590,10 @@ cover the selected dataset, including any page or sample limits inherited from
 the source.
 
 Both dataset analysis and grouped counts declare `data.aggregate` as numeric
-evidence. The existing grounding path attaches its executed arguments, returned
-records and evidence locations to compact-DSL answers; counts do not depend
-only on the model repeating the numbers in prose.
+evidence. The existing grounding path retains executed arguments and evidence
+locations for verification and adds named returned records with their source
+identity to compact-DSL answers. The model supplies the qualitative summary;
+the host supplies the exact numbers and row context.
 
 A tool transition, at entry or later in the graph, may set `model_supplies_arguments: true`. The
 workflow still fixes the tool and validates its host-owned seed arguments, but
