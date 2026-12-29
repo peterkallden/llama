@@ -952,6 +952,13 @@ blueprints:
   abstract are interpreted first, followed only when needed by a fetch of an
   OpenAlex-returned open-access location into a host resource.
 
+After materializing a work search, the model chooses a declared remaining
+method: grouped row counts, other dataset analysis, quality, join, full text,
+or discovery complete. Terminal method choices scope the existing continuation
+links. Group counts reuse the generic dataset method; source bindings retain
+the materialized acquisition behind the host-validated choice. No provider
+selection or question interpretation is added to the host.
+
 The entity workflow resolves a human name through the corresponding OpenAlex
 collection and uses only an ID returned by that operation. For research areas,
 it searches the Topics collection, then filters works with `topics.id:T…`.

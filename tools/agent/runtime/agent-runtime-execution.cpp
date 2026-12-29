@@ -2187,12 +2187,22 @@ static bool transition_to_workflow(
         }
     }
     if (selected.workflow_definition->family == "dataset") {
+        const auto * dataset_source = trigger_observation;
+        // A terminal method choice references the completed acquisition; the
+        // choice envelope is not itself a dataset materialization receipt.
+        if (trigger_observation->source == "workflow_terminal_choice" &&
+                trigger_observation->evidence_ids.size() == 1) {
+            const auto source = std::find_if(plan.observations.begin(), plan.observations.end(), [&](const auto & value) {
+                return value.id == trigger_observation->evidence_ids.front();
+            });
+            if (source != plan.observations.end()) dataset_source = &*source;
+        }
         std::vector<common_chat_tool> dataset_tools;
         for (const auto & tool : tooling.tools) {
             if (std::find(selected.resolved_tools.begin(), selected.resolved_tools.end(), tool.name) !=
                     selected.resolved_tools.end()) dataset_tools.push_back(tool);
         }
-        if (!common_agent_bind_materialized_dataset(*trigger_observation, dataset_tools, route_bindings, error)) return false;
+        if (!common_agent_bind_materialized_dataset(*dataset_source, dataset_tools, route_bindings, error)) return false;
     }
     auto workflow_request = make_agent_runtime_driver_request(execution);
     workflow_request.prompt = original_prompt;

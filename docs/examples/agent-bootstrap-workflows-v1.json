@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v77",
+  "version": "v78",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -507,11 +507,11 @@
     },
     {
       "id": "openalex-work-search-path-v4",
-      "source_revision": "agent-workflows-starter@v76",
+      "source_revision": "agent-workflows-starter@v78",
       "workflow_ref": "workflow://openalex/work-search",
-      "workflow_revision": "v8",
+      "workflow_revision": "v9",
       "family": "openapi",
-      "graph_revision": "openalex-work-search-graph@v8",
+      "graph_revision": "openalex-work-search-graph@v9",
       "resource_read_policy": "chunked",
       "required_capabilities": [
         "openapi.read",
@@ -521,15 +521,47 @@
         "resource.read",
         "artifact.export"
       ],
-      "continuation_workflow_targets": [
-        "workflow://dataset/analysis",
-        "workflow://dataset/quality",
-        "workflow://dataset/join"
-      ],
       "continuation_links": [
         {
-          "from_transition": "materialize-works",
-          "from_terminal_state": "works_retrieved",
+          "from_transition": "materialize-works-next-method",
+          "from_terminal_state": "counts_requested",
+          "workflow_ref": "workflow://dataset/group-count",
+          "workflow_revision": "v2",
+          "bindings": [
+            {
+              "transition": "inspect-group-schema",
+              "tool": "dataset.schema",
+              "target": "/dataset",
+              "source": "/result/dataset",
+              "from_transition": "materialize-works"
+            }
+          ],
+          "optional": true
+        },
+        {
+          "from_transition": "materialize-works-next-method",
+          "workflow_ref": "workflow://dataset/analysis",
+          "workflow_revision": "v6",
+          "optional": true,
+          "from_terminal_state": "analysis_requested"
+        },
+        {
+          "from_transition": "materialize-works-next-method",
+          "workflow_ref": "workflow://dataset/quality",
+          "workflow_revision": "v4",
+          "optional": true,
+          "from_terminal_state": "quality_requested"
+        },
+        {
+          "from_transition": "materialize-works-next-method",
+          "workflow_ref": "workflow://dataset/join",
+          "workflow_revision": "v2",
+          "optional": true,
+          "from_terminal_state": "join_requested"
+        },
+        {
+          "from_transition": "materialize-works-next-method",
+          "from_terminal_state": "fulltext_requested",
           "workflow_ref": "workflow://openalex/full-text-evidence",
           "workflow_revision": "v7",
           "optional": true,
@@ -545,8 +577,45 @@
           ]
         },
         {
-          "from_transition": "materialize-filtered-works",
-          "from_terminal_state": "works_retrieved",
+          "from_transition": "materialize-filtered-works-next-method",
+          "from_terminal_state": "counts_requested",
+          "workflow_ref": "workflow://dataset/group-count",
+          "workflow_revision": "v2",
+          "bindings": [
+            {
+              "transition": "inspect-group-schema",
+              "tool": "dataset.schema",
+              "target": "/dataset",
+              "source": "/result/dataset",
+              "from_transition": "materialize-filtered-works"
+            }
+          ],
+          "optional": true
+        },
+        {
+          "from_transition": "materialize-filtered-works-next-method",
+          "workflow_ref": "workflow://dataset/analysis",
+          "workflow_revision": "v6",
+          "optional": true,
+          "from_terminal_state": "analysis_requested"
+        },
+        {
+          "from_transition": "materialize-filtered-works-next-method",
+          "workflow_ref": "workflow://dataset/quality",
+          "workflow_revision": "v4",
+          "optional": true,
+          "from_terminal_state": "quality_requested"
+        },
+        {
+          "from_transition": "materialize-filtered-works-next-method",
+          "workflow_ref": "workflow://dataset/join",
+          "workflow_revision": "v2",
+          "optional": true,
+          "from_terminal_state": "join_requested"
+        },
+        {
+          "from_transition": "materialize-filtered-works-next-method",
+          "from_terminal_state": "fulltext_requested",
           "workflow_ref": "workflow://openalex/full-text-evidence",
           "workflow_revision": "v7",
           "optional": true,
@@ -560,36 +629,6 @@
               "from_transition": "search-filtered-works"
             }
           ]
-        },
-        {
-          "from_transition": "materialize-works",
-          "from_terminal_state": "works_retrieved",
-          "workflow_ref": "workflow://dataset/group-count",
-          "workflow_revision": "v2",
-          "bindings": [
-            {
-              "transition": "inspect-group-schema",
-              "tool": "dataset.schema",
-              "target": "/dataset",
-              "source": "/result/dataset"
-            }
-          ],
-          "optional": true
-        },
-        {
-          "from_transition": "materialize-filtered-works",
-          "from_terminal_state": "works_retrieved",
-          "workflow_ref": "workflow://dataset/group-count",
-          "workflow_revision": "v2",
-          "bindings": [
-            {
-              "transition": "inspect-group-schema",
-              "tool": "dataset.schema",
-              "target": "/dataset",
-              "source": "/result/dataset"
-            }
-          ],
-          "optional": true
         }
       ],
       "required_context": [
@@ -598,7 +637,12 @@
       "start_state": "search_method_pending",
       "terminal_states": [
         "works_retrieved",
-        "works_unresolved"
+        "works_unresolved",
+        "counts_requested",
+        "analysis_requested",
+        "quality_requested",
+        "join_requested",
+        "fulltext_requested"
       ],
       "transitions": [
         {
@@ -707,7 +751,7 @@
         {
           "id": "materialize-works",
           "from": "materialization_pending",
-          "to": "works_retrieved",
+          "to": "materialize-works-method-pending",
           "tool": "dataset.inspect",
           "arguments": "{}",
           "bindings": [
@@ -720,13 +764,91 @@
         {
           "id": "materialize-filtered-works",
           "from": "filtered_materialization_pending",
-          "to": "works_retrieved",
+          "to": "materialize-filtered-works-method-pending",
           "tool": "dataset.inspect",
           "arguments": "{}",
           "bindings": [
             {
               "target": "/resource",
               "source": "/resources/0/uri"
+            }
+          ]
+        },
+        {
+          "id": "materialize-works-next-method",
+          "from": "materialize-works-method-pending",
+          "to": "works_retrieved",
+          "kind": "model_choice",
+          "model_instruction": "Choose the remaining requested operation. For counts by a field, choose counts. Choose analysis only for a different dataset operation. Choose finish only when the user requested discovery records without further analysis. The chosen method uses the materialized dataset; never substitute an older search result.",
+          "choices": [
+            {
+              "id": "counts",
+              "description": "Count records per value of one requested grouping field.",
+              "to": "counts_requested"
+            },
+            {
+              "id": "analysis",
+              "description": "Perform another requested dataset analysis.",
+              "to": "analysis_requested"
+            },
+            {
+              "id": "quality",
+              "description": "Perform requested dataset quality checks.",
+              "to": "quality_requested"
+            },
+            {
+              "id": "join",
+              "description": "Join to another established dataset as requested.",
+              "to": "join_requested"
+            },
+            {
+              "id": "fulltext",
+              "description": "Read a selected work beyond the search record as requested.",
+              "to": "fulltext_requested"
+            },
+            {
+              "id": "finish",
+              "description": "Discovery records already establish the requested result; no further analysis is requested.",
+              "to": "works_retrieved"
+            }
+          ]
+        },
+        {
+          "id": "materialize-filtered-works-next-method",
+          "from": "materialize-filtered-works-method-pending",
+          "to": "works_retrieved",
+          "kind": "model_choice",
+          "model_instruction": "Choose the remaining requested operation. For counts by a field, choose counts. Choose analysis only for a different dataset operation. Choose finish only when the user requested discovery records without further analysis. The chosen method uses the materialized dataset; never substitute an older search result.",
+          "choices": [
+            {
+              "id": "counts",
+              "description": "Count records per value of one requested grouping field.",
+              "to": "counts_requested"
+            },
+            {
+              "id": "analysis",
+              "description": "Perform another requested dataset analysis.",
+              "to": "analysis_requested"
+            },
+            {
+              "id": "quality",
+              "description": "Perform requested dataset quality checks.",
+              "to": "quality_requested"
+            },
+            {
+              "id": "join",
+              "description": "Join to another established dataset as requested.",
+              "to": "join_requested"
+            },
+            {
+              "id": "fulltext",
+              "description": "Read a selected work beyond the search record as requested.",
+              "to": "fulltext_requested"
+            },
+            {
+              "id": "finish",
+              "description": "Discovery records already establish the requested result; no further analysis is requested.",
+              "to": "works_retrieved"
             }
           ]
         }
@@ -3160,7 +3282,7 @@
     },
     {
       "id": "openalex-work-search-v4",
-      "source_revision": "agent-workflows-starter@v76",
+      "source_revision": "agent-workflows-starter@v78",
       "selection_description": "Find bounded scholarly-work candidates from a configured OpenAlex provider.",
       "purpose": "Turn a research question into a traceable, bounded set of scholarly records.",
       "goal": "Return relevant OpenAlex work candidates with their retrieved bibliographic metadata.",
@@ -3177,7 +3299,7 @@
       "workflow_bindings": [
         {
           "workflow_ref": "workflow://openalex/work-search",
-          "workflow_revision": "v8"
+          "workflow_revision": "v9"
         }
       ],
       "next_action": "scope-search",
