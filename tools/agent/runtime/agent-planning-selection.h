@@ -102,7 +102,8 @@ bool select_agent_planning_workflow_candidate(
     const common_plan_observation & observation,
     const common_plan_workflow_transition & transition,
     std::string & candidate_id,
-    std::string & error);
+    std::string & error,
+    bool explain_choice = false);
 
 struct common_agent_route_selection_result {
     std::optional<std::string> clarification;

@@ -563,8 +563,9 @@ names are configuration errors. Argument repair uses the failed transition's
 same field restriction.
 
 A workflow can begin with a `model_choice` using declared choices whose targets
-are tool entry states. The host records the selected choice and persists the
-resolved entry state with the plan. Topic interpretation and provider-specific
+are tool entry states. Entry selection includes a bounded, one-sentence decision explanation before
+the choice ID in compact DSL. Generation traces retain this explanation. The
+host records the selected choice and persists the resolved entry state with the plan. Topic interpretation and provider-specific
 parameter choices belong in workflow declarations.
 
 A tool transition, at entry or later in the graph, may set `model_supplies_arguments: true`. The

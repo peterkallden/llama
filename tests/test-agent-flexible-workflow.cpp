@@ -1398,7 +1398,7 @@ void workflow_model_field_contracts() {
     query.model_argument_fields = {"search"};
     definition.transitions.push_back(query);
     scripted_inference selector;
-    selector.replies = {"open! selection.candidate\nid: text"};
+    selector.replies = {"open! selection.candidate\nreason: \"The request supplies only a topic.\"\nid: text"};
     std::string selected, error;
     require(select_agent_planning_workflow_entry(selector, config, request, definition, selected, error), error);
     require(selected == "text" && definition.start_state == "query", "entry choice did not select the tool state");
