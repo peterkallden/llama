@@ -1737,6 +1737,11 @@ static bool transition_to_workflow(
         std::find(plan.workflow_definition->terminal_states.begin(), plan.workflow_definition->terminal_states.end(),
             source_state) != plan.workflow_definition->terminal_states.end();
     const std::string default_transition_id = [&]() {
+        const auto * terminal = workflow_continuation_observation(plan, {}, false);
+        if (terminal && terminal->source == "workflow_terminal_choice") {
+            const auto value = json::parse(terminal->summary, nullptr, false);
+            if (value.is_object()) return value.value("transition_id", std::string{});
+        }
         const size_t start_index = plan.route_binding
             ? std::min(plan.route_binding->workflow_step_start_index, plan.steps.size()) : 0;
         for (size_t index = plan.steps.size(); index > start_index; --index) {
