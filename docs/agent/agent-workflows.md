@@ -589,6 +589,11 @@ can link to this method using the materialized dataset reference. Its counts
 cover the selected dataset, including any page or sample limits inherited from
 the source.
 
+Both dataset analysis and grouped counts declare `data.aggregate` as numeric
+evidence. The existing grounding path attaches its executed arguments, returned
+records and evidence locations to compact-DSL answers; counts do not depend
+only on the model repeating the numbers in prose.
+
 A tool transition, at entry or later in the graph, may set `model_supplies_arguments: true`. The
 workflow still fixes the tool and validates its host-owned seed arguments, but
 the bounded action selector may add request-dependent arguments. This is

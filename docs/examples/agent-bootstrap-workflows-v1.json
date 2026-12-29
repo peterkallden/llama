@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v76",
+  "version": "v77",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -280,11 +280,11 @@
   "workflows": [
     {
       "id": "dataset-analysis-path-v4",
-      "source_revision": "agent-workflows-starter@v75",
+      "source_revision": "agent-workflows-starter@v77",
       "workflow_ref": "workflow://dataset/analysis",
-      "workflow_revision": "v5",
+      "workflow_revision": "v6",
       "family": "dataset",
-      "graph_revision": "dataset-analysis-graph@v5",
+      "graph_revision": "dataset-analysis-graph@v6",
       "required_capabilities": [
         "dataset.resolve",
         "dataset.inspect",
@@ -305,7 +305,8 @@
         "context.dataset.available"
       ],
       "declared_claim_tools": [
-        "statistics.describe"
+        "statistics.describe",
+        "data.aggregate"
       ],
       "verification_checks": [
         {
@@ -564,7 +565,7 @@
           "from_transition": "materialize-works",
           "from_terminal_state": "works_retrieved",
           "workflow_ref": "workflow://dataset/group-count",
-          "workflow_revision": "v1",
+          "workflow_revision": "v2",
           "bindings": [
             {
               "transition": "inspect-group-schema",
@@ -579,7 +580,7 @@
           "from_transition": "materialize-filtered-works",
           "from_terminal_state": "works_retrieved",
           "workflow_ref": "workflow://dataset/group-count",
-          "workflow_revision": "v1",
+          "workflow_revision": "v2",
           "bindings": [
             {
               "transition": "inspect-group-schema",
@@ -1376,7 +1377,7 @@
           "from_transition": "materialize-json-stat",
           "from_terminal_state": "json_stat_dataset_ready",
           "workflow_ref": "workflow://dataset/analysis",
-          "workflow_revision": "v5"
+          "workflow_revision": "v6"
         },
         {
           "from_transition": "materialize-json-stat",
@@ -2388,10 +2389,10 @@
     },
     {
       "id": "dataset-group-count-path-v1",
-      "source_revision": "agent-workflows-starter@v76",
+      "source_revision": "agent-workflows-starter@v77",
       "workflow_ref": "workflow://dataset/group-count",
-      "workflow_revision": "v1",
-      "graph_revision": "dataset-group-count-graph@v1",
+      "workflow_revision": "v2",
+      "graph_revision": "dataset-group-count-graph@v2",
       "family": "dataset",
       "required_capabilities": [
         "dataset.schema",
@@ -2440,6 +2441,9 @@
             }
           ]
         }
+      ],
+      "declared_claim_tools": [
+        "data.aggregate"
       ]
     }
   ],
@@ -2723,7 +2727,7 @@
       "workflow_bindings": [
         {
           "workflow_ref": "workflow://dataset/analysis",
-          "workflow_revision": "v5"
+          "workflow_revision": "v6"
         },
         {
           "workflow_ref": "workflow://dataset/quality",
@@ -2825,7 +2829,7 @@
         },
         {
           "workflow_ref": "workflow://dataset/analysis",
-          "workflow_revision": "v5"
+          "workflow_revision": "v6"
         }
       ],
       "next_action": "resolve-dataset",
@@ -4900,7 +4904,7 @@
       "workflow_bindings": [
         {
           "workflow_ref": "workflow://dataset/group-count",
-          "workflow_revision": "v1"
+          "workflow_revision": "v2"
         }
       ],
       "next_action": "inspect-group-schema",
