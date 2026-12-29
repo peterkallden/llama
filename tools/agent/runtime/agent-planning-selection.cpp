@@ -1728,6 +1728,8 @@ common_agent_route_selection_result select_agent_planning_route(
           "Assess acquisition and each requested analysis or verification separately. "
           "Choose a continuation for any requested result that has not been produced. "
           "When the user requests a method, assess its executed outcome before finishing. "
+          "Prefer the most specific declared method that covers the missing result; "
+          "use a broad analysis route when no specific method covers it. "
         : "Match the complete requested outcome to each route's goal, success criteria and terminal outcomes. "
           "A discovery-only route covers a broader analysis task only when its declared continuation supports the remaining work. "
           "Otherwise choose normal-plan, which can plan the needed operations. "

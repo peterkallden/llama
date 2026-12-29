@@ -1387,6 +1387,20 @@ void targeted_sample_contracts() {
 }
 
 void workflow_model_field_contracts() {
+    {
+        common_plan_workflow_transition entry;
+        entry.tool_name = "dataset.schema";
+        entry.model_supplies_arguments = true;
+        entry.arguments_template_json = "{}";
+        const common_chat_tool schema{"dataset.schema", "Inspect one source",
+            R"({"type":"object","properties":{"dataset":{"type":"string"},"resource":{"type":"string"}},"oneOf":[{"required":["dataset"]},{"required":["resource"]}]})"};
+        std::string arguments, error;
+        require(!common_agent_workflow_static_tool_arguments(entry, schema, arguments, error) && error.empty(),
+            "empty model-completed entry was validated as a complete source choice");
+        entry.arguments_template_json = R"({"dataset":123})";
+        require(!common_agent_workflow_static_tool_arguments(entry, schema, arguments, error) && !error.empty(),
+            "invalid fixed entry values bypassed static validation");
+    }
     common_agent_request request;
     request.prompt = "Find papers about energy.";
     request.tool_output_format = common_agent_tool_output_format::compact_dsl;

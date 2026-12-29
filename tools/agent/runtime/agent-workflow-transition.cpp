@@ -311,6 +311,10 @@ bool common_agent_workflow_static_tool_arguments(
         error = "workflow transition arguments are not an object";
         return false;
     }
+    // An empty model-completed seed contains no fixed values to validate.
+    // In particular, mutually exclusive required source alternatives apply
+    // to the completed call, which is validated after argument selection.
+    if (arguments.empty() && transition.model_supplies_arguments) return false;
     std::string validation_error;
     if (common_schema_normalize_and_validate_object(
             arguments.dump(), tool.parameters, normalized_arguments_json, validation_error)) {
