@@ -990,7 +990,8 @@ std::string common_agent_attach_grounded_evidence(const std::string & answer, co
                 auto label = cell.key();
                 const auto arguments = handle.value("executed_arguments", json::object());
                 for (const auto & measure : arguments.value("measures", json::array())) {
-                    if (measure.value("as", std::string{}) == cell.key())
+                    if (measure.value("as", std::string{}) == cell.key() &&
+                            measure.value("function", std::string{}) != cell.key())
                         label += " (" + measure.value("function", std::string{}) + ")";
                 }
                 displayed += separator + json(label).dump() + "=" + cell.value().dump();

@@ -195,6 +195,32 @@ int main() {
     require(presented["metadata"]["rows"] == 1 && presented["metadata"]["columns"] == 1 &&
         presented["records"][0]["geo"] == "SE" && presented["records"][0]["time"] == "2020" &&
         presented["records"][0]["value"] == 25.2, "query context was detached from its returned record");
+    const auto named_result = json::parse(R"({"rows":[{"category":"north","count":2},{"category":"south","count":3}],"row_count":2,"scanned_rows":5,"scan_truncated":false})");
+    const auto named_view = common_result_context(named_result, json::object());
+    require(named_view["metadata"]["rows"] == 2 && named_view["metadata"]["columns"] == 2 &&
+        named_view["records"][0]["category"] == "north" && named_view["records"][0]["count"] == 2,
+        "named result rows required a redundant column list");
+    const auto empty_view = common_result_context(json::parse(R"({"rows":[]})"), json::object());
+    require(empty_view["metadata"]["rows"] == 0 && !empty_view["metadata"].contains("columns"),
+        "empty named results invented a column count");
+    const auto unnamed = json::parse(R"({"rows":[[2,3]]})");
+    require(common_result_context(unnamed, json::object()) == unnamed,
+        "positional rows without headers acquired invented field names");
+    auto grouped_plan = analyzed;
+    grouped_plan.workflow_definition->declared_claim_tools = {"data.aggregate"};
+    grouped_plan.steps.front().tool_call = common_plan_tool_call{"data.aggregate",
+        R"({"dataset":"dataset://orders","group_by":["category"],"measures":[{"function":"count","column":"*","as":"count"}]})"};
+    grouped_plan.observations = {{"tool:describe:data.aggregate", "data.aggregate",
+        json{{"ok",true},{"result",named_result}}.dump(), 1.0f}};
+    const auto grouped_handles = common_agent_workflow_claim_handles({}, grouped_plan);
+    std::string grouped_answer;
+    json grouped_claims;
+    require(common_agent_parse_grounded_draft(common_agent_attach_grounded_evidence("Grouped findings.", grouped_handles),
+        false, grouped_answer, grouped_claims, error) &&
+        grouped_answer.find("\"category\"=\"north\"; \"count\"=2") != std::string::npos &&
+        grouped_answer.find("\"category\"=\"south\"; \"count\"=3") != std::string::npos &&
+        grouped_answer.find("row_count") == std::string::npos && grouped_answer.find("scanned_rows") == std::string::npos,
+        "public grouped counts lost their category pairing or exposed receipt counters as findings");
     auto materialized = analyzed;
     materialized.observations.back().summary = R"({"ok":true,"result":{"dataset":"dataset://orders","rows":1,"columns":4}})";
     common_agent_request materialized_request;

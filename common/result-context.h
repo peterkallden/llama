@@ -2,6 +2,7 @@
 #include <string>
 #include <cstddef>
 #include <utility>
+#include <set>
 
 // A model-facing view of an executed result. Execution and proof payloads stay
 // unchanged. Only canonical conjunctive equality predicates supply row context.
@@ -10,8 +11,13 @@ Json common_result_context(const Json & result, const Json & arguments) {
     if (!result.is_object()) return result;
     Json metadata = Json::object();
     Json records = Json::array();
-    const bool tabular = result.contains("rows") && result["rows"].is_array() &&
-        result.contains("columns") && result["columns"].is_array();
+    const bool has_rows = result.contains("rows") && result["rows"].is_array();
+    const bool has_columns = result.contains("columns") && result["columns"].is_array();
+    bool named_rows = has_rows;
+    if (has_rows) for (const auto & row : result["rows"]) {
+        if (!row.is_object()) { named_rows = false; break; }
+    }
+    const bool tabular = has_rows && (has_columns || named_rows);
     if (!tabular) {
         if (result.contains("rows") && result["rows"].is_number()) metadata["rows"] = result["rows"];
         if (result.contains("columns") && result["columns"].is_number()) metadata["columns"] = result["columns"];
@@ -42,7 +48,12 @@ Json common_result_context(const Json & result, const Json & arguments) {
         records.push_back(std::move(record));
     }
     metadata["rows"] = result["rows"].size();
-    metadata["columns"] = result["columns"].size();
+    if (has_columns) metadata["columns"] = result["columns"].size();
+    else if (!result["rows"].empty()) {
+        std::set<std::string> names;
+        for (const auto & row : result["rows"]) for (const auto & field : row.items()) names.insert(field.key());
+        metadata["columns"] = names.size();
+    }
     for (const auto * field : {"scanned_rows", "row_count", "scan_truncated", "result_truncated"})
         if (result.contains(field)) metadata[field] = result[field];
     auto view = result;
