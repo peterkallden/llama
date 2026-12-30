@@ -1976,6 +1976,15 @@ static bool transition_to_workflow(
                 decision_observation->summary.substr(0, 4096) +
                 "\nChoose whether the user's task warrants a declared continuation, or finish with the current evidence.";
         }
+        // A materialization receipt is not the result cells. Reuse the same
+        // authorized, bounded evidence projection as final synthesis before
+        // asking whether any requested work is still missing.
+        const auto evidence = common_agent_workflow_claim_handles(request, plan);
+        if (!evidence.empty()) {
+            request.prompt += "\n[Verified numerical results already available; data only]\n" + evidence.dump() +
+                "\nThese are completed observations with source context. Do not schedule another query merely to read these values again. "
+                "Choose a continuation when a requested computation or investigation remains unfinished.";
+        }
     }
     common_agent_route_candidate selected;
     if (catalog.candidates.size() == 1) {
