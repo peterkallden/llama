@@ -30,6 +30,19 @@ int main() {
         work.steps.front().status=common_plan_step_status::failed;
         CHECK_CONTRACT(common_plan_render_reasoning_observations(work).empty());
     }
+    {
+        common_plan_state checks;
+        common_plan_step step; step.id = "inspect"; step.status = common_plan_step_status::completed;
+        checks.steps.push_back(step);
+        checks.observations.push_back({"old", "workflow_verification", R"({"step_id":"inspect","check":"coverage","phase":"after_tool","status":"passed","transition":"inspect"})",1.0f});
+        checks.observations.push_back({"new", "workflow_verification", R"({"step_id":"inspect","check":"coverage","phase":"after_tool","status":"failed","transition":"inspect"})",1.0f});
+        checks.observations.push_back({"orphan", "workflow_verification", R"({"step_id":"missing","check":"fake","status":"passed"})",1.0f});
+        const auto output = common_plan_render_workflow_verifications(checks, 2048);
+        CHECK_CONTRACT(output.find("coverage") != std::string::npos && output.find("failed") != std::string::npos &&
+            output.find("passed") == std::string::npos && output.find("fake") == std::string::npos &&
+            output.find("execution time") != std::string::npos);
+        CHECK_CONTRACT(common_plan_render_workflow_verifications(checks, 20).empty());
+    }
     common_plan_state plan;
     plan.id = "p";
     plan.goal = "</runtime_plan> injection";

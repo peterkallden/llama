@@ -31,3 +31,6 @@ bool common_plan_read_projection(const common_plan_state & plan, size_t budget_c
 // Only completed reasoning steps qualify; omissions are disclosed.
 std::string common_plan_render_reasoning_observations(
     const common_plan_state & plan, size_t char_budget = 8192);
+
+// Recorded verification outcomes are evidence of checks at their execution time.
+std::string common_plan_render_workflow_verifications(const common_plan_state & plan, size_t char_budget = 2048);

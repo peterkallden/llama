@@ -349,3 +349,27 @@ was not visible in its local context. The full answer and reflection still
 completed correctly. This should not be confused with the corrected absence of
 dimension codes in the data-retrieval argument prompt. Prior failed Luna runs
 remain documented above rather than being replaced by the successful result.
+
+## Continuation decision evidence
+
+Optional continuation selection now receives the same bounded plan tool
+observation projection already used by workflow choices, together with a
+bounded summary of recorded workflow verification outcomes. The newest
+outcome per step/check/phase is shown, including failed and unknown outcomes;
+records for unknown steps are excluded. Results are labeled as checks at their
+execution time and do not replace freshness or authorization gates. The
+existing numeric result handles remain in the prompt.
+
+The `eurostat-luna-continuation-evidence` run showed the catalogue and SDMX
+operations, six recorded passing checks, and the Sweden/2020 numeric result in
+the continuation prompt. The projection explicitly reported truncation. Luna
+selected `complete: true`, explaining that the catalogue, metadata and
+retrieval were established. This is one observed decision, not a guarantee of
+repeatability. Twelve focused CTest cases passed, including latest check status
+and missing-step coverage.
+
+The same run did not complete successfully: subsequent answer review did not
+see the materialized row and requested a read of already verified values; its
+later repair response also violated the reflection DSL. The host failed safely.
+This downstream review issue is distinct from continuation selection and the
+run is not claimed as a successful end-to-end response.

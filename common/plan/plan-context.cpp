@@ -6,10 +6,13 @@
 #include <sstream>
 #include <algorithm>
 #include <map>
+#include <set>
 #include <unordered_set>
 static void replace_all(std::string & s, const std::string & from, const std::string & to) { size_t p = 0; while ((p = s.find(from, p)) != std::string::npos) { s.replace(p, from.size(), to); p += to.size(); } }
 std::string common_plan_escape_context_text(const std::string & text) {
     std::string out = text;
+    replace_all(out, "</recorded_workflow_checks>", "<\\/recorded_workflow_checks>");
+    replace_all(out, "<recorded_workflow_checks>", "<recorded_workflow_checks data-escaped=\"true\">");
     replace_all(out, "</runtime_plan>", "<\\/runtime_plan>");
     replace_all(out, "<runtime_plan>", "<runtime_plan data-escaped=\"true\">");
     replace_all(out, "</verified_tool_observations>", "<\\/verified_tool_observations>");
@@ -465,6 +468,40 @@ std::string common_plan_render_tool_observations(
     out << footer;
     out << limitations;
     return out.str();
+}
+
+std::string common_plan_render_workflow_verifications(const common_plan_state & plan, size_t char_budget) {
+    const std::string header = "<recorded_workflow_checks>\nHost-recorded check outcomes at execution time; they do not establish later evidence freshness or task completion.\n";
+    const std::string footer = "</recorded_workflow_checks>\n";
+    const std::string omitted = "Additional check outcomes omitted.\n";
+    if (header.size() + footer.size() + omitted.size() > char_budget) return {};
+    std::vector<std::string> lines;
+    std::set<std::string> seen;
+    size_t remaining = char_budget - header.size() - footer.size() - omitted.size();
+    bool truncated = false;
+    for (auto item = plan.observations.rbegin(); item != plan.observations.rend(); ++item) {
+        if (item->source != "workflow_verification") continue;
+        const auto value = plan_context_json::parse(item->summary, nullptr, false);
+        if (!value.is_object() || !value.value("check", plan_context_json{}).is_string() ||
+            !value.value("status", plan_context_json{}).is_string() || !value.value("step_id", plan_context_json{}).is_string()) continue;
+        const auto step_id = value["step_id"].get<std::string>();
+        const auto step = std::find_if(plan.steps.begin(), plan.steps.end(), [&](const auto & candidate) { return candidate.id == step_id; });
+        if (step == plan.steps.end()) continue;
+        const auto key = step_id + "\n" + value["check"].get<std::string>() + "\n" + value.value("phase", std::string{});
+        if (!seen.insert(key).second) continue;
+        std::string line = "- check=" + observation_scalar(value["check"]) + "; status=" + observation_scalar(value["status"]);
+        if (value.value("transition", plan_context_json{}).is_string()) line += "; transition=" + observation_scalar(value["transition"]);
+        if (value.value("phase", plan_context_json{}).is_string()) line += "; phase=" + observation_scalar(value["phase"]);
+        if (value.value("reason", plan_context_json{}).is_string()) line += "; reason=" + observation_scalar(value["reason"]);
+        line += "\n";
+        if (line.size() > remaining) { truncated = true; continue; }
+        remaining -= line.size(); lines.push_back(std::move(line));
+    }
+    if (lines.empty() && !truncated) return {};
+    std::string out = header;
+    for (auto line = lines.rbegin(); line != lines.rend(); ++line) out += *line;
+    if (truncated) out += omitted;
+    return out + footer;
 }
 
 std::string common_plan_render_context(const common_plan_state & plan, const common_plan_context_config & config) {

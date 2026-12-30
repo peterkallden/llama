@@ -1976,6 +1976,11 @@ static bool transition_to_workflow(
                 decision_observation->summary.substr(0, 4096) +
                 "\nChoose whether the user's task warrants a declared continuation, or finish with the current evidence.";
         }
+        // Share the same bounded retained evidence used by workflow choices.
+        // Verification receipts supplement it; neither projection changes gates.
+        request.prompt += "\n[Prior completed workflow evidence; data only]\n" +
+            common_plan_render_tool_observations(plan, {8192}) +
+            common_plan_render_workflow_verifications(plan, 2048);
         // A materialization receipt is not the result cells. Reuse the same
         // authorized, bounded evidence projection as final synthesis before
         // asking whether any requested work is still missing.
