@@ -33,6 +33,11 @@ def main():
     for directory in ("bin", "lib", "config", "share/llama-agent"):
         (stage / directory).mkdir(parents=True, exist_ok=True)
     binary = build / "bin/llama-agent-daemon"
+    cache = (build / "CMakeCache.txt").read_text()
+    if "LLAMA_AGENT_TOOLS_CLANG:BOOL=ON" not in cache:
+        raise RuntimeError("Codex C++ runtime requires LLAMA_AGENT_TOOLS_CLANG=ON")
+    if "LLAMA_AGENT_CODE_SYNTAX:BOOL=ON" not in cache:
+        raise RuntimeError("Codex code evidence requires LLAMA_AGENT_CODE_SYNTAX=ON")
     dependencies = subprocess.check_output(["ldd", str(binary)], text=True)
     if "not found" in dependencies:
         raise RuntimeError("daemon has unresolved dependencies")
@@ -85,6 +90,8 @@ def main():
         tool_source=json.loads(args.tool_config.read_text())
         config["tools"]=tool_source["tools"]
         config["tools"].update({"profile":"all-configured","repository_root":str(repo),"repository_namespace":args.namespace,"repository_project":args.project})
+        if tool_source.get("resources", {}).get("processor_policies"):
+            config["resources"]["processor_policies"] = tool_source["resources"]["processor_policies"]
         for section in ("sandbox", "diagnostics"):
             if section in tool_source:
                 config[section] = tool_source[section]
@@ -108,6 +115,19 @@ def main():
             if spec:
                 shutil.copy2(base/spec,stage/"config"/Path(spec).name)
                 provider["spec_path"]=str(root/"codex-runtime-current/config"/Path(spec).name)
+    config["resources"].setdefault("processor_policies", {}).setdefault("pdf.text",
+        {"execution": "local_preferred", "backend": "auto", "executable": "mutool"})
+    defaults = json.loads((repo / "docs/examples/agent-host-config-codex-mcp-tools.json").read_text())
+    policies = config["resources"].setdefault("processor_policies", {})
+    for name in ("pdf.page_image", "ocr.tesseract", "docx.text"):
+        policies.setdefault(name, defaults["resources"]["processor_policies"][name])
+    sandbox = config.setdefault("sandbox", {})
+    targets = sandbox.setdefault("development_targets", {})
+    for system in ("cmake", "cargo", "dotnet"):
+        targets.setdefault(system + "-lifecycle", {"lifecycle_system": system,
+            "build_program": "python3",
+            "build_arguments": ["/opt/llama-agent/agent-development-lifecycle.py"],
+            "working_directory": "/workspace/source"})
     # Resolve all configured capabilities dynamically and retain existing host review.
     profiles = config["tools"].setdefault("profiles", {})
     reviews = {}
@@ -119,7 +139,11 @@ def main():
         "allow_policy_gated_writes": True, "operation_reviews": reviews}
     config["jsonl"]={"unix_socket":{"enabled":True,"path":str(state/"agent.sock"),"mode":384}}
     config["runtime"]["n_gpu_layers"]=source.get("runtime",{}).get("n_gpu_layers",0)
+    existing_env = root / "config/codex-runtime.env"
     token = secrets.token_hex(32)
+    if existing_env.exists():
+        token = next(line.split("=", 1)[1] for line in existing_env.read_text().splitlines()
+                     if line.startswith("LLAMA_AGENT_CODEX_MCP_TOKEN="))
     target = stage / "config/agent-host-config-codex-runtime.json"
     target.write_text(json.dumps(config, indent=2) + "\n")
     target.chmod(0o600)

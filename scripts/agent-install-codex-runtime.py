@@ -21,8 +21,13 @@ def main():
     root = args.agent_root.resolve()
     text = args.codex_config.read_text()
     parsed = tomllib.loads(text)
-    if 'llama-agent-runtime' in parsed.get('mcp_servers', {}):
-        raise RuntimeError('Runtime connection already exists; preserve and review it before replacement')
+    existing = parsed.get('mcp_servers', {}).get('llama-agent-runtime')
+    if existing:
+        host = json.loads((stage / 'config/agent-host-config-codex-runtime.json').read_text())['mcp']['inbound']
+        token = next(line.split('=', 1)[1] for line in (stage / 'config/codex-runtime.env').read_text().splitlines() if line.startswith('LLAMA_AGENT_CODEX_MCP_TOKEN='))
+        expected = 'http://127.0.0.1:' + str(host['port']) + host['path']
+        if existing.get('url') != expected or existing.get('http_headers', {}).get('Authorization') != 'Bearer ' + token:
+            raise RuntimeError('Existing connection differs from the staged endpoint or credential')
     manifest = json.loads((stage / 'build-manifest.json').read_text())
     for name, digest in manifest['files'].items():
         if hashlib.sha256((stage / name).read_bytes()).hexdigest() != digest:
@@ -58,13 +63,15 @@ def main():
     token = next(line.split('=', 1)[1] for line in (config / 'codex-runtime.env').read_text().splitlines()
                  if line.startswith('LLAMA_AGENT_CODEX_MCP_TOKEN='))
     host = json.loads((config / 'agent-host-config-codex-runtime.json').read_text())['mcp']['inbound']
-    text += '\n[mcp_servers.llama-agent-runtime]\nurl = ' + json.dumps('http://127.0.0.1:' + str(host['port']) + host['path'])
-    text += '\nhttp_headers = { Authorization = ' + json.dumps('Bearer ' + token) + ' }\nstartup_timeout_sec = 180\ntool_timeout_sec = 900\n'
-    tomllib.loads(text)
-    args.codex_config.write_text(text)
-    args.codex_config.chmod(0o600)
+    if not existing:
+        text += '\n[mcp_servers.llama-agent-runtime]\nurl = ' + json.dumps('http://127.0.0.1:' + str(host['port']) + host['path'])
+        text += '\nhttp_headers = { Authorization = ' + json.dumps('Bearer ' + token) + ' }\nstartup_timeout_sec = 180\ntool_timeout_sec = 900\n'
+        tomllib.loads(text)
+        args.codex_config.write_text(text)
+        args.codex_config.chmod(0o600)
     subprocess.run(['systemctl', '--user', 'daemon-reload'], check=True)
     subprocess.run(['systemctl', '--user', 'enable', '--now', unit.name], check=True)
+    subprocess.run(['systemctl', '--user', 'restart', unit.name], check=True)
     print(json.dumps({'release': str(release), 'backup': str(backup), 'service': unit.name}))
 
 
