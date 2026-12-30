@@ -49,6 +49,16 @@ identity, dataset bindings, compact DSL, and numerical evidence presentation.
   permitted identifier. The host rejects conflicting decisions and does not
   expose completion for mandatory continuation catalogs. This addresses an
   observed answer saying the request was fulfilled while selecting a join.
+- Continuation freshness depends on source evidence, workflow arguments and
+  handoffs, rather than derived verification receipts. The numeric-claim receipt
+  previously reopened a completed Eurostat workflow after a correct response.
+  Receipts remain in synthesis/review evidence; changing source observations or
+  arguments still invalidates the continuation decision.
+- Catalogue search and reformulation expose only `where` through the existing
+  model-field projection. The starter package is v84 and the Eurostat metadata
+  workflow is v14; fixed projections and bounds remain host-owned. This limits
+  the method contract but does not prove the generated filter is semantically
+  correct.
 - Concrete record and column selection retains the current result and its
   candidate attributes. Historical action context remains on workflow action
   choices rather than being repeated on those record-matching decisions.
@@ -72,9 +82,12 @@ Final follow-up verification continued on 2026-12-30.
 - Live checks use daemon `run_turn`, imported workflow definitions, registered
   tools, the ordinary continuation resolver and learning ingress.
 
-Ten focused CTest cases passed after the final host change: plan storage,
+Eleven focused CTest cases passed after the final host change: plan storage,
 reflection JSON, compact DSL grammar, workflow grounding, the tool catalog, and
-the five flexible workflow groups.
+the five flexible workflow groups, and synthesis-state regression coverage.
+The latter checks that verification receipts retain review visibility without
+reopening completed work, while changed arguments and source evidence do
+invalidate completion.
 The OpenAPI provider executable also passed separately, including its bounded
 error and provider-contract assertions.
 
@@ -85,7 +98,34 @@ error and provider-contract assertions.
 | Topic search followed by grouping | Passed | `search: "machine learning"`; the acquired dataset remains bound through schema selection and `count(*)`; `publication_year=2015, count=2` and `publication_year=2021, count=3` appear together in the final answer. |
 | Topic plus publication-year filter | Not accepted | The model supplied only `filter: publication_year:2021`, losing the topic, and chose `id` instead of `publication_year` as the grouping column. Valid tool execution does not repair that semantic mismatch. |
 | Discovery without analysis | Not accepted | The model changed the phrase to `machine_learning` and chose `fulltext` despite the request for titles and years only. No full-text call ran because the configured provider did not expose a compatible target. The returned records are a different query result set. |
-| Eurostat regression | Pending | Traced run in progress. |
+| Eurostat regression | Not accepted | A correct Sweden/2020 value of 25.2 passed metadata and numeric checks but was rejected by stale completion bookkeeping. After that host correction, new full runs failed earlier during catalogue argument generation; end-to-end success after the correction is not established. |
+
+The Eurostat runs distinguish three separate failures:
+
+- `eurostat-explicit-completion-regression`: the model explicitly completed the
+  verified retrieval, drafted Sweden's 2020 population density as 25.2 persons
+  per square kilometre, and received a supported reflection with no blocking
+  issues. Appending the numeric verification receipt changed the continuation
+  fingerprint and reopened mandatory work. The host therefore rejected the
+  otherwise supported draft. The regression test now covers this bookkeeping
+  sequence and preserves invalidation for changed source evidence or arguments.
+- `eurostat-stable-evidence-regression`: after the host correction, the model
+  omitted the catalogue predicate and emitted sorting plus `distinct` instead.
+  The broad result contained 64 identifiers; candidate selection refused the
+  existing maximum of 32. The continuation fix was not reached by this run.
+- `eurostat-filtered-evidence-regression`: after limiting the catalogue method's
+  model fields to `where`, the model generated repetitive incorrect predicates,
+  including dataset identities as column names, and reached the output limit.
+  The real turn failed during linked workflow argument selection. No successful
+  retrieval or final answer is claimed for this run.
+
+The traced argument prompt still includes the full available-dataset inventory,
+including unrelated older imports, even when the source is host-bound. The
+incorrect response copied inventory identities and types into predicate slots.
+This identifies unnecessary context in the argument-generation seam; it does
+not establish that removing it alone would fix model behavior. No inventory
+clearing, larger budgets, or task-specific host routing were used to turn these
+failures into a passing result.
 
 For the filtered case, the requested operation was a topical query with both
 `search: "machine learning"` and `filter: publication_year:2021`, followed by
