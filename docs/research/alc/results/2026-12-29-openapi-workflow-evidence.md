@@ -252,3 +252,28 @@ graph regression, but has not been exercised successfully by this full model
 run. No end-to-end success or learned repair pair is claimed. This remaining
 pre-sampling reformulation failure is separate from the corrected missing
 selection outcome after sampling.
+
+## Luna comparison
+
+The existing `luna` profile was found in the local web configuration. Its
+`openai-luna` base uses the HTTP backend and model ID `gpt-6-luna`.
+The comparison reused that provider declaration, the original question, compact
+DSL, persistent stores and test budgets, with context held at 8,192 tokens
+rather than the profile's usual 32,768. Credentials were supplied through the
+existing environment mechanism and are not included here.
+
+`eurostat-luna-sample-selection` reached the catalogue query, SDMX dataflow
+structure, content constraint and their dataset materialization. No catalogue
+sampling/reformulation was needed, so this run does not exercise the newly
+added sample-to-candidate transition. In contrast with Qwen's recent failures,
+the catalogue phase progressed to metadata inspection.
+
+The prepared `eurostat.getData` arguments contained only `format`, `lang` and
+`datasetCode`. Required pre-tool checks reported missing `/geo`, missing `/time`
+and unknown metadata support. The host therefore did not execute the data
+request and returned `Which geographic area should the statistics cover?`.
+The original question already specified Sweden and 2020. Although the wire
+result was `ok: true` / `turn_completed`, this is not an accepted answer to the
+statistical question: no requested observation was retrieved. The later loss
+of requested dimensions in argument completion/clarification remains distinct
+from catalogue query generation and from the sampling transition.
