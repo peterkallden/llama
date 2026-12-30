@@ -65,6 +65,7 @@ def main():
                    "--resource-blob-backend", "in-memory", "--resource-metadata-backend", "in-memory",
                    "--memory-namespace", "test", "--memory-project", "file-record-smoke"]
         environment = os.environ.copy()
+        environment["LLAMA_CACHE"] = str(root / "cache")
         if args.launcher:
             environment["LLAMA_AGENT_MCP_STDIO_SERVER"] = str(args.binary.resolve())
             environment["LLAMA_AGENT_CODEX_MCP_CONFIG"] = str(config_path)
