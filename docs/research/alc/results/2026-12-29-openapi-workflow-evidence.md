@@ -173,3 +173,50 @@ aggregation arguments are semantically correct.
 No successful tool-repair learning pair or parameter update is established by
 an ordinary successful discovery run. Collection, qualification, training and
 activation remain distinct stages.
+
+## Comparison with the last correctly grounded retrieval
+
+The correctly grounded `eurostat-explicit-completion-regression` run and the
+subsequent failures do not have identical model inputs. Its first argument
+prompt contained 15,557 characters and 17 dataset descriptors. The later
+`eurostat-filtered-evidence-regression` contained 17,832 characters and 22
+descriptors. New imports accumulated in the persistent store. The continuation
+fingerprint correction cannot explain catalogue argument generation: it changes
+completion bookkeeping after evidence acquisition, not the action prompt.
+The later `where` field restriction prevented unrelated sort arguments but did
+not remove irrelevant source-choice context, and did not restore retrieval.
+
+Argument generation now retains the complete inventory when the projected tool
+contract still permits dataset selection. Otherwise it shows only sources found
+in the fixed bindings. Filtering preserves original dN/index identities and
+column metadata. Source authorization, execution validation, method selection
+and full reference execution are unchanged. This uses the existing inventory
+renderer rather than another source selector.
+
+The same original question, persistent store and budgets were used for
+`eurostat-scoped-inventory-regression`. The first argument prompt decreased to
+6,222 characters and one dataset descriptor. The first generated action was
+`where: title = "population density"`; the model then chose the existing sample
+and reformulation path. This restores the shape of the first action seen in the
+correctly grounded run, but does not establish full task success.
+
+During reformulation the model copied sample-row attributes into multiple AND
+predicates, including a dataset URI as a column condition. A malformed
+multiword field was rejected (`unsupported dataset condition operator: start`),
+but the model's correction removed that immediate syntax problem while
+retaining the excess predicates. Further catalogue searches returned no useful
+candidates. This is a separate remaining failure in method adherence during
+reformulation; the inventory reduction alone is insufficient.
+
+All eleven focused CTest cases passed after the inventory change, including
+source-filtered rendering without handle renumbering and argument generation
+without unrelated dataset-selection context. A successful end-to-end rerun is
+not claimed from these tests.
+
+The full scoped-inventory run ended with `turn_failed`: the final reformulation
+was rejected with `workflow transition retry-catalogue-search (data.query):
+unsupported dataset condition operator: code`. No Sweden observation or
+successful final response was produced in that run. The next correction must
+address the catalogue reformulation's predicate shape and validation feedback,
+rather than increasing budgets or reversing source bindings and completion
+bookkeeping.
