@@ -1696,8 +1696,14 @@ common_agent_route_selection_result select_agent_planning_route(
     }
     std::vector<std::string> ids;
     std::string available;
+    const bool explicit_completion = continuation_choice &&
+        request.tool_output_format == common_agent_tool_output_format::compact_dsl &&
+        std::any_of(catalog.candidates.begin(), catalog.candidates.end(), [](const auto & candidate) {
+            return candidate.kind == common_agent_route_kind::normal_plan;
+        });
     for (const auto & candidate : catalog.candidates) {
         ids.push_back(candidate.id);
+        if (explicit_completion && candidate.kind == common_agent_route_kind::normal_plan) continue;
         available += "- " + candidate.id + ": " + bounded_model_text(candidate.description, 384);
         if (candidate.blueprint_definition) {
             append_blueprint_field(available, "goal", candidate.blueprint_definition->goal);
@@ -1733,9 +1739,18 @@ common_agent_route_selection_result select_agent_planning_route(
         schema["properties"]["reason"] = {{"type","string"},{"minLength",1},{"maxLength",256}};
         schema["required"].push_back("reason");
     }
+    if (explicit_completion) {
+        auto continuation_ids = ids;
+        continuation_ids.erase(std::remove(continuation_ids.begin(), continuation_ids.end(), "normal-plan"), continuation_ids.end());
+        schema["properties"]["route_id"]["enum"] = continuation_ids;
+        schema["properties"]["route_id"]["description"] = "Required only when complete is false; omit when complete is true.";
+        schema["properties"]["complete"] = {{"type", "boolean"}};
+        schema["required"] = json::array({"reason", "complete", "confidence"});
+    }
     const std::string selection_method = continuation_choice
-        ? "Choose whether the completed observations are sufficient for the user's request. "
-          "normal-plan means finish with the current evidence and disclose its limits; it does not start a new plan. "
+        ? (explicit_completion
+            ? std::string("Set complete=true when the completed observations establish every requested result; omit route_id. ")
+            : std::string("Choose whether the completed observations are sufficient for the user's request. normal-plan means finish with the current evidence and disclose its limits; it does not start a new plan. ")) +
           "Assess acquisition and each requested analysis or verification separately. "
           "Choose a continuation for any requested result that has not been produced. "
           "When the user requests a method, assess its executed outcome before finishing. "
@@ -1748,27 +1763,41 @@ common_agent_route_selection_result select_agent_planning_route(
           "If no route semantically fits the complete task, choose normal-plan. ";
     common_chat_msg system{
         "system",
-        "Choose one route_id from the host-compiled routes. "
+        (explicit_completion
+            ? std::string("Decide whether the user's request is complete. If complete=false, choose one route_id for the missing work. ")
+            : std::string("Choose one route_id from the host-compiled routes. ")) +
         "Do not invent blueprints, workflows, tools, datasets, or arguments. " +
         (may_clarify ? std::string("Choose __clarify__ with a self-contained question only when a missing user decision materially changes the requested outcome or next step and cannot be established from available evidence. This does not request execution permission. ") : std::string{}) + selection_method +
         "Consider each entry objective and prerequisite; do not invent missing identifiers or inputs.\n" + available};
     if (explain_continuation) system.content +=
         "\nBefore choosing, give one sentence identifying the requested result still missing from the completed observations, "
-        "or stating how the observations establish every requested result. Return reason before route_id and confidence.";
+        "or stating how the observations establish every requested result. " +
+        (explicit_completion
+            ? std::string("Return reason, then complete. Return route_id only when complete=false. End with confidence.")
+            : std::string("Return reason before route_id and confidence."));
     common_chat_msg user{"user", "[User request]\n" + request.prompt};
     common_agent_generation_request selection_request;
     if (!prepare_selection_request(request, generation_config,
             common_agent_generation_purpose::route_selection, {system, user},
             std::max(generation_config.n_predict, 64), "selection.route", schema, selection_request, error)) return result;
     if (explain_continuation) {
-        selection_request.grammar = R"gbnf(root ::= "open! selection.route\nreason: " text "\nroute_id: " route "\nconfidence: " confidence
+        selection_request.grammar = explicit_completion
+            ? R"gbnf(root ::= "open! selection.route\nreason: " text "\ncomplete: " decision
+decision ::= "true\nconfidence: " confidence | "false\nroute_id: " route "\nconfidence: " confidence
+)gbnf"
+            : R"gbnf(root ::= "open! selection.route\nreason: " text "\nroute_id: " route "\nconfidence: " confidence
+)gbnf";
+        selection_request.grammar += R"gbnf(
 text ::= "\"" character{1,256} "\""
 character ::= [^"\\\n\r] | "\\" ["\\/bfnrt]
 confidence ::= "0" ("." [0-9]{1,6})? | "1" ("." "0"{1,6})?
 route ::= )gbnf";
-        for (size_t index = 0; index < ids.size(); ++index) {
-            if (index) selection_request.grammar += " | ";
-            selection_request.grammar += json(json(ids[index]).dump()).dump();
+        bool first = true;
+        for (const auto & id : ids) {
+            if (explicit_completion && id == "normal-plan") continue;
+            if (!first) selection_request.grammar += " | ";
+            selection_request.grammar += json(json(id).dump()).dump();
+            first = false;
         }
         selection_request.grammar += "\n";
     }
@@ -1780,7 +1809,16 @@ route ::= )gbnf";
     }
     json value;
     if (!parse_selection_response(request, "selection.route", schema, generation_result.content, value, error)) return result;
-    const auto selected = value.value("route_id", std::string{});
+    auto selected = value.value("route_id", std::string{});
+    if (explicit_completion) {
+        if (value.at("complete").get<bool>()) {
+            if (value.contains("route_id")) { error = "completed continuation decision must omit route_id"; return result; }
+            selected = "normal-plan";
+        } else if (selected.empty() || selected == "normal-plan") {
+            error = "unfinished continuation decision requires an available workflow route";
+            return result;
+        }
+    }
     if (may_clarify && selected == "__clarify__") {
         const auto question = value.value("question", std::string{});
         if (question.empty()) { error = "route clarification requires a question"; return result; }

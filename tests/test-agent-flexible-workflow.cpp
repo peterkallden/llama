@@ -258,6 +258,7 @@ void selection_formats() {
     common_agent_route_catalog catalog;
     common_agent_route_candidate normal; normal.id = "normal-plan";
     auto workflow = normal; workflow.id = "blueprint:investigation:workflow:workflow://investigation/identity-analysis@v5";
+    workflow.kind = common_agent_route_kind::blueprint_workflow;
     workflow.blueprint_definition.emplace();
     workflow.blueprint_definition->goal = "Verify an already identified record";
     workflow.blueprint_definition->success_criteria = "Record evidence is verified";
@@ -298,10 +299,29 @@ void selection_formats() {
 
     request.tool_output_format = common_agent_tool_output_format::compact_dsl;
     scripted_inference explained_continuation;
-    explained_continuation.replies = {"open! selection.route\nreason: \"Every requested result is present.\"\nroute_id: \"normal-plan\"\nconfidence: 0.9"};
+    explained_continuation.replies = {"open! selection.route\nreason: \"Every requested result is present.\"\ncomplete: true\nconfidence: 0.9"};
     const auto explained = select_agent_planning_route(explained_continuation, config, request, catalog, error, true);
     require(explained.route_id == normal.id && explained.reason == "Every requested result is present.",
         "continuation lost its bounded decision explanation: " + error);
+    scripted_inference unfinished;
+    unfinished.replies = {"open! selection.route\nreason: \"A requested analysis is missing.\"\ncomplete: false\nroute_id: " + json(workflow.id).dump() + "\nconfidence: 0.9"};
+    require(select_agent_planning_route(unfinished, config, request, catalog, error, true).route_id == workflow.id,
+        "unfinished continuation did not preserve its selected method: " + error);
+    scripted_inference conflicting_finish;
+    conflicting_finish.replies = {"open! selection.route\nreason: \"Every result is present.\"\ncomplete: true\nroute_id: " + json(workflow.id).dump() + "\nconfidence: 0.9"};
+    require(!select_agent_planning_route(conflicting_finish, config, request, catalog, error, true).route_id && !error.empty(),
+        "complete continuation also selected a workflow");
+    scripted_inference missing_method;
+    missing_method.replies = {"open! selection.route\nreason: \"Analysis is missing.\"\ncomplete: false\nconfidence: 0.9"};
+    require(!select_agent_planning_route(missing_method, config, request, catalog, error, true).route_id && !error.empty(),
+        "unfinished continuation omitted its method");
+    auto required_catalog = catalog;
+    required_catalog.candidates = {workflow, workflow};
+    required_catalog.candidates.back().id += "-second";
+    scripted_inference forbidden_finish;
+    forbidden_finish.replies = {"open! selection.route\nreason: \"Finish.\"\ncomplete: true\nconfidence: 0.9"};
+    require(!select_agent_planning_route(forbidden_finish, config, request, required_catalog, error, true).route_id && !error.empty(),
+        "completion bypassed a mandatory continuation catalog");
     scripted_inference invalid;
     invalid.replies = {R"({"route_id":"normal-plan","confidence":0.9})"};
     require(!select_agent_planning_route(invalid, config, request, catalog, error).route_id && !error.empty(),

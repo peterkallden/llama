@@ -603,6 +603,10 @@ request can finish with the verified rows instead of being forced into another
 analytical query.
 The optional continuation decision receives the same bounded numerical evidence
 projection used by final synthesis, rather than only a materialization receipt.
+Compact optional-continuation selection declares `complete` explicitly. A
+complete decision omits the workflow identifier; an incomplete decision must
+choose a permitted continuation. Required continuations do not expose this
+finish option.
 
 Both dataset analysis and grouped counts declare `data.aggregate` as numeric
 evidence. The existing grounding path retains executed arguments and evidence
