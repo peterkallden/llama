@@ -774,7 +774,12 @@ requirements generically. The starter library covers these host-tool domains:
   procedure restricts catalogue filtering to one title substring; requested
   geography and period are checked later against SDMX metadata, not as
   guessed catalogue predicates. The metadata graph runs a model-parameterized bounded `data.query` over the
-  host-materialized catalogue. Its compact DSL accepts `where: title
+  host-materialized catalogue. Package v85 lets observed sample rows enter the
+  existing `choose-dataflow` candidate selection directly. Sampling remains
+  discovery evidence: the selected code must still pass the ordinary SDMX
+  metadata, geography, period and unit checks before retrieval. Empty samples
+  cannot select a candidate; reformulation and bounded completion remain
+  available when no observed candidate fits. Its compact DSL accepts `where: title
   "population density"` as a host-defined case-insensitive `contains`
   predicate; explicit operators remain available for other comparisons. The
   Package v72 adds a model-owned recovery decision after catalogue queries.
@@ -783,8 +788,8 @@ requirements generically. The starter library covers these host-tool domains:
   terminal `catalogue_unresolved` outcome. Inspection is bound to the original
   catalogue handoff, not a derived query result. Schema/sample choices are
   bounded to one use per decision and search retries to two uses per decision;
-  ordinary execution budgets also apply. Sample rows do not directly enter
-  candidate selection: the model searches again before choosing a code.
+  ordinary execution budgets also apply. Nonempty sample rows can be reused
+  by the same candidate selector as catalogue query results.
   A query with no matches is a successful observation, not a fabricated tool
   failure, and the host does not rewrite the model's predicate. Arguments
   selected by the model for an explicit linked entry belong to that entry's

@@ -1594,6 +1594,64 @@ void grouped_count_workflow_contracts() {
         "grouped count lost the source identity, grouping selection or fixed row-count measure");
 }
 
+void sampled_catalogue_candidate_contracts() {
+    std::ifstream input(std::string(LLAMA_AGENT_SOURCE_DIR) + "/docs/examples/agent-bootstrap-workflows-v1.json");
+    std::stringstream text; text << input.rdbuf();
+    common_agent_bootstrap_package package;
+    std::string error;
+    require(common_agent_package_parse_json(text.str(), package, error), error);
+    const auto workflow = std::find_if(package.workflows.begin(), package.workflows.end(), [](const auto & value) {
+        return value.definition.workflow_ref == "workflow://eurostat/metadata-resolution";
+    });
+    require(workflow != package.workflows.end(), "metadata workflow is missing");
+    common_agent_route_candidate route;
+    route.id = "sampled-catalogue";
+    route.resolved_tools = workflow->definition.allowed_tools;
+    route.workflow_definition = workflow->definition;
+    route.workflow_definition->start_state = "catalogue_sample_pending";
+    common_plan_state plan;
+    plan.id = "sampled-catalogue"; plan.workflow_definition = route.workflow_definition;
+    plan.route_binding = common_plan_route_binding{}; plan.route_binding->route_id = route.id;
+    common_plan_step sampled{"sample", "Sample catalogue", "Discover candidates"};
+    sampled.status = common_plan_step_status::completed;
+    sampled.tool_call = common_plan_tool_call{"dataset.sample", R"({"dataset":"dataset://catalogue","rows":5})"};
+    sampled.semantic_alias = "workflow-transition:sample-catalogue-values";
+    plan.steps.push_back(sampled);
+    common_plan_observation observation{"tool:sample:dataset.sample", "dataset.sample",
+        R"({"ok":true,"result":{"rows":[{"title":"Population density","code":"tps00003"}],"sampling":{"suggestions_only":true},"result_truncated":true}})", 1.0f};
+    plan.observations.push_back(observation);
+    std::vector<std::string> selections;
+    const auto provider = make_agent_workflow_graph_continuation(route,
+        [&](const auto &, const auto & transition, std::string & choice, std::string & failure) {
+            selections.push_back(transition.id);
+            choice = transition.id == "assess-catalogue-inspection" ? "select" : "tps00003";
+            failure.clear(); return true;
+        });
+    common_agent_workflow_continuation next;
+    require(provider(plan, sampled.id, observation, next, error) && next.size() == 1, error);
+    require(selections == std::vector<std::string>{"assess-catalogue-inspection", "choose-dataflow"} &&
+        next.front().tool_call && next.front().tool_call->name == "eurostat_sdmx.getStructure" &&
+        json::parse(next.front().tool_call->arguments_json)["resourceID"] == "tps00003",
+        "sampled candidate was queried again or bypassed metadata inspection");
+    const auto invented = make_agent_workflow_graph_continuation(route,
+        [](const auto &, const auto & transition, std::string & choice, std::string & failure) {
+            choice = transition.id == "assess-catalogue-inspection" ? "select" : "invented";
+            failure.clear(); return true;
+        });
+    require(!invented(plan, sampled.id, observation, next, error), "sample admitted an unobserved dataset code");
+    auto empty = observation;
+    empty.summary = R"({"ok":true,"result":{"rows":[]}})";
+    bool offered_select = false;
+    const auto stopped = make_agent_workflow_graph_continuation(route,
+        [&](const auto &, const auto & transition, std::string & choice, std::string & failure) {
+            offered_select = std::any_of(transition.choices.begin(), transition.choices.end(),
+                [&](const auto & value) { return value.id == "select" && common_plan_workflow_choice_available(empty, value); });
+            choice = "stop"; failure.clear(); return true;
+        });
+    require(stopped(plan, sampled.id, empty, next, error) && !offered_select && next.empty(),
+        "empty sampling offered candidate selection or lost bounded completion");
+}
+
 void reusable_dataset_blueprint_contracts() {
     std::ifstream input(std::string(LLAMA_AGENT_SOURCE_DIR) + "/docs/examples/agent-bootstrap-workflows-v1.json");
     std::stringstream text; text << input.rdbuf();
@@ -1879,7 +1937,7 @@ void package_contracts() {
 int main(int argc, char ** argv) {
     require(argc == 2, "choose formats, dataset-handles, continuation, blueprint or package");
     const std::string group = argv[1];
-    if (group == "formats") { selection_formats(); workflow_argument_budget_contracts(); workflow_model_field_contracts(); materialized_dataset_handoff_contracts(); grouped_count_workflow_contracts(); reusable_dataset_blueprint_contracts(); }
+    if (group == "formats") { selection_formats(); workflow_argument_budget_contracts(); workflow_model_field_contracts(); materialized_dataset_handoff_contracts(); grouped_count_workflow_contracts(); sampled_catalogue_candidate_contracts(); reusable_dataset_blueprint_contracts(); }
     else if (group == "dataset-handles") { workflow_action_dataset_handles(); dataset_projection_contracts(); result_requirement_selection(); }
     else if (group == "continuation") { targeted_sample_contracts(); resource_argument_contracts(); resumed_resource_review_contract(); transitions_and_resume(); automatic_resume_capacity(); preplan_question_contract(); preplan_driver_contract(); research_input_context_contract(); review_read_progress_contracts(); review_entry_contracts(); issued_cursor_contracts(); workflow_no_progress_contracts(); }
     else if (group == "blueprint") blueprint_and_publication_context();

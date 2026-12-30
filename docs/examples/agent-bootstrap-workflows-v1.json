@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v84",
+  "version": "v85",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -1190,7 +1190,7 @@
           "from_transition": "inspect-toc-schema",
           "from_terminal_state": "catalog_schema_ready",
           "workflow_ref": "workflow://eurostat/metadata-resolution",
-          "workflow_revision": "v14",
+          "workflow_revision": "v15",
           "bindings": [
             {
               "transition": "search-catalogue",
@@ -1260,12 +1260,12 @@
     },
     {
       "id": "eurostat-metadata-resolution-path-v2",
-      "source_revision": "agent-workflows-starter@v84",
+      "source_revision": "agent-workflows-starter@v85",
       "workflow_ref": "workflow://eurostat/metadata-resolution",
-      "workflow_revision": "v14",
+      "workflow_revision": "v15",
       "preferred_thinking_mode": "deliberate",
       "family": "openapi",
-      "graph_revision": "eurostat-metadata-resolution-graph@v14",
+      "graph_revision": "eurostat-metadata-resolution-graph@v15",
       "allowed_tools": [
         "eurostat_sdmx.getStructure",
         "dataset.inspect",
@@ -1439,8 +1439,16 @@
           "from": "catalogue_inspected",
           "to": "catalogue_retry_pending",
           "kind": "model_choice",
-          "model_instruction": "Use the actual field values and sampling method to reformulate the query. A repeated identical sample provides no new evidence; reuse the retained examples. Suggestions do not prove semantic compatibility.",
+          "model_instruction": "When observed rows contain a plausible catalogue candidate, select it for metadata inspection instead of searching for it again. Sampling only discovers candidates; SDMX metadata must still verify measure, geography, period and unit. Reformulate only when no observed candidate plausibly matches.",
           "choices": [
+            {
+              "id": "select",
+              "description": "The observed catalogue rows include a plausible candidate. Reuse those rows for candidate selection, then verify its metadata.",
+              "to": "catalogue_candidates_ready",
+              "requires": [
+                "/result/rows/0"
+              ]
+            },
             {
               "id": "schema",
               "description": "Inspect available catalogue columns before deciding how to search.",
@@ -3774,7 +3782,7 @@
       "workflow_bindings": [
         {
           "workflow_ref": "workflow://eurostat/metadata-resolution",
-          "workflow_revision": "v14"
+          "workflow_revision": "v15"
         }
       ],
       "next_action": "resolve-dataflow-structure",
