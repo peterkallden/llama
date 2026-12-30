@@ -1,0 +1,135 @@
+# OpenAPI workflow evidence and dataset handoff
+
+## Scope
+
+This verifies the ordinary agent workflow and learning-observation producer
+path. It is not an ALC training, generalization, or acceleration experiment.
+The original model weights remain unchanged.
+
+OpenAlex rules remain in the starter workflow package and provider declaration.
+Host changes concern generic argument projection, error reporting, workflow
+identity, dataset bindings, compact DSL, and numerical evidence presentation.
+
+## Corrections
+
+- Failed HTTP operations retain a bounded, UTF-8-safe API explanation with the
+  failed arguments. Repair reuses the existing contract and grammar path.
+- Workflow transitions can expose selected model argument fields while retaining
+  the complete host execution schema and fixed arguments.
+- Removing fixed fields can make formerly exclusive schema alternatives
+  overlap. The projected partial-call schema permits those completions; the
+  original merged-call schema still enforces source exclusivity.
+- Search-method selection distinguishes concrete requested filter values from
+  requests to group records by a field. The lexical prerequisite is declared in
+  the workflow rather than hard-coded in the host.
+- Materialized dataset identity survives workflow handoff, including a terminal
+  model-choice envelope referring to the acquisition.
+- The selected operation precedes source-only bindings when constructing the
+  existing dataset A* proposal.
+- Terminal continuation links resolve against the validated terminal choice,
+  rather than only the last tool transition.
+- Model-facing aggregation requires measures. Primitive compact-DSL directives
+  use typed positional or named slots rather than unrestricted call-like text.
+- A generic grouped-count method selects a real schema column and constructs
+  the row-count operation in the host.
+- OpenAlex explicitly selects the remaining method after acquisition. Generic
+  analysis, grouped counts, quality, joins, full text and discovery completion
+  remain separate declared outcomes. A selected method has a required link;
+  the model is not asked to opt out after already choosing the method.
+- Eurostat's further-analysis links are optional after verified retrieval and
+  materialization. A retrieval-and-inspection request need not manufacture a
+  second query. Required metadata, dimension, status and numeric-evidence checks
+  remain in place.
+- Optional continuation selection uses the same bounded numerical evidence
+  projection as final synthesis. Previously its prompt contained only a
+  one-row/nine-column receipt; the actual Sweden/2020 value was shown only
+  after another analysis had already been chosen.
+- Compact optional continuation selection declares completion explicitly. A
+  complete answer omits a continuation identifier; incomplete work requires a
+  permitted identifier. The host rejects conflicting decisions and does not
+  expose completion for mandatory continuation catalogs. This addresses an
+  observed answer saying the request was fulfilled while selecting a join.
+- Concrete record and column selection retains the current result and its
+  candidate attributes. Historical action context remains on workflow action
+  choices rather than being repeated on those record-matching decisions.
+- Aggregation participates in existing numeric grounding. Compact synthesis
+  supplies qualitative prose; named result records and source identity are
+  rendered from host evidence and pass through the existing claim verifier.
+- The shared result-context mapper handles both positional rows with headers
+  and already named row objects. Group keys and counts remain in the same
+  public record; scan and row-count receipt metadata are not emitted as findings.
+
+## Verification environment
+
+Final follow-up verification continued on 2026-12-30.
+
+- Model: Qwen2.5 1.5B Q4_K_M, GPU execution with automatic fitting.
+- Context: 8,192 tokens; tracing and generation tracing enabled.
+- OpenAlex: existing OpenAPI provider, bounded five-record page, projection
+  `id,display_name,publication_year`.
+- The persistent Cozo store retains older, identically named OpenAlex imports.
+  A fresh store would mask the source-selection regression.
+- Live checks use daemon `run_turn`, imported workflow definitions, registered
+  tools, the ordinary continuation resolver and learning ingress.
+
+Ten focused CTest cases passed after the final host change: plan storage,
+reflection JSON, compact DSL grammar, workflow grounding, the tool catalog, and
+the five flexible workflow groups.
+The OpenAPI provider executable also passed separately, including its bounded
+error and provider-contract assertions.
+
+## Live verification
+
+| Case | Result | Evidence |
+| --- | --- | --- |
+| Topic search followed by grouping | Passed | `search: "machine learning"`; the acquired dataset remains bound through schema selection and `count(*)`; `publication_year=2015, count=2` and `publication_year=2021, count=3` appear together in the final answer. |
+| Topic plus publication-year filter | Not accepted | The model supplied only `filter: publication_year:2021`, losing the topic, and chose `id` instead of `publication_year` as the grouping column. Valid tool execution does not repair that semantic mismatch. |
+| Discovery without analysis | Not accepted | The model changed the phrase to `machine_learning` and chose `fulltext` despite the request for titles and years only. No full-text call ran because the configured provider did not expose a compatible target. The returned records are a different query result set. |
+| Eurostat regression | Pending | Traced run in progress. |
+
+For the filtered case, the requested operation was a topical query with both
+`search: "machine learning"` and `filter: publication_year:2021`, followed by
+grouping on `publication_year`. Instead, the API returned a broad 2021 page
+including PRISMA reporting guidelines and global cancer statistics. The model's
+reflection accepted the response. This is a negative observation about semantic
+argument/column choice and its review, rather than a failure of the native
+row-count arithmetic.
+
+Standalone method discovery was checked through the real package installer and
+route compiler on a dataset-only host: grouped counts, analysis and quality are
+offered without an OpenAPI provider; the dedicated join blueprint appears only
+with the multiple-dataset prerequisite. Removing aggregation capability removes
+the grouped-count route while preserving the join route. This is a catalog and
+admission test, not a new model-backed join execution proof.
+The package also declares the shared grouped-count target in existing web
+research, literature/entity search and Eurostat dataset handoffs. This avoids
+limiting discoverability to a new task's initial catalog.
+
+## Negative observations and limits
+
+Earlier executions completed their scheduled plans while failing the requested
+analysis. A completed turn is not the semantic acceptance criterion.
+
+Observed failures included selecting an older dataset, selecting schema
+inspection instead of the chosen aggregation, omitting `group_by`, treating a
+terminal method choice as completion without running its continuation, and
+omitting or inventing counts in prose. These motivated the corrections above.
+Replacing spaces in a search phrase with underscores also produced a different
+live OpenAlex result set. The declared search method now explicitly preserves
+natural-language phrase spacing.
+
+A separate direct-entry test supplied a literal dataset URI while many
+identically named datasets were available. The small model selected a different
+allowed dataset handle. The grouped-count operation itself executed, but that
+test is not accepted as correct source selection. Acquisition-bound handoff and
+free model source selection must not be conflated.
+
+The generic broad analysis path also accepted a row-count measure with an
+irrelevant column token and an arbitrary output alias. The declared grouped
+count method avoids generating those arguments by using the existing
+`count(*)` contract. This is not evidence that arbitrary model-selected
+aggregation arguments are semantically correct.
+
+No successful tool-repair learning pair or parameter update is established by
+an ordinary successful discovery run. Collection, qualification, training and
+activation remain distinct stages.
