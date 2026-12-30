@@ -1471,6 +1471,12 @@ void workflow_model_field_contracts() {
     require(selected == "text" && definition.start_state == "query", "entry choice did not select the tool state");
     require(selector.requests.front().messages.back().content.find("\"id\":\"dated\"") == std::string::npos,
         "request prerequisite exposed a value-dependent choice without a value");
+    auto header_definition = definition; header_definition.start_state = "choose";
+    scripted_inference header_repair;
+    header_repair.replies = {"selection.candidate\nid: text", "open! selection.candidate\nreason: \"Topic only.\"\nid: text"};
+    require(select_agent_planning_workflow_entry(header_repair, config, request, header_definition, selected, error) &&
+        selected == "text" && header_repair.requests.size() == 2,
+        "missing selection header did not receive one bounded format correction");
     auto dated_definition = definition;
     dated_definition.start_state = "choose";
     auto dated_request = request;
@@ -1507,6 +1513,15 @@ void workflow_model_field_contracts() {
         request.tool_output_format, error);
     require(corrected.action && !json::parse(corrected.action->arguments_json).contains("filter"),
         "excluded model argument reached execution");
+    scripted_inference malformed;
+    malformed.replies = {"The source identifier is missing.", "open! catalog.list\nsearch: energy"};
+    const auto repaired = select_agent_planning_workflow_action(malformed, config, request, {tool}, {binding}, {},
+        request.tool_output_format, error);
+    require(repaired.action && malformed.requests.size() == 2 &&
+        malformed.requests.front().messages.back().content.find("Host-supplied argument fields") != std::string::npos &&
+        malformed.requests.back().messages.back().content.find("No prose or function-call parentheses") != std::string::npos &&
+        malformed.requests.back().messages.back().content.find("requires parentheses") == std::string::npos,
+        "flat action repair hid host inputs or prescribed incompatible call syntax");
     const auto args = json::parse(action.action->arguments_json);
     require(args["search"] == "energy" && args["per_page"] == 2 && !args.contains("filter"),
         "workflow projection changed host binding or admitted an excluded field");

@@ -277,3 +277,75 @@ result was `ok: true` / `turn_completed`, this is not an accepted answer to the
 statistical question: no requested observation was retrieved. The later loss
 of requested dimensions in argument completion/clarification remains distinct
 from catalogue query generation and from the sampling transition.
+
+## Dimension evidence correction
+
+Inspection of the Luna HTTP request confirms that the original Sweden/2020
+question remained in the argument prompt. The model was shown only the
+materialization receipt for the content constraint (61 rows, 15 columns), not
+the actual dimension values. The existing handoff row preview excluded outputs
+above five rows. Luna omitted the optional code fields rather than guessing;
+the subsequent required-field gate asked the user for already specified intent.
+
+The handoff now uses the existing grounding reader to project observed codes
+for declared `dimension_membership` checks. It resolves the dataset through the
+check's handoff pointer and only reads the matching verified dataset reference.
+Code groups retain constraint-region, region-inclusion and key-inclusion flags.
+The 4,096-character projection is explicitly discovery context, never a proof
+of allowed combinations. Overflow emits an omission notice instead of a partial
+set presented as complete. The original membership and retrieval checks remain
+unchanged; no country, year or model-specific routing is introduced.
+
+Eleven focused CTest cases passed after the correction. New assertions cover
+metadata above five rows, grouped flags, projection overflow, undeclared checks
+and unavailable data readers.
+
+The first corrected Luna run, `eurostat-luna-dimension-context`, supplied `geo:
+SE` and `time: "2020"`. All six declared metadata/dimension/status checks and
+the numeric claim check passed; the retrieved value was 25.2. The turn then
+failed safely during reflection: Luna appended prose to `reflect supported`,
+which is forbidden by the compact verdict grammar. The ordinary review text
+now states the exact bare supported verdict and the two-line incorrect/missing
+formats. Parser acceptance was not broadened.
+
+A following run, `eurostat-luna-dimension-review`, exposed another generic
+argument-completion issue. Luna could see dimension candidates but considered
+its hidden host-bound dataset identifier missing. Its prose reply was rejected
+with the legacy diagnostic `compact DSL call syntax requires parentheses`;
+following that diagnostic produced an incompatible function-style call.
+Argument prompts now name the fields already supplied by host bindings without
+publishing their values, and parse-repair feedback specifies the flat action
+format. Concrete validation diagnostics are retained; only the misleading
+parentheses instruction is replaced. A scripted inference regression verifies
+host-bound-field context and correction to a flat action. All eleven focused
+CTest cases passed again after these changes.
+
+`eurostat-luna-bound-input-context` stopped earlier, while selecting the
+catalogue code: the model returned `selection.candidate` without the required
+`open!` header. Candidate selection now allows one format-only regeneration
+for that specific missing-header error. It uses the identical candidate schema
+and enum, and does not relax parsing or retry semantic/out-of-catalog choices.
+A regression verifies the bounded header correction. Eleven focused CTest
+cases passed after this addition.
+
+### Accepted Luna execution
+
+`eurostat-luna-format-recovery` completed successfully with reflection enabled.
+The model selected `tps00003` from the actual catalogue result, supplied `geo:
+SE` and corrected the time scalar to `time: "2020"`. All six declared checks
+passed: geography, period, metadata membership, returned dimensions, observation
+status and returned-code membership. The declared numeric claim for 25.2 also
+passed. The review returned exactly `reflect supported`.
+
+The public answer identifies Sweden, 2020, annual population density and persons
+per square kilometre, and reports 25.2. The host appends the verified named row,
+including geo/time/unit and the actual dataset reference. This establishes one
+accepted full execution with Luna under the comparison configuration, not
+model-independent reliability or an ALC training result.
+
+A remaining diagnostic is that the optional continuation decision selected
+additional dataset analysis while saying the earlier catalogue/metadata chain
+was not visible in its local context. The full answer and reflection still
+completed correctly. This should not be confused with the corrected absence of
+dimension codes in the data-retrieval argument prompt. Prior failed Luna runs
+remain documented above rather than being replaced by the successful result.

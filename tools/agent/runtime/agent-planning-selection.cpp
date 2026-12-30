@@ -874,6 +874,17 @@ common_agent_workflow_action_selection_result select_agent_planning_workflow_act
     }
     const auto contracts = workflow_action_contracts(model_tools, error);
     if (!error.empty()) return result;
+    std::string bound_input_context;
+    for (const auto & binding : fixed_bindings) {
+        if (!names.count(binding.tool_name)) continue;
+        const auto bound = json::parse(binding.arguments_json, nullptr, false);
+        if (!bound.is_object() || bound.empty()) continue;
+        bound_input_context += "\n" + binding.tool_name + ":";
+        for (const auto & field : bound.items()) bound_input_context += " " + field.key();
+    }
+    if (!bound_input_context.empty()) bound_input_context =
+        "\n[Host-supplied argument fields]" + bound_input_context +
+        "\nThe host already supplies these values. They are not missing inputs; do not repeat or replace them. Fill only the remaining fields from the task and observed evidence.\n";
     std::string previous_action_text;
     for (size_t attempt = 0; attempt < 2; ++attempt) {
         common_chat_msg system{
@@ -911,7 +922,7 @@ common_agent_workflow_action_selection_result select_agent_planning_workflow_act
             "user",
             workflow_action_method_context(request) +
             "\n[Task]\n" + request.prompt +
-            argument_inventory +
+            argument_inventory + bound_input_context +
             (attempt == 0 ? std::string{} : "\n[Previous action rejected by host validation]\n" + previous_action_text +
                 "\n[Correction]\n" + last_error +
                 "\nThe previous action was rejected, not partially approved. Recheck the complete action against the task and tool contract. "
@@ -962,6 +973,11 @@ common_agent_workflow_action_selection_result select_agent_planning_workflow_act
         if (!parse_workflow_action(
                 generated.content, output_format, model_tools, host_resolved_dataset_tools,
                 tool_name, arguments, last_error)) {
+            if (output_format == common_agent_tool_output_format::compact_dsl) {
+                if (last_error == "compact DSL call syntax requires parentheses")
+                    last_error = "Expected a flat DSL action header.";
+                last_error += "\nReturn open! TOOL_NAME on its own line, then field: value lines matching the contract. No prose or function-call parentheses.";
+            }
             if (generation_config.generation_trace && !research_context) {
                 std::string preview = generated.content.substr(0, 2048);
                 for (char & ch : preview) {
@@ -1682,13 +1698,22 @@ choice ::= )gbnf";
         }
         selection_request.grammar += "\n";
     }
-    const auto generated = inference.generate_result(selection_request);
-    if (!common_agent_generation_succeeded(generated)) {
-        error = describe_agent_runtime_generation_failure("workflow candidate selection", generated);
-        return false;
-    }
     json selected;
-    if (!parse_selection_response(request, "selection.candidate", schema, generated.content, selected, error)) return false;
+    std::string choice_response;
+    for (size_t attempt = 0; attempt < 2; ++attempt) {
+        const auto generated = inference.generate_result(selection_request);
+        if (!common_agent_generation_succeeded(generated)) {
+            error = describe_agent_runtime_generation_failure("workflow candidate selection", generated);
+            return false;
+        }
+        choice_response = generated.content;
+        if (parse_selection_response(request, "selection.candidate", schema, generated.content, selected, error)) break;
+        if (attempt != 0 || request.tool_output_format != common_agent_tool_output_format::compact_dsl ||
+                error != "flat DSL must start with `open! TOOL_NAME`") return false;
+        selection_request.messages.push_back({"user",
+            "The response was rejected: the required flat DSL header was missing. Return the full selection contract shown above, starting with exactly open! selection.candidate on its own first line. Include all required fields and one listed identifier. No prose or function-call syntax. Keep the same authorized choices."});
+        error.clear();
+    }
     candidate_id = selected.is_object() ? selected.value("id", std::string{}) : std::string{};
     if (std::find(ids.begin(), ids.end(), candidate_id) == ids.end()) {
         error = "workflow candidate selector returned an id outside the host observation";
@@ -1697,7 +1722,7 @@ choice ::= )gbnf";
     }
     if (generation_config.generation_trace) {
         std::fprintf(stderr, "agent workflow-choice trace: transition=%s observation=%s selected_id=%s response=<<<%s>>>\n",
-            transition.id.c_str(), observation.id.c_str(), candidate_id.c_str(), generated.content.substr(0, 2048).c_str());
+            transition.id.c_str(), observation.id.c_str(), candidate_id.c_str(), choice_response.substr(0, 2048).c_str());
     }
     return true;
 }
