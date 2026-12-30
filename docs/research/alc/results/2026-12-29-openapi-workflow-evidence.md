@@ -220,3 +220,35 @@ successful final response was produced in that run. The next correction must
 address the catalogue reformulation's predicate shape and validation feedback,
 rather than increasing budgets or reversing source bindings and completion
 bookkeeping.
+
+## Reusing discovered catalogue candidates
+
+Package v85, Eurostat metadata workflow v15, adds a guarded `select` outcome
+following catalogue inspection. Nonempty observed sample rows can now enter
+`choose-dataflow`, the same candidate-backed choice used for query results.
+Previously the inspection decision offered schema, sample, search-again and
+stop, but no way to select an already returned candidate. This forced another
+query even when sampling had returned the desired title and code.
+
+This change is declarative. It adds no host routing or separate selector.
+Suggestions remain discovery evidence; the selected code proceeds to the
+existing SDMX structure and content-constraint chain and the ordinary required
+retrieval verification. Missing or empty rows disable selection. Reformulation
+and bounded completion remain available.
+
+All eleven focused CTest cases passed. New coverage executes the real workflow
+graph from a completed sample: selection reaches `getStructure` using the
+observed code, an invented code is rejected, and empty rows cannot select a
+candidate and can still terminate with the unresolved outcome.
+
+The full model-backed `eurostat-sample-selection-regression` run used the same
+original question, persistent store and budgets. It did not reach sampling:
+after an empty exact-title query the model chose `search-again`, copied host
+argument names into predicates, chose another search retry and reached the
+output limit. The final result was `turn_failed` during
+`retry-catalogue-search` argument selection (`status=completed, stop=limit`).
+Consequently the new sample-to-candidate transition is verified by the real
+graph regression, but has not been exercised successfully by this full model
+run. No end-to-end success or learned repair pair is claimed. This remaining
+pre-sampling reformulation failure is separate from the corrected missing
+selection outcome after sampling.
