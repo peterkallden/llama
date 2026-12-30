@@ -91,3 +91,13 @@ requiring an active plan, an interactive host or a particular chat-owned artifac
 are not fabricated as standalone tools. Delegated assignments use the existing
 workflow runtime and return their own bounded plan view. Neither this profile nor
 reading a method grants access outside the registered repository/project scope.
+
+Development discovery returns up to 16 observed manifests per page. Supply
+`offset=page.next_offset` to continue; `limit` can reduce the page size. The
+`page.observed_total` counts only manifests found by the bounded source scan;
+`page.scan_complete` distinguishes traversal coverage from pagination. Results
+reflect the current filesystem on every call, so edits between pages may change
+ordering. Common configuration suggestions and requirements are under `guidance`.
+A configured clangd provider whose source database exists but whose private
+cache is not yet initialized reports `compilation_database_status=preparing`.
+Missing sources and synchronization failures remain unavailable.

@@ -1540,8 +1540,9 @@ bool common_register_native_tool_adapters(const common_tool_catalog & catalog, c
                 return tool_success_json({{"resource", resource.uri}, {"name", resource.name}, {"mime_type", resource.mime_type}});
             }, error, false, true);
         } else if (definition.executor_id == "builtin.development.discover") {
-            installed = register_definition(definition, registry, [bindings](const std::string &) {
-                return common_development_discover(bindings);
+            installed = register_definition(definition, registry, [bindings](const std::string & input) {
+                const auto args = json::parse(input);
+                return common_development_discover(bindings, args.value("offset", size_t(0)), args.value("limit", size_t(16)));
             }, error);
         } else if (definition.executor_id == "builtin.development.test_select") {
             installed = register_definition(definition, registry, [bindings](const std::string & input) {

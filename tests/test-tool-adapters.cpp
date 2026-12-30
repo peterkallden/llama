@@ -668,6 +668,13 @@ int main() {
             assert(!candidate.contains("command"));
         }
         assert(common_development_discover(bindings).output==found.output);
+        const auto first_page = nlohmann::json::parse(common_development_discover(bindings, 0, 2).output);
+        const auto second_page = nlohmann::json::parse(common_development_discover(bindings, 2, 2).output);
+        assert(first_page["page"]["next_offset"] == 2);
+        assert(second_page["page"]["next_offset"].is_null());
+        assert(first_page["manifests"][0] == inventory["manifests"][0]);
+        assert(second_page["manifests"][0] == inventory["manifests"][2]);
+        assert(first_page["truncated"] == true);
         bindings.development_test_metadata.push_back({{"target","cmake-lifecycle"}, {"kind","host_lifecycle_adapter"}, {"build_system","cmake"}});
         bindings.sandbox_backend_available = true;
         bindings.tool_available = [](const std::string & tool) { return tool == "development.build"; };

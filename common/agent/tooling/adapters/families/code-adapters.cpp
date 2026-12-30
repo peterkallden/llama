@@ -858,6 +858,14 @@ bool common_try_register_code_tool_adapter(
                     if (parsed.is_object()) provider_status = std::move(parsed);
                 }
             }
+            if (database_status == "unavailable" && provider_status.is_object() &&
+                provider_status.value("compile_commands_sync_error", json(nullptr)).is_null() &&
+                provider_status.value("session", std::string()) != "initialized" &&
+                provider_status.contains("compile_commands_source") && provider_status["compile_commands_source"].is_string()) {
+                std::error_code source_error;
+                if (std::filesystem::is_regular_file(provider_status["compile_commands_source"].get<std::string>(), source_error))
+                    database_status = "preparing";
+            }
             json source_language_supported = nullptr;
             std::error_code language_error;
             if (!requested.empty() && std::filesystem::is_regular_file(requested, language_error) && !language_error &&
