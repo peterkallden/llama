@@ -818,6 +818,34 @@ common_agent_workflow_action_selection_result select_agent_planning_workflow_act
         "Decline this workflow entry when its record identifier is absent from the user's request and host observations. "
         "The host can then select a discovery route. Do not invent an identifier or call an unlisted tool.",
         R"({"type":"object","additionalProperties":false,"properties":{}})"});
+    // Source selection and argument completion are separate decisions. Keep
+    // original inventory handles, but omit unrelated imports once sources are bound.
+    bool selects_dataset = false;
+    const auto has_dataset_source = [&](const auto & self, const json & value) -> bool {
+        if (value.is_object()) {
+            if (value.value("x-agent-type", json{}) == "dataset_ref") return true;
+            if (value.contains("properties") && value["properties"].is_object() &&
+                    value["properties"].contains("dataset")) return true;
+            for (const auto & item : value.items()) if (self(self, item.value())) return true;
+        } else if (value.is_array()) {
+            for (const auto & item : value) if (self(self, item)) return true;
+        }
+        return false;
+    };
+    for (const auto & tool : model_tools)
+        selects_dataset = selects_dataset || has_dataset_source(has_dataset_source, json::parse(tool.parameters));
+    std::vector<std::string> bound_dataset_uris;
+    for (const auto & binding : fixed_bindings) {
+        const auto arguments = json::parse(binding.arguments_json, nullptr, false);
+        if (!arguments.is_object()) continue;
+        for (const auto & field : arguments.items()) {
+            if (!field.value().is_string()) continue;
+            for (const auto & dataset : request.available_datasets)
+                if (field.value() == dataset.ref.uri) bound_dataset_uris.push_back(dataset.ref.uri);
+        }
+    }
+    const auto argument_inventory = common_agent_render_dataset_inventory(request.available_datasets,
+        std::numeric_limits<size_t>::max(), true, selects_dataset ? nullptr : &bound_dataset_uris);
     std::string last_error;
     const auto schema = workflow_action_schema(model_tools, fixed_bindings, host_resolved_dataset_tools);
     const bool has_web_search = std::any_of(tools.begin(), tools.end(), [](const auto & tool) {
@@ -883,7 +911,7 @@ common_agent_workflow_action_selection_result select_agent_planning_workflow_act
             "user",
             workflow_action_method_context(request) +
             "\n[Task]\n" + request.prompt +
-            common_agent_render_dataset_inventory(request.available_datasets, std::numeric_limits<size_t>::max(), true) +
+            argument_inventory +
             (attempt == 0 ? std::string{} : "\n[Previous action rejected by host validation]\n" + previous_action_text +
                 "\n[Correction]\n" + last_error +
                 "\nThe previous action was rejected, not partially approved. Recheck the complete action against the task and tool contract. "

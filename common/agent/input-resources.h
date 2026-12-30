@@ -49,7 +49,8 @@ inline std::string common_agent_render_bounded_inventory(
 inline std::string common_agent_render_dataset_inventory(
         const std::vector<common_agent_dataset_descriptor> & datasets,
         size_t char_budget = 2048,
-        bool include_schema = false) {
+        bool include_schema = false,
+        const std::vector<std::string> * selected_uris = nullptr) {
     if (datasets.empty()) return {};
     std::ostringstream out;
     out << "\n<runtime_dataset_inventory>\n"
@@ -65,6 +66,7 @@ inline std::string common_agent_render_dataset_inventory(
         out.str(std::string{});
         out.clear();
         const auto & descriptor = datasets[index];
+        if (selected_uris && std::find(selected_uris->begin(), selected_uris->end(), descriptor.ref.uri) == selected_uris->end()) continue;
         out << "Dataset: id=d" << (index + 1);
         if (!descriptor.ref.name.empty()) out << " name=" << common_agent_quote_input_resource_value(descriptor.ref.name);
         if (!descriptor.ref.uri.empty()) out << " uri=" << common_agent_quote_input_resource_value(descriptor.ref.uri);
@@ -92,6 +94,7 @@ inline std::string common_agent_render_dataset_inventory(
         out << "\n";
         records.push_back({out.str(), false});
     }
+    if (records.empty()) return {};
     return common_agent_render_bounded_inventory(header, records,
         "The inventory is a bounded snapshot for this turn; indexes are not live database queries.\n"
         "</runtime_dataset_inventory>\n", char_budget);

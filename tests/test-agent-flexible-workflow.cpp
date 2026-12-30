@@ -758,6 +758,12 @@ void dataset_projection_contracts() {
         rendered.find("name=\"name\\n") != std::string::npos &&
         rendered.find("\n</runtime_dataset_inventory>") == rendered.rfind("\n</runtime_dataset_inventory>"),
         "dataset metadata escaped its quoted boundary or omitted schema");
+    unknown.ref.uri = "dataset://unrelated";
+    const std::vector<std::string> selected_uris{dataset.ref.uri};
+    const auto scoped = common_agent_render_dataset_inventory({unknown, dataset}, 65536, true, &selected_uris);
+    require(scoped.find("id=d2") != std::string::npos && scoped.find("id=d1") == std::string::npos &&
+        scoped.find("dataset://unrelated") == std::string::npos && scoped.find("columns=[") != std::string::npos,
+        "bound-source inventory leaked unrelated inputs, renumbered handles or lost schema");
     auto example_schema = base;
     example_schema["x-agent-examples"] = json::array();
     const auto description = common_render_compact_tool_description("statistics.describe", "Describe", example_schema.dump(), "{}", error);
@@ -1482,6 +1488,9 @@ void workflow_model_field_contracts() {
     request.workflow_definition = definition;
     common_chat_tool tool{"catalog.list", "Search catalog",
         R"({"type":"object","properties":{"search":{"type":"string"},"filter":{"type":"string"},"per_page":{"type":"integer"}},"additionalProperties":false})"};
+    common_agent_dataset_descriptor unrelated;
+    unrelated.ref.uri = "dataset://unrelated";
+    request.available_datasets.push_back(unrelated);
     scripted_inference generator;
     generator.replies = {"open! catalog.list\nsearch: energy"};
     common_agent_tool_argument_binding binding;
@@ -1489,6 +1498,8 @@ void workflow_model_field_contracts() {
     const auto action = select_agent_planning_workflow_action(generator, config, request, {tool}, {binding}, {},
         request.tool_output_format, error);
     require(action.action.has_value(), error);
+    require(generator.requests.front().messages.back().content.find("runtime_dataset_inventory") == std::string::npos,
+        "argument-only generation received unrelated dataset selection context");
     scripted_inference invalid_generator;
     invalid_generator.replies = {"open! catalog.list\nsearch: energy\nfilter: invented",
         "open! catalog.list\nsearch: energy"};
