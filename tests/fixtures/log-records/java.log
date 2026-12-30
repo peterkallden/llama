@@ -1,0 +1,12 @@
+2026-12-30T12:00:00Z INFO worker started
+2026-12-30T12:00:01Z ERROR java.lang.IllegalStateException: invoice dispatch failed
+	at example.billing.InvoiceService.dispatch(InvoiceService.java:112)
+	at example.billing.InvoiceService.process(InvoiceService.java:91)
+	at example.queue.Consumer.consume(Consumer.java:48)
+	at example.queue.Consumer.run(Consumer.java:31)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+Caused by: java.net.ConnectException: Connection refused
+	at example.net.InvoiceClient.connect(InvoiceClient.java:56)
+	at example.net.InvoiceClient.send(InvoiceClient.java:73)
+	... 4 more
+2026-12-30T12:00:02Z INFO retry scheduled; delivery not confirmed

@@ -1,0 +1,7 @@
+2026-12-30T12:00:00Z INFO worker started
+2026-12-30T12:00:01Z ERROR System.InvalidOperationException: dispatch failed
+ ---> System.IO.IOException: Connection refused
+   at Billing.InvoiceClient.Connect() in InvoiceClient.cs:line 56
+   --- End of inner exception stack trace ---
+   at Billing.InvoiceService.Dispatch() in InvoiceService.cs:line 112
+2026-12-30T12:00:02Z INFO retry scheduled

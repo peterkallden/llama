@@ -286,6 +286,11 @@ int main() {
     const auto document_table_input = nlohmann::json::parse(document_table->input_schema_json);
     const auto aggregate_input = nlohmann::json::parse(data_aggregate->input_schema_json);
     const auto document_table_model_input = nlohmann::json::parse(document_table->model_input_schema_json);
+    const auto * file_query = catalog.find_definition("data.query");
+    const auto file_query_model = nlohmann::json::parse(file_query->model_input_schema_json);
+    for (const auto * field : {"window", "context_before", "context_after", "cursor", "poll", "max_scan_bytes"}) {
+        assert(file_query_model["properties"].contains(field));
+    }
     const auto aggregate_model_input = nlohmann::json::parse(data_aggregate->model_input_schema_json);
     const auto aggregate_result = nlohmann::json::parse(data_aggregate->result_schema_json);
     const auto aggregate_model_result = nlohmann::json::parse(data_aggregate->model_result_schema_json);

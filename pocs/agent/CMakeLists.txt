@@ -2141,6 +2141,8 @@ set(AGENT_TEST_PACK_CTEST_TARGETS
     test-memory-cozo
     test-plan-store
     test-plan-context
+    test-file-record-source
+    test-file-record-tools
     test-plan-json
     test-plan-goal
     test-plan-memory

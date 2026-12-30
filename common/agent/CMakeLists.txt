@@ -124,11 +124,12 @@ endif()
 
 add_library(llama-agent-domain-contracts
     dataset/dataset-contract.cpp dataset/dataset-contract.h
+    dataset/file-record-source.cpp dataset/file-record-source.h
     dataset/dataset-json.cpp dataset/dataset-json.h
     investigation/investigation-contract.cpp investigation/investigation-contract.h)
 target_include_directories(llama-agent-domain-contracts PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_compile_features(llama-agent-domain-contracts PUBLIC cxx_std_17)
-target_link_libraries(llama-agent-domain-contracts PUBLIC llama-common)
+target_link_libraries(llama-agent-domain-contracts PUBLIC llama-common PRIVATE vendor::hash)
 if (BUILD_SHARED_LIBS)
     set_target_properties(llama-agent-domain-contracts PROPERTIES
         POSITION_INDEPENDENT_CODE ON
@@ -285,6 +286,7 @@ adaptation/flydelta/flydelta-scale-search.cpp adaptation/flydelta/flydelta-scale
     tooling/adapters/tool-adapters.cpp tooling/adapters/tool-adapters.h
     tooling/adapters/families/memory-adapters.cpp tooling/adapters/families/memory-adapters.h
     tooling/adapters/families/oracle-adapters.cpp tooling/adapters/families/oracle-adapters.h
+    tooling/adapters/families/file-record-adapters.cpp tooling/adapters/families/file-record-adapters.h
     tooling/adapters/families/data-adapters.cpp tooling/adapters/families/data-adapters.h
     tooling/adapters/families/document-adapters.cpp tooling/adapters/families/document-adapters.h
     tooling/adapters/families/repository-adapters.cpp tooling/adapters/families/repository-adapters.h
@@ -318,6 +320,7 @@ set(AGENT_TOOLING_SOURCES
     tooling/adapters/tool-adapters.cpp
     tooling/adapters/families/memory-adapters.cpp
     tooling/adapters/families/oracle-adapters.cpp
+    tooling/adapters/families/file-record-adapters.cpp tooling/adapters/families/file-record-adapters.h
     tooling/adapters/families/data-adapters.cpp
     tooling/adapters/families/graph-adapters.cpp
     tooling/adapters/families/investigation-adapters.cpp

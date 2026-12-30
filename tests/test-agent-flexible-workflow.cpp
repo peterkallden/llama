@@ -1568,6 +1568,37 @@ void materialized_dataset_handoff_contracts() {
         "failed handoff left partial argument bindings");
 }
 
+void log_workflow_contracts() {
+    std::ifstream input(std::string(LLAMA_AGENT_SOURCE_DIR) + "/docs/examples/agent-bootstrap-workflows-v1.json");
+    std::stringstream text; text << input.rdbuf();
+    common_agent_bootstrap_package package; std::string error;
+    require(common_agent_package_parse_json(text.str(),package,error),error);
+    common_tool_catalog catalog;common_tool_bootstrap_result bootstrap;
+    require(catalog.bootstrap("minimal",bootstrap,error),error);
+    for (const auto * name : {"workflow://logs/inspect","workflow://logs/record"}) {
+        const auto workflow=std::find_if(package.workflows.begin(),package.workflows.end(),[&](const auto & item){return item.definition.workflow_ref==name;});
+        require(workflow!=package.workflows.end(),"log workflow missing");
+        for (const auto & transition : workflow->definition.transitions) {
+            if(transition.tool_name.empty())continue;
+            const auto * tool=catalog.find_definition(transition.tool_name);
+            require(tool!=nullptr,"log workflow tool is missing");
+            if(!transition.model_argument_fields.empty()) {
+                common_project_model_input_schema_allowed_fields(common_tool_model_input_schema(*tool),transition.model_argument_fields,error);
+                require(error.empty(),std::string(name)+" "+transition.id+": "+error);
+            }
+        }
+        if(workflow->definition.workflow_ref=="workflow://logs/inspect") {
+            const auto & transitions=workflow->definition.transitions;
+            const auto assess=std::find_if(transitions.begin(),transitions.end(),[](const auto & t){return t.id=="assess-records";});
+            require(assess!=transitions.end(),"log query lacks coverage assessment");
+            common_plan_observation empty{"empty","data.query",R"({"ok":true,"result":{"rows":[]}})",1.0f};
+            for(const auto & choice:assess->choices)if(choice.id=="record" || choice.id=="more" || choice.id=="poll")
+                require(!common_plan_workflow_choice_available(empty,choice),"log workflow offered an absent record or cursor");
+            require(std::any_of(workflow->definition.continuation_links.begin(),workflow->definition.continuation_links.end(),[](const auto & link){return link.source_transition_id=="assess-records" && link.target_workflow_ref=="workflow://logs/record";}),"log record handoff lost its terminal choice authority");
+        }
+    }
+}
+
 void grouped_count_workflow_contracts() {
     std::ifstream input(std::string(LLAMA_AGENT_SOURCE_DIR) + "/docs/examples/agent-bootstrap-workflows-v1.json");
     std::stringstream text;
@@ -1952,7 +1983,7 @@ void package_contracts() {
 int main(int argc, char ** argv) {
     require(argc == 2, "choose formats, dataset-handles, continuation, blueprint or package");
     const std::string group = argv[1];
-    if (group == "formats") { selection_formats(); workflow_argument_budget_contracts(); workflow_model_field_contracts(); materialized_dataset_handoff_contracts(); grouped_count_workflow_contracts(); sampled_catalogue_candidate_contracts(); reusable_dataset_blueprint_contracts(); }
+    if (group == "formats") { selection_formats(); workflow_argument_budget_contracts(); workflow_model_field_contracts(); materialized_dataset_handoff_contracts(); grouped_count_workflow_contracts(); log_workflow_contracts(); sampled_catalogue_candidate_contracts(); reusable_dataset_blueprint_contracts(); }
     else if (group == "dataset-handles") { workflow_action_dataset_handles(); dataset_projection_contracts(); result_requirement_selection(); }
     else if (group == "continuation") { targeted_sample_contracts(); resource_argument_contracts(); resumed_resource_review_contract(); transitions_and_resume(); automatic_resume_capacity(); preplan_question_contract(); preplan_driver_contract(); research_input_context_contract(); review_read_progress_contracts(); review_entry_contracts(); issued_cursor_contracts(); workflow_no_progress_contracts(); }
     else if (group == "blueprint") blueprint_and_publication_context();

@@ -4,6 +4,7 @@
 #include "agent/tooling/catalog/model-projection.h"
 #include "json-schema-validator.h"
 #include "agent/dataset/dataset-sampling.h"
+#include "file-record-adapters.h"
 
 #include <algorithm>
 #include <atomic>
@@ -504,6 +505,10 @@ common_tool_execution_result execute_data_backend(
             "The configured data backend is unavailable.");
     }
     const auto arguments = json::parse(input, nullptr, false);
+    common_tool_execution_result virtual_result;
+    if (common_dispatch_file_record_operation(bindings, operation, arguments, virtual_result)) return virtual_result;
+    for (const auto * field : {"window", "context_before", "context_after", "cursor", "poll", "max_scan_bytes"})
+        if (arguments.contains(field)) return common_adapter_validation_failure("tool.data.streaming_source_required", "Streaming query fields require a file-record dataset.");
     if (arguments.is_object()) {
         // All structured-data operations use the same dataset authority. In
         // particular, joins have two inputs and must not get a weaker check
@@ -661,6 +666,8 @@ common_tool_execution_result execute_dataset_descriptor_tool(
         if (!validate_dataset_descriptor_scope(bindings, descriptor, scope_failure)) {
             return scope_failure;
         }
+        common_tool_execution_result virtual_result;
+        if (common_dispatch_file_record_operation(bindings, std::string("dataset.") + operation, arguments, virtual_result)) return virtual_result;
         if (std::string(operation) == "inspect") {
             return common_adapter_success_json({
                 {"dataset", descriptor.ref.uri}, {"name", descriptor.ref.name},
@@ -733,6 +740,7 @@ bool common_try_register_data_tool_adapter(
         bool & installed,
         std::string & error) {
     installed = false;
+    if (common_try_register_file_record_adapter(definition, bindings, registry, installed, error)) return true;
     const bool is_data_tool =
         definition.executor_id == "builtin.dataset.validate" ||
         definition.executor_id == "builtin.dataset.list" ||

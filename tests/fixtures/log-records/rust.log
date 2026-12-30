@@ -1,0 +1,10 @@
+2026-12-30T12:00:00Z INFO worker started
+thread 'invoice-worker' panicked at src/invoice.rs:56:9:
+Connection refused
+stack backtrace:
+   0: invoice::client::connect
+             at ./src/invoice.rs:56:9
+   1: invoice::worker::dispatch
+             at ./src/worker.rs:112:5
+note: Some details are omitted; this is a synthetic fixture.
+2026-12-30T12:00:02Z INFO supervisor observed worker exit

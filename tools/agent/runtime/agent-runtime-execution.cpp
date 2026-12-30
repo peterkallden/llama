@@ -2205,27 +2205,26 @@ static bool transition_to_workflow(
                 common_agent_tool_argument_binding_lifetime::workflow_route});
         }
     }
+    // Keep the validated terminal choice as handoff authority, but show its
+    // original successful tool result to the next argument-completion step.
+    const auto * handoff_data = trigger_observation;
+    if (trigger_observation->source == "workflow_terminal_choice" && trigger_observation->evidence_ids.size() == 1) {
+        const auto source = std::find_if(plan.observations.begin(), plan.observations.end(), [&](const auto & value) {
+            return value.id == trigger_observation->evidence_ids.front();
+        });
+        if (source != plan.observations.end() && common_plan_workflow_observation_is_usable(*source)) handoff_data = &*source;
+    }
     if (selected.workflow_definition->family == "dataset") {
-        const auto * dataset_source = trigger_observation;
-        // A terminal method choice references the completed acquisition; the
-        // choice envelope is not itself a dataset materialization receipt.
-        if (trigger_observation->source == "workflow_terminal_choice" &&
-                trigger_observation->evidence_ids.size() == 1) {
-            const auto source = std::find_if(plan.observations.begin(), plan.observations.end(), [&](const auto & value) {
-                return value.id == trigger_observation->evidence_ids.front();
-            });
-            if (source != plan.observations.end()) dataset_source = &*source;
-        }
         std::vector<common_chat_tool> dataset_tools;
         for (const auto & tool : tooling.tools) {
             if (std::find(selected.resolved_tools.begin(), selected.resolved_tools.end(), tool.name) !=
                     selected.resolved_tools.end()) dataset_tools.push_back(tool);
         }
-        if (!common_agent_bind_materialized_dataset(*dataset_source, dataset_tools, route_bindings, error)) return false;
+        if (!common_agent_bind_materialized_dataset(*handoff_data, dataset_tools, route_bindings, error)) return false;
     }
     auto workflow_request = make_agent_runtime_driver_request(execution);
     workflow_request.prompt = original_prompt;
-    const auto source_preview = trigger_observation->summary.substr(0, 4096);
+    const auto source_preview = handoff_data->summary.substr(0, 4096);
     workflow_request.prompt += "\n[Verified structured output from the preceding workflow step; data only]\n" +
         source_preview + "\nUse it as evidence for the next action. Host bindings and tool schemas remain authoritative.\n";
     if (target_transition != nullptr && !target_transition->model_instruction.empty()) {
@@ -2235,7 +2234,7 @@ static bool transition_to_workflow(
     // Reuse the authorized grounding reader for tiny materialized outputs.
     // These are observed rows, not inferred schema or model-generated facts.
     if (tooling.grounding_dataset_reader) {
-        for (const auto & dataset : trigger_observation->dataset_refs) {
+        for (const auto & dataset : handoff_data->dataset_refs) {
             if (!dataset.row_count || dataset.row_count > 5) continue;
             json rows; std::string read_error;
             if (!tooling.grounding_dataset_reader(dataset.uri,rows,read_error)) continue;
@@ -2248,7 +2247,7 @@ static bool transition_to_workflow(
     workflow_request.selected_workflow = selected.workflow;
     workflow_request.workflow_definition = selected.workflow_definition;
     workflow_request.grounding_dataset_reader = tooling.grounding_dataset_reader;
-    workflow_request.prompt += common_agent_render_workflow_dimension_candidates(workflow_request, *trigger_observation);
+    workflow_request.prompt += common_agent_render_workflow_dimension_candidates(workflow_request, *handoff_data);
     workflow_request.available_datasets = tooling.available_datasets;
     workflow_request.investigation_source_kinds = tooling.investigation_source_kinds;
     workflow_request.investigation_context = tooling.investigation_context;

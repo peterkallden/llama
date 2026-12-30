@@ -1331,3 +1331,36 @@ if (LLAMA_AGENT_SANDBOX AND LLAMA_AGENT_RUNTIME AND NOT ANDROID AND Python3_EXEC
     add_test(NAME test-agent-dap COMMAND test-agent-dap ${PROJECT_SOURCE_DIR}/scripts/agent-dap-fixture.py)
     set_tests_properties(test-agent-dap PROPERTIES LABELS "agent;debug;model-free" TIMEOUT 90)
 endif()
+
+if (LLAMA_AGENT_RUNTIME)
+    add_executable(test-file-record-source test-file-record-source.cpp)
+    target_link_libraries(test-file-record-source PRIVATE llama-agent-domain-contracts)
+    target_compile_features(test-file-record-source PRIVATE cxx_std_17)
+    add_test(NAME test-file-record-source COMMAND test-file-record-source)
+    set_tests_properties(test-file-record-source PROPERTIES LABELS "agent;orchestration;model-free" TIMEOUT 30)
+endif()
+if (LLAMA_AGENT_RUNTIME)
+    add_executable(test-file-record-tools test-file-record-tools.cpp)
+    target_include_directories(test-file-record-tools PRIVATE ${PROJECT_SOURCE_DIR})
+    target_link_libraries(test-file-record-tools PRIVATE llama-agent-runtime-support llama-agent-resource llama-agent-data)
+    add_test(NAME test-file-record-tools COMMAND test-file-record-tools)
+    set_tests_properties(test-file-record-tools PROPERTIES LABELS "agent;orchestration;model-free" TIMEOUT 60)
+endif()
+
+if (LLAMA_AGENT_RUNTIME AND Python3_EXECUTABLE AND NOT ANDROID AND NOT CMAKE_CROSSCOMPILING)
+    set(FILE_RECORD_TEST_BACKENDS)
+    if (LLAMA_MEMORY_COZO)
+        list(APPEND FILE_RECORD_TEST_BACKENDS cozo)
+    endif()
+    if (LLAMA_AGENT_STORAGE_SQLITE)
+        list(APPEND FILE_RECORD_TEST_BACKENDS sqlite)
+    endif()
+    foreach(FILE_RECORD_BACKEND IN LISTS FILE_RECORD_TEST_BACKENDS)
+        add_test(NAME test-file-record-mcp-${FILE_RECORD_BACKEND}
+            COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/scripts/agent-file-record-mcp-smoke.py
+                $<TARGET_FILE:llama-agent-mcp-stdio-server> --backend ${FILE_RECORD_BACKEND}
+                --output ${CMAKE_BINARY_DIR}/file-record-mcp-${FILE_RECORD_BACKEND})
+        set_tests_properties(test-file-record-mcp-${FILE_RECORD_BACKEND} PROPERTIES
+            LABELS "agent;orchestration;model-free;mcp;smoke" TIMEOUT 90)
+    endforeach()
+endif()
