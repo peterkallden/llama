@@ -46,6 +46,34 @@ Statistics/SDMX adapter contracts, isolated Cozo data/resource stores, local
 DOCX/XLSX processor policies. The selected memory and graph proposal tools are
 allowed by policy; other policy-gated tools are not included in this profile.
 
+## File record datasets
+
+The Codex audit capability includes `dataset.open`, `dataset.record` and
+`data.query` streaming controls. The launcher uses the authorized project sources;
+file paths do not grant access beyond those roots. See
+[File record datasets](file-record-datasets.md) for parser profiles, filters,
+head/tail, context, paging and append polling.
+
+The accompanying starter package contains `log-analysis-v1` and
+`log-record-v1`, backed by `workflow://logs/inspect@v1` and
+`workflow://logs/record@v1`. These execute in llama-agent. Codex calls the MCP tools
+directly; connecting this tool server does not run the llama-agent orchestrator
+inside Codex. MCP Skills export additionally requires an explicitly installed,
+verified template library receipt; merely copying a package does not publish it.
+
+For an installed release, deploy the MCP executable and its matching shared
+libraries together and update the installed capability list. Verify the installed
+launcher with isolated test stores before switching its executable link. Restart
+the Codex MCP connection afterward so its tool inventory comes from the new
+process. Existing running processes retain their previous executable and
+configuration until restarted.
+
+The model-free `test-file-record-mcp-codex-profile` regression exercises the actual
+Codex capability profile with isolated stores. For release verification, the same
+smoke supports `--config <installed-config>` and `--launcher <installed-launcher>`
+with the candidate server binary. It verifies schema discovery and real file
+queries/full-record reads/polling without opening the active Codex databases.
+
 ## Verified setup state (2026-10-15)
 
 - The stdio server built in `build-agent-vulkan-cozo` and its registered

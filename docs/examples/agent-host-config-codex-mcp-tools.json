@@ -187,6 +187,8 @@
         "diagnostics.format",
         "diagnostics.include_graph",
         "diagnostics.native_crash",
+        "dataset.open",
+        "dataset.record",
         "dataset.list",
         "dataset.select",
         "dataset.inspect",

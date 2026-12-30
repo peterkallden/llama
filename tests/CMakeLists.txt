@@ -1364,3 +1364,13 @@ if (LLAMA_AGENT_RUNTIME AND Python3_EXECUTABLE AND NOT ANDROID AND NOT CMAKE_CRO
             LABELS "agent;orchestration;model-free;mcp;smoke" TIMEOUT 90)
     endforeach()
 endif()
+
+if (LLAMA_AGENT_RUNTIME AND LLAMA_MEMORY_COZO AND Python3_EXECUTABLE AND NOT ANDROID AND NOT CMAKE_CROSSCOMPILING)
+    add_test(NAME test-file-record-mcp-codex-profile
+        COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/scripts/agent-file-record-mcp-smoke.py
+            $<TARGET_FILE:llama-agent-mcp-stdio-server> --backend cozo
+            --config ${PROJECT_SOURCE_DIR}/docs/examples/agent-host-config-codex-mcp-tools.json
+            --output ${CMAKE_BINARY_DIR}/file-record-mcp-codex-profile)
+    set_tests_properties(test-file-record-mcp-codex-profile PROPERTIES
+        LABELS "agent;orchestration;model-free;mcp;smoke;codex" TIMEOUT 90)
+endif()

@@ -35,7 +35,7 @@ int main() {
     assert(codex_config_file);
     const auto codex_config = nlohmann::json::parse(codex_config_file);
     const auto & codex_tools = codex_config["tools"]["capabilities"]["codex.audit.tools"];
-    for (const auto * name : {"memory.remember", "graph.link.propose", "graph.describe.propose", "graph.retract.propose"}) {
+    for (const auto * name : {"memory.remember", "graph.link.propose", "graph.describe.propose", "graph.retract.propose", "dataset.open", "dataset.record", "data.query"}) {
         assert(std::find(codex_tools.begin(), codex_tools.end(), name) != codex_tools.end());
     }
     assert(codex_config["tools"]["profiles"]["codex-tools-audit"]["allow_policy_gated_writes"] == true);
