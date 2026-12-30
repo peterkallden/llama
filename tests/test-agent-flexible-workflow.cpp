@@ -1613,6 +1613,18 @@ void reusable_dataset_blueprint_contracts() {
                 }), "verified retrieval forced another analysis or lost its required evidence guards");
         }
     }
+    const auto metadata = std::find_if(package.workflows.begin(), package.workflows.end(), [](const auto & value) {
+        return value.definition.workflow_ref == "workflow://eurostat/metadata-resolution";
+    });
+    require(metadata != package.workflows.end(), "catalogue metadata workflow is missing");
+    size_t catalogue_searches = 0;
+    for (const auto & transition : metadata->definition.transitions) {
+        if (transition.tool_name != "data.query" || !transition.model_supplies_arguments) continue;
+        ++catalogue_searches;
+        require(transition.model_argument_fields == std::vector<std::string>{"where"},
+            "catalogue search exposes unrelated sorting or distinct arguments instead of its filter");
+    }
+    require(catalogue_searches == 2, "catalogue search and reformulation contracts diverged");
     common_plan_in_memory_store store;
     common_memory_in_memory_store memory;
     require(store.open("", error) && memory.open("", error), error);

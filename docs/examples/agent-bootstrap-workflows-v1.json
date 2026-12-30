@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v83",
+  "version": "v84",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -1190,7 +1190,7 @@
           "from_transition": "inspect-toc-schema",
           "from_terminal_state": "catalog_schema_ready",
           "workflow_ref": "workflow://eurostat/metadata-resolution",
-          "workflow_revision": "v13",
+          "workflow_revision": "v14",
           "bindings": [
             {
               "transition": "search-catalogue",
@@ -1260,12 +1260,12 @@
     },
     {
       "id": "eurostat-metadata-resolution-path-v2",
-      "source_revision": "agent-workflows-starter@v75",
+      "source_revision": "agent-workflows-starter@v84",
       "workflow_ref": "workflow://eurostat/metadata-resolution",
-      "workflow_revision": "v13",
+      "workflow_revision": "v14",
       "preferred_thinking_mode": "deliberate",
       "family": "openapi",
-      "graph_revision": "eurostat-metadata-resolution-graph@v13",
+      "graph_revision": "eurostat-metadata-resolution-graph@v14",
       "allowed_tools": [
         "eurostat_sdmx.getStructure",
         "dataset.inspect",
@@ -1316,7 +1316,10 @@
           "tool": "data.query",
           "arguments": "{\"select\":[\"code\",\"title\",\"type\",\"data start\",\"data end\"],\"limit\":64,\"max_result_rows\":64}",
           "model_supplies_arguments": true,
-          "model_instruction": "Search only for the core statistical concept in the catalogue title. Use one case-insensitive title contains predicate. Do not add geography, period, unit, category or availability filters, sorting, or distinct; verify those later from SDMX metadata."
+          "model_instruction": "Search only for the core statistical concept in the catalogue title. Use one case-insensitive title contains predicate. Do not add geography, period, unit, category or availability filters, sorting, or distinct; verify those later from SDMX metadata.",
+          "model_argument_fields": [
+            "where"
+          ]
         },
         {
           "id": "choose-dataflow",
@@ -1471,7 +1474,10 @@
           "tool": "data.query",
           "arguments": "{\"select\":[\"code\",\"title\",\"type\",\"data start\",\"data end\"],\"limit\":64,\"max_result_rows\":64}",
           "model_supplies_arguments": true,
-          "model_instruction": "Reformulate the search from the actual catalogue schema, values and previous outcome. Use a bounded query for the requested statistical concept; do not assume an exact title. Case-insensitive contains is available. Do not invent columns or codes. Verify geography and time later from metadata."
+          "model_instruction": "Reformulate the search from the actual catalogue schema, values and previous outcome. Use a bounded query for the requested statistical concept; do not assume an exact title. Case-insensitive contains is available. Do not invent columns or codes. Verify geography and time later from metadata.",
+          "model_argument_fields": [
+            "where"
+          ]
         }
       ]
     },
@@ -3768,7 +3774,7 @@
       "workflow_bindings": [
         {
           "workflow_ref": "workflow://eurostat/metadata-resolution",
-          "workflow_revision": "v13"
+          "workflow_revision": "v14"
         }
       ],
       "next_action": "resolve-dataflow-structure",
