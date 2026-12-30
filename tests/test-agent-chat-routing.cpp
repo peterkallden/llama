@@ -293,6 +293,43 @@ static void check_planner_prompt_contracts() {
         "draft output budget did not respect context capacity");
 }
 
+static void check_grounded_review_receives_rows() {
+    common_plan_state plan; plan.id = "grounded-review";
+    common_plan_workflow_definition definition; definition.require_declared_claims = true;
+    plan.workflow_definition = definition;
+    common_plan_step step; step.id = "inspect"; step.status = common_plan_step_status::completed;
+    step.tool_call = common_plan_tool_call{"dataset.inspect", R"({"resource":"resource://result"})"};
+    step.semantic_alias = "workflow-transition:inspect"; plan.steps.push_back(step);
+    const std::string evidence = "tool:inspect:dataset.inspect";
+    plan.observations.push_back({evidence, "dataset.inspect",
+        R"({"ok":true,"result":{"dataset":"dataset://current","rows":1,"columns":4}})", 1.0f});
+    plan.observations.push_back({"proof", "workflow_verification",
+        R"({"step_id":"inspect","check":"returned-dimensions-match","status":"passed","phase":"after_tool","transition":"inspect"})",1.0f});
+    common_agent_request request; request.prompt = "Report the observation.";
+    request.tool_output_format = common_agent_tool_output_format::compact_dsl;
+    request.grounding_dataset_reader = [](const std::string & uri, nlohmann::ordered_json & rows, std::string &) {
+        if (uri != "dataset://current") return false;
+        rows = nlohmann::ordered_json::array({{{"geo","SE"},{"time","2020"},{"unit","PER_KM2"},{"value",25.2}}});
+        return true;
+    };
+    common_agent_generation_config config; std::string error;
+    planner_prompt_inference model; model.replies = {"reflect supported"};
+    const auto verdict = make_llama_cli_reflection_engine(model, config)->evaluate_result(request, plan, "The observation is 25.2.", error);
+    require(error.empty() && verdict.decision == common_reflection_decision::accept && model.requests.size() == 1, error);
+    const auto & prompt = model.requests.front().messages.back().content;
+    require(prompt.find("Host-issued result evidence") != std::string::npos && prompt.find("25.2") != std::string::npos &&
+        prompt.find("PER_KM2") != std::string::npos && prompt.find("2020") != std::string::npos &&
+        prompt.find("dataset://current#/rows/0/value") != std::string::npos &&
+        prompt.find("\"evidence_id\":\"e1\"") != std::string::npos &&
+        prompt.find("returned-dimensions-match") != std::string::npos && prompt.find("execution time") != std::string::npos,
+        "reflection lacked grounded row, source position or projected evidence identity");
+    request.grounding_dataset_reader = [](const std::string &, nlohmann::ordered_json &, std::string &) { return false; };
+    planner_prompt_inference unavailable; unavailable.replies = {"reflect supported"};
+    make_llama_cli_reflection_engine(unavailable, config)->evaluate_result(request, plan, "draft", error);
+    require(unavailable.requests.front().messages.back().content.find("Host-issued result evidence") == std::string::npos,
+        "reflection fabricated rows when the authorized reader failed");
+}
+
 static void check_schema_rejection_recovery() {
     struct schema_inference final : common_agent_inference {
         std::vector<common_agent_generation_request> requests;
@@ -942,6 +979,7 @@ int main() {
     check_method_handoff_contracts();
     check_method_recovery_contracts();
     check_schema_rejection_recovery();
+    check_grounded_review_receives_rows();
     check_planner_prompt_contracts();
     {
         common_agent_generation_config config;
@@ -1187,9 +1225,10 @@ int main() {
         });
         require(operation != materialized.steps.end() &&
             nlohmann::ordered_json::parse(operation->tool_call->arguments_json).value("dataset", "") == customers.ref.uri &&
-            materialized.steps.front().tool_call &&
-            nlohmann::ordered_json::parse(materialized.steps.front().tool_call->arguments_json).value("name", "") == customers.ref.name,
-            "dataset materialization replaced the explicit source or its selection prefix");
+            materialized.steps.front().tool_call && materialized.steps.front().tool_call->name == "statistics.describe" &&
+            std::none_of(materialized.steps.begin(), materialized.steps.end(), [](const auto & step) {
+                return step.tool_call && step.tool_call->name == "dataset.select";
+            }), "dataset materialization replaced or redundantly reselected the explicit source");
     }
     {
         common_agent_generation_config config;

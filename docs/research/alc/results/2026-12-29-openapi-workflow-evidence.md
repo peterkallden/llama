@@ -373,3 +373,34 @@ see the materialized row and requested a read of already verified values; its
 later repair response also violated the reflection DSL. The host failed safely.
 This downstream review issue is distinct from continuation selection and the
 run is not claimed as a successful end-to-end response.
+
+## Result evidence in final review
+
+The prior continuation-evidence run revealed that final review saw a
+materialization receipt but not the row already used by the host numeric
+claim path. Reflection now receives the same bounded host-issued numeric
+result handles used for synthesis, including the observed row, source
+position and a request-local evidence identity. This applies to generic
+numeric result evidence rather than specific geography, period or unit fields.
+The ordinary review also receives the existing bounded recorded-check
+projection used by continuation selection. The checks are labeled with their
+execution-time scope; they do not automatically accept an answer. Missing
+readers produce no fabricated result rows. The context allocator includes
+these items in mandatory review context and retains its capacity checks.
+
+Thirteen focused CTest cases passed, including a real reflection-engine prompt
+test of row values, source position and evidence-identity projection, a failed
+reader case and workflow-check visibility. An older dataset-materialization
+test was updated to reflect the existing `source_selected` behavior: an
+already resolved source is used directly without a redundant dataset.select.
+
+`eurostat-luna-review-grounded-row` showed the complete row in review, but
+reflection then disputed metadata coverage and eventually failed its repair
+format. After recorded-check history was also made available,
+`eurostat-luna-review-row-checks` completed successfully: Luna chose
+`complete: true`, its review prompt contained the named row and dimension
+check, and it returned `reflect supported`. All six declared workflow checks
+and the numeric claim check passed. The returned answer includes the 25.2
+Sweden/2020 record and discloses that not every dimension and availability
+detail was visible to the model. This is one accepted live execution, not a
+claim that every possible review or model is reliable.

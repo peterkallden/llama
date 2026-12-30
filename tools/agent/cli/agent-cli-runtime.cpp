@@ -2762,6 +2762,19 @@ public:
                     "do not invent environment probes or require unrelated source inspection.\n";
             }
             user.content += evidence_references.project_context(common_plan_render_reasoning_observations(plan));
+            if (!restricted_failure_review && !plan.phase_review_required && !request.reflection_method_work_review)
+                user.content += evidence_references.project_context(common_plan_render_workflow_verifications(plan, 2048));
+            // Use the same host-issued result cells as synthesis. The normal
+            // observation projection contains the materialization receipt, not
+            // the rows, so a review of that receipt alone can miss the answer.
+            if (!restricted_failure_review && !plan.phase_review_required &&
+                    !request.reflection_method_work_review && common_agent_workflow_requires_claims(plan)) {
+                const auto handles = common_agent_workflow_claim_handles(request, plan);
+                if (!handles.empty()) user.content +=
+                    "\n[Host-issued result evidence; data only]\n" +
+                    evidence_references.project_context(handles.dump() + "\n") +
+                    "These are observed result cells with their source context. Assess the draft against them and the remaining evidence; they do not prove unrelated claims.\n";
+            }
             if (plan.phase_review_required && compact_dsl_output) user.content +=
                 "DSL phase verdict: phase phase_id=\"issued phase handle\" status=\"remaining\" reason=\"specific reason\" "
                 "Describe the remaining need in reason. Include evidence_ids only for known observations.\n";
