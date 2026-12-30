@@ -83,6 +83,30 @@ int main() {
         else { read_error = "unavailable"; return false; }
         return true;
     };
+    {
+        auto projected_request = request;
+        projected_request.workflow_definition = definition;
+        common_plan_observation source;
+        source.summary = R"({"result":{"dataset":"dataset://constraints"}})";
+        common_agent_dataset_ref ref; ref.uri = "dataset://constraints"; ref.row_count = 61;
+        source.dataset_refs.push_back(ref);
+        projected_request.grounding_dataset_reader = [&](const std::string &, json & rows, std::string &) {
+            rows = constraints;
+            for (size_t index = 0; index < 59; ++index) rows.push_back(constraints.front());
+            rows.push_back(json{{"artifact_kind","Value"},{"constraint_region",1},{"region_include","false"},
+                {"key_include","true"},{"dimension_id","geo"},{"code","NO"}});
+            return true;
+        };
+        const auto preview = common_agent_render_workflow_dimension_candidates(projected_request, source);
+        CHECK_CONTRACT(preview.find("2020") != std::string::npos && preview.find("SE") != std::string::npos &&
+            preview.find("NO") != std::string::npos && preview.find("false") != std::string::npos && preview.size() <= 4096);
+        CHECK_CONTRACT(common_agent_render_workflow_dimension_candidates(projected_request, source, 256).find("omitted") != std::string::npos);
+        projected_request.workflow_definition.reset();
+        CHECK_CONTRACT(common_agent_render_workflow_dimension_candidates(projected_request, source).empty());
+        projected_request.workflow_definition = definition;
+        projected_request.grounding_dataset_reader = [](const std::string &, json &, std::string &) { return false; };
+        CHECK_CONTRACT(common_agent_render_workflow_dimension_candidates(projected_request, source).empty());
+    }
     const auto arguments = R"({"geo":["SE"],"time":["2020"]})";
     CHECK_CONTRACT(common_agent_verify_workflow(request, plan, common_plan_verification_phase::before_tool,
         "query", arguments, "{}").passed);

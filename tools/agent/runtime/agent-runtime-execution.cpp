@@ -2242,6 +2242,8 @@ static bool transition_to_workflow(
     }
     workflow_request.selected_workflow = selected.workflow;
     workflow_request.workflow_definition = selected.workflow_definition;
+    workflow_request.grounding_dataset_reader = tooling.grounding_dataset_reader;
+    workflow_request.prompt += common_agent_render_workflow_dimension_candidates(workflow_request, *trigger_observation);
     workflow_request.available_datasets = tooling.available_datasets;
     workflow_request.investigation_source_kinds = tooling.investigation_source_kinds;
     workflow_request.investigation_context = tooling.investigation_context;

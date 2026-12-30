@@ -322,3 +322,17 @@ become runnable before the runtime continues, including when no final-answer
 step is present. These source changes have been compiled in the Vulkan/Cozo
 build, but the complete affected runtime test suite has not been re-run for
 this documentation update.
+
+### Dimension evidence at workflow handoff
+
+When a target workflow declares a `dimension_membership` check against handoff
+dataset rows, argument completion receives a bounded projection of the observed
+dimension codes through the existing grounding reader. This applies even when
+the materialized metadata exceeds the ordinary five-row inline preview.
+The projection keeps constraint-region and key/region inclusion flags with each
+code group. It supplies candidates, not a proof of valid combinations; the
+original membership verifier still decides whether the completed arguments are
+supported. The projection is limited to 4,096 characters. If it exceeds that
+budget, an explicit omission notice requests metadata inspection; it does not
+publish a partial code set as complete. No dataset-specific codes or routing
+rules are built into the host.

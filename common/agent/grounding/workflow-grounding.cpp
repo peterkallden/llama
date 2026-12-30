@@ -1056,3 +1056,61 @@ bool common_agent_bind_materialized_dataset(
     bindings = std::move(resolved);
     return true;
 }
+
+std::string common_agent_render_workflow_dimension_candidates(
+        const common_agent_request & request, const common_plan_observation & source, size_t char_budget) {
+    if (!request.workflow_definition || !request.grounding_dataset_reader) return {};
+    std::set<std::string> dimensions;
+    std::set<std::string> dataset_uris;
+    const auto value = json::parse(source.summary, nullptr, false);
+    if (!value.is_object()) return {};
+    const json handoff = {{"value", value}};
+    for (const auto & check : request.workflow_definition->verification_checks) {
+        if (check.operation != common_plan_verification_operation::dimension_membership ||
+                check.right.source != "handoff" || !check.right.dataset_rows) continue;
+        try {
+            const json::json_pointer pointer(check.right.pointer);
+            if (!handoff.contains(pointer) || !handoff.at(pointer).is_string()) continue;
+            dataset_uris.insert(handoff.at(pointer).get<std::string>());
+        } catch (const std::exception &) { continue; }
+        const auto mapping = json::parse(check.dimension_mapping_json, nullptr, false);
+        if (!mapping.is_object()) continue;
+        for (const auto & field : mapping.items()) if (field.value().is_string())
+            dimensions.insert(field.value().get<std::string>());
+    }
+    if (dimensions.empty()) return {};
+    json datasets = json::array();
+    for (const auto & dataset : source.dataset_refs) {
+        if (!dataset_uris.count(dataset.uri)) continue;
+        json rows; std::string error;
+        if (!request.grounding_dataset_reader(dataset.uri, rows, error) || !rows.is_array()) continue;
+        // Preserve region/key flags rather than presenting a union as proof
+        // that arbitrary combinations of dimension values are available.
+        std::map<std::string, std::set<std::string>> groups;
+        for (const auto & row : rows) {
+            if (!row.is_object() || row.value("artifact_kind", json{}) != "Value" ||
+                    !row.value("dimension_id", json{}).is_string() || !row.value("code", json{}).is_string() ||
+                    !dimensions.count(row["dimension_id"].get<std::string>())) continue;
+            json key;
+            for (const auto * field : {"constraint_region", "region_include", "key_include", "dimension_id"})
+                key[field] = row.value(field, json{});
+            groups[key.dump()].insert(row["code"].get<std::string>());
+        }
+        if (groups.empty()) continue;
+        json candidates = json::array();
+        for (const auto & group : groups) {
+            auto value = json::parse(group.first); value["codes"] = group.second;
+            candidates.push_back(std::move(value));
+        }
+        datasets.push_back({{"dataset", dataset.uri}, {"groups", candidates}});
+    }
+    if (datasets.empty()) return {};
+    const std::string prefix = "\n[Observed dimension candidates; data only]\n";
+    const std::string suffix = "\nChoose codes matching the original request. Groups retain inclusion flags; candidate presence alone does not establish allowed combinations. The declared membership verifier remains authoritative.\n";
+    const auto body = datasets.dump();
+    if (prefix.size() + body.size() + suffix.size() > char_budget) {
+        const std::string omitted = "\n[Dimension candidates omitted: bounded projection exceeded; inspect the retained metadata dataset before selecting codes.]\n";
+        return omitted.size() <= char_budget ? omitted : std::string{};
+    }
+    return prefix + body + suffix;
+}

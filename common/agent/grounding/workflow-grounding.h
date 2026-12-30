@@ -54,3 +54,8 @@ bool common_agent_bind_materialized_dataset(
     const std::vector<common_chat_tool> & tools,
     std::vector<common_agent_tool_argument_binding> & bindings,
     std::string & error);
+
+// Bounded observed dimension candidates for a declared membership check.
+// This is discovery context, never a substitute for membership verification.
+std::string common_agent_render_workflow_dimension_candidates(
+    const common_agent_request &, const common_plan_observation &, size_t char_budget = 4096);
