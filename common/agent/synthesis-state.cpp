@@ -22,11 +22,13 @@ std::string common_agent_synthesis_evidence_fingerprint(const common_plan_state 
     const auto text=evidence.dump(); return hash_sha256_hex(text.data(),text.size());
 }
 std::string common_agent_workflow_evidence_fingerprint(const common_plan_state & plan) {
+    // Verification receipts assess existing evidence; they do not change the
+    // inputs of a continuation decision. They remain in the synthesis fingerprint.
     auto projected=plan;
     projected.observations.erase(std::remove_if(projected.observations.begin(),projected.observations.end(),[](const auto & item) {
         return item.id.rfind("tool:",0)!=0 && item.source.rfind("resource_chunk",0)!=0 &&
             item.source!="workflow_terminal_choice" && item.source!="workflow_handled_failure" &&
-            item.source!="workflow_handoff" && item.source!="workflow_arguments" && item.source!="workflow_verification";
+            item.source!="workflow_handoff" && item.source!="workflow_arguments";
     }),projected.observations.end());
     return common_agent_synthesis_evidence_fingerprint(projected);
 }

@@ -38,6 +38,19 @@ int main() {
         {"evidence_fingerprint",common_agent_workflow_evidence_fingerprint(plan)}};
     plan.observations.push_back({"resolution","workflow_continuation_resolution",resolution.dump(),1.0f});
     require(common_agent_resolve_synthesis_state(plan,research).partial_allowed,"bounded recovery was not retained");
+    const auto workflow_fingerprint=common_agent_workflow_evidence_fingerprint(plan);
+    const auto synthesis_fingerprint=common_agent_synthesis_evidence_fingerprint(plan);
+    plan.observations.push_back({"verification:numeric","workflow_verification",
+        R"({"check":"declared_numeric_claims","passed":true})",1.0f});
+    require(common_agent_workflow_evidence_fingerprint(plan)==workflow_fingerprint &&
+        common_agent_synthesis_evidence_fingerprint(plan)!=synthesis_fingerprint,
+        "verification receipt invalidated continuation inputs or disappeared from synthesis review");
+    require(!common_agent_resolve_synthesis_state(plan,research).mandatory_remaining,
+        "numeric verification reopened an already resolved workflow");
+    auto changed_arguments=plan;
+    changed_arguments.observations.push_back({"arguments:new","workflow_arguments",R"({"geo":"NO"})",1.0f});
+    require(common_agent_resolve_synthesis_state(changed_arguments,research).mandatory_remaining,
+        "changed workflow arguments retained a stale continuation decision");
     plan.observations.push_back({"tool:new:catalog.get","catalog.get","{}",1.0f});
     require(common_agent_resolve_synthesis_state(plan,research).mandatory_remaining,"stale closure survived new source evidence");
     common_agent_review_checklist checklist;checklist.round=1;
