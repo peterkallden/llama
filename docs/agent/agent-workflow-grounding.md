@@ -336,3 +336,25 @@ supported. The projection is limited to 4,096 characters. If it exceeds that
 budget, an explicit omission notice requests metadata inspection; it does not
 publish a partial code set as complete. No dataset-specific codes or routing
 rules are built into the host.
+
+### Orchestration regression checks
+
+The existing CTest suite covers source binding, sampled-candidate admission,
+continuation and completion decisions, disabled/stale completion handling,
+numeric grounding, evidence projection and review. Run the focused group after
+changes to these seams:
+
+```sh
+ctest --test-dir build-merge --output-on-failure -R '(test-agent-chat-routing|flexible-workflow|dsl-grammar|reflection-json|workflow-grounding|synthesis-state|^test-plan-context$|^test-plan-store$|^test-tool-catalog$)'
+```
+
+These tests exercise production components with controlled inference responses;
+they do not establish how a live model will choose to act. The review regression
+changes the reader result from a geography/time/unit observation to an unrelated
+category/count row, and checks that old values disappear while the new source
+position and row arrive. A failed-reader case checks that a receipt is not
+promoted to fabricated cells. Existing tests also retain failed/unknown check
+outcomes and reject missing source identities. Live traced tests remain useful
+for model behavior; retain both successful and failed runs rather than relying
+on one successful example. The focused group is not a single full-daemon
+integration test and cannot guarantee all orchestration paths.

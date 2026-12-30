@@ -323,6 +323,17 @@ static void check_grounded_review_receives_rows() {
         prompt.find("\"evidence_id\":\"e1\"") != std::string::npos &&
         prompt.find("returned-dimensions-match") != std::string::npos && prompt.find("execution time") != std::string::npos,
         "reflection lacked grounded row, source position or projected evidence identity");
+    // A different result schema and value must replace the old row rather
+    // than allowing a cached or domain-specific evidence view to pass.
+    request.grounding_dataset_reader = [](const std::string &, nlohmann::ordered_json & rows, std::string &) {
+        rows = nlohmann::ordered_json::array({{{"category","retail"},{"count",7}}}); return true;
+    };
+    planner_prompt_inference changed; changed.replies = {"reflect supported"};
+    make_llama_cli_reflection_engine(changed, config)->evaluate_result(request, plan, "Report the current grouped count.", error);
+    const auto & changed_prompt = changed.requests.front().messages.back().content;
+    require(changed_prompt.find("retail") != std::string::npos && changed_prompt.find("#/rows/0/count") != std::string::npos &&
+        changed_prompt.find("25.2") == std::string::npos && changed_prompt.find("PER_KM2") == std::string::npos,
+        "review reused old values or assumed a geography/time/unit result schema");
     request.grounding_dataset_reader = [](const std::string &, nlohmann::ordered_json &, std::string &) { return false; };
     planner_prompt_inference unavailable; unavailable.replies = {"reflect supported"};
     make_llama_cli_reflection_engine(unavailable, config)->evaluate_result(request, plan, "draft", error);
