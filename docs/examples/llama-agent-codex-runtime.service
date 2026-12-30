@@ -1,0 +1,14 @@
+[Unit]
+Description=Llama agent runtime for Codex
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=%h/agent/agent-codex-runtime.sh
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+UMask=0077
+
+[Install]
+WantedBy=default.target

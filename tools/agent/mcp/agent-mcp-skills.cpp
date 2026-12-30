@@ -10,7 +10,7 @@ namespace {
 constexpr size_t max_files = 512;
 constexpr size_t max_bytes = 16 * 1024 * 1024;
 constexpr size_t page_size = 32;
-const char * renderer_version = "method-skills-v1";
+const char * renderer_version = "method-skills-v2";
 std::string digest(const std::string & bytes) { return hash_sha256_hex(bytes.data(), bytes.size()); }
 std::string label(const std::string & id) {
     std::string out;
@@ -47,6 +47,8 @@ bool render(const common_agent_bootstrap_package & package,
     for (const auto & item : blueprint.assumptions) text << "- " << item.statement << '\n';
     text << "\n## Capability prerequisites\n\n";
     for (const auto & item : blueprint.required_capabilities) text << "- " << item << '\n';
+    text << "\n## Execution\n\nFor agent execution use `delegate_task` with `blueprint_ref`: `"
+         << library.library_id << ":" << blueprint.id << "`. Supply the requested task separately.\n";
     text << "\nReading this method does not grant capabilities or execute a workflow.\n\n## Steps\n\n";
     for (const auto & item : blueprint.steps) text << "- " << item.title << ": " << item.objective << '\n';
     text << "\n## Procedures\n\n";

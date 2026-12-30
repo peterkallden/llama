@@ -234,6 +234,7 @@ int main(int argc, char ** argv) {
     }
     common_memory_store * catalog_memory_store = runtime.memory_store.get();
     common_plan_store * catalog_plan_store = runtime.plan_store.get();
+    const auto catalog_template_libraries = runtime.template_libraries;
     agent_resource_store * catalog_resource_store = runtime.resource_store.get();
     common_agent_data_store * catalog_data_store = runtime.data_store.get();
     common_semi_oracle_store * catalog_semi_oracle_store = runtime.semi_oracle_store.get();
@@ -1095,7 +1096,7 @@ int main(int argc, char ** argv) {
         http_options.max_result_bytes = options.http_max_result_bytes;
         http_options.server_name = "llama-agent-daemon-mcp";
         const auto skills = [config_store, catalog_memory_store, catalog_plan_store, catalog_resource_store,
-                verified = runtime.template_libraries](const agent_mcp_request_context & context,
+                verified = catalog_template_libraries](const agent_mcp_request_context & context,
                 const std::string & method, const agent_mcp_json & params, agent_mcp_json & result, std::string & callback_error) {
             const auto active = config_store->snapshot();
             auto libraries = active->bootstrap_libraries;
@@ -1188,24 +1189,24 @@ int main(int argc, char ** argv) {
         if (http_options.tasks_enabled && catalog_data_store && catalog_data_store->supports_task_records()) {
             http_options.task_store = host_operations ? host_operations->store() : nullptr;
         }
-        http_options.execute_agent_tool = [&dispatcher, &options](const agent_mcp_caller_policy & policy,
+        http_options.execute_agent_tool = [&dispatcher, &options, libraries=catalog_template_libraries, catalog_plan_store](const agent_mcp_caller_policy & policy,
                 const std::string & operation, const agent_mcp_json & arguments,
                 agent_mcp_server_tool_result & result, std::string & callback_error) {
             agent_daemon_mcp_command prepared;
-            if (!prepare_agent_daemon_mcp_command(options, policy, operation, arguments, prepared, callback_error)) return false;
+            if (!prepare_agent_daemon_mcp_command(options, policy, operation, arguments, prepared, callback_error, libraries.get())) return false;
             common_agent_daemon_command_result outcome;
             dispatcher.execute(prepared.command, outcome, callback_error);
-            return render_agent_daemon_mcp_result(prepared, outcome, result, callback_error);
+            return render_agent_daemon_mcp_result(prepared, outcome, result, callback_error, catalog_plan_store);
         };
-        http_options.submit_agent_tool = [&dispatcher, &options](const agent_mcp_caller_policy & policy,
+        http_options.submit_agent_tool = [&dispatcher, &options, libraries=catalog_template_libraries, catalog_plan_store](const agent_mcp_caller_policy & policy,
                 const std::string & operation, const agent_mcp_json & arguments, agent_mcp_task_store & tasks,
                 agent_mcp_task_snapshot & snapshot, std::string & callback_error, uint64_t ttl, bool supports_input) {
             agent_daemon_mcp_command prepared;
-            if (!prepare_agent_daemon_mcp_command(options, policy, operation, arguments, prepared, callback_error)) return false;
+            if (!prepare_agent_daemon_mcp_command(options, policy, operation, arguments, prepared, callback_error, libraries.get())) return false;
             return tasks.create_external(policy, operation, prepared.command.request_id,
                 prepared.command.turn->request.turn.turn_id,
-                [&dispatcher, prepared, policy, supports_input](agent_mcp_task_store::admission admit, agent_mcp_task_operation & observed, std::string & error) {
-                    return submit_agent_daemon_mcp_task(dispatcher, prepared, policy, supports_input, std::move(admit), observed, error);
+                [&dispatcher, prepared, policy, supports_input, catalog_plan_store](agent_mcp_task_store::admission admit, agent_mcp_task_operation & observed, std::string & error) {
+                    return submit_agent_daemon_mcp_task(dispatcher, prepared, policy, supports_input, std::move(admit), observed, error, catalog_plan_store);
                 }, snapshot, callback_error, ttl, agent_mcp_task_request_fingerprint(operation, arguments));
         };
         http_options.subscribe_events = [&dispatcher](common_agent_event_stream_subscription subscription) {

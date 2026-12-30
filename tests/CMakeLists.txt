@@ -1374,3 +1374,11 @@ if (LLAMA_AGENT_RUNTIME AND LLAMA_MEMORY_COZO AND Python3_EXECUTABLE AND NOT AND
     set_tests_properties(test-file-record-mcp-codex-profile PROPERTIES
         LABELS "agent;orchestration;model-free;mcp;smoke;codex" TIMEOUT 90)
 endif()
+
+if (LLAMA_AGENT_RUNTIME)
+    add_executable(test-agent-mcp-method-selection test-agent-mcp-method-selection.cpp)
+    target_include_directories(test-agent-mcp-method-selection PRIVATE ${PROJECT_SOURCE_DIR})
+    target_link_libraries(test-agent-mcp-method-selection PRIVATE llama-agent-daemon-library llama-agent-runtime-support)
+    add_test(NAME test-agent-mcp-method-selection COMMAND test-agent-mcp-method-selection)
+    set_tests_properties(test-agent-mcp-method-selection PROPERTIES LABELS "agent;model-free;mcp" TIMEOUT 60)
+endif()

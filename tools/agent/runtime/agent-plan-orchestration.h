@@ -32,6 +32,7 @@ struct common_agent_orchestration_config {
     // Selected by the ordinary model plan selector, built only from scoped
     // host records. A successor gets new budgets and no inherited authority.
     std::optional<common_plan_observation> prior_work_checkpoint;
+    bool explicit_blueprint_turn = false;
 };
 
 struct common_agent_orchestration_build_config {

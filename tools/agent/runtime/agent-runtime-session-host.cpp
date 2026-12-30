@@ -649,6 +649,10 @@ common_agent_runtime_turn_request common_agent_runtime_session_host::make_base_t
     turn_request.inference_options.learning_profile_id = request.model_profile_id;
     turn_request.orchestration_config = config.orchestration_config;
     turn_request.orchestration_config.prompt = request.prompt;
+    if (request.blueprint_ref) {
+        turn_request.orchestration_config.agent_blueprint = *request.blueprint_ref;
+        turn_request.orchestration_config.explicit_blueprint_turn = true;
+    }
     turn_request.memory_scope = request.memory_scope;
     turn_request.memory_enabled = config.memory_enabled;
     if (turn_request.generation_options.n_predict == 0) {

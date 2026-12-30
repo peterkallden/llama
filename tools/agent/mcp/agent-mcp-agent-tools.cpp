@@ -4,7 +4,7 @@
 namespace {
 
 const char * task_schema() {
-    return R"({"type":"object","additionalProperties":false,"required":["task"],"properties":{"task":{"type":"string","minLength":1,"maxLength":16384},"thinking_mode":{"type":"string","enum":["reflective","deliberate","research"],"default":"reflective"},"resource_refs":{"type":"array","maxItems":32,"items":{"type":"string","minLength":1,"maxLength":1024}},"max_reflection_rounds":{"type":"integer","minimum":0,"maximum":32},"max_plan_revisions":{"type":"integer","minimum":0,"maximum":32},"max_research_iterations":{"type":"integer","minimum":0,"maximum":32},"max_tool_rounds":{"type":"integer","minimum":0,"maximum":32},"delegation_depth":{"type":"integer","minimum":0,"maximum":16}}})";
+    return R"({"type":"object","additionalProperties":false,"required":["task"],"properties":{"task":{"type":"string","minLength":1,"maxLength":16384},"blueprint_ref":{"type":"string","minLength":1,"maxLength":512,"description":"Exact blueprint_ref from an authorized method Skill; omitted means ordinary method selection."},"thinking_mode":{"type":"string","enum":["reflective","deliberate","research"],"default":"reflective"},"resource_refs":{"type":"array","maxItems":32,"items":{"type":"string","minLength":1,"maxLength":1024}},"max_reflection_rounds":{"type":"integer","minimum":0,"maximum":32},"max_plan_revisions":{"type":"integer","minimum":0,"maximum":32},"max_research_iterations":{"type":"integer","minimum":0,"maximum":32},"max_tool_rounds":{"type":"integer","minimum":0,"maximum":32},"delegation_depth":{"type":"integer","minimum":0,"maximum":16}}})";
 }
 
 const char * summary_schema() {

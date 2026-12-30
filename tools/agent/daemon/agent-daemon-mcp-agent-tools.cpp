@@ -1,9 +1,12 @@
-#include "agent-daemon-dispatcher.h"
-#include "../runtime/agent-assignment-observer.h"
-#include "agent/interaction.h"
 #include "agent-daemon-mcp-agent-tools.h"
-#include "agent/contracts/agent-inbound-contract.h"
+
 #include "../mcp/agent-mcp-task.h"
+#include "../runtime/agent-assignment-observer.h"
+#include "agent-daemon-dispatcher.h"
+#include "agent/contracts/agent-inbound-contract.h"
+#include "agent/interaction.h"
+#include "plan/plan-context.h"
+
 #include <algorithm>
 
 namespace {
@@ -75,15 +78,48 @@ bool resolve_inbound_deliberation_policy(
 }
 } // namespace
 
-bool prepare_agent_daemon_mcp_command(const daemon_options & options, const agent_mcp_caller_policy & policy,
-        const std::string & operation, const agent_mcp_json & arguments,
-        agent_daemon_mcp_command & prepared, std::string & callback_error) {
+bool prepare_agent_daemon_mcp_command(const daemon_options &                         options,
+                                      const agent_mcp_caller_policy &                policy,
+                                      const std::string &                            operation,
+                                      const agent_mcp_json &                         arguments,
+                                      agent_daemon_mcp_command &                     prepared,
+                                      std::string &                                  callback_error,
+                                      const common_agent_template_library_snapshot * libraries) {
     const std::string input = arguments.value("task", arguments.value("text", std::string()));
     if (input.empty()) {
         callback_error = "agent delegation requires a non-empty task or text";
         return false;
     }
 
+    std::optional<std::string> blueprint;
+    if (arguments.contains("blueprint_ref")) {
+        if (!arguments["blueprint_ref"].is_string() ||
+            arguments["blueprint_ref"].get_ref<const std::string &>().empty() ||
+            arguments["blueprint_ref"].get_ref<const std::string &>().size() > 512 || !libraries) {
+            callback_error = "blueprint_ref requires an authorized installed method";
+            return false;
+        }
+        const auto requested = arguments["blueprint_ref"].get<std::string>();
+        for (const auto & library : libraries->revisions) {
+            if (!library.current ||
+                !common_agent_template_library_available(library, policy.namespace_id, policy.project_id)) {
+                continue;
+            }
+            for (const auto & item : library.blueprints) {
+                if (requested != library.library_id + ":" + item.first) {
+                    continue;
+                }
+                const auto found = libraries->definitions.find(item.second);
+                if (found != libraries->definitions.end() && found->second.kind == common_plan_kind::blueprint) {
+                    blueprint = requested;
+                }
+            }
+        }
+        if (!blueprint) {
+            callback_error = "blueprint_ref is unavailable in the caller's method library";
+            return false;
+        }
+    }
     const auto inbound_id = agent_mcp_new_operation_id();
     common_agent_inbound_request inbound;
     inbound.request_id = "delegation-" + inbound_id;
@@ -166,6 +202,7 @@ bool prepare_agent_daemon_mcp_command(const daemon_options & options, const agen
     command.turn->request.turn.project_id = inbound.project_id;
     command.turn->request.turn.turn_id = inbound.turn_id;
     command.turn->request.turn.deliberation_policy_override = inbound_policy;
+    command.turn->request.turn.blueprint_ref                = blueprint;
     command.turn->request.turn.input_resources = std::move(inbound.input_resources);
     command.turn->request.turn.allow_policy_gated_writes = policy.allow_writes;
     if (!policy.allowed_tools.empty()) {
@@ -185,9 +222,12 @@ bool prepare_agent_daemon_mcp_command(const daemon_options & options, const agen
     prepared.thinking_mode = common_agent_thinking_mode_name(inbound_policy.mode);
     return true;
 }
-bool render_agent_daemon_mcp_result(const agent_daemon_mcp_command & prepared,
-        const common_agent_daemon_command_result & command_result, agent_mcp_server_tool_result & result,
-        std::string & callback_error) {
+
+bool render_agent_daemon_mcp_result(const agent_daemon_mcp_command &           prepared,
+                                    const common_agent_daemon_command_result & command_result,
+                                    agent_mcp_server_tool_result &             result,
+                                    std::string &                              callback_error,
+                                    common_plan_store *                        plans) {
     const auto & operation = prepared.operation;
     result.ok = command_result.turn_result.ok;
     result.structured_content = {
@@ -221,6 +261,34 @@ bool render_agent_daemon_mcp_result(const agent_daemon_mcp_command & prepared,
             {"unresolved", summary.unresolved},
         };
     }
+    if (plans && !command_result.turn_result.plan_id.empty() && prepared.command.turn) {
+        const auto & owner = prepared.command.turn->request.turn;
+        std::string  error;
+        const auto   plan = plans->get(command_result.turn_result.plan_id, error);
+        if (error.empty() && plan && plan->namespace_id == owner.namespace_id && plan->project_id == owner.project_id &&
+            plan->session_id == owner.session_id && plan->turn_id == owner.turn_id) {
+            if (plan->route_binding) {
+                const auto & route                  = *plan->route_binding;
+                result.structured_content["method"] = {
+                    { "blueprint_ref",      route.blueprint_ref      },
+                    { "blueprint_revision", route.blueprint_revision },
+                    { "workflow_ref",       route.workflow_ref       },
+                    { "workflow_revision",  route.workflow_revision  }
+                };
+                if (owner.blueprint_ref) {
+                    result.structured_content["method"]["requested_blueprint_ref"] = *owner.blueprint_ref;
+                }
+            }
+            agent_mcp_json projection;
+            if (common_plan_read_projection(*plan, 6000, 0, 0, projection, error)) {
+                result.structured_content["plan"] = std::move(projection);
+            } else {
+                result.structured_content["plan_unavailable"] = "Plan projection exceeds the bounded result budget.";
+            }
+        } else {
+            result.structured_content["plan_unavailable"] = "Plan is unavailable in this assignment scope.";
+        }
+    }
     const auto failure = command_result.turn_result.error.empty() ? command_result.error : command_result.turn_result.error;
     result.safe_summary = command_result.turn_result.response.empty()
         ? (failure.empty() ? "Agent operation produced no response." : failure) : command_result.turn_result.response;
@@ -234,14 +302,20 @@ bool render_agent_daemon_mcp_result(const agent_daemon_mcp_command & prepared,
     return result.ok;
 }
 
-bool submit_agent_daemon_mcp_task(common_agent_daemon_dispatcher & dispatcher, agent_daemon_mcp_command prepared,
-        const agent_mcp_caller_policy & owner, bool supports_input, std::function<bool(std::string &)> admit,
-        agent_mcp_task_operation & observed, std::string & error) {
-    return agent_assignment_observe(prepared.command, owner, supports_input,
-        agent_assignment_dispatcher_driver(dispatcher), std::move(admit),
-        [prepared](const common_agent_daemon_completion & outcome, auto & completion, std::string & e) {
+bool submit_agent_daemon_mcp_task(common_agent_daemon_dispatcher &   dispatcher,
+                                  agent_daemon_mcp_command           prepared,
+                                  const agent_mcp_caller_policy &    owner,
+                                  bool                               supports_input,
+                                  std::function<bool(std::string &)> admit,
+                                  agent_mcp_task_operation &         observed,
+                                  std::string &                      error,
+                                  common_plan_store *                plans) {
+    return agent_assignment_observe(
+        prepared.command, owner, supports_input, agent_assignment_dispatcher_driver(dispatcher), std::move(admit),
+        [prepared, plans](const common_agent_daemon_completion & outcome, auto & completion, std::string & e) {
             agent_mcp_server_tool_result result;
-            render_agent_daemon_mcp_result(prepared, outcome.result, result, e);
+            render_agent_daemon_mcp_result(prepared, outcome.result, result, e, plans);
             completion.result = agent_mcp_render_tool_call_result(result);
-        }, observed, error);
+        },
+        observed, error);
 }

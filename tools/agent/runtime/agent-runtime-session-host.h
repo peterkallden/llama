@@ -58,6 +58,8 @@ struct common_agent_runtime_session_host_turn_request {
     std::optional<bool> allow_policy_gated_writes;
     std::vector<std::string> allowed_exposed_tool_names;
     std::optional<common_agent_deliberation_policy> deliberation_policy_override;
+    // Host-validated, request-local method selection; never changes host defaults.
+    std::optional<std::string> blueprint_ref;
     std::vector<common_agent_input_resource> input_resources;
     // Prepared by the daemon from an authorized research draft resource.
     // Client JSON cannot provide this object directly.

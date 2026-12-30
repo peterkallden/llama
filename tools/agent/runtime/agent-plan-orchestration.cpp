@@ -197,6 +197,23 @@ bool maybe_export_agent_package(
 bool maybe_auto_select_plan(
     const common_agent_orchestration_runtime_context & context,
     std::string & error) {
+    if (context.config.explicit_blueprint_turn) {
+        // A requested method starts a new turn-scoped plan, while an input
+        // continuation of that same turn retains its existing plan.
+        if (!context.current_plan_id.empty()) {
+            const auto current = context.plan_store.get(context.current_plan_id, error);
+            if (!error.empty()) {
+                return false;
+            }
+            if (!current || current->turn_id != context.scope.turn_id) {
+                context.current_plan_id.clear();
+            }
+        }
+        if (context.prior_work_checkpoint) {
+            context.prior_work_checkpoint->reset();
+        }
+        return true;
+    }
     if (context.attachment_orientation) {
         // Do not resume an unrelated conversational task for the host-created
         // first-read operation. Keep only this turn's already-materialized
