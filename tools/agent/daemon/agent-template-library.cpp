@@ -176,6 +176,8 @@ bool load_agent_template_libraries(const std::vector<common_agent_template_libra
                 }
             }
             if(!verify(old,historical,memories,plans,error)) return false;
+            for(const auto & bundle:old.skill_bundles)
+                staged.skill_bundles[historical.definition_prefix+"blueprint:"+bundle["id"].get<std::string>()]=bundle;
             historical.resource_uri=resource.uri;historical.current=historical.fingerprint==m.fingerprint;
             if(historical.current){found=true;m.resource_uri=resource.uri;continue;}
             const bool duplicate=std::any_of(staged.revisions.begin(),staged.revisions.end(),[&](const auto & r){return r.library_id==historical.library_id&&r.fingerprint==historical.fingerprint;});
@@ -193,6 +195,8 @@ bool load_agent_template_libraries(const std::vector<common_agent_template_libra
             m.resource_uri=stored.uri;
         }
         for(const auto & b:m.blueprints){auto plan=plans.get(b.second,error);if(!plan)return false;staged_candidates.push_back(common_agent_template_candidate(config.id+":"+b.first,*plan));}
+        for(const auto & bundle:package.skill_bundles)
+            staged.skill_bundles[m.definition_prefix+"blueprint:"+bundle["id"].get<std::string>()]=bundle;
         staged.revisions.push_back(std::move(m));
     }
     for(const auto & m:staged.revisions){

@@ -32,6 +32,7 @@ struct agent_tool_context {
     std::string turn_id;
 
     common_agent_scope scope;
+    std::shared_ptr<const common_agent_template_library_snapshot> template_libraries;
     common_memory_scope memory_scope = common_memory_scope::session;
     common_plan_scope plan_scope = common_plan_scope::turn;
 

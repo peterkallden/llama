@@ -47,6 +47,7 @@ std::string family_description_for_id(const std::string & id) {
         {"prediction", "Inspect predictions from verified history, including probabilities, uncertainty and evidence coverage"},
         {"oracle",     "When a user states rules for a small placement game or one-variable linear equations: define/correct session rules, then verify proposed moves or rewrites. Not general game search or general math"},
         {"resource",   "Inspect and read host-owned resources"},
+        {"skill", "Read versioned imported skill files and run bundled scripts through host interpreter profiles in the sandbox"},
         {"research",   "Conduct research using authorized sources and manage research workspaces"},
         {"statistics", "Describe datasets and compute summaries"},
         {"time",       "Read current time and date information"},

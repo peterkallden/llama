@@ -218,7 +218,8 @@ bool resolve_agent_daemon_tooling(
     common_agent_data_store * data_store = nullptr,
     std::optional<bool> allow_policy_gated_writes = std::nullopt,
     common_semi_oracle_store * semi_oracle_store = nullptr,
-    common_learning_lifecycle_store * learning_lifecycle_store = nullptr);
+    common_learning_lifecycle_store * learning_lifecycle_store = nullptr,
+    std::shared_ptr<const common_agent_template_library_snapshot> libraries = {});
 
 bool parse_agent_daemon_command(
     const nlohmann::ordered_json & parsed,

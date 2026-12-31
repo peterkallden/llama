@@ -1376,6 +1376,11 @@ if (LLAMA_AGENT_RUNTIME AND LLAMA_MEMORY_COZO AND Python3_EXECUTABLE AND NOT AND
 endif()
 
 if (LLAMA_AGENT_RUNTIME)
+    add_executable(test-agent-skill-tools test-agent-skill-tools.cpp)
+    target_include_directories(test-agent-skill-tools PRIVATE ${PROJECT_SOURCE_DIR})
+    target_link_libraries(test-agent-skill-tools PRIVATE llama-agent-runtime-support vendor::hash)
+    add_test(NAME test-agent-skill-tools COMMAND test-agent-skill-tools)
+    set_tests_properties(test-agent-skill-tools PROPERTIES LABELS "agent;model-free;skills" TIMEOUT 60)
     add_executable(test-agent-skill-directory test-agent-skill-directory.cpp)
     target_include_directories(test-agent-skill-directory PRIVATE ${PROJECT_SOURCE_DIR})
     target_link_libraries(test-agent-skill-directory PRIVATE llama-agent-runtime-support)

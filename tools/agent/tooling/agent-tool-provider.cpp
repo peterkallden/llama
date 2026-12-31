@@ -1749,6 +1749,7 @@ std::unique_ptr<agent_tool_view> native_agent_tool_provider::resolve_tools(
     if (make_bindings && !make_bindings(context, bindings, error)) {
         return nullptr;
     }
+    bindings.template_libraries = context.template_libraries;
     for (const auto & review : context.profile_snapshot->operation_reviews) {
         if (int(common_agent_operation_review_policy(context.profile_snapshot->operation_reviews, review.first)) >
                 int(common_agent_operation_review_policy(bindings.operation_reviews, review.first)))

@@ -240,7 +240,7 @@ int main(int argc, char ** argv) {
     common_semi_oracle_store * catalog_semi_oracle_store = runtime.semi_oracle_store.get();
     common_learning_lifecycle_store * catalog_lifecycle_store = runtime.flydelta_review_lifecycle_store.get();
     auto build_http_tool_catalog = [catalog_memory_store, catalog_plan_store, catalog_resource_store,
-            catalog_data_store, catalog_semi_oracle_store, catalog_lifecycle_store](
+            catalog_data_store, catalog_semi_oracle_store, catalog_lifecycle_store, catalog_template_libraries](
             const daemon_options & catalog_options,
             agent_mcp_server_tool_registry & registry,
             std::string & catalog_error) {
@@ -265,7 +265,7 @@ int main(int argc, char ** argv) {
                 catalog_data_store,
                 std::nullopt,
                 catalog_semi_oracle_store,
-                catalog_lifecycle_store)) {
+                catalog_lifecycle_store, catalog_template_libraries)) {
             return false;
         }
         if (catalog_tooling.tool_view == nullptr) {

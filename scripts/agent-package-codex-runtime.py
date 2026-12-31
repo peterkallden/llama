@@ -25,6 +25,7 @@ def main():
     p.add_argument("--port", type=int, default=8092)
     p.add_argument("--namespace", default="local")
     p.add_argument("--project", default="llama-agent")
+    p.add_argument("--skills-directory", action="append", default=[], metavar="ID=PATH")
     args = p.parse_args()
     repo = Path(__file__).resolve().parents[1]
     build = args.build.resolve()
@@ -38,9 +39,12 @@ def main():
         raise RuntimeError("Codex C++ runtime requires LLAMA_AGENT_TOOLS_CLANG=ON")
     if "LLAMA_AGENT_CODE_SYNTAX:BOOL=ON" not in cache:
         raise RuntimeError("Codex code evidence requires LLAMA_AGENT_CODE_SYNTAX=ON")
-    dependencies = subprocess.check_output(["ldd", str(binary)], text=True)
+    binaries = [binary, build / "bin/llama-agent"]
+    dependencies = ""
+    for executable in binaries:
+        dependencies += subprocess.check_output(["ldd", str(executable)], text=True)
     if "not found" in dependencies:
-        raise RuntimeError("daemon has unresolved dependencies")
+        raise RuntimeError("runtime executables have unresolved dependencies")
     identities = set()
     external = []
     for line in dependencies.splitlines():
@@ -52,7 +56,8 @@ def main():
             identities.add(library.resolve())
         elif str(library).startswith("/opt/cozo/"):
             external.append(library)
-    shutil.copy2(binary, stage / "bin" / binary.name)
+    for executable in binaries:
+        shutil.copy2(executable, stage / "bin" / executable.name)
     for library in (build / "bin").glob("*.so*"):
         if library.resolve() not in identities:
             continue
@@ -68,6 +73,8 @@ def main():
     shutil.copy2(repo / "docs/examples/llama-agent-codex-runtime.service", stage / "llama-agent-codex-runtime.service")
     shutil.copy2(repo / "docs/examples/agent-bootstrap-workflows-v1.json", stage / "share/llama-agent/agent-bootstrap-workflows-v1.json")
     shutil.copy2(repo / "scripts/agent-skills-convert.py", stage / "share/llama-agent/agent-skills-convert.py")
+    shutil.copy2(repo / "scripts/agent-codex-cli.sh", stage / "agent-codex-cli.sh")
+    (stage / "agent-codex-cli.sh").chmod(0o755)
     source = json.loads(args.model_config.read_text())
     models = source["models"]
     models["profiles"]["luna"].update({"context_size": 32768, "tool_output_format": "compact_dsl"})
@@ -116,6 +123,20 @@ def main():
             if spec:
                 shutil.copy2(base/spec,stage/"config"/Path(spec).name)
                 provider["spec_path"]=str(root/"codex-runtime-current/config"/Path(spec).name)
+    if args.skills_directory:
+        directories = []
+        identities = set()
+        for entry in args.skills_directory:
+            identity, separator, directory = entry.partition("=")
+            if not separator or not identity or identity in identities:
+                raise RuntimeError("skills-directory must have a unique ID=PATH")
+            directory = Path(directory).resolve(strict=True)
+            if not directory.is_dir():
+                raise RuntimeError("skills-directory path must be a directory")
+            subprocess.run(["python3", str(repo / "scripts/agent-skills-convert.py"), str(directory), "--library", identity], check=True, stdout=subprocess.DEVNULL)
+            directories.append({"id": identity, "path": str(directory), "level": "host"})
+            identities.add(identity)
+        config["skills"] = {"directories": directories}
     config["resources"].setdefault("processor_policies", {}).setdefault("pdf.text",
         {"execution": "local_preferred", "backend": "auto", "executable": "mutool"})
     defaults = json.loads((repo / "docs/examples/agent-host-config-codex-mcp-tools.json").read_text())
@@ -129,6 +150,13 @@ def main():
             "build_program": "python3",
             "build_arguments": ["/opt/llama-agent/agent-development-lifecycle.py"],
             "working_directory": "/workspace/source"})
+    sandbox.setdefault("classes", {}).setdefault("skill-script", {
+        "timeout_ms": 120000, "cpu_count": 2, "memory_bytes": 2147483648,
+        "process_count": 256, "max_output_bytes": 65536, "max_input_resource_bytes": 33554432,
+        "network": "none", "filesystem": "artifact_write", "allow_artifacts": True})
+    script_profiles = sandbox.setdefault("script_profiles", {})
+    script_profiles.setdefault("python", {"program": "python3", "arguments": ["-B"], "execution_class": "skill-script"})
+    script_profiles.setdefault("bash", {"program": "/bin/bash", "arguments": [], "execution_class": "skill-script"})
     # Resolve all configured capabilities dynamically and retain existing host review.
     profiles = config["tools"].setdefault("profiles", {})
     reviews = {}
@@ -155,7 +183,9 @@ def main():
     env.chmod(0o600)
     environment = os.environ.copy()
     environment["LD_LIBRARY_PATH"] = str(stage / "lib")
-    checked = subprocess.check_output(["ldd", str(stage / "bin/llama-agent-daemon")], env=environment, text=True)
+    checked = ""
+    for executable in binaries:
+        checked += subprocess.check_output(["ldd", str(stage / "bin" / executable.name)], env=environment, text=True)
     if "not found" in checked or str(build) in checked:
         raise RuntimeError("package depends on missing or build-tree libraries")
     (stage / "dependency-check.txt").write_text(checked)

@@ -48,7 +48,9 @@ def main():
         shutil.copy2(release / 'config' / name, target)
         target.chmod(0o600)
     shutil.copy2(release / 'agent-codex-runtime.sh', root / 'agent-codex-runtime.sh')
-    for target, source in ((root / 'codex-runtime-current', release),
+    shutil.copy2(release / 'agent-codex-cli.sh', root / 'agent-codex-cli.sh')
+    for target, source in ((root / 'bin/llama-agent-codex-cli', root / 'agent-codex-cli.sh'),
+                           (root / 'codex-runtime-current', release),
                            (root / 'bin/llama-agent-codex-daemon', release / 'bin/llama-agent-daemon')):
         temporary = target.with_name(target.name + '.pending')
         temporary.unlink(missing_ok=True)

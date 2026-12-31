@@ -90,24 +90,6 @@ bool common_agent_template_library_manifest_parse(const std::string & text,
         out=std::move(m);return true;
     } catch(const json::exception &) {error="invalid library manifest field types";return false;}
 }
-bool common_agent_template_library_available(const common_agent_template_library_manifest & m,
-        const std::string & ns,const std::string & project) {
-    return !ns.empty() && (m.level=="host" || (m.namespace_id==ns &&
-        (m.level=="namespace" || (m.level=="project" && !project.empty() && m.project_id==project))));
-}
-const common_agent_template_library_manifest * common_agent_template_library_snapshot::find(const std::string & id) const {
-    for(const auto & m:revisions) {
-        if(m.workflows.count(id)||m.procedures.count(id))return &m;
-        for(const auto & b:m.blueprints)if(b.second==id)return &m;
-    }
-    return nullptr;
-}
-bool common_agent_template_library_snapshot::permits(const std::string & id,const std::string & ns,const std::string & project) const {
-    const auto * m=find(id);return m && common_agent_template_library_available(*m,ns,project);
-}
-bool common_agent_template_library_snapshot::same_revision(const std::string & left,const std::string & right) const {
-    const auto * l=find(left);const auto * r=find(right);return l && r && l->library_id==r->library_id && l->fingerprint==r->fingerprint;
-}
 
 std::optional<common_plan_state> common_agent_template_definition(common_plan_store & store,
         const std::string & id,const common_agent_template_library_snapshot * libraries,std::string & error){

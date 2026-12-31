@@ -286,6 +286,9 @@ adaptation/flydelta/flydelta-scale-search.cpp adaptation/flydelta/flydelta-scale
     tooling/adapters/tool-adapters.cpp tooling/adapters/tool-adapters.h
     tooling/adapters/families/memory-adapters.cpp tooling/adapters/families/memory-adapters.h
     tooling/adapters/families/oracle-adapters.cpp tooling/adapters/families/oracle-adapters.h
+    template-library-scope.cpp
+    tooling/adapters/families/skill-script-adapter.cpp
+    tooling/adapters/families/skill-adapters.cpp tooling/adapters/families/skill-adapters.h
     tooling/adapters/families/file-record-adapters.cpp tooling/adapters/families/file-record-adapters.h
     tooling/adapters/families/data-adapters.cpp tooling/adapters/families/data-adapters.h
     tooling/adapters/families/document-adapters.cpp tooling/adapters/families/document-adapters.h
@@ -320,6 +323,9 @@ set(AGENT_TOOLING_SOURCES
     tooling/adapters/tool-adapters.cpp
     tooling/adapters/families/memory-adapters.cpp
     tooling/adapters/families/oracle-adapters.cpp
+    template-library-scope.cpp
+    tooling/adapters/families/skill-script-adapter.cpp
+    tooling/adapters/families/skill-adapters.cpp tooling/adapters/families/skill-adapters.h
     tooling/adapters/families/file-record-adapters.cpp tooling/adapters/families/file-record-adapters.h
     tooling/adapters/families/data-adapters.cpp
     tooling/adapters/families/graph-adapters.cpp

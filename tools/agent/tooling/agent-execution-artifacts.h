@@ -49,10 +49,11 @@ inline void agent_retain_execution_artifacts(const common_agent_sandbox_request 
             request.scope = scope.project_id.empty() ? common_runtime_resource_scope::session : common_runtime_resource_scope::project;
             request.namespace_id = scope.namespace_id; request.session_id = scope.session_id;
             request.project_id = scope.project_id; request.turn_id = scope.turn_id;
-            request.source_provider = "native"; request.source_tool = "development.build-test";
-            request.metadata.purpose = "development_execution_artifact";
+            const bool skill=execution.result_schema=="skill-script.v1";
+            request.source_provider = "native"; request.source_tool = skill ? "skill.script.run" : "development.build-test";
+            request.metadata.purpose = skill ? "skill_script_execution_artifact" : "development_execution_artifact";
             request.metadata.content_hash = "sha256:" + hash_sha256_hex(request.bytes.data(), request.bytes.size());
-            request.lineage.derivation = "development-execution-artifact:v1";
+            request.lineage.derivation = skill ? "skill-script-execution-artifact:v1" : "development-execution-artifact:v1";
             request.lineage.parent_uri = execution.workspace.source_snapshot_uri;
             agent_resource_descriptor descriptor; std::string error;
             if (!store.put_bytes(request, descriptor, error)) throw std::runtime_error(error);

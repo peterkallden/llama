@@ -150,14 +150,14 @@ public:
             if (!sandbox_result.stdout_excerpt.empty()) {
                 common_runtime_resource_ref output_ref;
                 std::string output_error;
-                if (persist_output(context, "stdout", sandbox_result.stdout_excerpt, output_ref, output_error))
+                if (persist_output(context, "stdout", sandbox_result.stdout_excerpt, output_ref, output_error, request.result_schema=="skill-script.v1"))
                     retained_outputs.push_back(std::move(output_ref));
                 else output_retention_errors.push_back("stdout: " + output_error);
             }
             if (!sandbox_result.stderr_excerpt.empty()) {
                 common_runtime_resource_ref output_ref;
                 std::string output_error;
-                if (persist_output(context, "stderr", sandbox_result.stderr_excerpt, output_ref, output_error))
+                if (persist_output(context, "stderr", sandbox_result.stderr_excerpt, output_ref, output_error, request.result_schema=="skill-script.v1"))
                     retained_outputs.push_back(std::move(output_ref));
                 else output_retention_errors.push_back("stderr: " + output_error);
             }
@@ -165,7 +165,7 @@ public:
         std::vector<std::string> artifact_retention_errors;
         agent_retain_execution_artifacts(request, context, *resource_store, sandbox_result.artifacts, artifact_retention_errors);
         nlohmann::ordered_json receipt = {
-            {"schema", "development-execution-receipt.v1"},
+            {"schema", request.result_schema=="skill-script.v1" ? "skill-script-execution-receipt.v1" : "development-execution-receipt.v1"},
             {"operation_id", request.operation_id},
             {"workspace_id", context.workspace_id},
             {"project_id", context.project_id},
@@ -220,7 +220,7 @@ public:
         }
         common_runtime_resource_ref receipt_ref;
         std::string receipt_error;
-        const bool retained = persist_receipt(context, receipt.dump(), receipt_ref, receipt_error);
+        const bool retained = persist_receipt(context, receipt.dump(), receipt_ref, receipt_error, request.result_schema=="skill-script.v1");
         auto result_resources = sandbox_result.artifacts;
         result_resources.insert(result_resources.end(), retained_outputs.begin(), retained_outputs.end());
         if (!executed || sandbox_result.status != common_agent_sandbox_status::completed) {
@@ -235,7 +235,7 @@ public:
                 result_resources.push_back(receipt_ref);
             }
             else if (receipt_error.size()) failure.raw_diagnostic += (failure.raw_diagnostic.empty() ? "" : "; ") + std::string("receipt retention failed: ") + receipt_error;
-            if (request.result_schema=="development-lifecycle.v1") failure.output=receipt.dump();
+            if (request.result_schema=="development-lifecycle.v1" || request.result_schema=="skill-script.v1") failure.output=receipt.dump();
             failure.resource_refs = std::move(result_resources);
             return failure;
         }
@@ -256,7 +256,9 @@ public:
             failure.resource_refs = std::move(result_resources);
             return failure;
         }
-        receipt["summary"] = "Configured development operation completed; inspect the retained receipt and output resources for source and result provenance.";
+        receipt["summary"] = request.result_schema=="skill-script.v1"
+            ? "Skill script execution finished; inspect status, exit_code, logs and artifacts."
+            : "Configured development operation completed; inspect the retained receipt and output resources for source and result provenance.";
         receipt["receipt_uri"] = receipt_ref.uri;
         // Full bounded excerpts remain in resources; keep the model-facing
         // result small enough that the receipt itself is not silently truncated.
@@ -332,15 +334,15 @@ private:
             const common_agent_workspace_context & context,
             const std::string & contents,
             common_runtime_resource_ref & output,
-            std::string & error) const {
+            std::string & error, bool skill = false) const {
         if (resource_store == nullptr) {
             error = "resource store is unavailable";
             return false;
         }
         agent_resource_put_request request;
-        request.name = "development-receipt-" + hash_sha256_hex(contents.data(), contents.size()).substr(0, 20) + ".json";
-        request.description = "Immutable receipt for one configured development build or test execution.";
-        request.mime_type = "application/vnd.llama-agent.development-receipt+json";
+        request.name = std::string(skill ? "skill-script-receipt-" : "development-receipt-") + hash_sha256_hex(contents.data(), contents.size()).substr(0, 20) + ".json";
+        request.description = skill ? "Immutable receipt for one imported skill script execution." : "Immutable receipt for one configured development build or test execution.";
+        request.mime_type = skill ? "application/vnd.llama-agent.skill-script-receipt+json" : "application/vnd.llama-agent.development-receipt+json";
         request.text = contents;
         request.scope = context.project_id.empty()
             ? common_runtime_resource_scope::session : common_runtime_resource_scope::project;
@@ -349,12 +351,12 @@ private:
         request.project_id = context.project_id;
         request.turn_id = context.turn_id;
         request.source_provider = "native";
-        request.source_tool = "development.build-test";
+        request.source_tool = skill ? "skill.script.run" : "development.build-test";
         request.created_at = static_cast<int64_t>(std::time(nullptr));
-        request.metadata.purpose = "development_execution_receipt";
-        request.metadata.content_summary = "Configured build or test status bound to an immutable source snapshot when one was supplied.";
+        request.metadata.purpose = skill ? "skill_script_execution_receipt" : "development_execution_receipt";
+        request.metadata.content_summary = skill ? "Skill script status bound to an immutable skill invocation snapshot." : "Configured build or test status bound to an immutable source snapshot when one was supplied.";
         request.metadata.content_hash = "sha256:" + hash_sha256_hex(contents.data(), contents.size());
-        request.lineage.derivation = "development-execution-receipt:v1";
+        request.lineage.derivation = skill ? "skill-script-execution-receipt:v1" : "development-execution-receipt:v1";
         agent_resource_descriptor descriptor;
         if (!resource_store->put_text(request, descriptor, error) || descriptor.uri.empty()) return false;
         output = descriptor;
@@ -367,11 +369,11 @@ private:
             const std::string & stream_name,
             const std::string & contents,
             common_runtime_resource_ref & output,
-            std::string & error) const {
+            std::string & error, bool skill = false) const {
         agent_resource_put_request request;
-        request.name = "development-" + stream_name + "-" +
+        request.name = std::string(skill ? "skill-script-" : "development-") + stream_name + "-" +
             hash_sha256_hex(contents.data(), contents.size()).substr(0, 20) + ".log";
-        request.description = "Bounded output from one configured development build or test execution.";
+        request.description = skill ? "Bounded output from one imported skill script execution." : "Bounded output from one configured development build or test execution.";
         request.mime_type = "text/plain";
         request.text = contents;
         request.scope = context.project_id.empty()
@@ -381,12 +383,12 @@ private:
         request.project_id = context.project_id;
         request.turn_id = context.turn_id;
         request.source_provider = "native";
-        request.source_tool = "development.build-test";
+        request.source_tool = skill ? "skill.script.run" : "development.build-test";
         request.created_at = static_cast<int64_t>(std::time(nullptr));
-        request.metadata.purpose = "development_execution_output";
-        request.metadata.content_summary = "Bounded stdout or stderr excerpt from a host-approved developer execution.";
+        request.metadata.purpose = skill ? "skill_script_execution_output" : "development_execution_output";
+        request.metadata.content_summary = skill ? "Bounded stdout or stderr excerpt from a host-approved skill execution." : "Bounded stdout or stderr excerpt from a host-approved developer execution.";
         request.metadata.content_hash = "sha256:" + hash_sha256_hex(contents.data(), contents.size());
-        request.lineage.derivation = "development-execution-output:v1";
+        request.lineage.derivation = skill ? "skill-script-execution-output:v1" : "development-execution-output:v1";
         agent_resource_descriptor descriptor;
         if (!resource_store->put_text(request, descriptor, error) || descriptor.uri.empty()) return false;
         output = descriptor;

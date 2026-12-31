@@ -10,7 +10,7 @@ namespace {
 constexpr size_t max_files = 512;
 constexpr size_t max_bytes = 16 * 1024 * 1024;
 constexpr size_t page_size = 32;
-const char * renderer_version = "method-skills-v2";
+const char * renderer_version = "method-skills-v3";
 std::string digest(const std::string & bytes) { return hash_sha256_hex(bytes.data(), bytes.size()); }
 std::string label(const std::string & id) {
     std::string out;
@@ -27,7 +27,11 @@ bool nonempty(const std::string & text) {
     return text.find_first_not_of(" \t\r\n") != std::string::npos;
 }
 std::string mime(const std::string & uri) {
-    return uri.size() >= 5 && uri.substr(uri.size() - 5) == ".json" ? "application/json" : "text/markdown";
+    const auto extension=uri.substr(uri.find_last_of('.')==std::string::npos ? uri.size() : uri.find_last_of('.'));
+    if(extension==".json")return "application/json";
+    if(extension==".md")return "text/markdown";
+    if(extension==".txt" || extension==".py" || extension==".sh" || extension==".js" || extension==".yaml" || extension==".yml" || extension==".csv")return "text/plain";
+    return "application/octet-stream";
 }
 bool render(const common_agent_bootstrap_package & package,
         const common_agent_template_library_manifest & library,
@@ -51,8 +55,17 @@ bool render(const common_agent_bootstrap_package & package,
          << library.library_id << ":" << blueprint.id << "`. Supply the requested task separately.\n";
     text << "\nReading this method does not grant capabilities or execute a workflow.\n\n## Steps\n\n";
     for (const auto & item : blueprint.steps) text << "- " << item.title << ": " << item.objective << '\n';
+    const agent_mcp_json * imported=nullptr;
+    for(const auto & bundle:package.skill_bundles) if(bundle["id"]==blueprint.id) imported=&bundle;
+    if(imported) {
+        text << "\n## Imported files\n\nUse `skill.files` or `skill.file.open` with `skill_version`: `"
+             << library.definition_prefix << "blueprint:" << blueprint.id << "`.\n"
+             << "Read the [original skill instructions](source/SKILL.md); relative links stay within source/.\n";
+        for(const auto & file:(*imported)["files"])
+            files["source/"+file["path"].get<std::string>()]=base64::decode(file["content_base64"].get<std::string>());
+    }
     text << "\n## Procedures\n\n";
-    for (const auto & ref : blueprint.procedure_refs) {
+    if(!imported) for (const auto & ref : blueprint.procedure_refs) {
         const auto procedure = std::find_if(package.procedures.begin(), package.procedures.end(),
             [&](const auto & item) { return item.id == ref || library.definition_prefix + "procedure:" + item.id == ref; });
         if (procedure == package.procedures.end()) { error = "missing procedure dependency"; return false; }
@@ -97,15 +110,18 @@ bool render(const common_agent_bootstrap_package & package,
             files["artifacts/" + digest(profile["id"].get<std::string>()) + ".json"] = profile.dump(2) + "\n";
         }
     }
-    files["package.json"] = canonical + "\n";
-    text << "\nSee [canonical package definitions](package.json) for exact workflow bindings, revisions and prerequisites.\n";
+    if(!imported) {
+        files["package.json"] = canonical + "\n";
+        text << "\nSee [canonical package definitions](package.json) for exact workflow bindings, revisions and prerequisites.\n";
+    }
     files["SKILL.md"] = text.str();
-    if (files.size() > max_files) { error = "skill export exceeds 512 files"; return false; }
+    if (files.size() > (imported ? max_files+16 : max_files)) { error = "skill export exceeds 512 files"; return false; }
+    const size_t export_budget=imported ? max_bytes+64*1024 : max_bytes;
     size_t bytes = 0;
     agent_mcp_json closure = {{"renderer", renderer_version}, {"library", library.library_id},
         {"source", library.fingerprint}, {"files", agent_mcp_json::array()}};
     for (const auto & item : files) {
-        if (item.second.size() > max_bytes - bytes) { error = "skill export exceeds 16 MiB"; return false; }
+        if (item.second.size() > export_budget - bytes) { error = "skill export exceeds 16 MiB"; return false; }
         bytes += item.second.size();
         closure["files"].push_back({{"path", item.first}, {"digest", digest(item.second)}, {"size", item.second.size()}});
     }
@@ -182,7 +198,13 @@ bool agent_mcp_skill_catalog::read(const std::string & uri, agent_mcp_json & res
     for (const auto & skill : skills) {
         const auto found = skill.files.find(uri);
         if (found != skill.files.end()) {
-            result = {{"contents", agent_mcp_json::array({{{"uri", uri}, {"mimeType", mime(uri)}, {"text", found->second}}})}};
+            auto content=agent_mcp_json{{"uri",uri},{"mimeType",mime(uri)}};
+            if(mime(uri)=="application/octet-stream") content["blob"]=base64::encode(found->second);
+            else {
+                try { (void)agent_mcp_json(found->second).dump();content["text"]=found->second; }
+                catch(const agent_mcp_json::type_error &) {content["blob"]=base64::encode(found->second);}
+            }
+            result={{"contents",agent_mcp_json::array({content})}};
             return true;
         }
     }

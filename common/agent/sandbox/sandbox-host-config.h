@@ -1,6 +1,7 @@
 #pragma once
 
 #include "sandbox-policy.h"
+#include "agent/skills/skill-script-profile.h"
 #include "sandbox-contract.h"
 #include "agent/workspace/workspace-contract.h"
 
@@ -155,4 +156,5 @@ struct common_agent_sandbox_host_config {
     // are operator-owned and never accepted from model tool arguments.
     std::map<std::string, common_agent_development_target_profile> development_targets;
     std::map<std::string, common_agent_debug_adapter_profile> debug_adapters;
+    std::map<std::string, common_agent_skill_script_profile> script_profiles;
 };

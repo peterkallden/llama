@@ -17,6 +17,7 @@
 #include "agent/tooling/adapters/families/repository-adapters.h"
 #include "agent/tooling/adapters/families/research-workspace-adapters.h"
 #include "agent/tooling/adapters/families/resource-adapters.h"
+#include "agent/tooling/adapters/families/skill-adapters.h"
 #include "agent/tooling/adapters/families/visualization-adapters.h"
 #include "agent/tooling/adapters/support/processing-output.h"
 #include "agent/artifact/artifact-contract.h"
@@ -1499,6 +1500,10 @@ bool common_register_native_tool_adapters(const common_tool_catalog & catalog, c
         } else if (common_try_register_diagnostics_tool_adapter(
                 definition, bindings, registry, installed, error)) {
             // The diagnostics family owns compiler, symbol and test-analysis adapters.
+        } else if (common_try_register_skill_script_adapter(definition,bindings,registry,installed,error)) {
+            // Skill scripts use the existing reviewed source-snapshot sandbox path.
+        } else if (common_try_register_skill_tool_adapter(definition,bindings,registry,installed,error)) {
+            // Imported files remain pinned to their verified template revision.
         } else if (common_try_register_resource_tool_adapter(
                 definition, bindings, registry, installed, error)) {
             // The resource family owns resource inspection, reads and representation materialization.

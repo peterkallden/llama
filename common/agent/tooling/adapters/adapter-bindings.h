@@ -14,12 +14,16 @@
 #include <vector>
 
 class agent_resource_processing_provider;
+struct common_agent_template_library_snapshot;
+struct common_agent_sandbox_host_config;
 
 // Runtime-owned bindings shared by adapter families. This is deliberately
 // separate from the registration entry point so a family header does not
 // pull in the complete adapter router.
 struct common_native_tool_bindings {
     common_agent_scope tool_scope;
+    std::shared_ptr<const common_agent_template_library_snapshot> template_libraries;
+    std::shared_ptr<const common_agent_sandbox_host_config> skill_sandbox;
     std::map<std::string, std::string> operation_reviews;
     std::string operation_review_policy_id;
     std::shared_ptr<common_agent_interaction_state> operation_review_state;

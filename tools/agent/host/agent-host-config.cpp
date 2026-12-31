@@ -1287,6 +1287,28 @@ bool parse_agent_host_config_json(
         }
     }
 
+    if(parsed.contains("sandbox") && parsed["sandbox"].contains("script_profiles")) {
+        const auto & profiles=parsed["sandbox"]["script_profiles"];
+        if(!profiles.is_object() || profiles.size()>16) {error="sandbox.script_profiles must be a bounded object";return false;}
+        for(auto it=profiles.begin();it!=profiles.end();++it) {
+            if(it.key().empty() || it.key().size()>64 || !it.value().is_object()) {error="invalid skill script profile";return false;}
+            for(const auto & field:it.value().items()) if(field.key()!="program" && field.key()!="arguments" && field.key()!="execution_class") {
+                error="unknown skill script profile field";return false;
+            }
+            common_agent_skill_script_profile profile;
+            read_optional(it.value(),"program",profile.program);
+            read_optional(it.value(),"execution_class",profile.execution_class);
+            if(it.value().contains("arguments") && !read_string_array(it.value()["arguments"],profile.arguments,"sandbox.script_profiles.arguments",error))return false;
+            if(profile.program.empty() || profile.program.size()>512 || profile.program.find('\0')!=std::string::npos ||
+                profile.arguments.size()>32 || !config.sandbox.classes.count(profile.execution_class)) {
+                error="script profile requires a program and a configured sandbox execution class";return false;
+            }
+            for(const auto & argument:profile.arguments) if(argument.size()>4096 || argument.find('\0')!=std::string::npos) {
+                error="invalid script interpreter argument";return false;
+            }
+            config.sandbox.script_profiles[it.key()]=std::move(profile);
+        }
+    }
     if (parsed.contains("tools") && parsed["tools"].is_object()) {
         const auto & tools = parsed["tools"];
         read_optional(tools, "profile", config.tool_profile);
@@ -1367,7 +1389,7 @@ bool parse_agent_host_config_json(
                 }
                 if (it.value().contains("operation_reviews")) {
                     const auto & reviews = it.value()["operation_reviews"];
-                    if (!reviews.is_object() || reviews.size() > 6) { error = "tools.profiles.operation_reviews must be a bounded object"; return false; }
+                    if (!reviews.is_object() || reviews.size() > 7) { error = "tools.profiles.operation_reviews must be a bounded object"; return false; }
                     for (const auto & review : reviews.items()) {
                         if (!review.value().is_string()) { error = "Operation review modes must be strings"; return false; }
                         profile.operation_reviews[review.key()] = review.value().get<std::string>();
@@ -1822,6 +1844,9 @@ nlohmann::ordered_json agent_host_config_to_json(
     }
     json sandbox_classes = json::object();
     for (const auto & entry : config.sandbox.classes) sandbox_classes[entry.first] = sandbox_class_to_json(entry.second);
+    json script_profiles=json::object();
+    for(const auto & profile:config.sandbox.script_profiles)
+        script_profiles[profile.first]={{"program",profile.second.program},{"arguments",profile.second.arguments},{"execution_class",profile.second.execution_class}};
     json debug_adapters=json::object();
     for (const auto & adapter:config.sandbox.debug_adapters) debug_adapters[adapter.first]={{"program",adapter.second.program},{"arguments",adapter.second.arguments},{"launch_options",adapter.second.launch_options}};
     json development_targets = json::object();
@@ -2147,6 +2172,7 @@ nlohmann::ordered_json agent_host_config_to_json(
             {"classes", std::move(sandbox_classes)},
             {"development_targets", std::move(development_targets)},
             {"debug_adapters", std::move(debug_adapters)},
+            {"script_profiles",std::move(script_profiles)},
         }},
         {"mcp", {
             {"inbound", {

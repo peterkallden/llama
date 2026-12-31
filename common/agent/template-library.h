@@ -51,6 +51,7 @@ struct common_agent_template_library_snapshot {
     std::vector<common_agent_template_library_manifest> revisions;
     std::map<std::string, common_plan_state> definitions;
     std::map<std::string, common_memory_record> procedures;
+    std::map<std::string, nlohmann::ordered_json> skill_bundles;
     const common_agent_template_library_manifest * find(const std::string & persisted_id) const;
     bool permits(const std::string & persisted_id, const std::string & namespace_id,
         const std::string & project_id) const;

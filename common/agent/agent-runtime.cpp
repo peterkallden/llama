@@ -1065,7 +1065,7 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
             "\n[Current task and conversation]\n" + planning_request.prompt;
         if (request.blueprint_definition) {
             const auto & method = *request.blueprint_definition;
-            planning_request.prompt += "\n[Host-selected blueprint method]\nGoal: " + method.goal +
+            planning_request.prompt += "\n[Host-selected blueprint method]\nDefinition: " + method.id + "\nGoal: " + method.goal +
                 "\nSuccess criteria: " + method.success_criteria +
                 "\nDevelop a concrete plan using these method steps and dependencies. "
                 "Use step aliases for the method phases when applicable. This is a planning template, not proof that a step ran.\n" +

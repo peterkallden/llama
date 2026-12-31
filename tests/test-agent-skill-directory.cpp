@@ -34,6 +34,9 @@ int main() {
     write("Use authorized evidence and report limitations.");
     check(load_agent_template_libraries(configs,memories,plans,*resources,embed,second,candidates,error),error);
     check(second.revisions.size()==2,"changed skill lost version history");
+    const auto old_id=first.revisions[0].blueprints.at("example");
+    check(second.skill_bundles.size()==2 && second.skill_bundles.at(old_id)==first.skill_bundles.at(old_id),
+        "updated skill changed pinned historical file bytes");
     check(second.permits(first.revisions[0].blueprints.at("example"),"local","project"),
         "update revoked the pinned historical method");
     check(candidates.size()==1 && candidates[0].persisted_id!=first.revisions[0].blueprints.at("example"),"new version not selected");

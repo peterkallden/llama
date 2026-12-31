@@ -1249,13 +1249,15 @@ bool resolve_agent_daemon_tooling(
         common_agent_data_store * data_store,
         std::optional<bool> allow_policy_gated_writes,
         common_semi_oracle_store * semi_oracle_store,
-        common_learning_lifecycle_store * learning_lifecycle_store) {
+        common_learning_lifecycle_store * learning_lifecycle_store,
+        std::shared_ptr<const common_agent_template_library_snapshot> libraries) {
     tooling = {};
     common_memory_query query = make_daemon_memory_query(request);
     auto tool_request = make_daemon_tool_request(
         options, request, allow_policy_gated_writes, error);
     if (!error.empty()) return false;
     tool_request.data_store = data_store;
+    tool_request.tool_context.template_libraries = std::move(libraries);
     if (semi_oracle_store != nullptr && !request.session_id.empty()) {
         tool_request.semi_oracle_tool_call = [semi_oracle_store,
                 guidance_config = options.adaptation_semi_oracle_outcome_guidance,
@@ -1945,7 +1947,7 @@ common_agent_runtime_session_host_build_config make_session_host_build_config(
                 data_store,
                 std::nullopt,
                 semi_oracle_store,
-                lifecycle_store.get());
+                lifecycle_store.get(), libraries);
             tooling.template_libraries = libraries;
             return resolved;
         },
@@ -2219,7 +2221,7 @@ bool initialize_agent_daemon_environment(
     common_agent_data_store * data_store = runtime.data_store.get();
     runtime.tool_executor = [config_store = runtime.config_store, host_operations = runtime.host_operations, memory_store, plan_store,
             resource_store, data_store, semi_oracle_store = runtime.semi_oracle_store.get(),
-            lifecycle_store = runtime.flydelta_review_lifecycle_store](
+            lifecycle_store = runtime.flydelta_review_lifecycle_store, libraries=runtime.template_libraries](
             const common_agent_daemon_tool_payload & payload,
             agent_tool_result & result,
             std::string & callback_error) mutable {
@@ -2296,7 +2298,7 @@ bool initialize_agent_daemon_environment(
                 data_store,
                 payload.allow_policy_gated_writes,
                 semi_oracle_store,
-                lifecycle_store.get())) {
+                lifecycle_store.get(), libraries)) {
             return false;
         }
         if (tooling.tool_view == nullptr) {

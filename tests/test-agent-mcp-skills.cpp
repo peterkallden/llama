@@ -9,6 +9,7 @@
 #include "plan/cozo/plan-cozo.h"
 #endif
 #include "hash/hash.h"
+#include "base64.hpp"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -149,6 +150,27 @@ static void seed(const fs::path & root, common_memory_store & memories, common_p
         repeated.skills.empty(), "missing installed definition was exported");
     check(!plans.get(definition_id, error), "read silently repaired a missing definition");
     check(plans.create(*saved, error), error);
+    packages["fixture"] = package;
+    auto & imported = packages["fixture"];
+    imported.blueprints.resize(1);imported.blueprints[0].workflow_bindings.clear();
+    const std::string binary("\0\xff\x01",3);
+    const std::string instructions="Read [reference](references/notes.md).\n";
+    imported.skill_bundles=nlohmann::ordered_json::array({{{"id",imported.blueprints[0].id},
+        {"metadata",{{"name",imported.blueprints[0].id}}},{"files",nlohmann::ordered_json::array()}}});
+    for(const auto & file:std::map<std::string,std::string>{{"SKILL.md",instructions},{"references/notes.md","Reference bytes"},{"assets/binary.dat",binary}})
+        imported.skill_bundles[0]["files"].push_back({{"path",file.first},{"sha256",hash_sha256_hex(file.second.data(),file.second.size())},
+            {"content_base64",base64::encode(file.second)}});
+    diagnostics.clear();agent_mcp_project_skills(snapshot,packages,caller("allowed"),repeated,diagnostics);
+    check(repeated.skills.size()==1,"imported file bundle not exported");
+    bool source=false,blob=false,pinned=false;
+    for(const auto & file:repeated.skills[0].manifest["resources"]) {
+        const auto uri=file["uri"].get<std::string>();check(repeated.read(uri,read,error),error);
+        const auto & content=read["contents"][0];
+        if(uri.find("/source/SKILL.md")!=std::string::npos)source=content["text"]==instructions;
+        else if(uri.find("/source/assets/binary.dat")!=std::string::npos)blob=content.value("blob",std::string{})==base64::encode(binary);
+        else if(uri==repeated.skills[0].manifest["uri"])pinned=content["text"].get<std::string>().find(definition_id)!=std::string::npos;
+    }
+    check(source && blob && pinned,"imported relative files, binary bytes or pinned revision lost");
     check(embeddings == 1, "read performed embedding");
 }
 int main(int argc, char ** argv) {

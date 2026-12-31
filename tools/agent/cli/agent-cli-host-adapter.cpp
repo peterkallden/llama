@@ -886,6 +886,7 @@ bool resolve_agent_host_tool_selection(
         resolve_sandbox_path(sandbox_config.workspace.workspace_root);
         resolve_sandbox_path(sandbox_config.workspace.artifact_root);
 
+        bindings.skill_sandbox=std::make_shared<const common_agent_sandbox_host_config>(sandbox_config);
         const auto needs_sandbox_assembly = [&request, &sandbox_config]() {
             return sandbox_config.backend == "docker" || sandbox_config.backend == "kubernetes" ||
                 sandbox_config.backend == "lxc" ||
