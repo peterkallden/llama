@@ -1,6 +1,7 @@
 #pragma once
 
 #include "memory/memory-store.h"
+#include "skills/skill-bundle.h"
 #include "plan/plan-store.h"
 #include "plan/plan-types.h"
 
@@ -81,7 +82,7 @@ struct common_agent_bootstrap_package {
     std::vector<common_agent_bootstrap_workflow> workflows;
     std::vector<common_plan_artifact_profile> artifact_profiles;
     // Immutable imported skill file closure, included in canonical revisions.
-    nlohmann::ordered_json skill_bundles = nlohmann::ordered_json::array();
+    std::vector<common_agent_skill_bundle> skill_bundles;
 };
 
 // The built-in package is a minimal dataset/OpenAPI fallback. Development

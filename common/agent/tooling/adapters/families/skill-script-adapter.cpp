@@ -2,15 +2,12 @@
 #include "skill-invocation-snapshot.h"
 #include "agent/interaction.h"
 #include "agent/template-library.h"
-#include "agent/sandbox/source-snapshot.h"
 #include "agent/sandbox/sandbox-host-config.h"
 #include "agent/tooling/adapters/support/adapter-support.h"
-#include "base64.hpp"
 #include "hash/hash.h"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
-#include <ctime>
 
 namespace {
 using json = nlohmann::ordered_json;
@@ -40,8 +37,8 @@ bool common_try_register_skill_script_adapter(const common_tool_definition & def
         if(found==config.script_profiles.end())return failure("Interpreter profile is not configured. Use skill.files to inspect available profiles.");
         const auto & profile=found->second;
         const auto path=args.at("path").get<std::string>();
-        const auto & files=bundle->at("files");
-        const auto script=std::find_if(files.begin(),files.end(),[&](const json & f){return f.at("path")==path;});
+        const auto & files=bundle->files;
+        const auto script=std::find_if(files.begin(),files.end(),[&](const common_agent_skill_file & f){return f.path==path;});
         if(script==files.end())return failure("Script path is not a file in the pinned skill revision.");
         const auto arguments=args.value("arguments",std::vector<std::string>{});
         for(const auto & argument:arguments)if(argument.find('\0')!=std::string::npos)return failure("Script arguments cannot contain NUL.");
@@ -61,7 +58,7 @@ bool common_try_register_skill_script_adapter(const common_tool_definition & def
                 return failure("Additional skill inputs exceed 16 MiB.");
             input_bytes+=descriptor.size_bytes;inputs.push_back(std::move(descriptor));
         }
-        const auto invocation=json{{"skill_version",revision},{"script",path},{"script_sha256",script->at("sha256")},
+        const auto invocation=json{{"skill_version",revision},{"script",path},{"script_sha256",script->sha256},
             {"profile",profile_id},{"program",profile.program},{"interpreter_arguments",profile.arguments},
             {"arguments",arguments},{"resources",refs},{"execution_class",profile.execution_class}};
         const auto policy=config.classes.find(profile.execution_class);

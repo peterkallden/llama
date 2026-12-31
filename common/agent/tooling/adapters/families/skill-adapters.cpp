@@ -8,7 +8,7 @@
 #include <filesystem>
 
 using json = nlohmann::ordered_json;
-const json * common_resolve_skill_bundle(const common_native_tool_bindings & bindings,
+const common_agent_skill_bundle * common_resolve_skill_bundle(const common_native_tool_bindings & bindings,
         const json & arguments, std::string & revision, std::string & error) {
     const auto libraries=bindings.template_libraries;
     if(!libraries) {error="No imported skill library is available.";return nullptr;}
@@ -59,15 +59,15 @@ bool common_try_register_skill_tool_adapter(const common_tool_definition & defin
         const auto args=json::parse(input);std::string revision,error;
         const auto bundle=common_resolve_skill_bundle(bindings,args,revision,error);
         if(!bundle)return failure(error);
-        const auto & files=bundle->at("files");
+        const auto & files=bundle->files;
         if(name=="skill.files") {
             const auto offset=std::min(args.value("offset",size_t(0)),files.size());
             const auto count=std::min(args.value("limit",size_t(32)),files.size()-offset);
             auto entries=json::array();
             for(size_t i=offset;i<offset+count;++i) {
-                const auto & file=files[i];const auto path=file.at("path").get<std::string>();
-                entries.push_back({{"path",path},{"sha256",file["sha256"]},{"mime_type",mime(path)},
-                    {"bytes",base64::decode(file.at("content_base64").get<std::string>()).size()}});
+                const auto & file=files[i];const auto path=file.path;
+                entries.push_back({{"path",path},{"sha256",file.sha256},{"mime_type",mime(path)},
+                    {"bytes",base64::decode(file.content_base64).size()}});
             }
             auto profiles=json::array();
             if(bindings.skill_sandbox) for(const auto & profile:bindings.skill_sandbox->script_profiles)
@@ -76,19 +76,19 @@ bool common_try_register_skill_tool_adapter(const common_tool_definition & defin
                 {"page",{{"offset",offset},{"total",files.size()},{"next_offset",offset+count<files.size() ? json(offset+count) : json(nullptr)}}}});
         }
         const auto path=args.at("path").get<std::string>();
-        const auto found=std::find_if(files.begin(),files.end(),[&](const json & file){return file.at("path")==path;});
+        const auto found=std::find_if(files.begin(),files.end(),[&](const common_agent_skill_file & file){return file.path==path;});
         if(found==files.end())return failure("Path is not a file in this skill revision. Use skill.files to list exact paths.");
         agent_resource_put_request put;put.name=std::filesystem::path(path).filename().string();
-        put.mime_type=mime(path);put.bytes=base64::decode(found->at("content_base64").get<std::string>());
+        put.mime_type=mime(path);put.bytes=base64::decode(found->content_base64);
         put.bytes_are_authoritative=true;put.source_provider="builtin.skill";put.source_tool="skill.file.open";
         put.scope=bindings.tool_scope.project_id.empty() ? common_runtime_resource_scope::session : common_runtime_resource_scope::project;
         put.created_at=std::time(nullptr);
         put.lineage.derivation="skill-file:v1";
-        put.metadata.purpose="imported_skill_file";put.metadata.content_hash="sha256:"+found->at("sha256").get<std::string>();
+        put.metadata.purpose="imported_skill_file";put.metadata.content_hash="sha256:"+found->sha256;
         apply_agent_resource_runtime(bindings.resource_runtime,put);
         agent_resource_descriptor descriptor;
         if(!bindings.resource_runtime.store->put_bytes(put,descriptor,error))return failure(error);
-        auto result=common_adapter_success_json({{"skill_version",revision},{"path",path},{"sha256",found->at("sha256")},
+        auto result=common_adapter_success_json({{"skill_version",revision},{"path",path},{"sha256",found->sha256},
             {"resource_ref",descriptor.uri},{"size_bytes",descriptor.size_bytes},{"mime_type",descriptor.mime_type}});
         result.resource_refs.push_back(descriptor);return result;
     },error);

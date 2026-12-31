@@ -1,6 +1,7 @@
 #pragma once
 
 #include "agent/learning/blueprint-selector.h"
+#include "skills/skill-bundle.h"
 #include "memory/memory-types.h"
 #include <nlohmann/json.hpp>
 #include <map>
@@ -51,7 +52,7 @@ struct common_agent_template_library_snapshot {
     std::vector<common_agent_template_library_manifest> revisions;
     std::map<std::string, common_plan_state> definitions;
     std::map<std::string, common_memory_record> procedures;
-    std::map<std::string, nlohmann::ordered_json> skill_bundles;
+    std::map<std::string, common_agent_skill_bundle> skill_bundles;
     const common_agent_template_library_manifest * find(const std::string & persisted_id) const;
     bool permits(const std::string & persisted_id, const std::string & namespace_id,
         const std::string & project_id) const;

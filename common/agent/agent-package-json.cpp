@@ -1,6 +1,5 @@
+#include "skills/skill-bundle-validation.h"
 #include <regex>
-#include "base64.hpp"
-#include "hash/hash.h"
 #include "plan/plan-workflow-binding.h"
 #include "agent/agent-package-json.h"
 #include "agent/grounding/workflow-grounding.h"
@@ -217,43 +216,12 @@ bool workflow_graph(const json & item, common_plan_workflow_definition & definit
 
 bool validate(const common_agent_bootstrap_package & package, std::string & error) {
     if (package.name.empty() || package.name.size() > 128 || package.version.empty() || package.version.size() > 64) { error = "package name and version are required"; return false; }
-    if (!package.skill_bundles.is_array()) { error="skill_bundles must be an array"; return false; }
     std::set<std::string> bundle_ids;
     for (const auto & bundle : package.skill_bundles) {
-        if (!bundle.is_object() || !bundle.contains("id") || !bundle["id"].is_string() ||
-            !valid_id(bundle["id"].get<std::string>()) || !bundle_ids.insert(bundle["id"].get<std::string>()).second ||
-            !bundle.contains("metadata") || !bundle["metadata"].is_object() ||
-            !bundle.contains("files") || !bundle["files"].is_array() || bundle["files"].size()>512) {
+        if (!valid_id(bundle.id) || !bundle_ids.insert(bundle.id).second) {
             error="invalid or duplicate skill bundle"; return false;
         }
-        std::set<std::string> paths;
-        size_t bytes=0;
-        for (const auto & file : bundle["files"]) {
-            if (!file.is_object() || !file.contains("path") || !file["path"].is_string() ||
-                !file.contains("sha256") || !file["sha256"].is_string() ||
-                !file.contains("content_base64") || !file["content_base64"].is_string()) {
-                error="invalid skill file"; return false;
-            }
-            const auto path=file["path"].get<std::string>();
-            if (path.empty() || path.size()>1024 || path.front()=='/' || path.find('\\')!=std::string::npos ||
-                path.find(':')!=std::string::npos || path.find('\0')!=std::string::npos ||
-                !paths.insert(path).second) { error="invalid skill file path"; return false; }
-            std::istringstream parts(path); std::string part;
-            while (std::getline(parts,part,'/')) if(part.empty() || part=="." || part=="..") {
-                error="skill file path must stay inside its bundle"; return false;
-            }
-            const auto encoded=file["content_base64"].get<std::string>();
-            if (encoded.size()>24*1024*1024) { error="skill file exceeds limit"; return false; }
-            std::string data;
-            try { data=base64::decode(encoded); } catch (const std::exception &) {
-                error="invalid skill file base64"; return false;
-            }
-            bytes+=data.size();
-            if (bytes>16*1024*1024 || hash_sha256_hex(data.data(),data.size())!=file["sha256"].get<std::string>()) {
-                error="skill bundle exceeds limit or file hash differs"; return false;
-            }
-        }
-        if (!paths.count("SKILL.md")) { error="skill bundle requires SKILL.md"; return false; }
+        if (!common_agent_validate_skill_files(bundle, error)) return false;
     }
     std::set<std::string> procedures, blueprints, workflows, artifact_profiles;
     for (const auto & profile : package.artifact_profiles) {
@@ -659,7 +627,7 @@ bool common_agent_package_parse_json(const std::string & text, common_agent_boot
         package = {};
         if (root.contains("skill_bundles")) {
             if(root.value("schema_version",0)!=3) { error="skill bundles require package schema_version 3"; return false; }
-            package.skill_bundles=root["skill_bundles"];
+            package.skill_bundles=root["skill_bundles"].get<std::vector<common_agent_skill_bundle>>();
         }
         package.name = root.value("name", std::string{});
         package.version = root.value("version", std::string{});

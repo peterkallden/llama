@@ -55,14 +55,14 @@ bool render(const common_agent_bootstrap_package & package,
          << library.library_id << ":" << blueprint.id << "`. Supply the requested task separately.\n";
     text << "\nReading this method does not grant capabilities or execute a workflow.\n\n## Steps\n\n";
     for (const auto & item : blueprint.steps) text << "- " << item.title << ": " << item.objective << '\n';
-    const agent_mcp_json * imported=nullptr;
-    for(const auto & bundle:package.skill_bundles) if(bundle["id"]==blueprint.id) imported=&bundle;
+    const common_agent_skill_bundle * imported=nullptr;
+    for(const auto & bundle:package.skill_bundles) if(bundle.id==blueprint.id) imported=&bundle;
     if(imported) {
         text << "\n## Imported files\n\nUse `skill.files` or `skill.file.open` with `skill_version`: `"
              << library.definition_prefix << "blueprint:" << blueprint.id << "`.\n"
              << "Read the [original skill instructions](source/SKILL.md); relative links stay within source/.\n";
-        for(const auto & file:(*imported)["files"])
-            files["source/"+file["path"].get<std::string>()]=base64::decode(file["content_base64"].get<std::string>());
+        for(const auto & file:imported->files)
+            files["source/"+file.path]=base64::decode(file.content_base64);
     }
     text << "\n## Procedures\n\n";
     if(!imported) for (const auto & ref : blueprint.procedure_refs) {

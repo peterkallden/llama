@@ -156,10 +156,10 @@ static void seed(const fs::path & root, common_memory_store & memories, common_p
     const std::string binary("\0\xff\x01",3);
     const std::string instructions="Read [reference](references/notes.md).\n";
     imported.skill_bundles=nlohmann::ordered_json::array({{{"id",imported.blueprints[0].id},
-        {"metadata",{{"name",imported.blueprints[0].id}}},{"files",nlohmann::ordered_json::array()}}});
+        {"metadata",{{"name",imported.blueprints[0].id}}},{"files",nlohmann::ordered_json::array()}}}).get<std::vector<common_agent_skill_bundle>>();
     for(const auto & file:std::map<std::string,std::string>{{"SKILL.md",instructions},{"references/notes.md","Reference bytes"},{"assets/binary.dat",binary}})
-        imported.skill_bundles[0]["files"].push_back({{"path",file.first},{"sha256",hash_sha256_hex(file.second.data(),file.second.size())},
-            {"content_base64",base64::encode(file.second)}});
+        imported.skill_bundles[0].files.push_back(nlohmann::ordered_json{{"path",file.first},{"sha256",hash_sha256_hex(file.second.data(),file.second.size())},
+            {"content_base64",base64::encode(file.second)}}.get<common_agent_skill_file>());
     diagnostics.clear();agent_mcp_project_skills(snapshot,packages,caller("allowed"),repeated,diagnostics);
     check(repeated.skills.size()==1,"imported file bundle not exported");
     bool source=false,blob=false,pinned=false;

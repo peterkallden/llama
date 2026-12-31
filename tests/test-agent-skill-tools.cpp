@@ -18,8 +18,8 @@ int main() {
     const auto revision=manifest.definition_prefix+"blueprint:fixture";manifest.blueprints["fixture"]=revision;
     libraries->revisions.push_back(manifest);
     const std::string code="print('skill fixture')\n";
-    libraries->skill_bundles[revision]={{"id","fixture"},{"files",json::array({{
-        {"path","scripts/run.py"},{"sha256",hash_sha256_hex(code.data(),code.size())},{"content_base64",base64::encode(code)}}})}};
+    libraries->skill_bundles[revision]=json{{"id","fixture"},{"metadata",json::object()},{"files",json::array({{
+        {"path","scripts/run.py"},{"sha256",hash_sha256_hex(code.data(),code.size())},{"content_base64",base64::encode(code)}}})}}.get<common_agent_skill_bundle>();
     auto sandbox=std::make_shared<common_agent_sandbox_host_config>();sandbox->backend="docker";
     sandbox->docker_default_image="fixture-image";
     sandbox->script_profiles["python"]={"python3",{},"skill-script"};

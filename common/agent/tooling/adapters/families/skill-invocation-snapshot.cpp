@@ -9,7 +9,7 @@ using json = nlohmann::ordered_json;
 namespace {
 std::string hash(const std::string & data) { return hash_sha256_hex(data.data(), data.size()); }
 }
-bool common_prepare_skill_invocation_snapshot(const common_native_tool_bindings & bindings, const json & bundle, const json & invocation,
+bool common_prepare_skill_invocation_snapshot(const common_native_tool_bindings & bindings, const common_agent_skill_bundle & bundle, const json & invocation,
         const std::vector<agent_resource_descriptor> & inputs, size_t budget, agent_resource_descriptor & result, std::string & error) {
     auto & store=*bindings.resource_runtime.store;
     const auto authority=make_agent_resource_read_authority(bindings.resource_runtime,std::time(nullptr));
@@ -39,13 +39,13 @@ bool common_prepare_skill_invocation_snapshot(const common_native_tool_bindings 
         files.push_back({{"path",path},{"resource_uri",uri},{"bytes",data.size()},
             {"sha256","sha256:"+hash(data)},{"permissions",0444}});
     };
-    for(const auto & file:bundle.at("files")) {
-        const auto path=file.at("path").get<std::string>();
+    for(const auto & file:bundle.files) {
+        const auto path=file.path;
         if(!inputs.empty() && (path=="__inputs" || path.rfind("__inputs/",0)==0)) {
             error="Skill uses the reserved __inputs directory; cannot stage additional inputs.";return false;
         }
-        const auto data=base64::decode(file.at("content_base64").get<std::string>());
-        if(hash(data)!=file.at("sha256")) {error="Skill file hash no longer matches its revision.";return false;}
+        const auto data=base64::decode(file.content_base64);
+        if(hash(data)!=file.sha256) {error="Skill file hash no longer matches its revision.";return false;}
         if(data.size()>budget-total) {error="Skill source exceeds the host input limit.";return false;}
         agent_resource_put_request put;put.name="skill-source-file-"+hash(data);
         put.mime_type="application/octet-stream";put.bytes=data;put.bytes_are_authoritative=true;
