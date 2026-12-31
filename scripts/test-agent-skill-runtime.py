@@ -15,7 +15,7 @@ options=parser.parse_args()
 build=options.build.resolve()
 root=options.output.resolve();root.mkdir(mode=0o700)
 skill=root/'skills'/'script-fixture';(skill/'scripts').mkdir(parents=True)
-(skill/'SKILL.md').write_text('---\nname: script-fixture\ndescription: Run the bundled evidence script in the configured sandbox.\n---\nUse skill.files then skill.script.run with scripts/run.py and the python profile. Report its result.\n')
+(skill/'SKILL.md').write_text('---\nname: script-fixture\ndescription: Run the bundled evidence script in the configured sandbox.\n---\nUse skill.files then skill.script.run with scripts/run.py and the python profile. Report its result.\n' + '<!-- Long embedding regression: ' + ('reference ' * 768) + '-->\n')
 (skill/'scripts'/'run.py').write_text('''import hashlib,json,os,pathlib,sys,time
 mode=sys.argv[1] if len(sys.argv)>1 else 'success'
 if mode=='fail':

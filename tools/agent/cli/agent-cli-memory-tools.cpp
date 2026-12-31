@@ -122,6 +122,8 @@ bool compute_text_embedding(
     llama_context_params ctx_params = llama_context_default_params();
     ctx_params.n_ctx = n_tokens;
     ctx_params.n_batch = n_tokens;
+    // Encoder embedding models process the whole sequence in one microbatch.
+    ctx_params.n_ubatch = n_tokens;
     ctx_params.embeddings = true;
     llama_context * ctx = llama_init_from_model(model, ctx_params);
     if (ctx == nullptr) {
