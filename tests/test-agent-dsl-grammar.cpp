@@ -126,6 +126,13 @@ void plan_contracts() {
     const std::string one = "plan goal=\"Inspect\"\nstep | open! code.inspect";
     const std::string chain = one + "\nstep as=definition | open! lookup\nsymbol: $previous.symbol";
     require(matches(grammar, one) && matches(grammar, chain) && matches(grammar, chain + "\n"), "valid plan rejected");
+    for (const auto * reference : {"$previous.items[0].resource_ref", "$previous.items[0][1].name",
+            "\"$previous.items[0].resource_ref\""}) {
+        const auto indexed = one + "\nstep | open! lookup\nsymbol: " + reference;
+        require(matches(grammar, indexed), "indexed result reference rejected by grammar");
+        std::string proposal;
+        require(common_parse_compact_dsl_plan(indexed, {inspect, lookup}, proposal, error), error);
+    }
     require(matches(grammar, "plan goal=\"Undersök kod\"\nstep | open! code.inspect"), "UTF-8 goal rejected");
     for (const auto & bad : {one + "\nfield: result", one + "\nsymbol: renderer",
             chain + "\nstep | open! code.inspect", "plan goal=\"" + std::string(33, 'x') + "\"\nstep | open! code.inspect",

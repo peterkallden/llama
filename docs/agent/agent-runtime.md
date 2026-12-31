@@ -824,6 +824,12 @@ then a later argument can reference `$lookup.field` (for example,
 canonical step IDs and JSON pointers remain host-owned. The DSL instructions
 must preserve this distinction so host-owned IDs do not accidentally prohibit
 the aliases needed for typed result binding.
+Indexed references are also accepted without quotes, for example
+`id: $run.output_resources[0].resource_ref`; the quoted form is equivalent.
+Indexes must be nonnegative integers. The codec keeps each indexed reference
+as one scalar, including inside scalar lists. Existing plan validation still
+checks aliases and binding structure, and execution resolves the referenced
+output through the ordinary host binding path.
 
 The daemon, inbound HTTP MCP server and stdio MCP server use the same
 tool-result conversion for executor failures. Stable failure code, class,

@@ -565,7 +565,7 @@ static std::string build_tool_dsl_grammar(
 index ::= "0" | [1-9] [0-9]*
 dictionary-char ::= [a-zA-Z0-9_\-]
 dynamic-tail ::= ("." dictionary-char+ | "[" index "]")*
-binding ::= "$" [a-zA-Z_] [a-zA-Z0-9_.-]*
+binding ::= "$" [a-zA-Z_] [a-zA-Z0-9_-]* ("." [a-zA-Z0-9_-]+ ("[" index "]")*)*
 quoted-string ::= "\"" char* "\""
 string-value ::= quoted-string | plain-string
 boolean-value ::= "true" | "false"

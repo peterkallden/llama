@@ -494,6 +494,38 @@ void test_nested_arguments_and_multistep_plan() {
         tool_steps[1]->tool_call->arguments_json, nullptr, false);
     assert(aggregate_args["dataset"].value("$from_step", "") == "step_1");
     assert(aggregate_args["dataset"].value("$json_pointer", "") == "/dataset");
+    const std::vector<common_chat_tool> binding_tools = {
+        {"skill.files", "List files", R"({"type":"object","properties":{}})", "{}"},
+        {"resource.read", "Read", R"({"type":"object","properties":{"id":{"type":"string"}}})", "{}"},
+    };
+    // Quoted and unquoted indexed references normalize to the same binding.
+    for (const auto & reference : {std::string("$inspect.output_resources[0].resource_ref"),
+            std::string("\"$inspect.output_resources[0].resource_ref\"")}) {
+        assert(common_parse_compact_dsl_plan(
+            "plan goal=\"Read output\"\nstep as=inspect | open! skill.files\n"
+            "step | open! resource.read\nid: " + reference, binding_tools, proposal, error));
+        assert(common_plan_parse_proposal_json(proposal, plan, operations, error, 6));
+        bool found = false;
+        for (const auto & operation : operations) {
+            if (!operation.step || !operation.step->tool_call || operation.step->tool_call->name != "resource.read") continue;
+            const auto args = nlohmann::json::parse(operation.step->tool_call->arguments_json);
+            assert(args["id"]["$from_step"] == "step_1");
+            assert(args["id"]["$json_pointer"] == "/output_resources/0/resource_ref");
+            found = true;
+        }
+        assert(found);
+    }
+    assert(common_parse_model_tool_call(common_agent_tool_output_format::compact_dsl,
+        "open! fixture refs=[$inspect.items[0], $inspect.items[1].nested[2]]", call, error));
+    const auto indexed = nlohmann::json::parse(call.arguments_json);
+    assert(indexed["refs"] == nlohmann::json::array({"$inspect.items[0]", "$inspect.items[1].nested[2]"}));
+    for (const auto * invalid : {"$inspect.items[-1]", "$inspect.items[]", "$inspect.items[abc]", "$inspect.items[0", "plain[0]"}) {
+        assert(!common_parse_model_tool_call(common_agent_tool_output_format::compact_dsl,
+            std::string("open! fixture id=") + invalid, call, error));
+    }
+    assert(common_parse_compact_dsl_plan(
+        "plan goal=\"Read output\"\nstep | open! resource.read id=$missing.items[0]", proposal, error));
+    assert(!common_plan_parse_proposal_json(proposal, plan, operations, error, 6));
     assert(!common_parse_compact_dsl_plan(
         "plan goal=\"test\"\nstep | open! tool a=1\nstep | open! tool a=2\nstep | open! tool a=3\nstep | open! tool a=4\nstep | open! tool a=5\nstep | open! tool a=6\nstep | open! tool a=7\nstep | open! tool a=8\nstep | open! tool a=9",
         proposal, error));

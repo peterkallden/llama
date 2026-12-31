@@ -164,6 +164,19 @@ bool parse_value(const std::string & text, size_t & position, json & value, std:
     while (position < text.size() && !std::isspace(static_cast<unsigned char>(text[position])) &&
             text[position] != ',' && text[position] != ')' && text[position] != ']' &&
             text[position] != '}' && text[position] != ';') {
+        // An indexed result reference is one scalar, including its closing
+        // bracket. Leave enclosing array delimiters to parse_value_array.
+        if (text[start] == '$' && text[position] == '[') {
+            ++position;
+            const size_t index_start = position;
+            while (position < text.size() && text[position] >= '0' && text[position] <= '9') ++position;
+            if (position == index_start || position >= text.size() || text[position] != ']') {
+                error = "compact DSL result reference requires a nonnegative integer index in brackets";
+                return false;
+            }
+            ++position;
+            continue;
+        }
         ++position;
     }
     if (position == start) {
@@ -184,7 +197,9 @@ bool parse_value(const std::string & text, size_t & position, json & value, std:
         value = number;
         return true;
     }
-    if (token.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./:-$") != std::string::npos) {
+    if (token.find_first_not_of(text[start] == '$'
+            ? "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./:-$[]"
+            : "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./:-$") != std::string::npos) {
         error = "compact DSL value must be quoted, boolean, number or identifier";
         return false;
     }
