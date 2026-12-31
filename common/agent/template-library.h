@@ -16,6 +16,7 @@ struct common_agent_template_library_config {
     std::string level = "host";
     std::string namespace_id;
     std::string project_id;
+    std::string format = "package";
 };
 
 struct common_agent_template_library_manifest {

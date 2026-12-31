@@ -40,6 +40,15 @@ int main(){
             json::array({{{"id","x"},{"package","p"}},{{"id","x"},{"package","q"}}})}){
         check(!common_agent_template_library_config_parse(invalid,roundtrip,error),"invalid import configuration accepted");
     }
+    agent_host_config skill_host;
+    check(parse_agent_host_config_json(json{{"skills",{{"directories",json::array({
+        {{"id","skills"},{"path","external"},{"level","project"},{"namespace_id","team-a"},{"project_id","p1"}}
+    })}}}},skill_host,error),error);
+    check(skill_host.bootstrap_libraries.size()==1 && skill_host.bootstrap_libraries[0].format=="skills" &&
+        skill_host.bootstrap_libraries[0].project_id=="p1","skill directory scope lost");
+    agent_host_config skill_roundtrip;
+    check(parse_agent_host_config_json(agent_host_config_to_json(skill_host),skill_roundtrip,error),error);
+    check(skill_roundtrip.bootstrap_libraries[0].format=="skills","skill source format lost in config roundtrip");
     common_agent_template_library_manifest m;
     m.library_id="shared";m.level="host";m.package_name="methods";m.package_version="v1";
     m.fingerprint=std::string(64,'a');m.definition_prefix="library:shared:"+m.fingerprint+":";

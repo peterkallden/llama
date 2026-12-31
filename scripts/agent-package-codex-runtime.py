@@ -67,6 +67,7 @@ def main():
     (stage / "agent-codex-runtime.sh").chmod(0o755)
     shutil.copy2(repo / "docs/examples/llama-agent-codex-runtime.service", stage / "llama-agent-codex-runtime.service")
     shutil.copy2(repo / "docs/examples/agent-bootstrap-workflows-v1.json", stage / "share/llama-agent/agent-bootstrap-workflows-v1.json")
+    shutil.copy2(repo / "scripts/agent-skills-convert.py", stage / "share/llama-agent/agent-skills-convert.py")
     source = json.loads(args.model_config.read_text())
     models = source["models"]
     models["profiles"]["luna"].update({"context_size": 32768, "tool_output_format": "compact_dsl"})
@@ -149,6 +150,8 @@ def main():
     target.chmod(0o600)
     env = stage / "config/codex-runtime.env"
     env.write_text("LLAMA_AGENT_CODEX_MCP_TOKEN=" + token + "\nLLAMA_AGENT_RUNTIME_CREDENTIALS_FILE=" + shlex.quote(str(args.credentials_file.resolve())) + "\n")
+    with env.open("a") as output:
+        output.write("LLAMA_AGENT_SKILLS_CONVERTER=" + shlex.quote(str(root / "codex-runtime-current/share/llama-agent/agent-skills-convert.py")) + "\n")
     env.chmod(0o600)
     environment = os.environ.copy()
     environment["LD_LIBRARY_PATH"] = str(stage / "lib")

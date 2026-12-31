@@ -130,6 +130,8 @@ def convert(directory, library):
         package['skill_bundles'].append({'id': name, 'metadata': metadata, 'files': files})
     canonical = json.dumps(package, sort_keys=True, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
     package['version'] = hashlib.sha256(canonical.encode()).hexdigest()
+    for blueprint in package['blueprints']:
+        blueprint['source_revision'] = package['version']
     return package
 
 
@@ -138,11 +140,14 @@ def main():
     parser.add_argument('directory', type=Path)
     parser.add_argument('--library', default='external-skills')
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--emit-package', action='store_true')
     args = parser.parse_args()
     try:
         package = convert(args.directory, args.library)
         if args.output:
             args.output.write_text(json.dumps(package, indent=2, ensure_ascii=False) + '\n')
+        elif args.emit_package:
+            print(json.dumps(package, ensure_ascii=False))
         else:
             print(json.dumps({'valid': True, 'name': package['name'], 'version': package['version'],
                               'skills': [x['id'] for x in package['skill_bundles']]}))

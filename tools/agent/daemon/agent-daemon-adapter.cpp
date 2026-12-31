@@ -135,6 +135,16 @@ bool parse_agent_daemon_args(int argc, char ** argv, daemon_options & options) {
 
         if (std::strcmp(argv[i], "--config") == 0) {
             const char * value = need_value(argv[i]); if (!value) return false; options.config_path = value;
+        } else if (std::strcmp(argv[i], "--agent-skills-dir") == 0) {
+            const char * value=need_value(argv[i]);if(!value)return false;
+            const std::string input=value;const auto split=input.find('=');
+            if(split==std::string::npos) {std::fprintf(stderr,"--agent-skills-dir requires ID=PATH\n");return false;}
+            auto merged=common_agent_template_library_config_json(options.bootstrap_libraries);
+            merged.push_back({{"id",input.substr(0,split)},{"package",input.substr(split+1)},{"format","skills"}});
+            std::string error;
+            if(!common_agent_template_library_config_parse(merged,options.bootstrap_libraries,error)) {
+                std::fprintf(stderr,"%s\n",error.c_str());return false;
+            }
         } else if (std::strcmp(argv[i], "--model") == 0) {
             const char * value = need_value(argv[i]); if (!value) return false; options.model = value;
         } else if (std::strcmp(argv[i], "--mmproj") == 0) {
@@ -404,6 +414,7 @@ void print_agent_daemon_usage(const char * argv0) {
     std::fprintf(stderr,
         "usage: %s [--config PATH] [--model MODEL] [--model-profile ID] [--default-mode chat|agent] [--thinking-mode auto|reflective|deliberate|research]\n"
         "         [--max-reflection-rounds N] [--max-plan-revisions N] [--max-research-iterations N]\n"
+        "         [--agent-skills-dir ID=PATH ...]\n"
         "         [--embedding-model MODEL] [--backend auto|in-memory|cozo] [--memory-db PATH]\n"
         "         [--plan-backend auto|in-memory|cozo] [--plan-db PATH] [--memory-learn off|post-turn] [--memory-learn-min-confidence F] [--memory-learn-min-reuse F]\n"
         "         [--resource-blob-backend auto|in-memory|fs|s3] [--resource-blob-root PATH]\n"

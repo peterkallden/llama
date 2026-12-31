@@ -574,6 +574,18 @@ bool parse_agent_host_config_json(
                 !common_agent_template_library_config_parse(parsed["bootstrap"]["libraries"],
                     config.bootstrap_libraries, error)) return false;
     }
+    if (parsed.contains("skills")) {
+        const auto & skills=parsed["skills"];
+        if(!skills.is_object() || !skills.contains("directories") || !skills["directories"].is_array()) {
+            error="skills.directories must be an array";return false;
+        }
+        auto merged=common_agent_template_library_config_json(config.bootstrap_libraries);
+        for(auto item:skills["directories"]) {
+            if(!item.is_object() || !item.contains("path")) {error="skill directory requires id and path";return false;}
+            item["package"]=item["path"];item.erase("path");item["format"]="skills";merged.push_back(item);
+        }
+        if(!common_agent_template_library_config_parse(merged,config.bootstrap_libraries,error))return false;
+    }
     if (parsed.contains("models")) {
         if (!parsed["models"].is_object()) {
             error = "models must be an object";
@@ -1551,8 +1563,10 @@ bool load_agent_host_config(
         if (!package_path.is_absolute()) package_path = config_directory / package_path;
         package_path = package_path.lexically_normal();
         std::error_code package_error;
-        if (!std::filesystem::is_regular_file(package_path, package_error)) {
-            error = "bootstrap library is not a readable regular file: " + library.id;
+        if (!(library.format == "skills" ? std::filesystem::is_directory(package_path, package_error) :
+                std::filesystem::is_regular_file(package_path, package_error))) {
+            error = (library.format=="skills" ? "skill library is not a readable directory: " :
+                "bootstrap library is not a readable regular file: ") + library.id;
             return false;
         }
         library.package = package_path.string();

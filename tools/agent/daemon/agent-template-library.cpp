@@ -1,4 +1,5 @@
 #include "agent-template-library.h"
+#include "../host/agent-skill-conversion.h"
 #include "agent/agent-package-json.h"
 #include "plan/plan-blueprint.h"
 #include "tools/agent/resource/agent-resource-store.h"
@@ -10,7 +11,7 @@
 
 using json=nlohmann::ordered_json;
 namespace {
-constexpr size_t max_package_bytes=16*1024*1024;
+constexpr size_t max_package_bytes=32*1024*1024;
 constexpr size_t max_receipt_bytes=4*max_package_bytes;
 common_agent_bootstrap_config installation(const common_agent_template_library_manifest & m) {
     common_agent_bootstrap_config c;
@@ -113,6 +114,10 @@ bool load_agent_template_libraries(const std::vector<common_agent_template_libra
     std::vector<agent_resource_descriptor> prior;
     if(!resources.list(authority,prior,error))return false;
     for(const auto & config:libraries){
+        std::string input;
+        if(config.format=="skills") {
+            if(!agent_convert_skill_directory(config.package,config.id,input,error))return false;
+        } else {
         std::ifstream file(config.package,std::ios::binary);if(!file){error="cannot read template library package: "+config.id;return false;}
         file.seekg(0, std::ios::end);
         const auto length = file.tellg();
@@ -120,9 +125,10 @@ bool load_agent_template_libraries(const std::vector<common_agent_template_libra
             error="template library package exceeds limit or cannot be sized"; return false;
         }
         file.seekg(0);
-        std::string input(static_cast<size_t>(length), '\0');
+        input.resize(static_cast<size_t>(length));
         if (!input.empty() && !file.read(input.data(), static_cast<std::streamsize>(input.size()))) {
             error="template library package read failed"; return false;
+        }
         }
         if(input.size()>max_package_bytes){error="template library package exceeds limit";return false;}
         common_agent_bootstrap_package package;
@@ -215,15 +221,32 @@ bool read_agent_template_libraries(
     }
     for (const auto & config : libraries) {
         error.clear();
+        std::string bytes;
+        if(config.format=="skills") {
+            const common_agent_template_library_manifest * current=nullptr;
+            if(verified) for(const auto & revision:verified->revisions)
+                if(revision.current && revision.library_id==config.id && revision.level==config.level &&
+                    revision.namespace_id==config.namespace_id && revision.project_id==config.project_id) current=&revision;
+            std::string receipt;
+            if(!current || !resources.read_text(current->resource_uri,authority,max_receipt_bytes,receipt,error)) {
+                diagnostics.push_back(config.id+": verified skill library unavailable");continue;
+            }
+            const auto envelope=json::parse(receipt,nullptr,false);
+            if(!envelope.is_object() || !envelope.contains("package")) {
+                diagnostics.push_back(config.id+": invalid skill receipt");continue;
+            }
+            bytes=envelope["package"].dump();
+        } else {
         std::ifstream input(config.package, std::ios::binary | std::ios::ate);
         const auto size = input ? input.tellg() : std::streampos(-1);
         if (size < 0 || static_cast<uint64_t>(size) > max_package_bytes) {
             diagnostics.push_back(config.id + ": package unavailable or exceeds limit"); continue;
         }
         input.seekg(0);
-        std::string bytes(static_cast<size_t>(size), '\0');
+        bytes.resize(static_cast<size_t>(size));
         if (!bytes.empty() && !input.read(bytes.data(), bytes.size())) {
             diagnostics.push_back(config.id + ": package read failed"); continue;
+        }
         }
         common_agent_bootstrap_package package;
         std::string canonical;

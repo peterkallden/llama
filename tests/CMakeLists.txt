@@ -1376,6 +1376,19 @@ if (LLAMA_AGENT_RUNTIME AND LLAMA_MEMORY_COZO AND Python3_EXECUTABLE AND NOT AND
 endif()
 
 if (LLAMA_AGENT_RUNTIME)
+    add_executable(test-agent-skill-directory test-agent-skill-directory.cpp)
+    target_include_directories(test-agent-skill-directory PRIVATE ${PROJECT_SOURCE_DIR})
+    target_link_libraries(test-agent-skill-directory PRIVATE llama-agent-runtime-support)
+    add_test(NAME test-agent-skill-directory COMMAND test-agent-skill-directory)
+    set_tests_properties(test-agent-skill-directory PROPERTIES LABELS "agent;model-free;skills" TIMEOUT 120)
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        set_tests_properties(test-agent-skill-directory PROPERTIES ENVIRONMENT
+            "LLAMA_AGENT_SKILLS_PYTHON=${Python3_EXECUTABLE};LLAMA_AGENT_SKILLS_CONVERTER=${PROJECT_SOURCE_DIR}/scripts/agent-skills-convert.py")
+        add_test(NAME test-agent-skills-converter COMMAND ${Python3_EXECUTABLE}
+            ${PROJECT_SOURCE_DIR}/scripts/test-agent-skills-convert.py)
+        set_tests_properties(test-agent-skills-converter PROPERTIES LABELS "agent;model-free;skills" TIMEOUT 60)
+    endif()
     add_executable(test-agent-skill-package test-agent-skill-package.cpp)
     target_link_libraries(test-agent-skill-package PRIVATE llama-agent-core)
     add_test(NAME test-agent-skill-package COMMAND test-agent-skill-package)

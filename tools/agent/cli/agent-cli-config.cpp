@@ -24,6 +24,7 @@ void print_agent_usage(const char * argv0, const char * command_name) {
         "         [--resource PATH ...] [--resource-mime-type MIME]\n"
         "         [--memory-scope turn|session|project|global] [--memory-namespace ID] [--memory-session ID] [--memory-project ID] [--memory-turn ID]\n"
         "         [--plan-backend in-memory|cozo]\n"
+        "         [--agent-skills-check PATH | --agent-skills-convert PATH --agent-export FILE]\n"
         "         [--agent-bootstrap none|default|--agent-import PATH|--agent-export PATH] [--repository-root PATH]\n"
         "         [--agent-trace] [--plan-show-summary] [--include-summary]\n"
         "  %s daemon-chat --model MODEL --prompt TEXT [--embedding-model MODEL] [--thinking-mode auto|reflective|deliberate|research]\n"

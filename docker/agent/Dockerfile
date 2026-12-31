@@ -34,6 +34,7 @@ RUN apt-get update \
         openssl \
         gettext-base \
         python3 \
+        python3-yaml \
         zlib1g \
     && if [ "$BACKEND" = "vulkan" ]; then \
         apt-get install --no-install-recommends --yes mesa-vulkan-drivers; \
@@ -92,6 +93,7 @@ RUN chmod 0755 /usr/local/bin/llama-agent-entrypoint /usr/local/bin/llama-agent-
         /usr/local/bin/llama-agent-capability-smoke; \
     fi
 
+ENV LLAMA_AGENT_SKILLS_CONVERTER=/opt/llama-agent/share/llama-agent/agent-skills-convert.py
 ENV PATH=/opt/llama-agent/bin:${PATH}
 ENV LD_LIBRARY_PATH=/opt/llama-agent/lib
 

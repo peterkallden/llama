@@ -24,7 +24,7 @@ bool common_agent_template_library_config_parse(const json & value,
         if (!item.is_object()) { error = "library configuration must be an object"; return false; }
         for (const auto & field : item.items()) {
             if ((field.key() != "id" && field.key() != "package" && field.key() != "level" &&
-                    field.key() != "namespace_id" && field.key() != "project_id") || !field.value().is_string()) {
+                    field.key() != "namespace_id" && field.key() != "project_id" && field.key() != "format") || !field.value().is_string()) {
                 error = "library configuration contains an unknown or non-string field"; return false;
             }
         }
@@ -39,14 +39,20 @@ bool common_agent_template_library_config_parse(const json & value,
         if (entry.id == "bootstrap.default" || entry.id == "investigation.default") {
             error = "library id is reserved for a legacy package configuration"; return false;
         }
+        entry.format=item.value("format",std::string("package"));
+        if(entry.format!="package" && entry.format!="skills") {error="unsupported library format";return false;}
         out.push_back(std::move(entry));
     }
     return true;
 }
 json common_agent_template_library_config_json(const std::vector<common_agent_template_library_config> & libraries) {
     auto result = json::array();
-    for (const auto & entry : libraries) result.push_back({{"id",entry.id},{"package",entry.package},
-        {"level",entry.level},{"namespace_id",entry.namespace_id},{"project_id",entry.project_id}});
+    for (const auto & entry : libraries) {
+        json item={{"id",entry.id},{"package",entry.package},{"level",entry.level},
+            {"namespace_id",entry.namespace_id},{"project_id",entry.project_id}};
+        if(entry.format!="package") item["format"]=entry.format;
+        result.push_back(std::move(item));
+    }
     return result;
 }
 std::string common_agent_template_library_manifest_json(const common_agent_template_library_manifest & m) {

@@ -5,6 +5,7 @@ find_package(Threads REQUIRED)
 find_package(LibXml2 REQUIRED)
 
 include_directories(${PROJECT_SOURCE_DIR})
+add_compile_definitions(LLAMA_AGENT_SKILLS_CONVERTER_DEFAULT="${PROJECT_SOURCE_DIR}/scripts/agent-skills-convert.py")
 if (LLAMA_AGENT_TOOLS_CLANG)
     add_compile_definitions(LLAMA_AGENT_TOOLS_USE_CLANG=1)
 endif()
@@ -1084,6 +1085,7 @@ endif()
 # separate from the smoke targets so package installation does not pull test
 # binaries into the runtime package.
 if(LLAMA_TOOLS_INSTALL OR LLAMA_AGENT_PACKAGE_INSTALL)
+    install(FILES ${PROJECT_SOURCE_DIR}/scripts/agent-skills-convert.py DESTINATION share/llama-agent)
     set(AGENT_PACKAGE_LIBRARY_TARGETS
         llama-agent-interaction
         llama-json-schema-validator

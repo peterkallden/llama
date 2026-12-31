@@ -1,4 +1,7 @@
 #include "agent-cli-command.h"
+#include "../host/agent-skill-conversion.h"
+#include "agent/agent-package-json.h"
+#include <fstream>
 
 #include "agent-cli-config.h"
 #include "agent-cli-run.h"
@@ -38,6 +41,23 @@ int run_memory_chat_command(const char * argv0, common_memory_store & store, arg
 }
 
 int run_agent_command_main(const char * argv0, int argc, char ** argv) {
+    if(argc>=3 && (std::strcmp(argv[1],"--agent-skills-check")==0 ||
+            std::strcmp(argv[1],"--agent-skills-convert")==0)) {
+        const bool check=std::strcmp(argv[1],"--agent-skills-check")==0;
+        if((check && argc!=3) || (!check && (argc!=5 || std::strcmp(argv[3],"--agent-export")!=0))) {
+            std::fprintf(stderr,"Use --agent-skills-check PATH or --agent-skills-convert PATH --agent-export FILE\n");return 2;
+        }
+        std::string converted,error,canonical;common_agent_bootstrap_package package;
+        if(!agent_convert_skill_directory(argv[2],"external-skills",converted,error) ||
+                !common_agent_package_parse_json(converted,package,error) ||
+                !common_agent_package_to_json(package,canonical,error,true)) {
+            std::fprintf(stderr,"%s\n",error.c_str());return 1;
+        }
+        if(!check) {std::ofstream output(argv[4],std::ios::binary);output<<canonical;
+            if(!output.good()) {std::fprintf(stderr,"Cannot write converted skill package\n");return 1;}}
+        std::fprintf(stdout,"Validated %zu skills, revision %s\n",package.skill_bundles.size(),package.version.c_str());return 0;
+    }
+
     args a;
     const char * explicit_config_path = find_cli_config_path(argc, argv);
     std::string resolved_config_path;
