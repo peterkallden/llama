@@ -172,3 +172,34 @@ The separate Luna run invoked `skill.script.run` and `resource.read`, but read
 stdout instead of the requested JSON artifact. Its recovery then failed reflection
 DSL validation on unsupported `guidance:` / `issues` lines. That model-driven run
 failed; it is not counted among the successful technical integration checks.
+
+## Excluding skills
+
+Each skill-directory entry supports an optional `exclude` array of exact skill
+names, for example:
+
+```json
+{
+  "skills": {
+    "directories": [
+      {"id": "external", "path": "./external-skills", "exclude": ["claude-api"]}
+    ]
+  }
+}
+```
+
+Names use the same lowercase/hyphen syntax as skill names; duplicates and glob
+patterns are rejected. Unmatched names are ignored, allowing the same setting to
+survive external repository updates. Filtering happens before reading skill files
+or validating frontmatter. An explicitly excluded single-skill directory can
+produce an empty library. A missing or unreadable source directory still fails.
+
+Restart the daemon to apply changes. Excluded methods disappear from discovery,
+and their previously pinned library definitions cannot be selected or resumed or
+used through skill file/script tools. Historical receipts remain stored for audit;
+exclusion does not erase previously issued resources.
+
+The administrative CLI accepts repeated `--agent-skills-exclude NAME` after the
+source path. The Python converter accepts repeated `--exclude NAME`. Deployment
+packaging accepts repeated `--skills-exclude ID=NAME`, where ID matches an explicit
+`--skills-directory ID=PATH`; it writes the exclusions into the installed config.

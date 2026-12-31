@@ -116,7 +116,7 @@ bool load_agent_template_libraries(const std::vector<common_agent_template_libra
     for(const auto & config:libraries){
         std::string input;
         if(config.format=="skills") {
-            if(!agent_convert_skill_directory(config.package,config.id,input,error))return false;
+            if(!agent_convert_skill_directory(config.package,config.id,input,error,config.exclude))return false;
         } else {
         std::ifstream file(config.package,std::ios::binary);if(!file){error="cannot read template library package: "+config.id;return false;}
         file.seekg(0, std::ios::end);
@@ -183,6 +183,7 @@ bool load_agent_template_libraries(const std::vector<common_agent_template_libra
             const bool duplicate=std::any_of(staged.revisions.begin(),staged.revisions.end(),[&](const auto & r){return r.library_id==historical.library_id&&r.fingerprint==historical.fingerprint;});
             if(!duplicate)staged.revisions.push_back(std::move(historical));
         }
+        staged.excluded_skills[config.id]={config.exclude.begin(),config.exclude.end()};
         if(!found){
             agent_resource_put_request put;put.name="Template library "+config.id+" "+package.version;
             put.mime_type="application/vnd.llama-agent.template-library+json";
@@ -224,6 +225,7 @@ bool read_agent_template_libraries(
         return false;
     }
     for (const auto & config : libraries) {
+        snapshot.excluded_skills[config.id]={config.exclude.begin(),config.exclude.end()};
         error.clear();
         std::string bytes;
         if(config.format=="skills") {

@@ -1,3 +1,4 @@
+#include <regex>
 #include "agent/template-library.h"
 #include <algorithm>
 
@@ -23,6 +24,7 @@ bool common_agent_template_library_config_parse(const json & value,
     for (const auto & item : value) {
         if (!item.is_object()) { error = "library configuration must be an object"; return false; }
         for (const auto & field : item.items()) {
+            if (field.key()=="exclude") continue;
             if ((field.key() != "id" && field.key() != "package" && field.key() != "level" &&
                     field.key() != "namespace_id" && field.key() != "project_id" && field.key() != "format") || !field.value().is_string()) {
                 error = "library configuration contains an unknown or non-string field"; return false;
@@ -41,6 +43,18 @@ bool common_agent_template_library_config_parse(const json & value,
         }
         entry.format=item.value("format",std::string("package"));
         if(entry.format!="package" && entry.format!="skills") {error="unsupported library format";return false;}
+        if (item.contains("exclude")) {
+            if (entry.format!="skills" || !item["exclude"].is_array() || item["exclude"].size()>512) {
+                error="exclude requires a bounded skill-name array on a skills library";return false;
+            }
+            std::set<std::string> unique;
+            for (const auto & name:item["exclude"]) {
+                if (!name.is_string() || name.get<std::string>().size()>64 || !std::regex_match(name.get<std::string>(),std::regex("[a-z0-9]+(-[a-z0-9]+)*")) || !unique.insert(name.get<std::string>()).second) {
+                    error="exclude requires unique valid skill names";return false;
+                }
+                entry.exclude.push_back(name.get<std::string>());
+            }
+        }
         out.push_back(std::move(entry));
     }
     return true;
@@ -51,6 +65,7 @@ json common_agent_template_library_config_json(const std::vector<common_agent_te
         json item={{"id",entry.id},{"package",entry.package},{"level",entry.level},
             {"namespace_id",entry.namespace_id},{"project_id",entry.project_id}};
         if(entry.format!="package") item["format"]=entry.format;
+        if (!entry.exclude.empty()) item["exclude"]=entry.exclude;
         result.push_back(std::move(item));
     }
     return result;

@@ -93,13 +93,17 @@ def read_skill(root):
     return name, meta, body, files
 
 
-def convert(directory, library):
+def convert(directory, library, exclude=()):
     if directory.is_symlink() or not directory.is_dir():
         raise ValueError('skill source must be an ordinary directory')
     roots = [directory] if (directory / 'SKILL.md').exists() else [
         p for p in sorted(directory.iterdir()) if p.is_dir() and (p / 'SKILL.md').exists()]
     if not roots:
         raise ValueError('no immediate skill directories found')
+    if len(exclude)>512 or len(set(exclude))!=len(exclude) or any(
+            not isinstance(name,str) or len(name)>64 or not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',name) for name in exclude):
+        raise ValueError('exclude requires unique valid skill names')
+    roots = [root for root in roots if root.name not in exclude]
     package = {'schema_version': 3, 'name': library, 'version': CONVERTER,
                'procedures': [], 'blueprints': [], 'workflows': [], 'artifact_profiles': [], 'skill_bundles': []}
     names = set()
@@ -141,9 +145,11 @@ def main():
     parser.add_argument('--library', default='external-skills')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--emit-package', action='store_true')
+    parser.add_argument('--exclude', action='append', default=[])
+
     args = parser.parse_args()
     try:
-        package = convert(args.directory, args.library)
+        package = convert(args.directory, args.library, args.exclude)
         if args.output:
             args.output.write_text(json.dumps(package, indent=2, ensure_ascii=False) + '\n')
         elif args.emit_package:

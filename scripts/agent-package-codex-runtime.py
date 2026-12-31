@@ -26,6 +26,7 @@ def main():
     p.add_argument("--namespace", default="local")
     p.add_argument("--project", default="llama-agent")
     p.add_argument("--skills-directory", action="append", default=[], metavar="ID=PATH")
+    p.add_argument("--skills-exclude", action="append", default=[], metavar="ID=NAME")
     args = p.parse_args()
     repo = Path(__file__).resolve().parents[1]
     build = args.build.resolve()
@@ -123,6 +124,14 @@ def main():
             if spec:
                 shutil.copy2(base/spec,stage/"config"/Path(spec).name)
                 provider["spec_path"]=str(root/"codex-runtime-current/config"/Path(spec).name)
+    exclusions = {}
+    for entry in args.skills_exclude:
+        identity, separator, name = entry.partition("=")
+        if not separator or not identity or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name) or len(name)>64 or name in exclusions.get(identity, []):
+            raise RuntimeError("skills-exclude requires unique ID=NAME entries")
+        exclusions.setdefault(identity, []).append(name)
+    if exclusions and not args.skills_directory:
+        raise RuntimeError("skills-exclude requires a corresponding skills-directory")
     if args.skills_directory:
         directories = []
         identities = set()
@@ -133,9 +142,18 @@ def main():
             directory = Path(directory).resolve(strict=True)
             if not directory.is_dir():
                 raise RuntimeError("skills-directory path must be a directory")
-            subprocess.run(["python3", str(repo / "scripts/agent-skills-convert.py"), str(directory), "--library", identity], check=True, stdout=subprocess.DEVNULL)
-            directories.append({"id": identity, "path": str(directory), "level": "host"})
+            exclude = exclusions.get(identity, [])
+            command = ["python3", str(repo / "scripts/agent-skills-convert.py"), str(directory), "--library", identity]
+            for name in exclude:
+                command += ["--exclude", name]
+            subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
+            item = {"id": identity, "path": str(directory), "level": "host"}
+            if exclude:
+                item["exclude"] = exclude
+            directories.append(item)
             identities.add(identity)
+        if set(exclusions) - identities:
+            raise RuntimeError("skills-exclude references an unknown directory ID")
         config["skills"] = {"directories": directories}
     config["resources"].setdefault("processor_policies", {}).setdefault("pdf.text",
         {"execution": "local_preferred", "backend": "auto", "executable": "mutool"})

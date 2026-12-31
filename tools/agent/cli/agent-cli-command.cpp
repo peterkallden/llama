@@ -44,16 +44,25 @@ int run_agent_command_main(const char * argv0, int argc, char ** argv) {
     if(argc>=3 && (std::strcmp(argv[1],"--agent-skills-check")==0 ||
             std::strcmp(argv[1],"--agent-skills-convert")==0)) {
         const bool check=std::strcmp(argv[1],"--agent-skills-check")==0;
-        if((check && argc!=3) || (!check && (argc!=5 || std::strcmp(argv[3],"--agent-export")!=0))) {
-            std::fprintf(stderr,"Use --agent-skills-check PATH or --agent-skills-convert PATH --agent-export FILE\n");return 2;
+        std::vector<std::string> exclude;
+        std::string export_path;
+        for (int i=3;i<argc;++i) {
+            const std::string flag=argv[i];
+            if (++i>=argc || (flag!="--agent-skills-exclude" && flag!="--agent-export") ||
+                    (flag=="--agent-export" && (check || !export_path.empty()))) {
+                std::fprintf(stderr,"Use --agent-skills-check PATH or --agent-skills-convert PATH --agent-export FILE; optional repeated --agent-skills-exclude NAME\n");return 2;
+            }
+            if (flag=="--agent-skills-exclude") exclude.push_back(argv[i]);
+            else export_path=argv[i];
         }
+        if (!check && export_path.empty()) {std::fprintf(stderr,"--agent-export FILE is required\n");return 2;}
         std::string converted,error,canonical;common_agent_bootstrap_package package;
-        if(!agent_convert_skill_directory(argv[2],"external-skills",converted,error) ||
+        if(!agent_convert_skill_directory(argv[2],"external-skills",converted,error,exclude) ||
                 !common_agent_package_parse_json(converted,package,error) ||
                 !common_agent_package_to_json(package,canonical,error,true)) {
             std::fprintf(stderr,"%s\n",error.c_str());return 1;
         }
-        if(!check) {std::ofstream output(argv[4],std::ios::binary);output<<canonical;
+        if(!check) {std::ofstream output(export_path,std::ios::binary);output<<canonical;
             if(!output.good()) {std::fprintf(stderr,"Cannot write converted skill package\n");return 1;}}
         std::fprintf(stdout,"Validated %zu skills, revision %s\n",package.skill_bundles.size(),package.version.c_str());return 0;
     }

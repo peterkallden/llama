@@ -49,6 +49,18 @@ int main(){
     agent_host_config skill_roundtrip;
     check(parse_agent_host_config_json(agent_host_config_to_json(skill_host),skill_roundtrip,error),error);
     check(skill_roundtrip.bootstrap_libraries[0].format=="skills","skill source format lost in config roundtrip");
+    skill_host.bootstrap_libraries[0].exclude={"claude-api"};
+    check(parse_agent_host_config_json(agent_host_config_to_json(skill_host),skill_roundtrip,error),error);
+    check(skill_roundtrip.bootstrap_libraries[0].exclude==std::vector<std::string>{"claude-api"},"skill exclusions lost in roundtrip");
+    auto bad_exclude=common_agent_template_library_config_json(skill_host.bootstrap_libraries);
+    bad_exclude[0]["exclude"]=json::array({"*"});
+    check(!common_agent_template_library_config_parse(bad_exclude,roundtrip,error),"wildcard exclusion accepted");
+    for (const auto & invalid:std::vector<json>{json("claude-api"),json::array({1}),json::array({"claude-api","claude-api"})}) {
+        bad_exclude[0]["exclude"]=invalid;
+        check(!common_agent_template_library_config_parse(bad_exclude,roundtrip,error),"invalid exclusion setting accepted");
+    }
+    bad_exclude[0]["exclude"]=json::array({"claude-api"});bad_exclude[0]["format"]="package";
+    check(!common_agent_template_library_config_parse(bad_exclude,roundtrip,error),"package library accepted a skill exclusion");
     common_agent_template_library_manifest m;
     m.library_id="shared";m.level="host";m.package_name="methods";m.package_version="v1";
     m.fingerprint=std::string(64,'a');m.definition_prefix="library:shared:"+m.fingerprint+":";

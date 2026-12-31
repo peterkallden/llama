@@ -80,5 +80,8 @@ int main() {
     check(pinned_registry.execute({"skill.files","{}"}).ok,"active method did not supply pinned revision");
     check(!pinned_registry.execute({"skill.files",json{{"skill_version","other-revision"}}.dump()}).ok,
         "active method accepted a different revision");
+    libraries->excluded_skills["skills"].insert("fixture");
+    check(!pinned_registry.execute({"skill.files","{}"}).ok,"excluded pinned method still reads files");
+    check(!registry.execute({"skill.script.run",invocation}).ok && calls==2,"excluded historical method executed");
     return 0;
 }

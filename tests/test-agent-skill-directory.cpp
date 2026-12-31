@@ -40,5 +40,13 @@ int main() {
     check(second.permits(first.revisions[0].blueprints.at("example"),"local","project"),
         "update revoked the pinned historical method");
     check(candidates.size()==1 && candidates[0].persisted_id!=first.revisions[0].blueprints.at("example"),"new version not selected");
+    configs[0].exclude={"example"};
+    common_agent_template_library_snapshot excluded;
+    check(load_agent_template_libraries(configs,memories,plans,*resources,embed,excluded,candidates,error),error);
+    check(candidates.empty(),"excluded skill remains discoverable");
+    check(!excluded.permits(old_id,"local","project"),"excluded historical skill remains authorized");
+    const auto old_definition=plans.get(old_id,error);check(bool(old_definition),error);
+    common_plan_state task;task.derived_from_plan_id=old_id;task.source_revision=old_definition->source_revision;
+    check(!common_agent_template_task_allowed(task,"local","project",&excluded,error),"excluded historical task can resume");
     return 0;
 }

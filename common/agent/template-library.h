@@ -18,6 +18,7 @@ struct common_agent_template_library_config {
     std::string namespace_id;
     std::string project_id;
     std::string format = "package";
+    std::vector<std::string> exclude;
 };
 
 struct common_agent_template_library_manifest {
@@ -50,6 +51,7 @@ bool common_agent_template_library_available(const common_agent_template_library
 // Constructed by the host from verified import receipts, never model input.
 struct common_agent_template_library_snapshot {
     std::vector<common_agent_template_library_manifest> revisions;
+    std::map<std::string, std::set<std::string>> excluded_skills;
     std::map<std::string, common_plan_state> definitions;
     std::map<std::string, common_memory_record> procedures;
     std::map<std::string, common_agent_skill_bundle> skill_bundles;
