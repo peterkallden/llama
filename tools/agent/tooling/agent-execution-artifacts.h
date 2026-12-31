@@ -1,4 +1,5 @@
 #pragma once
+#include "agent-execution-evidence.h"
 
 #include "resource/resource-contract.h"
 #include "agent/sandbox/sandbox-contract.h"
@@ -49,11 +50,11 @@ inline void agent_retain_execution_artifacts(const common_agent_sandbox_request 
             request.scope = scope.project_id.empty() ? common_runtime_resource_scope::session : common_runtime_resource_scope::project;
             request.namespace_id = scope.namespace_id; request.session_id = scope.session_id;
             request.project_id = scope.project_id; request.turn_id = scope.turn_id;
-            const bool skill=execution.result_schema=="skill-script.v1";
-            request.source_provider = "native"; request.source_tool = skill ? "skill.script.run" : "development.build-test";
-            request.metadata.purpose = skill ? "skill_script_execution_artifact" : "development_execution_artifact";
+            const auto & evidence=agent_execution_evidence_for(execution.result_schema);
+            request.source_provider = "native"; request.source_tool = evidence.source_tool;
+            request.metadata.purpose = evidence.artifact_purpose;
             request.metadata.content_hash = "sha256:" + hash_sha256_hex(request.bytes.data(), request.bytes.size());
-            request.lineage.derivation = skill ? "skill-script-execution-artifact:v1" : "development-execution-artifact:v1";
+            request.lineage.derivation = evidence.artifact_derivation;
             request.lineage.parent_uri = execution.workspace.source_snapshot_uri;
             agent_resource_descriptor descriptor; std::string error;
             if (!store.put_bytes(request, descriptor, error)) throw std::runtime_error(error);

@@ -134,3 +134,41 @@ it must not already exist. Credentials come from the normal external environment
 The technical sandbox path has been exercised end to end. Luna completed one
 model-driven run, but later runs exposed inconsistent compact DSL planning;
 model-driven execution is not yet demonstrated to be reliable.
+
+## Implementation boundaries
+
+The Python converter owns external frontmatter parsing and deterministic conversion.
+The C++ package boundary parses typed `common_agent_skill_bundle` and
+`common_agent_skill_file` values and validates immutable file content through the
+skill package validator. Unknown bundle/file fields and original JSON key order
+survive serialization, preserving existing canonical package fingerprints.
+Metadata remains an extensible JSON object; it does not grant tool permissions.
+
+Template libraries own revision identity and caller scope. Both MCP export and
+native file tools consume the same typed bundles from verified package data.
+The script adapter resolves the pinned method and host interpreter profile, then
+uses the invocation snapshot component to prepare or reuse immutable inputs.
+That component writes the existing `code-source-snapshot.v1` representation; it
+adds no independent resource store, mount implementation or approval system.
+
+The shared sandbox helper retains receipts, logs and artifacts. An execution
+evidence description selects their existing schema names and provenance for
+skill scripts or development operations. This is presentation metadata, not a
+policy grant. Execution authorization remains in the existing tool, review and
+sandbox policies.
+
+## Refactoring validation (2026-12-31)
+
+The typed-bundle and evidence refactor passed ten model-free/library/sandbox tests,
+the separate Podman backend regression, and the isolated real skill runtime test.
+The runtime test exercised read-only sources, literal arguments, authorized inputs,
+artifact reads, exit code 7, timeout, read-only token rejection and project isolation.
+Receipt schemas, statuses, exit codes and retained output/artifact names matched
+the pre-refactor run. A `mcp-builder` export from the previous installed CLI and
+the refactored CLI was byte-identical. An isolated copy of pre-refactor Cozo data
+and library receipts reopened successfully and published the same method URI.
+
+The separate Luna run invoked `skill.script.run` and `resource.read`, but read
+stdout instead of the requested JSON artifact. Its recovery then failed reflection
+DSL validation on unsupported `guidance:` / `issues` lines. That model-driven run
+failed; it is not counted among the successful technical integration checks.
