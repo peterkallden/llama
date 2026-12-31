@@ -44,6 +44,11 @@ int main() {
         check(result["row_count"] == 1 && result.dump().find("error final") != std::string::npos &&
                   result.dump().find("error first") == std::string::npos,
               "filter-before-tail failed");
+        const auto correlation = json{{"correlation_id", "error final"}};
+        check(provider.query(source, correlation, {}, result, next, error), error);
+        check(result["row_count"] == 1, "correlation literal did not select its record");
+        check(!provider.query(source, json{{"correlation_field","trace_id"}}, {}, result, next, error),
+              "field-only correlation accepted");
         query["context_before"] = 1;
         query["context_after"]  = 1;
         check(provider.query(source, query, {}, result, next, error), error);

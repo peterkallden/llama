@@ -507,7 +507,7 @@ common_tool_execution_result execute_data_backend(
     const auto arguments = json::parse(input, nullptr, false);
     common_tool_execution_result virtual_result;
     if (common_dispatch_file_record_operation(bindings, operation, arguments, virtual_result)) return virtual_result;
-    for (const auto * field : {"window", "context_before", "context_after", "cursor", "poll", "max_scan_bytes"})
+    for (const auto * field : {"window", "context_before", "context_after", "cursor", "poll", "max_scan_bytes", "correlation_id", "correlation_field"})
         if (arguments.contains(field)) return common_adapter_validation_failure("tool.data.streaming_source_required", "Streaming query fields require a file-record dataset.");
     if (arguments.is_object()) {
         // All structured-data operations use the same dataset authority. In

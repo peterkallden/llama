@@ -142,3 +142,12 @@ and/or `test-file-record-mcp-sqlite` for enabled backends. It can also be run wi
 `scripts/agent-file-record-mcp-smoke.py <server-binary> --backend cozo --output <directory>`.
 It uses the actual server, isolated stores and real fixture files; no generated
 tool responses or model API are involved.
+
+## Following an identifier
+
+Use data.query with correlation_id to select records whose message contains the
+literal identifier. For JSONL fields use correlation_field, for example trace_id;
+this uses exact field equality. This does not infer related IDs or causal links.
+The same filters must be retained when continuing next_cursor or polling. Use
+record_ref with dataset.record for complete multiline text. Scan limits and
+provisional records still apply; a bounded result is not proof of all matches.

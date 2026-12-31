@@ -17,7 +17,9 @@ std::string hash(const std::string & value) {
 }
 
 common_tool_execution_result failure(const std::string & message) {
-    return common_adapter_validation_failure("tool.file_records.invalid", message);
+    const bool path_error = message.find("root") != std::string::npos || message.find("path") != std::string::npos;
+    return common_adapter_validation_failure("tool.file_records.invalid", message,
+        message + (path_error ? " Select a source with project.sources.list and use a path relative to its authorized root." : ""));
 }
 
 bool save(const common_native_tool_bindings & bindings,

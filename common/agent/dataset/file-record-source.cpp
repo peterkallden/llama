@@ -316,7 +316,21 @@ bool common_agent_file_record_source::query(const json &  source,
             error = "invalid result row budget";
             return false;
         }
-        const auto predicates = request.value("where", json::array());
+        auto predicates = request.value("where", json::array());
+        if (request.contains("correlation_field") && !request.contains("correlation_id")) {
+            error = "correlation_field requires correlation_id";
+            return false;
+        }
+        if (request.contains("correlation_id")) {
+            if (!request["correlation_id"].is_string() || request["correlation_id"].get_ref<const std::string &>().empty() ||
+                request["correlation_id"].get_ref<const std::string &>().size() > 512 || !predicates.is_array()) {
+                error = "correlation_id must be a non-empty string of at most 512 bytes";
+                return false;
+            }
+            predicates.push_back({{"field",request.value("correlation_field",std::string("message"))},
+                {"operator",request.contains("correlation_field") ? "=" : "contains"},
+                {"value",request["correlation_id"]}});
+        }
         if (!predicates.is_array() || predicates.size() > 16) {
             error = "record filters require bounded canonical predicates";
             return false;
