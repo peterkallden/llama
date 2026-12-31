@@ -48,7 +48,7 @@ sandbox script bindings must be supplied by the corresponding host capabilities.
 
 Imported methods retain their original file closure. MCP publishes it under
 `source/`, preserving relative references and binary bytes. The generated method
-manifest supplies the exact `skill_version`. The native tools are:
+generated skill instructions supply the exact `skill_version`. The native tools are:
 
 - `skill.files`: list paths, sizes, hashes and configured interpreter profiles.
 - `skill.file.open`: materialize one exact file as an issued resource handle.
@@ -100,8 +100,10 @@ Normal tool permissions and `operation_reviews["skill.script.run"]` apply.
 `deny` blocks execution; `ask` requires a resumable first-party host assignment.
 Approval binds the exact interpreter, arguments, source hashes and input resources.
 There is no second approval or mounting subsystem. A read-only MCP token cannot
-execute scripts. Success, nonzero exit and timeout retain a
-`skill-script-execution-receipt.v1` receipt and bounded output resources; collected
+execute scripts. Once execution reaches the sandbox, success, nonzero exit and timeout retain a
+`skill-script-execution-receipt.v1` receipt and any bounded output resources.
+Validation, policy or workspace failures before execution do not necessarily create
+an execution receipt. Collected
 artifacts use the existing resource store. Read them with `resource.read`.
 
 ## Deployment and verification
@@ -128,3 +130,7 @@ artifacts, exit code 7 and timeout. `--model-smoke` additionally delegates the
 imported method to the configured model and checks actual script-tool use. The
 output directory retains configuration, daemon traces, responses and a report;
 it must not already exist. Credentials come from the normal external environment.
+
+The technical sandbox path has been exercised end to end. Luna completed one
+model-driven run, but later runs exposed inconsistent compact DSL planning;
+model-driven execution is not yet demonstrated to be reliable.
