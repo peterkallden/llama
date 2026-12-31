@@ -4,18 +4,25 @@
 Supply credentials through the normal environment. All state and traces stay in
 the requested output directory. Never run this against the production database.
 """
-import argparse,json,os,pathlib,secrets,socket,subprocess,time,urllib.request
+import argparse,json,os,pathlib,secrets,socket,subprocess,time,urllib.request,shutil
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--build",type=pathlib.Path,required=True)
 parser.add_argument("--model-config",type=pathlib.Path,required=True)
 parser.add_argument("--output",type=pathlib.Path,required=True)
 parser.add_argument("--image",default="localhost/llama-agent-dev:execution-evidence")
 parser.add_argument("--model-smoke",action="store_true")
+parser.add_argument("--reuse-output",action="store_true",help="Restart an existing isolated fixture to verify cached descriptions.")
 options=parser.parse_args()
 build=options.build.resolve()
-root=options.output.resolve();root.mkdir(mode=0o700)
-skill=root/'skills'/'script-fixture';(skill/'scripts').mkdir(parents=True)
-(skill/'SKILL.md').write_text('---\nname: script-fixture\ndescription: Run the bundled evidence script in the configured sandbox.\n---\nUse skill.files then skill.script.run with scripts/run.py and the python profile. Report its result.\n' + '<!-- Long embedding regression: ' + ('reference ' * 768) + '-->\n')
+root=options.output.resolve()
+if options.reuse_output:
+ previous=json.loads((root/'config.json').read_text())
+ assert previous['skills']['directories']==[{'id':'external','path':str(root/'skills'),'level':'project','namespace_id':'local','project_id':'smoke'}],'output is not an isolated skill fixture'
+ assert all(previous['stores'][name]['path']==str(root/(name+'.cozo')) for name in ('memory','plan','data')),'output stores do not belong to this fixture'
+ if (root/'daemon.log').exists():shutil.copy2(root/'daemon.log',root/('daemon-before-reuse-'+str(time.time_ns())+'.log'))
+root.mkdir(mode=0o700,exist_ok=options.reuse_output)
+skill=root/'skills'/'script-fixture';(skill/'scripts').mkdir(parents=True,exist_ok=options.reuse_output)
+(skill/'SKILL.md').write_text('---\nname: script-fixture\ndescription: Run the bundled evidence script in the configured sandbox.\n---\n1. Use skill.files to inspect bundled files and configured interpreter profiles.\n2. Run scripts/run.py using skill.script.run with the python profile.\n3. Read the generated JSON artifact using resource.read and report the observed script result.\n' + '<!-- Long embedding regression: ' + ('reference ' * 768) + '-->\n')
 (skill/'scripts'/'run.py').write_text('''import hashlib,json,os,pathlib,sys,time
 mode=sys.argv[1] if len(sys.argv)>1 else 'success'
 if mode=='fail':
@@ -65,9 +72,14 @@ with (root/'daemon.log').open('w') as log:
   names=[t['name'] for t in tools.get('result',{}).get('tools',[])];print('ROOT',root,flush=True);print('SKILL_TOOLS',[n for n in names if 'skill' in n],flush=True)
   manifest=listing['result']['skills'][0];read=rpc('resources/read',{'uri':manifest['uri']});(root/'manifest.json').write_text(json.dumps(read,indent=2))
   text=read['result']['contents'][0]['text']
+  steps=text.split('## Steps',1)[1].split('## Imported files',1)[0]
+  assert sum(line.startswith('- ') for line in steps.splitlines())>=3,'numbered skill actions collapsed into a generic step'
   import re
   match=re.search(r'skill_version[^\n]*',text);print('VERSION_LINE',match.group(0) if match else text[:1000],flush=True)
   revision=re.search(r'skill_version`: `([^`]+)',text).group(1)
+  if options.reuse_output:
+   trace=(root/'daemon.log').read_text()
+   assert 'agent skill description: reused source=' in trace and 'agent skill description: generated source=' not in trace,'unchanged restart regenerated its blueprint'
   if options.model_smoke:
    delegated=rpc('tools/call',{'name':'delegate_task','arguments':{'blueprint_ref':'external:script-fixture','task':'Run scripts/run.py with the python profile and argument success. Read the resulting JSON artifact using resource.read and report source_readonly and host_secret_absent. Use the imported method and actual sandbox execution.','thinking_mode':'reflective','max_tool_rounds':8,'max_reflection_rounds':2,'max_plan_revisions':3}})
    (root/'delegated.json').write_text(json.dumps(delegated,indent=2))
@@ -98,7 +110,7 @@ with (root/'daemon.log').open('w') as log:
   assert payload['source_readonly'] and payload['host_secret_absent'] and payload['arguments']==['success','literal; echo value']
   (root/'artifact-read.json').write_text(json.dumps(artifact,indent=2))
   print('ARTIFACT',json.dumps(artifact)[:1500],flush=True)
-  (root/'result.json').write_text(json.dumps({'passed':True,'root':str(root),'revision':revision,'exit7_retained':True,'timeout_retained':True,'model_smoke':options.model_smoke,'literal_arguments':True,'readonly_source':True,'input_sha256_verified':True,'readonly_token_denied':True,'cross_project_denied':True}))
+  (root/'result.json').write_text(json.dumps({'passed':True,'root':str(root),'revision':revision,'exit7_retained':True,'timeout_retained':True,'model_smoke':options.model_smoke,'reused_output':options.reuse_output,'literal_arguments':True,'readonly_source':True,'input_sha256_verified':True,'readonly_token_denied':True,'cross_project_denied':True}))
  finally:
   process.terminate()
   try:process.wait(timeout=20)

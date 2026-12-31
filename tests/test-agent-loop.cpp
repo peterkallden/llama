@@ -20,9 +20,11 @@
 class planner final : public common_planner {
 public:
     int calls = 0;
+    std::string last_prompt;
 
     common_plan_proposal create_plan(const common_agent_request & request, std::string & error) override {
         ++calls;
+        last_prompt=request.prompt;
         error.clear();
         common_plan_proposal proposal;
         proposal.plan.id = "turn-1";
@@ -60,7 +62,9 @@ public:
 
 class executor final : public common_action_executor {
 public:
-    std::string generate_draft(const common_agent_request &, const common_plan_state &, const std::vector<std::string> &, std::string & error) override {
+    std::string last_prompt, original_prompt;
+    std::string generate_draft(const common_agent_request & request, const common_plan_state &, const std::vector<std::string> &, std::string & error) override {
+        last_prompt=request.prompt;original_prompt=request.original_user_prompt.value_or("");
         error.clear();
         return "draft";
     }
@@ -282,7 +286,9 @@ public:
 
 class reflector final : public common_reflection_engine {
 public:
-    common_reflection_result evaluate(const common_agent_request &, const common_plan_state &, const std::string &, std::string & error) override {
+    std::string last_prompt;
+    common_reflection_result evaluate(const common_agent_request & request, const common_plan_state &, const std::string &, std::string & error) override {
+        last_prompt=request.prompt;
         error.clear();
         common_reflection_result result;
         result.decision = common_reflection_decision::accept;
@@ -1099,5 +1105,27 @@ int main() {
     assert(metadata_result.generation_records[2].decoded_tokens == 11);
     assert(metadata_result.generation_records[3].stage == common_agent_generation_stage::reflection);
     assert(metadata_result.generation_records[3].decoded_tokens == 3);
+    {
+        common_plan_in_memory_store guided_store;assert(guided_store.open("",error));
+        planner guided_planner;executor guided_executor;reflector guided_reflector;
+        common_agent_runtime guided_runtime(guided_store,guided_planner,guided_executor,guided_reflector,&tool_runtime);
+        common_agent_request guided;guided.prompt="Inspect evidence";guided.session_id="guided";
+        guided.namespace_id="tenant-a";guided.turn_id="guided-turn";
+        guided.enable_reflection=true;guided.max_iterations=4;guided.max_reflection_rounds=1;
+        common_plan_state method;method.id="library:test:revision:blueprint:method";method.kind=common_plan_kind::blueprint;
+        method.goal="Inspect evidence";method.success_criteria="answer";method.procedure_refs={"first","second"};
+        guided.blueprint_definition=method;
+        for (const auto & item:std::vector<std::pair<std::string,std::string>>{{"second","Second original instruction."},{"first","First original instruction."}}) {
+            common_memory_hit hit;hit.memory.id="library:test:revision:procedure:"+item.first;
+            hit.memory.kind=common_memory_kind::procedure;hit.memory.summary="Short summary";hit.memory.content=item.second;
+            guided.memories.push_back(hit);
+        }
+        const auto result=guided_runtime.run(guided);assert(result.error.empty());
+        for (const auto & prompt:{guided_planner.last_prompt,guided_executor.last_prompt,guided_reflector.last_prompt}) {
+            assert(prompt.find("First original instruction.")!=std::string::npos);
+            assert(prompt.find("First original instruction.")<prompt.find("Second original instruction."));
+        }
+        assert(guided_executor.original_prompt=="Inspect evidence");
+    }
     return 0;
 }

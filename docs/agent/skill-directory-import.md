@@ -203,3 +203,63 @@ The administrative CLI accepts repeated `--agent-skills-exclude NAME` after the
 source path. The Python converter accepts repeated `--exclude NAME`. Deployment
 packaging accepts repeated `--skills-exclude ID=NAME`, where ID matches an explicit
 `--skills-directory ID=PATH`; it writes the exclusions into the installed config.
+
+## Source-backed descriptive blueprints
+
+Directory imports in the daemon use the ordinary configured generation model to
+turn the authored instructions into descriptive blueprint steps. The converter
+retains all original instructions, using the authored description when the body
+is empty; it no longer inserts a generic follow-the-procedure objective. Offline
+CLI conversion remains deterministic and uses authored text as its source wrapper.
+It does not perform inference.
+
+The host prepares its existing model-residency service before importing methods.
+Description generation lazily opens a standard inference session for the selected
+profile; local models use the same fitting/session implementation and HTTP models
+use the existing HTTP provider. No second transport, model service or cache store
+is introduced. No imported script is executed during description generation.
+
+The result contains a goal and one to 32 descriptive steps. Each step has a title,
+objective, dependencies on earlier steps and an exact nonempty supporting quote
+from the source. The host checks these fields, source quotes, dependencies and the
+ordinary package contract. It allows one corrective generation after a failed
+attempt. Quotes provide inspectable provenance, not proof that the model has
+interpreted every condition correctly. The generated steps do not contain tool
+calls and do not grant permissions or create an executable workflow graph.
+
+A private `skill-description.v1` resource records the source digest, requested
+model-configuration key, generated descriptions, quotes and validated package.
+The generation protocol and source/model identity determine cache lookup; the
+accepted descriptions determine the prepared package version. Unchanged imports
+reuse that immutable result without loading a generation session. Source or model
+configuration changes produce a separate version. Remote weights changing behind
+an unchanged model ID cannot be detected by this configuration-based key.
+
+Instruction input and selected-method guidance have a 128 KiB administrative
+bound; each generation has a 4096-token output limit. The configured backend's
+actual context limits still apply. Unsupported or incomplete generation fails the
+import explicitly; it does not silently activate a generic fallback. A missing
+SKILL.md or invalid unexcluded metadata remains a source-validation error.
+
+At execution time, the selected method's original procedure text is attached in
+reference order as method guidance for planning, drafting and reflection/replanning.
+The original user prompt remains separate for objective construction. Host input
+continuations retain the prepared prompt instead of appending guidance again.
+Tool permissions, version pins and source exclusions continue to apply.
+
+### Validation and restart checks
+
+`scripts/test-agent-skill-runtime.py` exercises an isolated imported skill using
+the configured model profile and ordinary daemon. Pass `--reuse-output` with the
+same isolated `--output` directory to preserve its stores and verify restart reuse.
+This mode checks that the saved description is reused without fresh generation;
+it refuses directories whose fixture configuration points at unrelated stores.
+
+Validation on 2026-12-31 passed all nine affected C++/converter test programs and
+the isolated native skill integration, including restart reuse. Real Luna
+inference generated separate inspect, execute and read/report steps from the
+three authored instructions. Original instructions also appeared in the planning
+trace. The delegated model task did not complete: its planner exhausted bounded
+regeneration on invalid compact DSL syntax before tool execution. Description
+generation, restart reuse and native integration therefore passed; complete
+model-driven task execution is not established by this run.

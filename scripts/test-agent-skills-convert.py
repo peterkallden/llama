@@ -62,6 +62,14 @@ class SkillsContracts(unittest.TestCase):
         self.assertEqual(result['procedures'],[])
         self.assertEqual(result['blueprints'],[])
 
+    def test_source_wrapper_uses_authored_text(self):
+        result=converter.convert(self.root,'test')
+        self.assertEqual(result['blueprints'][0]['steps'][0]['objective'],result['procedures'][0]['content'])
+        self.assertEqual(result['blueprints'][0]['goal'],result['skill_bundles'][0]['metadata']['description'])
+        self.skill.write_text('---\nname: example\ndescription: Inspect evidence.\n---\n')
+        result=converter.convert(self.root,'test')
+        self.assertEqual(result['procedures'][0]['content'],'Inspect evidence.')
+
     def test_partial_exclusion(self):
         sibling=self.root.parent/'second'
         shutil.copytree(self.root,sibling)

@@ -15,7 +15,7 @@ import yaml
 
 MAX_FILES = 512
 MAX_BYTES = 16 * 1024 * 1024
-CONVERTER = 'agent-skills-v1'
+CONVERTER = 'agent-skills-v2'
 
 
 class UniqueLoader(yaml.SafeLoader):
@@ -119,7 +119,7 @@ def convert(directory, library, exclude=()):
             chunks.append(part)
             remaining = remaining[len(part.encode('utf-8')):]
         if not chunks:
-            chunks = ['Read the packaged SKILL.md metadata for the selected skill.']
+            chunks = [metadata['description']]
         procedure_refs = []
         for index, chunk in enumerate(chunks):
             procedure_id = name if len(chunks) == 1 else f'{name}.instructions-{index:04d}'
@@ -127,10 +127,10 @@ def convert(directory, library, exclude=()):
             package['procedures'].append({'id': procedure_id, 'summary': metadata['description'], 'content': chunk,
                                           'importance': 0.8, 'confidence': 1.0})
         package['blueprints'].append({'id': name, 'selection_description': metadata['description'],
-            'purpose': metadata['description'], 'goal': 'Apply the selected skill to the current user task.',
+            'purpose': metadata['description'], 'goal': metadata['description'],
             'success_criteria': 'Complete the requested task with observed results and disclose limitations.',
-            'procedure_refs': procedure_refs, 'steps': [{'id': 'apply', 'title': 'Apply skill',
-                'objective': 'Follow the skill procedure using authorized tools and report observed results.'}]})
+            'procedure_refs': procedure_refs, 'steps': [{'id': 'apply', 'title': name,
+                'objective': chunks[0]}]})
         package['skill_bundles'].append({'id': name, 'metadata': metadata, 'files': files})
     canonical = json.dumps(package, sort_keys=True, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
     package['version'] = hashlib.sha256(canonical.encode()).hexdigest()

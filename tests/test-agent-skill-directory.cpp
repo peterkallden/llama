@@ -1,4 +1,7 @@
+#include "agent/agent-package-json.h"
+#include "agent/agent-inference.h"
 #include "tools/agent/daemon/agent-template-library.h"
+#include "tools/agent/host/agent-skill-conversion.h"
 #include "tools/agent/resource/agent-resource-store.h"
 #include "memory/memory-in-memory.h"
 #include "plan/plan-in-memory.h"
@@ -40,6 +43,40 @@ int main() {
     check(second.permits(first.revisions[0].blueprints.at("example"),"local","project"),
         "update revoked the pinned historical method");
     check(candidates.size()==1 && candidates[0].persisted_id!=first.revisions[0].blueprints.at("example"),"new version not selected");
+    std::string source_bytes;
+    check(agent_convert_skill_directory(root.string(),"skills",source_bytes,error),error);
+    common_agent_bootstrap_package source_package;
+    check(common_agent_package_parse_json(source_bytes,source_package,error),error);
+    int descriptions_generated=0;
+    const auto generate=[&](const common_agent_generation_request & request,common_agent_generation_result & result,std::string &) {
+        ++descriptions_generated;
+        check(request.messages[1].content=="Use authorized evidence and report limitations.","inference did not receive complete instructions");
+        result.content=R"({"goal":"Inspect evidence and disclose limitations","steps":[{"id":"inspect","title":"Inspect evidence","objective":"Use authorized evidence","depends_on":[],"source_quote":"Use authorized evidence"},{"id":"report","title":"Report limitations","objective":"Report limitations","depends_on":["inspect"],"source_quote":"report limitations."}]})";
+        return true;
+    };
+    auto described=source_package;
+    check(agent_describe_skill_package(described,*resources,"test-profile",generate,error),error);
+    check(described.blueprints[0].steps.size()==2 && described.version!=source_package.version,"descriptive steps were not versioned");
+    auto cached=source_package;
+    check(agent_describe_skill_package(cached,*resources,"test-profile",generate,error),error);
+    check(descriptions_generated==1 && cached.version==described.version,"unchanged import reran inference");
+    auto different_model=source_package;
+    check(agent_describe_skill_package(different_model,*resources,"changed-profile",generate,error),error);
+    check(descriptions_generated==2 && different_model.version!=described.version,"model change reused an old generated version");
+    auto repaired=source_package;int repair_attempts=0;
+    const auto repairable=[&](const common_agent_generation_request & request,common_agent_generation_result & result,std::string & failure) {
+        if (++repair_attempts==1) {result.content=R"({"goal":"Inspect evidence","steps":[]})";return true;}
+        check(request.messages.size()==4 && request.messages.back().content.find("Validation failed")!=std::string::npos,"repair omitted validation feedback");
+        return generate(request,result,failure);
+    };
+    check(agent_describe_skill_package(repaired,*resources,"repair-profile",repairable,error),error);
+    check(repair_attempts==2 && repaired.blueprints[0].steps.size()==2,"bounded generation repair failed");
+    auto rejected=source_package;
+    const auto unsupported=[](const common_agent_generation_request &,common_agent_generation_result & result,std::string &) {
+        result.content=R"({"goal":"Invented","steps":[{"id":"invent","title":"Invent","objective":"Invent","depends_on":[],"source_quote":"not in the source"}]})";return true;
+    };
+    check(!agent_describe_skill_package(rejected,*resources,"bad-profile",unsupported,error),"unsupported generated step was accepted");
+    check(rejected.version==source_package.version,"rejected generation changed the package");
     configs[0].exclude={"example"};
     common_agent_template_library_snapshot excluded;
     check(load_agent_template_libraries(configs,memories,plans,*resources,embed,excluded,candidates,error),error);

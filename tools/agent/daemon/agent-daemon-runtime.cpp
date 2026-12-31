@@ -1,3 +1,5 @@
+#include "../runtime/agent-runtime-session.h"
+#include "../host/agent-skill-description.h"
 #include "tools/agent/adaptation/flydelta/learning-source.h"
 #include "tools/agent/runtime/agent-learning-ingress.h"
 #include "../runtime/agent-host-operation-control.h"
@@ -2065,6 +2067,51 @@ bool import_daemon_template_libraries(const daemon_options & options,
         if(!embedding)embedding=std::make_unique<daemon_agent_embedding_provider>(options.embedding_model,options.n_gpu_layers);
         return embedding->embed("template library procedure",text,vector,e);
     };
+    struct import_inference_session {
+        std::shared_ptr<common_agent_runtime_model_residency> residency;
+        common_agent_runtime_model_resident_handle handle;
+        common_agent_runtime_session session;
+        ~import_inference_session() {
+            session.reset();
+            if (residency && handle.valid()) {std::string ignored;residency->release(handle,ignored);}
+        }
+    } import_model;
+    import_model.residency=runtime.model_residency;
+    agent_skill_describer describe=[&](common_agent_bootstrap_package & package,std::string & e) {
+        if (package.skill_bundles.empty()) return true;
+        common_agent_model_selection selection;
+        std::string model_key;
+        if (import_model.residency) {
+            if (!common_agent_model_catalog_resolve_profile(import_model.residency->catalog(),options.model_profile,selection,e)) return false;
+            model_key=common_agent_model_selection_cache_key(selection);
+        } else model_key="legacy:"+options.model+":"+std::to_string(options.context_size);
+        return agent_describe_skill_package(package,*runtime.resource_store,model_key,
+            [&](const common_agent_generation_request & request,common_agent_generation_result & result,std::string & failure) {
+                if (!import_model.session.active_inference_session()) {
+                    common_agent_inference_options inference_options;
+                    inference_options.model=options.model;inference_options.mmproj=options.mmproj;
+                    inference_options.n_gpu_layers=options.n_gpu_layers;inference_options.n_threads=options.n_threads;
+                    inference_options.context_size_tokens=options.context_size;
+                    if (import_model.residency) {
+                        if (!import_model.residency->acquire(options.model_profile,import_model.handle,failure)) return false;
+                        inference_options.context_size_tokens=selection.context_size_tokens ? selection.context_size_tokens : options.context_size;
+                        const auto backend=selection.backend=="http" ? agent_inference_backend::http :
+                            (selection.backend=="cli" ? agent_inference_backend::cli : agent_inference_backend::server_context);
+                        if (!initialize_agent_runtime_session_from_resident_model(inference_options,backend,
+                                import_model.handle.model,import_model.session,failure)) return false;
+                    } else if (!initialize_agent_runtime_session(inference_options,agent_inference_backend::server_context,
+                            false,"skill description",import_model.session,failure)) return false;
+                }
+                auto configured=request;configured.options.n_threads=options.n_threads;
+                if (!import_model.session.active_inference_session()->capabilities.json_schema) configured.json_schema.clear();
+                configured.options.generation_trace=options.generation_trace;
+                auto * active=import_model.session.active_inference_session();
+                if (!active->inference->generate(configured,result) || !common_agent_generation_succeeded(result)) {
+                    failure="skill description inference failed: "+result.error_message;return false;
+                }
+                return true;
+            },e);
+    };
     auto snapshot=std::make_shared<common_agent_template_library_snapshot>();
     std::vector<common_blueprint_candidate> candidates;
     const auto memory_backend = resolve_memory_backend(options.backend, options.memory_db, error);
@@ -2073,7 +2120,7 @@ bool import_daemon_template_libraries(const daemon_options & options,
     if (!error.empty()) return false;
     const bool restore_fresh_ephemeral = memory_backend == "in-memory" && plan_backend == "in-memory";
     if(!load_agent_template_libraries(libraries,*runtime.memory_store,*runtime.plan_store,*runtime.resource_store,
-            std::move(embed),*snapshot,candidates,error,restore_fresh_ephemeral))return false;
+            std::move(embed),*snapshot,candidates,error,restore_fresh_ephemeral,std::move(describe)))return false;
     runtime.template_libraries=std::move(snapshot);runtime.template_library_candidates=std::move(candidates);
     std::fprintf(stderr,"agent template libraries: revisions=%zu candidates=%zu\n",
         runtime.template_libraries->revisions.size(),runtime.template_library_candidates.size());
@@ -2096,8 +2143,7 @@ bool initialize_agent_daemon_environment(
     if (!open_daemon_plan_store(options, runtime.plan_store, error)) {
         return false;
     }
-    if (!open_daemon_resource_store(options, runtime.resource_store, error) ||
-            !import_daemon_template_libraries(options,runtime,error)) return false;
+    if (!open_daemon_resource_store(options, runtime.resource_store, error)) return false;
     if (!open_daemon_data_store(options, runtime.data_store, error)) {
         return false;
     }
@@ -2134,6 +2180,7 @@ bool initialize_agent_daemon_environment(
             options, runtime, error)) {
         return false;
     }
+    if (!import_daemon_template_libraries(options,runtime,error)) return false;
     runtime.semi_oracle_teaching_relation_provider =
         make_daemon_semi_oracle_relation_provider(
             *runtime.semi_oracle_store, *runtime.resource_store, runtime.flydelta_teaching_material_runtime);

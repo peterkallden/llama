@@ -106,7 +106,7 @@ bool load_agent_template_libraries(const std::vector<common_agent_template_libra
         common_memory_store & memories,common_plan_store & plans,agent_resource_store & resources,
         common_agent_bootstrap_embedder embed,common_agent_template_library_snapshot & snapshot,
         std::vector<common_blueprint_candidate> & candidates,std::string & error,
-    bool restore_fresh_ephemeral_definitions){
+    bool restore_fresh_ephemeral_definitions, agent_skill_describer describe){
     snapshot={};candidates.clear();error.clear();
     common_agent_template_library_snapshot staged;
     std::vector<common_blueprint_candidate> staged_candidates;
@@ -133,6 +133,7 @@ bool load_agent_template_libraries(const std::vector<common_agent_template_libra
         if(input.size()>max_package_bytes){error="template library package exceeds limit";return false;}
         common_agent_bootstrap_package package;
         if(!common_agent_package_parse_json(input,package,error))return false;
+        if(config.format=="skills" && describe && !describe(package,error)) return false;
         std::string canonical;if(!common_agent_package_to_json(package,canonical,error,false))return false;
         if (canonical.size() > max_package_bytes) { error="normalized library package exceeds limit"; return false; }
         common_agent_template_library_manifest m;m.library_id=config.id;m.level=config.level;

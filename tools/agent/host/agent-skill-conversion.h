@@ -10,7 +10,12 @@ inline bool agent_convert_skill_directory(const std::string & directory, const s
         std::string & output, std::string & error, const std::vector<std::string> & exclude = {}) {
     const char * script = std::getenv("LLAMA_AGENT_SKILLS_CONVERTER");
     const char * python = std::getenv("LLAMA_AGENT_SKILLS_PYTHON");
+#ifdef LLAMA_AGENT_SKILLS_CONVERTER_DEFAULT
     const std::string converter = script ? script : LLAMA_AGENT_SKILLS_CONVERTER_DEFAULT;
+#else
+    if (!script) {error="skill converter path is not configured";return false;}
+    const std::string converter=script;
+#endif
     common_subproc process;
     std::vector<std::string> command={python ? python : "python3", converter, directory, "--library", library, "--emit-package"};
     for (const auto & name:exclude) {command.push_back("--exclude");command.push_back(name);}
