@@ -77,6 +77,7 @@ int main() {
     };
     check(!agent_describe_skill_package(rejected,*resources,"bad-profile",unsupported,error),"unsupported generated step was accepted");
     check(rejected.version==source_package.version,"rejected generation changed the package");
+    check(error.find("rejected quote: not in the source")!=std::string::npos,"source rejection omitted the offending quote");
     configs[0].exclude={"example"};
     common_agent_template_library_snapshot excluded;
     check(load_agent_template_libraries(configs,memories,plans,*resources,embed,excluded,candidates,error),error);
