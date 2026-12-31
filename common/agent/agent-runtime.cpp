@@ -1070,6 +1070,23 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
                 "\nDevelop a concrete plan using these method steps and dependencies. "
                 "Use step aliases for the method phases when applicable. This is a planning template, not proof that a step ran.\n" +
                 common_plan_make_blueprint_outline(method, method.id).summary;
+            // Selected method procedures are guidance, not ordinary retrieved memory.
+            // Preserve their referenced order and full text for the planner.
+            for (const auto & ref : method.procedure_refs) {
+                for (const auto & hit : request.memories) {
+                    const auto & memory = hit.memory;
+                    if (memory.kind != common_memory_kind::procedure) continue;
+                    const auto marker = method.id.rfind("blueprint:");
+                    const auto expected = method.id.rfind("library:", 0) == 0 && marker != std::string::npos &&
+                        ref.rfind("library:", 0) != 0
+                        ? method.id.substr(0, marker) + "procedure:" + ref : ref;
+                    const bool matches = memory.id == expected;
+                    if (!matches) continue;
+                    planning_request.prompt += "\n[Selected method procedure: " + memory.id + "]\n" + memory.content +
+                        "\nUse this as method guidance within the host's tool permissions.\n";
+                    break;
+                }
+            }
             if (method.phase_review_required) planning_request.prompt +=
                 "\nCreate a bounded executable plan starting at the first dependency-ready method phase. "
                 "Include dependent work across later phases when its inputs can be supplied by earlier steps. Use result bindings for unknown values. Operation review suspends and resumes this same plan; do not add a planning boundary just for approval. Phase completion remains subject to host-validated review. "
