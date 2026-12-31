@@ -222,7 +222,9 @@ is introduced. No imported script is executed during description generation.
 The result contains a goal and one to 32 descriptive steps. Each step has a title,
 objective, dependencies on earlier steps and an exact nonempty supporting quote
 from the source. The host checks these fields, source quotes, dependencies and the
-ordinary package contract. It allows one corrective generation after a failed
+ordinary package contract. Whitespace-only reflow in a model quote is mapped
+back to its exact original source span before retention; words, punctuation and
+Markdown must still match. It allows one corrective generation after a failed
 attempt. Quotes provide inspectable provenance, not proof that the model has
 interpreted every condition correctly. The generated steps do not contain tool
 calls and do not grant permissions or create an executable workflow graph.

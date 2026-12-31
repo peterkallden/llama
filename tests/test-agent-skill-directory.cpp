@@ -71,6 +71,13 @@ int main() {
     };
     check(agent_describe_skill_package(repaired,*resources,"repair-profile",repairable,error),error);
     check(repair_attempts==2 && repaired.blueprints[0].steps.size()==2,"bounded generation repair failed");
+    auto wrapped=source_package;
+    wrapped.procedures[0].content="Use authorized\n   evidence and report limitations.";
+    const auto reflowed=[](const common_agent_generation_request &,common_agent_generation_result & result,std::string &) {
+        result.content=R"({"goal":"Inspect evidence","steps":[{"id":"inspect","title":"Inspect","objective":"Use authorized evidence","depends_on":[],"source_quote":"Use authorized evidence"}]})";return true;
+    };
+    check(agent_describe_skill_package(wrapped,*resources,"wrapped-profile",reflowed,error),error);
+    check(wrapped.procedures[0].content=="Use authorized\n   evidence and report limitations.","quote matching changed original instructions");
     auto rejected=source_package;
     const auto unsupported=[](const common_agent_generation_request &,common_agent_generation_result & result,std::string &) {
         result.content=R"({"goal":"Invented","steps":[{"id":"invent","title":"Invent","objective":"Invent","depends_on":[],"source_quote":"not in the source"}]})";return true;

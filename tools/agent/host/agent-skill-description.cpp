@@ -5,6 +5,7 @@
 #include "hash/hash.h"
 #include <algorithm>
 #include <cstdio>
+#include <cctype>
 #include <ctime>
 #include <set>
 #include <stdexcept>
@@ -18,7 +19,7 @@ bool agent_describe_skill_package(common_agent_bootstrap_package & package,
     std::string source;
     if (!common_agent_package_to_json(package,source,error,false)) return false;
     const auto sha=[](const std::string & text){return hash_sha256_hex(text.data(),text.size());};
-    const auto identity=sha("skill-description-v2\n"+model_key+"\n"+source);
+    const auto identity=sha("skill-description-v3\n"+model_key+"\n"+source);
     agent_resource_read_authority authority;authority.namespace_id="llama-agent-host";
     authority.session_id="bootstrap";authority.now=std::time(nullptr);
     std::vector<agent_resource_descriptor> retained;
@@ -58,6 +59,24 @@ bool agent_describe_skill_package(common_agent_bootstrap_package & package,
             if (part==package.procedures.end()) {error="skill instruction part is missing";return false;}
             instructions+=part->content;
         }
+        // A model may reflow a Markdown paragraph. Match only whitespace
+        // normalization, then retain the exact original span as provenance.
+        const auto normalize_space=[](const std::string & text, std::vector<size_t> * offsets) {
+            std::string normalized;
+            for (size_t i=0;i<text.size();++i) {
+                if (std::isspace(static_cast<unsigned char>(text[i]))) {
+                    if (normalized.empty() || normalized.back()==' ') continue;
+                    normalized+=' ';
+                } else normalized+=text[i];
+                if (offsets) offsets->push_back(i);
+            }
+            if (!normalized.empty() && normalized.back()==' ') {
+                normalized.pop_back();if (offsets) offsets->pop_back();
+            }
+            return normalized;
+        };
+        std::vector<size_t> source_offsets;
+        const auto normalized_source=normalize_space(instructions,&source_offsets);
         if (instructions.empty() || instructions.size()>128*1024) {
             error="skill description requires nonempty instructions within the 128 KiB administrative limit";return false;
         }
@@ -88,9 +107,17 @@ bool agent_describe_skill_package(common_agent_bootstrap_package & package,
                         common_plan_step parsed;parsed.id=step.at("id").get<std::string>();
                         parsed.title=step.at("title").get<std::string>();parsed.objective=step.at("objective").get<std::string>();
                         parsed.depends_on=step.at("depends_on").get<std::vector<std::string>>();
-                        const auto quote=step.at("source_quote").get<std::string>();
+                        auto quote=step.at("source_quote").get<std::string>();
+                        if (!quote.empty() && quote.size()<=1024 && instructions.find(quote)==std::string::npos) {
+                            const auto normalized_quote=normalize_space(quote,nullptr);
+                            const auto match=normalized_quote.empty()?std::string::npos:normalized_source.find(normalized_quote);
+                            if (match!=std::string::npos) {
+                                quote=instructions.substr(source_offsets[match],source_offsets[match+normalized_quote.size()-1]-source_offsets[match]+1);
+                                value["steps"][proposed.steps.size()]["source_quote"]=quote;
+                            }
+                        }
                         if (quote.empty() || quote.size()>1024 || instructions.find(quote)==std::string::npos) {
-                            error="source_quote must be copied exactly from one source line; rejected quote: "+quote;
+                            error="source_quote must be copied from the source with identical non-whitespace characters; rejected quote: "+quote;
                             return false;
                         }
                         if (parsed.title.size()>256 || parsed.objective.size()>4096 || parsed.depends_on.size()>32 || previous.count(parsed.id)) throw std::runtime_error("source");
