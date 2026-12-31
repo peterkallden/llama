@@ -2142,6 +2142,7 @@ set(AGENT_TEST_PACK_CTEST_TARGETS
     test-plan-store
     test-plan-context
     test-agent-mcp-method-selection
+    test-agent-skill-package
     test-file-record-source
     test-file-record-tools
     test-plan-json

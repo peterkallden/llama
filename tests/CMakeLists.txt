@@ -1376,6 +1376,10 @@ if (LLAMA_AGENT_RUNTIME AND LLAMA_MEMORY_COZO AND Python3_EXECUTABLE AND NOT AND
 endif()
 
 if (LLAMA_AGENT_RUNTIME)
+    add_executable(test-agent-skill-package test-agent-skill-package.cpp)
+    target_link_libraries(test-agent-skill-package PRIVATE llama-agent-core)
+    add_test(NAME test-agent-skill-package COMMAND test-agent-skill-package)
+    set_tests_properties(test-agent-skill-package PROPERTIES LABELS "agent;model-free;skills" TIMEOUT 60)
     add_executable(test-agent-mcp-method-selection test-agent-mcp-method-selection.cpp)
     target_include_directories(test-agent-mcp-method-selection PRIVATE ${PROJECT_SOURCE_DIR})
     target_link_libraries(test-agent-mcp-method-selection PRIVATE llama-agent-daemon-library llama-agent-runtime-support)

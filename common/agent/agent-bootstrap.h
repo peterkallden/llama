@@ -4,6 +4,7 @@
 #include "plan/plan-store.h"
 #include "plan/plan-types.h"
 
+#include <nlohmann/json.hpp>
 #include <functional>
 #include <string>
 #include <vector>
@@ -79,6 +80,8 @@ struct common_agent_bootstrap_package {
     std::vector<common_agent_bootstrap_blueprint> blueprints;
     std::vector<common_agent_bootstrap_workflow> workflows;
     std::vector<common_plan_artifact_profile> artifact_profiles;
+    // Immutable imported skill file closure, included in canonical revisions.
+    nlohmann::ordered_json skill_bundles = nlohmann::ordered_json::array();
 };
 
 // The built-in package is a minimal dataset/OpenAPI fallback. Development
