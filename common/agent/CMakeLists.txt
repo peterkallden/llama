@@ -306,6 +306,7 @@ adaptation/flydelta/flydelta-scale-search.cpp adaptation/flydelta/flydelta-scale
     tooling/contracts/resource-tool-contract.cpp tooling/contracts/resource-tool-contract.h
     tooling/contracts/web-tool-contract.cpp tooling/contracts/web-tool-contract.h
     tooling/schema/tool-schema-compact.cpp tooling/schema/tool-schema-compact.h
+    tooling/schema/tool-dsl-value.cpp tooling/schema/tool-flat-dsl.cpp
     tooling/schema/tool-output-codec.cpp tooling/schema/tool-output-codec.h
     tooling/schema/tool-dsl-grammar.cpp tooling/schema/tool-dsl-grammar.h
     tooling/synthetic/synthetic-tool-cases.cpp tooling/synthetic/synthetic-tool-cases.h
@@ -350,6 +351,7 @@ set(AGENT_TOOLING_SOURCES
     tooling/contracts/resource-tool-contract.cpp
     tooling/contracts/web-tool-contract.cpp
     tooling/schema/tool-schema-compact.cpp
+    tooling/schema/tool-dsl-value.cpp tooling/schema/tool-flat-dsl.cpp
     tooling/schema/tool-output-codec.cpp
     tooling/schema/tool-dsl-grammar.cpp
     tooling/synthetic/synthetic-tool-cases.cpp

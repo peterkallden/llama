@@ -824,6 +824,9 @@ then a later argument can reference `$lookup.field` (for example,
 canonical step IDs and JSON pointers remain host-owned. The DSL instructions
 must preserve this distinction so host-owned IDs do not accidentally prohibit
 the aliases needed for typed result binding.
+The output codec remains the public entry point. Internal flat-DSL parsing owns
+schema-directed field assignment and directive continuation state; the shared
+DSL value parser is used by both compact and flat calls.
 Indexed references are also accepted without quotes, for example
 `id: $run.output_resources[0].resource_ref`; the quoted form is equivalent.
 Indexes must be nonnegative integers. The codec keeps each indexed reference
