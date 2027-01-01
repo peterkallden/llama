@@ -241,6 +241,26 @@ bool apply_planner_host_argument_bindings(
             error = "planner tool arguments are not valid JSON";
             return false;
         }
+        // A strict plan binding is resolved only after its producer completes.
+        // Preserve it here; execution applies the ordinary resource authority checks.
+        if (operation.step->tool_call->name == "resource.read" || operation.step->tool_call->name == "resource.inspect") {
+            bool deferred = false;
+            for (const char * key : {"uri", "id", "resource", "resource_id"}) {
+                if (!arguments.contains(key) || !arguments[key].is_object()) continue;
+                const auto & binding = arguments[key];
+                if (binding.size() == 2 && binding.contains("$from_step") && binding["$from_step"].is_string() &&
+                        binding.contains("$json_pointer") && binding["$json_pointer"].is_string()) deferred = true;
+            }
+            if (deferred) {
+                // Host-fixed arguments must still be checked for conflicts.
+                if (std::any_of(request.tool_argument_bindings.begin(), request.tool_argument_bindings.end(),
+                        [&](const auto & binding) { return binding.tool_name == operation.step->tool_call->name; })) {
+                    error = "deferred resource reference conflicts with host-bound arguments";
+                    return false;
+                }
+                continue;
+            }
+        }
         json normalized;
         bool changed = false;
         if (!common_agent_runtime_apply_host_tool_arguments_to_json(
