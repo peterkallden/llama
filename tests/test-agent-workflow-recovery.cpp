@@ -414,9 +414,13 @@ public:
             result.content="The selected work was inspected.";
         } else if (request.purpose==common_agent_generation_purpose::reflection) {
             const bool child_scope=std::any_of(request.messages.begin(),request.messages.end(),[](const auto & message){
-                return message.content.find("Host workflow call scope")!=std::string::npos;
+                return message.content.find("Current assignment: called workflow")!=std::string::npos;
             });
             if (child_scope && !view.lookups.empty()) {
+                check(std::any_of(request.messages.begin(), request.messages.end(), [](const auto & message) {
+                    return message.content.find("Success criteria: ") != std::string::npos &&
+                        message.content.find("Caller input; context for this investigation") != std::string::npos;
+                }), "called workflow did not receive its own completion criteria and separate caller input");
                 result.content=R"({"decision":"accept","assurance_action":"accept","task_outcome":"satisfied","ready_to_answer":true})";
                 return true;
             }

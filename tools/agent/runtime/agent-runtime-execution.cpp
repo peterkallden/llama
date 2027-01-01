@@ -1,6 +1,7 @@
 #include "agent/method-phases.h"
 #include "agent/grounding/workflow-grounding.h"
 #include "agent/context/observation-projection.h"
+#include "agent/context/model-plan-view.h"
 #include "agent/interaction-native.h"
 #include "agent/interaction.h"
 #include "agent/investigation/investigation-context.h"
@@ -1252,15 +1253,15 @@ common_agent_request make_agent_runtime_driver_request(
             "\nUse ordinary tools or reasoning when no listed workflow fits. Unlisted workflows are unavailable for this call scope.";
     }
     if (active && !active->workflow_call_stack.empty()) {
-        request.prompt="[Parent assignment; background, not this child's completion target]\n"+request.prompt;
-        request.prompt += "\n[Host workflow call scope]\n"
-            "Current workflow: "+(active->workflow_definition ? active->workflow_definition->workflow_ref : std::string{})+
-            "\nPurpose: "+execution.selected_route.description+"\n"
-            "This is a called child workflow. Assess completion only for the observations and cleanup "
-            "assigned to this child. Returning to the caller, parent synthesis and subsequent repair "
-            "are host-controlled work after this child reaches its terminal state; they are not "
-            "missing child evidence and must not cause another child inspection. Preserve any "
-            "unresolved child-specific requirement or concrete limitation.";
+        const auto child = common_agent_model_plan_view(*active,
+            execution.selected_route.blueprint_definition ? &*execution.selected_route.blueprint_definition : nullptr);
+        request.prompt = "[Current assignment: called workflow]\n" + child.goal +
+            "\nSuccess criteria: " + child.success_criteria +
+            "\nPurpose: " + child.purpose +
+            "\nComplete only this workflow's bounded investigation. Return its findings and limitations. "
+            "The host returns to the caller for remaining work; missing caller tools are not missing child evidence.\n"
+            "[Caller input; context for this investigation, not additional completion criteria]\n" +
+            json{{"parent_assignment", request.prompt}}.dump();
     }
 
     request.project_graph_context = execution.project_graph_context;

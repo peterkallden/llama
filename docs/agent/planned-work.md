@@ -66,7 +66,13 @@ parent; the child need not complete the entire user assignment to return.
 Drafting, reasoning and review use a display-only view with the called
 blueprint's own goal and success criteria. The parent's stored objective,
 identity, constraints and phase history remain intact. Resume restores the
-matching registered blueprint metadata when available.
+matching registered blueprint metadata when available. The shared request starts
+with that child assignment; the parent request is quoted as caller input, so
+repair planning inherits the same completion scope as drafting and review.
+Previous remaining/blocked explanations are model judgments to reassess against
+new evidence, not additional user requirements. An accepted compact review
+contains its disposition and required phase verdicts, without invented defect
+guidance.
 Advisory workflows without a declared graph return after the ordinary review
 accepts their current scheduled work. That verdict is bound to the exact journal
 version. The bounded child summary is retained in the review and linked return

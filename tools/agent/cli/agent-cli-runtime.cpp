@@ -2,6 +2,7 @@
 #include "agent/review-checklist.h"
 #include "agent/investigation/investigation-context.h"
 #include "agent/method-phases.h"
+#include "agent/context/model-plan-view.h"
 #include "tools/agent/runtime/agent-runtime-generation-utils.h"
 #include "../runtime/agent-runtime-assembly.h"
 
@@ -1307,20 +1308,6 @@ std::string render_plan_prompt_context(
 // evidence.  Procedures, retrieved memory and the full A* plan belong to
 // framing/execution; repeating them here both duplicates authority and makes
 // small models needlessly reconstruct the route instead of answering.
-common_plan_state model_scope_plan_view(const common_agent_request & request, common_plan_state plan) {
-    if (plan.workflow_call_stack.empty()) return plan;
-    if (request.blueprint_definition) {
-        plan.goal=request.blueprint_definition->goal;
-        plan.purpose=request.blueprint_definition->purpose;
-        plan.success_criteria=request.blueprint_definition->success_criteria;
-    } else {
-        plan.goal="Complete the called workflow " + (plan.workflow_definition ? plan.workflow_definition->workflow_ref : std::string{});
-        plan.purpose="Return bounded findings to the caller";
-        plan.success_criteria="Report the called workflow's findings and limitations; the caller owns the remaining parent assignment.";
-    }
-    return plan;
-}
-
 std::string render_draft_task_frame(const common_plan_state & plan) {
     std::ostringstream out;
     out << "<task_frame>\n";
@@ -2378,8 +2365,9 @@ public:
             const common_plan_state & executable_plan,
             const std::vector<std::string> & guidance,
             std::string & error) override {
-        const auto evidence_plan = model_scope_plan_view(request,request.prior_evidence_view
-            ? request.prior_evidence_view(executable_plan) : executable_plan);
+        const auto evidence_plan = common_agent_model_plan_view(request.prior_evidence_view
+            ? request.prior_evidence_view(executable_plan) : executable_plan,
+            request.blueprint_definition ? &*request.blueprint_definition : nullptr);
         const auto & plan = evidence_plan;
         common_chat_msg system;
         system.role = "system";
@@ -2495,8 +2483,9 @@ public:
             const common_plan_state & executable_plan,
             const common_plan_step & step,
             std::string & error) override {
-        const auto evidence_plan = model_scope_plan_view(request,request.prior_evidence_view
-            ? request.prior_evidence_view(executable_plan) : executable_plan);
+        const auto evidence_plan = common_agent_model_plan_view(request.prior_evidence_view
+            ? request.prior_evidence_view(executable_plan) : executable_plan,
+            request.blueprint_definition ? &*request.blueprint_definition : nullptr);
         const auto & plan = evidence_plan;
         common_chat_msg system;
         system.role = "system";
@@ -2769,7 +2758,7 @@ public:
             const std::string & draft,
             std::string & error) override {
         common_reflection_result result;
-        const auto plan=model_scope_plan_view(request,executable_plan);
+        const auto plan=common_agent_model_plan_view(executable_plan, request.blueprint_definition ? &*request.blueprint_definition : nullptr);
         auto scoped_request = request;
         if (!common_agent_refresh_investigation_context(scoped_request,&plan,error)) return result;
         auto scoped_tools = tools;
@@ -2945,9 +2934,9 @@ public:
             } else {
                 system.content =
                     "Compare the draft with the request and verified evidence. "
-                    "Return `reflect action accept` when the draft directly satisfies the request using that evidence; "
+                    "When the draft satisfies the request, return `reflect action accept` and `task_outcome satisfied`; include any required phase verdicts, but no guidance or explanation of a nonexistent defect. "
                     "Otherwise return `reflect action revise_response` "
-                    "or `reflect action revise_plan`. Then write guidance followed by a quoted, concise explanation of the actual defect and the correction needed, citing the affected finding or evidence. "
+                    "or `reflect action revise_plan`. For a revision, write `guidance \"actual defect and correction\"`, citing the affected finding or evidence. "
                     "Use revise_response for wording or synthesis with sufficient evidence; use revise_plan "
                     "when evidence or an operation is missing. Only if further work is impossible, return "
                     "`reflect action fail_bounded`, then `task_outcome blocked`, then guidance explaining the obstacle.\n";
