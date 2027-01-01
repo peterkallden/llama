@@ -265,3 +265,22 @@ trace. The delegated model task did not complete: its planner exhausted bounded
 regeneration on invalid compact DSL syntax before tool execution. Description
 generation, restart reuse and native integration therefore passed; complete
 model-driven task execution is not established by this run.
+
+## Implementation responsibilities
+
+The daemon template-library facade prepares source packages and publishes verified
+snapshots. Its receipt component owns fingerprints, canonical receipt-package
+decoding and verification against installed definitions. Read-only discovery
+shares these checks but never installs or restores definitions.
+
+Import description inference is owned by a dedicated daemon component. It reuses
+the ordinary runtime session and model residency, opens a session only when
+generation is requested, and closes it before releasing the model lease.
+
+Refactor validation on 2027-01-01: daemon and CLI builds and eight focused test
+programs passed. The isolated Podman fixture passed native execution, retained
+exit-code/timeout evidence, authority checks and restart reuse of the same skill
+revision. Luna generated the source-backed description, but its delegated plan
+was rejected before execution: resource handle normalization required a string
+after the plan had represented the indexed result reference as a binding object.
+Complete model-driven execution is therefore not a passing acceptance result.

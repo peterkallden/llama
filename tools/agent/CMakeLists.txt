@@ -63,6 +63,7 @@ set(AGENT_RUNTIME_SOURCES
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-adapter.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-protocol.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/host/agent-skill-description.cpp
+    ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-template-import-inference.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-template-library-receipt.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-template-library.cpp
     ${PROJECT_SOURCE_DIR}/tools/agent/daemon/agent-daemon-runtime.cpp
