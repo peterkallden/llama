@@ -33,7 +33,7 @@ public:
         if(calls>1) {
             require(request.prompt.find("handle records the entry point")!=std::string::npos,
                 "continuation planner is still restricted to one phase");
-            require(request.prompt.find("Omit unchanged phase verdicts")!=std::string::npos,
+            require(request.prompt.find("\"progress\"")!=std::string::npos,
                 "continuation lost retained phase reuse instructions");
             require(request.method_phase_choices.size()==1,"planner did not receive the dependency-ready phase frontier");
             proposal.selected_method_phase=request.method_phase_choices.front().second;

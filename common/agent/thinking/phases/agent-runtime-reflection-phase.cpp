@@ -337,7 +337,7 @@ static bool prepare_reflection_plan_repair_attempt(
                 break;
             }
         }
-        if (method) request.prompt += common_agent_render_method_progress(plan)+
+        if (method) request.prompt += common_agent_render_method_context(plan)+
             "\nThis is a method continuation, not a read-only answer repair. "
             "Plan a bounded chain starting at one model-selected dependency-ready unresolved phase. Include dependent work when earlier step results can supply its inputs through bindings. "
             "Use normal family/tool selection within existing authority; a phase may use reasoning without tools. "

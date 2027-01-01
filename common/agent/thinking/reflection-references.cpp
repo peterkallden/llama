@@ -1,31 +1,22 @@
+#include "agent/method-phases.h"
 #include "reflection-references.h"
 #include <algorithm>
 #include <cctype>
 #include <set>
 
 common_reflection_evidence_references::common_reflection_evidence_references(const common_plan_state & plan) {
-    for (const auto & observation : plan.observations) {
-        if (observation.source != "blueprint_outline") continue;
-        const auto outline=nlohmann::ordered_json::parse(observation.summary,nullptr,false);
-        if (!outline.is_array()) break;
-        for (const auto & phase:outline) if (phase.is_object() && phase.contains("id") && phase["id"].is_string()) {
-            const auto id=phase["id"].get<std::string>();
-            if (!id.empty()) phase_handles.emplace("p"+std::to_string(phase_handles.size()+1),id);
-        }
-        break;
+    const auto current_outline=common_agent_method_outline(plan);
+    for (const auto & phase:current_outline) if (phase.is_object() && phase.contains("id") && phase["id"].is_string()) {
+        const auto id=phase["id"].get<std::string>();
+        if (!id.empty()) phase_handles.emplace("p"+std::to_string(phase_handles.size()+1),id);
     }
     // A validated checkpoint can expose its predecessor IDs as historical
     // context. Resolve only exact phase keys from the same method revision.
     std::map<std::string,std::string> origins;
-    for (const auto & observation:plan.observations) {
-        if (observation.source!="blueprint_outline") continue;
-        const auto outline=nlohmann::ordered_json::parse(observation.summary,nullptr,false);
-        if (outline.is_array()) for (const auto & phase:outline)
-            if (phase.is_object() && phase.contains("origin_phase_id") && phase["origin_phase_id"].is_string() &&
-                    phase.contains("id") && phase["id"].is_string())
-                origins[phase["origin_phase_id"].get<std::string>()]=phase["id"].get<std::string>();
-        break;
-    }
+    for (const auto & phase:current_outline)
+        if (phase.is_object() && phase.contains("origin_phase_id") && phase["origin_phase_id"].is_string() &&
+                phase.contains("id") && phase["id"].is_string())
+            origins[phase["origin_phase_id"].get<std::string>()]=phase["id"].get<std::string>();
     for (const auto & observation:plan.observations) {
         if (observation.source!="prior_work_checkpoint") continue;
         const auto checkpoint=nlohmann::ordered_json::parse(observation.summary,nullptr,false);
@@ -172,6 +163,17 @@ bool common_reflection_evidence_references::restore(common_reflection_result & r
         else if (const auto prior=prior_phase_aliases.find(phase.phase_id); prior!=prior_phase_aliases.end())
             phase.phase_id=prior->second;
         if (!restore_ids(phase.evidence_ids)) return false;
+    }
+    if (!candidate.work_plan.is_null()) {
+        const auto restore_phase=[&](nlohmann::ordered_json & id) {
+            if (!id.is_string()) return;
+            const auto found=phase_handles.find(id.get<std::string>());
+            if (found!=phase_handles.end()) id=found->second;
+        };
+        for (auto & phase:candidate.work_plan["phases"]) {
+            restore_phase(phase["id"]);
+            for (auto & dependency:phase["depends_on"]) restore_phase(dependency);
+        }
     }
     for (auto & issue:candidate.issues) if (!restore_ids(issue.evidence_ids)) return false;
     for (auto & operation:candidate.proposed_plan_operations) {

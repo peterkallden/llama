@@ -16,6 +16,7 @@ inline void write_atomic_route_entry(common_plan_store & store) {
     common_plan_state plan;
     plan.id = "atomic-route-entry";
     plan.status = common_plan_status::active;
+    plan.phase_review_required = true;
     common_plan_step source;
     source.id = "source"; source.title = "Source";
     source.status = common_plan_step_status::completed;
@@ -49,6 +50,7 @@ inline void write_atomic_route_entry(common_plan_store & store) {
     common_plan_workflow_call_frame call;
     call.call_id = op.workflow_continuation_record->link_id;
     call.return_state = "resume-parent";
+    call.caller_method_phase_id = "inspect";
     call.child_step_start_index = plan.steps.size();
     op.workflow_call_frame = call;
     op.route_binding->continuation_link_id = call.call_id;
@@ -93,6 +95,7 @@ inline void verify_atomic_route_entry(common_plan_store & store) {
         plan->route_binding->workflow_step_start_index == 2 && plan->observations.size() == 2 &&
         plan->workflow_call_stack.size() == 1 &&
         plan->workflow_call_stack.front().return_state == "resume-parent" &&
+        plan->workflow_call_stack.front().caller_method_phase_id == "inspect" &&
         plan->workflow_call_stack.front().call_id == "search@done->workflow://test/evidence@v1" &&
         plan->workflow_call_stack.front().child_step_start_index == 2 &&
         plan->workflow_continuation_history.size() == 1 &&
@@ -110,16 +113,23 @@ inline void write_method_progress(common_plan_store & store) {
     plan.phase_review_required=true;plan.supersedes_blueprints={"method-v1"};
     common_plan_step step;step.id="lookup";step.title="Lookup";plan.steps={step};
     plan.observations.push_back({"method-outline","blueprint_outline",
-        R"([{"id":"orient","depends_on":[]},{"id":"knowledge","depends_on":["orient"]}])",0.0f});
+        R"([{"id":"orient","title":"Orient","objective":"Inspect source","depends_on":[]},{"id":"knowledge","title":"Learn","objective":"Resolve gaps","depends_on":["orient"]}])",0.0f});
     plan.observations.push_back({"method-review","method_phase_review",
         R"({"schema":"method-phase-review.v1","method_revision":"method@v2","phases":{"orient":{"status":"satisfied","reason":"Inspected local source","evidence_ids":[]}}})",0.0f});
     std::string error;require_route_entry(store.create(plan,error),error);
+    plan=*store.get(plan.id,error);
+    auto phases=common_agent_method_outline(plan);
+    phases.push_back({{"id","review"},{"title","Review"},{"objective","Check the result"},{"depends_on",{"knowledge"}}});
+    std::vector<common_plan_operation> revisions;
+    require_route_entry(common_agent_method_revise_outline(plan,phases,"Add final review",revisions,error),error);
+    require_route_entry(revisions.size()==1 && store.apply(revisions.front(),plan,error),error);
 }
 inline void verify_method_progress(common_plan_store & store) {
     std::string error;const auto plan=store.get("method-progress-roundtrip",error);
     require_route_entry(plan && plan->phase_review_required && plan->source_revision=="method@v2" &&
-        plan->supersedes_blueprints==std::vector<std::string>{"method-v1"} && plan->observations.size()==2 &&
-        plan->observations.back().source=="method_phase_review" &&
+        plan->supersedes_blueprints==std::vector<std::string>{"method-v1"} && plan->observations.size()==3 &&
+        plan->observations.back().source=="blueprint_outline" && common_agent_method_outline(*plan).size()==3 &&
+        common_agent_method_ready_phases(*plan).size()==1 &&
         plan->observations.back().summary.find("Inspected local source")!=std::string::npos,
         "method metadata or phase progress did not survive store restart");
 }

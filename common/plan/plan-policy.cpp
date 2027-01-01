@@ -28,7 +28,7 @@ bool common_plan_workflow_control_observation(const common_plan_state & plan, co
     (void) plan;
     // These sources are host-owned. Their budget category must survive route
     // changes, including handoffs to workflows without an explicit graph.
-    for (const auto * source : {"method_phase_review", "workflow_arguments", "workflow_verification", "workflow_choice",
+    for (const auto * source : {"blueprint_outline", "method_phase_review", "workflow_arguments", "workflow_verification", "workflow_choice",
             "workflow_grounding_policy", "workflow_terminal_choice", "artifact_continuation",
             "workflow_handoff", "workflow_continuation_resolution", "response_review"})
         if (observation.source == source) return true;
@@ -337,6 +337,8 @@ common_plan_policy_result common_plan_policy::validate(const common_plan_state &
     if (op.kind == common_plan_operation_kind::request_route_transition) {
         if (op.workflow_call_frame) {
             const auto & frame = *op.workflow_call_frame;
+            if (!frame.caller_method_phase_id.empty() && !plan.phase_review_required)
+                return deny("workflow caller phase requires a phased method");
             if (!op.host_authorized || plan.workflow_call_stack.size() >= 8 || frame.call_id.empty() ||
                     frame.child_step_start_index != plan.steps.size() ||
                     frame.caller_workflow.has_value() != plan.selected_workflow.has_value() ||

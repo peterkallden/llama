@@ -390,6 +390,31 @@ bool common_plan_workflow_terminal_choice_observation(
 bool common_plan_workflow_is_terminal(
         const common_plan_state & plan,
         const common_plan_workflow_definition & definition) {
+    // Advisory workflows have no graph terminal. A called advisory workflow
+    // closes only after the ordinary host review accepts its current work.
+    // The exact journal version prevents reuse of an older caller verdict.
+    if (definition.transitions.empty() && definition.terminal_states.empty() &&
+            !plan.workflow_call_stack.empty() && !plan.observations.empty() && plan.version>0) {
+        const auto & observed=plan.observations.back();
+        if (observed.source!="response_review") return false;
+        const auto review=nlohmann::ordered_json::parse(observed.summary,nullptr,false);
+        if (!review.is_object() || !review.contains("accepted") || !review["accepted"].is_boolean() ||
+                !review["accepted"].get<bool>() || !review.contains("evidence_version") ||
+                !review["evidence_version"].is_number_unsigned() ||
+                review["evidence_version"].get<uint64_t>()!=plan.version-1) return false;
+        if (!review.contains("child_result") || !review["child_result"].is_object() ||
+                review["child_result"].value("workflow_ref",std::string{})!=definition.workflow_ref) return false;
+        bool completed=false;
+        for (size_t index=0;index<plan.steps.size();++index) {
+            const auto & step=plan.steps[index];
+            if (!common_plan_workflow_owns_step(plan,index) || step.optional ||
+                    common_plan_step_effective_mode(step)==common_plan_step_mode::final_response) continue;
+            if (step.status!=common_plan_step_status::completed && step.status!=common_plan_step_status::skipped &&
+                    !common_plan_workflow_failure_handled(plan,step)) return false;
+            completed=completed || step.status==common_plan_step_status::completed;
+        }
+        return completed;
+    }
     const auto state = common_plan_workflow_completed_state(plan, definition);
     return !state.empty() && std::find(definition.terminal_states.begin(),
         definition.terminal_states.end(), state) != definition.terminal_states.end();

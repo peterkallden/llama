@@ -309,6 +309,25 @@ bool common_reflection_parse_json(
         }
         if (!common_json_contract_optional_unit_number(j, "confidence", 0.5f, result.confidence, error) ||
                 !common_json_contract_optional_string_array(j, "revision_guidance", 4, 512, result.revision_guidance, error)) return false;
+        if (j.contains("work_plan") && !j["work_plan"].is_null()) {
+            const auto & revision=j["work_plan"];
+            if (!revision.is_object() || revision.size()!=2 || !revision.contains("reason") || !revision["reason"].is_string() ||
+                    !revision.contains("phases") || !revision["phases"].is_array() || revision["phases"].empty() ||
+                    revision["phases"].size()>16 || revision.dump().size()>32768) {
+                error="work_plan requires a bounded reason and phases";return false;
+            }
+            for (const auto & phase:revision["phases"]) {
+                if (!phase.is_object() || phase.size()!=4 || !phase.contains("id") || !phase["id"].is_string() ||
+                        !phase.contains("title") || !phase["title"].is_string() ||
+                        !phase.contains("objective") || !phase["objective"].is_string() ||
+                        !phase.contains("depends_on") || !phase["depends_on"].is_array() ||
+                        std::any_of(phase["depends_on"].begin(),phase["depends_on"].end(),
+                            [](const auto & dependency){return !dependency.is_string();})) {
+                    error="work_plan phase requires string id, title, objective and string dependencies";return false;
+                }
+            }
+            result.work_plan=revision;
+        }
         if (j.contains("phase_reviews")) {
             if (!j["phase_reviews"].is_array() || j["phase_reviews"].size()>16) {error="phase_reviews must be a bounded array";return false;}
             for (const auto & item:j["phase_reviews"]) {
@@ -343,10 +362,14 @@ bool common_reflection_parse_json(
             else if (action == "fail_bounded") result.next_action = common_agent_reflection_next_action::fail_bounded;
             else { error = "unsupported reflection assurance action"; return false; }
         }
+        // A requested method replan with retained phase verdicts is unfinished
+        // work even when a legacy reply omits the optional global outcome.
+        if (result.task_outcome.empty() && result.next_action==common_agent_reflection_next_action::revise_plan &&
+                (!result.work_plan.is_null() || !result.phase_reviews.empty())) result.task_outcome="remaining";
         if(j.contains("parts") && !common_agent_review_parts_from_json(j["parts"],result.parts)) {
             error="invalid bounded excerpt review";return false;
         }
-        result.structured_review=j.contains("issues") || j.contains("resolved_issue_ids") || j.contains("parts");
+        result.structured_review=j.contains("issues") || j.contains("resolved_issue_ids") || j.contains("parts") || !result.work_plan.is_null();
         if (!common_json_contract_optional_string_array(j,"advisory_notes",4,512,result.advisory_notes,error) ||
             !common_json_contract_optional_string_array(j,"resolved_issue_ids",4,64,result.resolved_issue_ids,error)) return false;
         if(j.contains("issues")) {
@@ -612,6 +635,17 @@ bool common_reflection_parse_compact_dsl(
         if (!line.empty() && line.back() == '\r') line.pop_back();
         line = trim_reflection_text(line);
         if (line.empty()) continue;
+        // A bounded quoted explanation following guidance is the same advisory
+        // text, never an operation. Unrelated prose still fails the contract.
+        if (have_decision && !guidance.empty() && line.front()=='"' &&
+                normalized.value("assurance_action",std::string{})!="accept" &&
+                normalized.value("decision",std::string{})!="accept") {
+            std::string explanation;
+            if (!parse_reflection_quoted_string(line,explanation,error)) return false;
+            guidance.push_back(std::move(explanation));
+            if (guidance.size()>4) {error="reflection DSL guidance is limited to four entries";return false;}
+            continue;
+        }
         if (!have_decision && line.rfind("reflect action ",0)==0) {
             normalized["assurance_action"]=trim_reflection_text(line.substr(15));
             have_decision=true;
@@ -720,9 +754,10 @@ bool common_reflection_parse_compact_dsl(
             }
             continue;
         }
-        const auto space = line.find_first_of(" \t");
-        const std::string verb = line.substr(0, space);
-        const std::string argument = space == std::string::npos ? std::string{} : trim_reflection_text(line.substr(space + 1));
+        const auto boundary = line.find_first_of(" \t=:");
+        std::string verb = line.substr(0, boundary);
+        std::transform(verb.begin(),verb.end(),verb.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
+        const std::string argument = boundary == std::string::npos ? std::string{} : trim_reflection_text(line.substr(boundary + 1));
         if (verb == "complete" || verb == "activate" || verb == "reset" || verb == "retry") {
             if (argument.empty() || argument.find_first_of(" \t") != std::string::npos) {
                 error = "reflection DSL " + verb + " requires exactly one step choice";
@@ -767,11 +802,14 @@ bool common_reflection_parse_compact_dsl(
             const std::string key=verb=="resolved" ? "resolved_issue_ids" : "advisory_notes";
             if(!normalized.contains(key)) normalized[key]=json::array();
             normalized[key].push_back(value);
-        } else if (verb == "guidance" || verb == "next_action") {
+        } else if (verb == "guidance" || verb == "revision_guidance" || verb == "next_action") {
             std::string value;
-            if (!parse_reflection_quoted_string(argument, value, error)) return false;
-            if (verb == "guidance") guidance.push_back(value);
-            else normalized["next_action"] = value;
+            if (!argument.empty() && argument.front()=='"') {
+                if (!parse_reflection_quoted_string(argument,value,error)) return false;
+            } else if (!argument.empty()) value=argument;
+            else {error="reflection DSL guidance requires text";return false;}
+            if (verb == "next_action") normalized["next_action"] = value;
+            else guidance.push_back(value);
             if (guidance.size() > 4) {
                 error = "reflection DSL guidance is limited to four entries";
                 return false;
@@ -786,6 +824,20 @@ bool common_reflection_parse_compact_dsl(
                 return false;
             }
             normalized[verb] = argument;
+        } else if (verb == "work_plan" || verb == "work_phase") {
+            json fields;
+            if (!parse_reflection_dsl_fields(argument, fields, error)) return false;
+            if (!normalized.contains("work_plan")) normalized["work_plan"]={{"phases",json::array()}};
+            if (verb=="work_plan") {
+                if (fields.size()!=1 || !fields.contains("reason") || normalized["work_plan"].contains("reason")) {
+                    error="work_plan requires one reason";return false;
+                }
+                normalized["work_plan"]["reason"]=fields["reason"];
+            } else {
+                auto & phases=normalized["work_plan"]["phases"];
+                if (phases.size()>=16) {error="too many work phases";return false;}
+                phases.push_back(std::move(fields));
+            }
         } else if (verb == "learning_hint") {
             json fields;
             if (!parse_reflection_dsl_fields(argument, fields, error)) return false;
@@ -901,11 +953,13 @@ std::string common_reflection_review_grammar() {
     return R"gbnf(root ::= (stop | ("reflect action accept" | revision) ("\ntask_outcome " ("satisfied" | "remaining" | "blocked"))?) followup{0,24}
 stop ::= "reflect action fail_bounded" "\ntask_outcome blocked" ("\nguidance " text | issue)
 revision ::= "reflect action " action ("\nguidance " text | issue)
-followup ::= "\nresolved " text | "\nadvisory " text | issue | phase | part
+followup ::= "\nresolved " text | "\nadvisory " text | issue | phase | work-plan | part
 part ::= "\npart observation_id=" text " excerpt=" text " status=" part-status " reason=" text " evidence_ids=[" (text (", " text){0,7})? "]"
 part-status ::= "\"reviewed\"" | "\"requires_work\"" | "\"unreviewed\""
 phase ::= "\nphase phase_id=" text " status=" text " reason=" text (" evidence_ids=[" text (", " text){0,7} "]")? (" next_work_kind=" work-kind " next_work_goal=" text)?
-work-kind ::= "\"inspect_source\"" | "\"external_lookup\"" | "\"reason\""
+work-plan ::= "\nwork_plan reason=" text work-phase{1,16}
+work-phase ::= "\nwork_phase id=" text " title=" text " objective=" text " depends_on=[" (text (", " text){0,15})? "]"
+work-kind ::= "\"workflow\"" | "\"inspect_source\"" | "\"external_lookup\"" | "\"reason\""
 issue ::= "\nissue description=" text " correction=" text (" previous_issue_id=" text)? (" evidence_ids=[" text (", " text){0,7} "]")?
 action ::= "revise_response" | "revise_plan" | "escalate_deliberate" | "escalate_research"
 text ::= "\"" character{1,512} "\""

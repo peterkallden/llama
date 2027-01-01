@@ -16,6 +16,10 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--delegate", action="store_true")
     parser.add_argument("--modern-task", action="store_true")
+    parser.add_argument("--blueprint-ref", default="bootstrap.default:log-analysis-v1")
+    parser.add_argument("--task", help="Override the delegated fixture assignment")
+    parser.add_argument("--expected-response", default="Connection refused")
+    parser.add_argument("--expected-workflow", default="workflow://logs/")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     token = os.environ[args.token_env]
@@ -70,10 +74,10 @@ def main():
         if not page.get("nextCursor"):
             break
         params = {"cursor": page["nextCursor"]}
-    target = next(item for item in methods if item["frontmatter"]["name"].startswith("log-analysis-v1-"))
+    target = next(item for item in methods if item["frontmatter"]["name"].startswith(args.blueprint_ref.split(":")[-1]+"-"))
     root = target["uri"]
     skill = rpc("resources/read", {"uri": root})["result"]["contents"][0]["text"]
-    require("bootstrap.default:log-analysis-v1" in skill and "blueprint_ref" in skill, "method execution contract absent")
+    require(args.blueprint_ref in skill and "blueprint_ref" in skill, "method execution contract absent")
     rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
                        "clientInfo": {"name": "codex-runtime-smoke", "version": "1"}}, False)
     legacy = rpc("resources/list", modern=False)
@@ -84,8 +88,9 @@ def main():
     require("error" in rejected or rejected.get("result", {}).get("isError"), "unknown method admitted")
     report = {"methods": len(methods), "legacy_method_read": True, "unknown_method_rejected": True}
     if args.delegate:
-        arguments = {"blueprint_ref": "bootstrap.default:log-analysis-v1", "thinking_mode": "deliberate",
+        arguments = {"blueprint_ref": args.blueprint_ref, "thinking_mode": "deliberate",
                      "task": 'Inspect tests/fixtures/log-records/java.log using the Java parser. Find "Connection refused", read its complete original stacktrace using its record reference, and report exact file and line range. Distinguish the failed dispatch from whether a later retry succeeded; disclose provisional coverage.'}
+        if args.task: arguments["task"]=args.task
         started = rpc("tools/call", {"name": "delegate_task", "arguments": arguments}, args.modern_task)
         require("result" in started, str(started))
         result = started["result"]
@@ -103,12 +108,13 @@ def main():
             else:
                 raise TimeoutError("delegation did not finish")
             report["task_id"] = task_id
+        if isinstance(result.get("structuredContent"), dict):
+            (args.output / "assignment.json").write_text(json.dumps(result["structuredContent"], indent=2) + "\n")
         require(not result.get("isError"), str(result))
         payload = result["structuredContent"]
         require(payload.get("plan_id") and payload.get("plan"), "bounded assignment plan absent")
-        require("Connection refused" in payload["response"], "expected log evidence absent")
-        require(payload.get("method",{}).get("workflow_ref","").startswith("workflow://logs/"), "requested method did not execute")
-        (args.output / "assignment.json").write_text(json.dumps(payload, indent=2) + "\n")
+        require(args.expected_response in payload["response"], "expected fixture result absent")
+        require(payload.get("method",{}).get("workflow_ref","").startswith(args.expected_workflow), "requested workflow did not execute")
         report.update({"delegated": True, "plan_id": payload["plan_id"], "bounded_plan_bytes": len(json.dumps(payload["plan"]))})
     (args.output / "result.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report))

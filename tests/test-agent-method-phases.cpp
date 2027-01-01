@@ -1,6 +1,7 @@
 #include "agent/agent-runtime.h"
 #include "agent/method-phases.h"
 #include "agent/review-checklist.h"
+#include "agent/thinking/reflection-json.h"
 #include "agent/synthesis-state.h"
 #include "agent/thinking/reflection-references.h"
 #include "plan/plan-context.h"
@@ -14,7 +15,87 @@ using json=nlohmann::ordered_json;
 int main() {
     using namespace method_phase_scenario;
     std::string error;
-    run(false,false,false,12,2,16,true);
+    {
+        common_plan_state plan;
+        plan.phase_review_required = true;
+        plan.observations.push_back({"original", "blueprint_outline", R"([{"id":"old"}])", 0.0f});
+        require(common_agent_method_outline(plan)[0]["id"] == "old", "legacy outline unavailable");
+        plan.observations.push_back({"revised", "blueprint_outline", R"([{"id":"new"}])", 0.0f});
+        require(common_agent_method_outline(plan)[0]["id"] == "new", "latest outline did not supersede template");
+        require(common_agent_method_continuation_allowance(plan) == 2, "continuation uses another outline");
+    }
+    {
+        common_plan_state plan;
+        plan.id="work";plan.phase_review_required=true;plan.source_revision="template-v1";
+        const auto initial=json::parse(R"([{"id":"plan","title":"Plan","objective":"Establish goals","depends_on":[]},{"id":"work","title":"Work","objective":"Generic work","depends_on":["plan"]}])");
+        plan.observations.push_back({"outline","blueprint_outline",initial.dump(),0.0f});
+        plan.observations.push_back({"review","method_phase_review",R"({"schema":"method-phase-review.v1","phases":{"plan":{"status":"satisfied","reason":"Goals established","evidence_ids":[]}}})",0.0f});
+        auto revised=initial;
+        revised[1]={{"id","inspect"},{"title","Inspect source"},{"objective","Find the responsible implementation"},{"depends_on",json::array({"plan"})}};
+        revised.push_back({{"id","verify"},{"title","Verify outcome"},{"objective","Check observed results"},{"depends_on",json::array({"inspect"})}});
+        std::vector<common_plan_operation> operations;
+        require(common_agent_method_revise_outline(plan,revised,"Concretize task",operations,error),error);
+        require(operations.size()==1,"revision did not atomically retain outline and progress in the existing journal");
+        common_reflection_result revision_review;
+        revision_review.decision=common_reflection_decision::revise;
+        revision_review.next_action=common_agent_reflection_next_action::revise_plan;
+        revision_review.task_outcome="remaining";revision_review.structured_review=true;
+        revision_review.work_plan={{"reason","Concretize task"},{"phases",revised}};
+        revision_review.phase_reviews={{"inspect","remaining","Inspect source",{}}};
+        common_agent_review_checklist admitted;
+        require(common_agent_advance_review_checklist({},revision_review,plan,"Method work review",admitted,error),error);
+        common_plan_in_memory_store store;
+        require(store.open("",error) && store.create(plan,error),error);
+        for (auto op:operations) {op.expected_version=plan.version;require(store.apply(op,plan,error),error);}
+        require(common_agent_method_outline(plan).size()==3 && common_agent_method_outline(plan)[1]["id"]=="inspect","revision not visible to shared resolver");
+        require(common_agent_method_ready_phases(plan).size()==1,"revision lost prerequisite progress");
+        json projection;
+        require(common_plan_read_projection(plan,12000,0,0,projection,error),error);
+        require(projection["work_plan"]["phase_count"]==3 && projection["work_plan"]["phases"][1]["id"]=="inspect" &&
+            projection["work_plan"]["phases"][1]["objective"]=="Find the responsible implementation",
+            "public plan projection uses a different outline");
+        auto bad=revised;bad[0]["objective"]="Rewrite completed work";
+        require(!common_agent_method_revise_outline(plan,bad,"Change",operations,error),"closed phase was rewritten");
+        bad=revised;bad[1]["depends_on"]=json::array({"verify"});
+        require(!common_agent_method_revise_outline(plan,bad,"Change",operations,error),"forward dependency accepted");
+        plan.observations.push_back({"call-review","method_phase_review",R"({"schema":"method-phase-review.v1","phases":{"plan":{"status":"satisfied"},"inspect":{"status":"remaining","next_work_kind":"workflow","next_work_goal":"workflow://test/inspect"}}})",0.0f});
+        const auto call=common_agent_method_workflow_call(plan);
+        require(call.is_object() && call["phase_id"]=="inspect","ready workflow call not projected");
+        common_plan_workflow_continuation_record completed;
+        completed.source_observation_id=call["observation_id"].get<std::string>();
+        completed.link_id="method-call:"+call["request_id"].get<std::string>();
+        plan.workflow_continuation_history.push_back(completed);
+        require(common_agent_method_workflow_call(plan).is_null(),"returned workflow replayed without a new review");
+        // A later review of another phase must not renew an older call request.
+        json retained=common_plan_method_progress(plan);
+        retained["inspect"]["workflow_request_observation"]="call-review";
+        plan.observations.push_back({"later-review","method_phase_review",
+            json{{"schema","method-phase-review.v1"},{"phases",retained}}.dump(),0.0f});
+        require(common_agent_method_workflow_call(plan).is_null(),"unrelated review renewed a consumed workflow request");
+        common_plan_workflow_call_frame frame;frame.call_id="child";
+        plan.workflow_call_stack.push_back(frame);
+        require(!common_agent_method_revise_outline(plan,revised,"Change",operations,error),"revision allowed inside child call");
+        json child_progress;
+        require(!common_agent_method_review(plan,{{"inspect","satisfied","Child tried to close parent work",{}}},child_progress,error),
+            "child workflow closed its caller's phase");
+        require(common_agent_render_method_progress(plan).empty(),"child received its caller's phase review instructions");
+    }
+    {
+        common_reflection_result result;
+        require(common_reflection_parse_compact_dsl(
+            "reflect action revise_plan\nrevision_guidance=\"Concretize work\"\nGuidance: Keep executed work\n\"Retain the source evidence\"\nwork_plan reason=\"New findings\"\n"
+            "work_phase id=\"inspect\" title=\"Inspect\" objective=\"Read the source\" depends_on=[]",result,error),error);
+        require(result.work_plan["phases"].size()==1,"DSL outline revision missing");
+        require(result.revision_guidance.size()==3,"equivalent guidance forms did not use the existing bounded guidance contract");
+        require(result.task_outcome=="remaining","method replan without an optional outcome did not retain unfinished work");
+        require(!common_reflection_parse_compact_dsl(
+            "reflect action revise_plan\nguidance \"Concretize work\"\nwork_plan reason=\"New findings\"\n"
+            "work_phase id=\"inspect\" title=\"Inspect\" objective=\"Read the source\" depends_on=3",result,error),
+            "malformed phase reached reference restoration");
+    }
+    const auto initial_method=run(false,false,false,12,2,16,true);
+    require(initial_method.steps.front().method_phase_id==initial_method.id+":orient",
+        "initial execution did not retain the selected method phase");
     run(false,false,false,12,2,16,true,true);
     {
         common_plan_state plan; plan.id="phased"; plan.phase_review_required=true;
@@ -30,7 +111,9 @@ int main() {
         review.host_authorized=true; review.observation->source="repository.read";
         require(!policy.validate(plan,review).allowed,"source budget was bypassed");
         plan.phase_review_required=false; review.observation->source="response_review";
-        require(!policy.validate(plan,review).allowed,"ordinary plan control classification changed");
+        require(policy.validate(plan,review).allowed,"host control lost its budget category after leaving a phased method");
+        limits.max_workflow_control_observations=0;
+        require(!common_plan_policy(limits).validate(plan,review).allowed,"host control bypassed its own capacity limit");
     }
     {
         common_plan_state limited;

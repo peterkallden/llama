@@ -3,6 +3,7 @@
 #include "tools/agent/resource/agent-resource-store.h"
 #include "agent/agent-bootstrap.h"
 #include "agent/method-phases.h"
+#include "plan/plan-context.h"
 #include "agent/agent-package-json.h"
 #include "agent/template-library.h"
 #include "memory/memory-in-memory.h"
@@ -194,7 +195,7 @@ public:
         result.stop_reason = common_agent_generation_stop_reason::eos; result.decoded_tokens = 1;
         if (request.purpose == common_agent_generation_purpose::operation_selection) {
             const auto schema = json::parse(request.json_schema);
-            check(schema.contains("properties") && schema["properties"].contains("id"), "unexpected semantic operation or argument generation");
+            check(schema.contains("properties") && schema["properties"].contains("id"), "unexpected semantic operation or argument generation: " + schema.dump());
             const auto ids = schema["properties"]["id"]["enum"].get<std::vector<std::string>>();
             check(!ids.empty(), "no observed candidates");
             if (std::find(ids.begin(), ids.end(), "try_another") != ids.end()) {
@@ -216,8 +217,11 @@ public:
             check(view.lookups.size() == (view.singleton || view.call_case ? 1u : 2u), "reflection ran before the required fallback");
             std::string context;
             for(const auto & message:request.messages) context+=message.content;
+            const auto contract=context.find("[Host execution and answer contract]");
             check(context.find("\"mandatory_remaining\":false")!=std::string::npos,
-                "review did not receive host continuation closure");
+                "review did not receive host continuation closure (blocked="+std::to_string(view.second_blocked)+
+                ", singleton="+std::to_string(view.singleton)+", missing="+std::to_string(view.missing_urls)+
+                "): "+(contract==std::string::npos ? std::string("contract absent") : context.substr(contract,1600)));
             if((view.second_blocked || view.singleton) && !view.call_case)
                 check(context.find("\"partial_allowed\":true")!=std::string::npos,
                     "bounded source failure was not presented as an allowed qualified partial answer");
@@ -368,7 +372,68 @@ void run_recovery(common_plan_store & backend, const std::string & path, bool bl
     plans.close();
 }
 
-void run_workflow_call_return(bool restart) {
+class method_call_model final : public common_agent_inference {
+public:
+    source_view & view;
+    model fallback;
+    bool method;
+    bool nested;
+    method_call_model(source_view & source, bool enabled, bool nested_call = false)
+        : view(source), fallback(source), method(enabled), nested(nested_call) {}
+    bool generate(const common_agent_generation_request & request, common_agent_generation_result & result) override {
+        if (!method) return fallback.generate(request,result);
+        result={};result.status=common_agent_generation_status::completed;
+        result.stop_reason=common_agent_generation_stop_reason::eos;result.decoded_tokens=1;
+        if (request.purpose==common_agent_generation_purpose::operation_selection && view.searches>0) {
+            const auto schema=json::parse(request.json_schema);
+            if (schema.contains("oneOf")) {
+                const auto tool=schema["oneOf"][0]["properties"]["tool"]["enum"][0].get<std::string>();
+                result.content=json{{"tool",tool},{"args",tool=="catalog.get" ? json{{"id","W1"}} : json{{"query","green space"}}}}.dump();
+                return true;
+            }
+            if (schema.value("type",std::string{})=="string" && schema.contains("enum")) {
+                result.content=schema["enum"][0].dump();return true;
+            }
+            if (schema.contains("properties") && schema["properties"].contains("query")) {
+                result.content=R"({"query":"green space"})";return true;
+            }
+            if (schema.contains("properties") && schema["properties"].contains("id") &&
+                    !schema["properties"]["id"].contains("enum")) {
+                result.content=R"({"id":"W1"})";return true;
+            }
+            return fallback.generate(request,result);
+        }
+        if (request.purpose==common_agent_generation_purpose::planner) {
+            check(std::any_of(request.messages.begin(),request.messages.end(),[](const auto & message){
+                return message.content.find("Registered workflow choices")!=std::string::npos;
+            }),"initial method request lacks the registered workflow choices");
+            result.content=R"({"method_phase":"p1","goal":"Inspect selected work","steps":[{"tool":"catalog.list","args":{"query":"green space"}}]})";
+        } else if (request.purpose==common_agent_generation_purpose::tool_family_selection) {
+            result.content="TOOLS: catalog";
+        } else if (request.purpose==common_agent_generation_purpose::draft) {
+            result.content="The selected work was inspected.";
+        } else if (request.purpose==common_agent_generation_purpose::reflection) {
+            const bool child_scope=std::any_of(request.messages.begin(),request.messages.end(),[](const auto & message){
+                return message.content.find("Host workflow call scope")!=std::string::npos;
+            });
+            if (child_scope && !view.lookups.empty()) {
+                result.content=R"({"decision":"accept","assurance_action":"accept","task_outcome":"satisfied","ready_to_answer":true})";
+                return true;
+            }
+            result.content=view.lookups.empty()
+                ? R"({"decision":"revise","assurance_action":"revise_plan","task_outcome":"remaining","revision_guidance":["Inspect the selected work"],"issues":[],"phase_reviews":[{"phase_id":"p1","status":"remaining","reason":"Discovery is complete; inspect the work","evidence_ids":[],"next_work_kind":"workflow","next_work_goal":"workflow://test/child"}]})"
+                : R"({"decision":"accept","assurance_action":"accept","task_outcome":"satisfied","ready_to_answer":true,"phase_reviews":[{"phase_id":"p1","status":"satisfied","reason":"Child returned the inspected work","evidence_ids":[]},{"phase_id":"p2","status":"satisfied","reason":"Parent reviewed the complete returned result","evidence_ids":[]}]})";
+        } else return fallback.generate(request,result);
+        if (nested && request.purpose==common_agent_generation_purpose::reflection && view.lookups.empty()) {
+            auto review=json::parse(result.content);
+            review["phase_reviews"][0]["next_work_goal"]="workflow://test/caller";
+            result.content=review.dump();
+        }
+        return true;
+    }
+};
+
+void run_workflow_call_return(bool restart, bool method = false, bool nested = false, bool legacy = false) {
     common_plan_in_memory_store backend;
     observing_store plans(backend);
     common_memory_in_memory_store memories;
@@ -376,6 +441,22 @@ void run_workflow_call_return(bool restart) {
     check(memories.open("", error) && plans.open("", error), error);
     common_agent_bootstrap_package package;
     check(common_agent_package_parse_json(call_package_json, package, error), error);
+    if (method) {
+        auto parent=package.blueprints.front();
+        parent.id="method";
+        parent.phase_review_required=true;
+        parent.workflow_policy=common_plan_workflow_policy::preferred;
+        parent.workflow_bindings.clear();
+        common_plan_step review;
+        review.id="review";review.title="Review result";review.objective="Assess the complete result after the child returns";
+        review.depends_on={parent.steps.front().id};
+        parent.steps.push_back(std::move(review));
+        package.blueprints.push_back(std::move(parent));
+        auto & child=package.workflows.back().definition;
+        child.transitions.front().model_supplies_arguments=true;
+        if (legacy) {child.transitions.clear();child.start_state.clear();child.terminal_states.clear();}
+    }
+
     common_agent_bootstrap_config bootstrap;
     bootstrap.namespace_id = "local";
     bootstrap.session_id = "default";
@@ -391,7 +472,7 @@ void run_workflow_call_return(bool restart) {
     source_view view;
     view.call_case = true;
     view.singleton = true;
-    model inference(view);
+    method_call_model inference(view,method,nested);
     common_agent_runtime_tooling tooling;
     tooling.tools = view.tools;
     tooling.tool_view = &view;
@@ -409,11 +490,11 @@ void run_workflow_call_return(bool restart) {
     policy.enable_reflection = true;
     policy.max_reflection_rounds = 2;
     common_agent_runtime_config config;
-    config.max_continuations = 2;
+    config.max_continuations = 4;
     config.generation_config.n_predict = 256;
     common_agent_orchestration_config orchestration;
     orchestration.agent_plan = "off";
-    orchestration.agent_blueprint = "caller";
+    orchestration.agent_blueprint = method ? "method" : "caller";
     orchestration.prompt = "List and inspect the selected work.";
     const auto make_execution = [&]() {
         common_agent_runtime_driver_execution execution{memories, plans, inference, policy, config, orchestration,
@@ -427,24 +508,33 @@ void run_workflow_call_return(bool restart) {
     if (restart) {
         execution.execution_control.cancellation = cancellation;
         plans.after_commit = [&](const common_plan_operation & operation) {
-            if (operation.workflow_call_frame) cancellation->request_cancel("stop after atomic workflow call");
+            bool checkpoint=operation.workflow_call_frame.has_value() && !legacy;
+            if (legacy && operation.observation && operation.observation->source=="response_review") {
+                const auto review=json::parse(operation.observation->summary);
+                checkpoint=review.value("accepted",false) && review.contains("child_result");
+            }
+            if (checkpoint) cancellation->request_cancel("stop at durable child call checkpoint");
         };
     }
     common_agent_result result;
     const bool first_ok = run_agent_runtime_driver(execution, result, error);
     if (restart) {
-        check(!first_ok && cancellation->is_cancelled() && view.searches == 1 && view.lookups.empty(),
+        check(!first_ok && cancellation->is_cancelled() && view.searches == 1 &&
+            (legacy ? view.lookups==std::vector<std::string>{"W1"} : view.lookups.empty()),
             "call checkpoint did not stop before child execution: " + error);
         plans.after_commit = {};
         auto resumed = make_execution();
         check(run_agent_runtime_driver(resumed, result, error), error);
     } else check(first_ok, error);
-    check(result.response == "The selected work was inspected." && view.searches == 1 &&
+    check(result.response == "The selected work was inspected." && view.searches == (nested ? 2u : 1u) &&
         view.lookups == std::vector<std::string>{"W1"}, "workflow call did not return to caller synthesis");
     const auto saved = plans.get(plan_id, error);
-    check(saved && saved->workflow_call_stack.empty() && saved->workflow_continuation_history.size() == 1 &&
-        saved->route_binding && saved->route_binding->workflow_ref == "workflow://test/caller",
+    check(saved && saved->workflow_call_stack.empty() && saved->workflow_continuation_history.size() == (nested ? 2u : 1u) &&
+        saved->route_binding && saved->route_binding->workflow_ref == (method ? "" : "workflow://test/caller"),
         "called workflow did not restore its original route exactly once");
+    if (method) check(!common_agent_method_has_remaining(*saved),"parent phases did not close after reviewing the returned evidence");
+    if (legacy) check(common_plan_render_reasoning_observations(*saved).find("The selected work was inspected.")!=std::string::npos,
+        "reviewed advisory child result was not retained as model-authored work for its caller");
     plans.close();
 }
 } // namespace
@@ -475,7 +565,7 @@ public:
         if (request.purpose==common_agent_generation_purpose::planner) {
             ++plans;
             result.content= plans==1
-                ? R"({"goal":"Inspect both sources","steps":[{"tool":"catalog.list","args":{"query":"first"},"mode":"tool"}]})"
+                ? R"({"method_phase":"p1","goal":"Inspect both sources","steps":[{"tool":"catalog.list","args":{"query":"first"},"mode":"tool"}]})"
                 : R"({"method_phase":"p1","goal":"Inspect remaining source","steps":[{"tool":"catalog.list","args":{"query":"second"},"mode":"tool"}]})";
         } else if (request.purpose==common_agent_generation_purpose::reflection) {
             ++reviews;
@@ -667,6 +757,12 @@ int main() {
 
     run_linked_query_retry();
     run_workflow_call_return(false);
+    run_workflow_call_return(false,true);
+    run_workflow_call_return(true,true);
+    run_workflow_call_return(false,true,true);
+    run_workflow_call_return(true,true,true);
+    run_workflow_call_return(false,true,false,true);
+    run_workflow_call_return(true,true,false,true);
     run_workflow_call_return(true);
     run_capacity_rollover();
     run_capacity_rollover(1);

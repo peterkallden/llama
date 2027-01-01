@@ -568,8 +568,67 @@ std::string reflection_json_schema(
             "Leave empty when accepting or stopping with fail_bounded."}};
     schema["properties"]["task_outcome"] = {{"type", "string"}, {"enum", json::array({"satisfied", "remaining", "blocked"})}};
     if (review_only) schema["required"].push_back("task_outcome");
-    if (plan.phase_review_required) {
+    if (plan.phase_review_required && plan.workflow_call_stack.empty()) {
         schema["properties"]["phase_reviews"]=json::parse(R"({"type":"array","maxItems":16,"items":{"type":"object","additionalProperties":false,"required":["phase_id","status","reason","evidence_ids"],"properties":{"phase_id":{"type":"string","maxLength":1024},"status":{"enum":["satisfied","not_needed","blocked","remaining"]},"reason":{"type":"string","minLength":1,"maxLength":512},"evidence_ids":{"type":"array","maxItems":8,"items":{"type":"string","maxLength":1024}},"next_work_kind":{"type":["string","null"],"maxLength":32},"next_work_goal":{"type":["string","null"],"maxLength":512}}}})");
+        schema["properties"]["work_plan"] = json::parse(R"(
+{
+  "type": [
+    "object",
+    "null"
+  ],
+  "additionalProperties": false,
+  "required": [
+    "reason",
+    "phases"
+  ],
+  "properties": {
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "phases": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "objective",
+          "depends_on"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "objective": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "depends_on": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+)");
         if (review_only) schema["required"].push_back("phase_reviews");
     }
 
@@ -1248,6 +1307,20 @@ std::string render_plan_prompt_context(
 // evidence.  Procedures, retrieved memory and the full A* plan belong to
 // framing/execution; repeating them here both duplicates authority and makes
 // small models needlessly reconstruct the route instead of answering.
+common_plan_state model_scope_plan_view(const common_agent_request & request, common_plan_state plan) {
+    if (plan.workflow_call_stack.empty()) return plan;
+    if (request.blueprint_definition) {
+        plan.goal=request.blueprint_definition->goal;
+        plan.purpose=request.blueprint_definition->purpose;
+        plan.success_criteria=request.blueprint_definition->success_criteria;
+    } else {
+        plan.goal="Complete the called workflow " + (plan.workflow_definition ? plan.workflow_definition->workflow_ref : std::string{});
+        plan.purpose="Return bounded findings to the caller";
+        plan.success_criteria="Report the called workflow's findings and limitations; the caller owns the remaining parent assignment.";
+    }
+    return plan;
+}
+
 std::string render_draft_task_frame(const common_plan_state & plan) {
     std::ostringstream out;
     out << "<task_frame>\n";
@@ -1517,7 +1590,9 @@ public:
             error = "required tool execution has no host-authorized tools";
             return proposal;
         }
-        const bool method_dsl_reasoning = compact_dsl_output && !request.method_phase_choices.empty() &&
+        const bool phased_method = !request.method_phase_choices.empty() ||
+            (request.blueprint_definition && request.blueprint_definition->phase_review_required && !request.workflow_definition);
+        const bool method_dsl_reasoning = compact_dsl_output && phased_method &&
             !request.require_tool_execution;
         if (compact_dsl_output && tool_definitions.empty() && !method_dsl_reasoning) {
             error = "compact DSL tool planning has no host-authorized tools; unbound tool-free turns require the conversation driver";
@@ -1754,7 +1829,7 @@ public:
             "Preparing an analysis or proposal does not itself require an execution approval or the identity of a future approver. "
                 "\n";
         }
-        if (allowed_tools.size()>1) system.content += "Reasoning outputs contain summary and optional next_action only; do not bind invented fields such as target or unit from a reasoning step. Aliases are local to the current plan. Reuse a prior immutable resource only by its issued literal resource URI visible in retained evidence; never reference an undeclared predecessor alias. Discovery candidates are metadata: choose an adapter from available_adapters, not an invented candidate target field.\n";
+        if (allowed_tools.size()>1) system.content += "Reasoning execution later returns summary and optional next_action; never emit these as planning fields or bind invented fields such as target or unit from a reasoning step. Aliases are local to the current plan. Reuse a prior immutable resource only by its issued literal resource URI visible in retained evidence; never reference an undeclared predecessor alias. Discovery candidates are metadata: choose an adapter from available_adapters, not an invented candidate target field.\n";
         if (!repair_handles.empty()) system.content +=
             "Use optional repair (DSL: repair=HANDLE after as=alias) only to replace the failed operation bound to that host handle. "
             "Keep its tool and provide corrected arguments. Omit repair for new work, even when it uses the same tool.\n";
@@ -1762,7 +1837,7 @@ public:
             system.content += "Format:\nplan goal=\"short goal\"\nstep | open! TOOL_NAME\nfield: value\n"
                 "Quote scalars containing whitespace, non-ASCII text or DSL punctuation. Omit unset fields. "
                 + std::string(method_dsl_reasoning
-                    ? "Use `step | reason` for reasoning when no tool is needed. Omit final-answer steps.\n"
+                    ? "For a reasoning step emit only the bare line `step | reason`, with no fields below it. The host executes that objective later. Omit final-answer steps.\n"
                     : "Each step is a tool call; omit reasoning and final-answer steps.\n");
         } else {
             system.content += "Return one JSON object matching this schema: " + compact_plan_schema + "\n";
@@ -1784,8 +1859,13 @@ public:
             system.content += "Use at most " + std::to_string(model_max_steps) + " steps.\n";
         }
         if (!phase_handles.empty()) system.content += compact_dsl_output
-            ? "Select one supplied ready method phase. Begin with phase HANDLE on its own line, followed by the ordinary plan.\n"
+            ? "Choose one supplied ready phase. The first line is `phase " + phase_handles.front() +
+              "` (or another listed phase handle), then a newline and `plan goal=\"...\"`. Do not emit placeholder tokens.\n"
             : "Select one supplied ready method phase in the top-level method_phase field. Plan its concrete work.\n";
+        if (phased_method) system.content += "Do not emit work_plan, work_phase or phase verdicts in a planner reply; those belong to reflection. Plan executable or reasoning steps only.\n";
+        if (method_dsl_reasoning) system.content +=
+            "For a reasoning-only slice, make plan goal the current phase's concrete reasoning objective. "
+            "The host retains the complete user assignment; later phases handle source inspection and execution.\n";
         if (request.method_remaining_new_steps) system.content +=
             "The existing durable plan has capacity for only " + std::to_string(*request.method_remaining_new_steps) +
             " new work steps. Repairs replace existing failed steps; they do not consume a new slot. "
@@ -2298,8 +2378,8 @@ public:
             const common_plan_state & executable_plan,
             const std::vector<std::string> & guidance,
             std::string & error) override {
-        const auto evidence_plan = request.prior_evidence_view
-            ? request.prior_evidence_view(executable_plan) : executable_plan;
+        const auto evidence_plan = model_scope_plan_view(request,request.prior_evidence_view
+            ? request.prior_evidence_view(executable_plan) : executable_plan);
         const auto & plan = evidence_plan;
         common_chat_msg system;
         system.role = "system";
@@ -2326,7 +2406,7 @@ public:
         user.content += common_agent_render_result_requirements(plan);
         user.content += common_agent_render_synthesis_state(
             common_agent_resolve_synthesis_state(plan,request.synthesis_state),"synthesis");
-        user.content += common_agent_render_method_progress(plan);
+        user.content += common_agent_render_method_context(plan);
         user.content += common_plan_render_reasoning_observations(plan);
         if(!request.review_checklist.blocking.empty()) user.content +=
             "\n[Blocking corrections from the prior review]\n"+common_agent_review_checklist_json(request.review_checklist).dump();
@@ -2415,8 +2495,8 @@ public:
             const common_plan_state & executable_plan,
             const common_plan_step & step,
             std::string & error) override {
-        const auto evidence_plan = request.prior_evidence_view
-            ? request.prior_evidence_view(executable_plan) : executable_plan;
+        const auto evidence_plan = model_scope_plan_view(request,request.prior_evidence_view
+            ? request.prior_evidence_view(executable_plan) : executable_plan);
         const auto & plan = evidence_plan;
         common_chat_msg system;
         system.role = "system";
@@ -2685,10 +2765,11 @@ public:
 
     common_reflection_result evaluate_result(
             const common_agent_request & request,
-            const common_plan_state & plan,
+            const common_plan_state & executable_plan,
             const std::string & draft,
             std::string & error) override {
         common_reflection_result result;
+        const auto plan=model_scope_plan_view(request,executable_plan);
         auto scoped_request = request;
         if (!common_agent_refresh_investigation_context(scoped_request,&plan,error)) return result;
         auto scoped_tools = tools;
@@ -2728,9 +2809,10 @@ public:
         });
         const auto retry_target =
             find_failed_mandatory_tool_argument_repair(plan);
+        const bool parent_method_review=plan.phase_review_required && plan.workflow_call_stack.empty();
         const bool argument_repair_required = retry_target.step != nullptr;
         const bool restricted_failure_review = failed_mandatory_tool_step &&
-            !(plan.phase_review_required && !argument_repair_required);
+            !(parent_method_review && !argument_repair_required);
         const std::string inferred_replace_step_id =
             infer_reflection_replace_step_id(plan, retry_target);
         std::vector<std::pair<std::string, std::string>> failed_retry_choices;
@@ -2773,7 +2855,7 @@ public:
         } else {
             user.content += common_agent_render_result_requirements(plan);
             user.content += evidence_references.project_method(common_agent_render_method_progress(plan));
-            if (plan.phase_review_required) {
+            if (parent_method_review) {
                 user.content += "\n[Available registered operations for this review]\n";
                 for (const auto & tool : scoped_tools) user.content += tool.name + "\n";
                 user.content += "These names identify available contracts, not permission to bypass their prerequisites. "
@@ -2782,12 +2864,12 @@ public:
                     "do not invent environment probes or require unrelated source inspection.\n";
             }
             user.content += evidence_references.project_context(common_plan_render_reasoning_observations(plan));
-            if (!restricted_failure_review && !plan.phase_review_required && !request.reflection_method_work_review)
+            if (!restricted_failure_review && !parent_method_review && !request.reflection_method_work_review)
                 user.content += evidence_references.project_context(common_plan_render_workflow_verifications(plan, 2048));
             // Use the same host-issued result cells as synthesis. The normal
             // observation projection contains the materialization receipt, not
             // the rows, so a review of that receipt alone can miss the answer.
-            if (!restricted_failure_review && !plan.phase_review_required &&
+            if (!restricted_failure_review && !parent_method_review &&
                     !request.reflection_method_work_review && common_agent_workflow_requires_claims(plan)) {
                 const auto handles = common_agent_workflow_claim_handles(request, plan);
                 if (!handles.empty()) user.content +=
@@ -2795,7 +2877,7 @@ public:
                     evidence_references.project_context(handles.dump() + "\n") +
                     "These are observed result cells with their source context. Assess the draft against them and the remaining evidence; they do not prove unrelated claims.\n";
             }
-            if (plan.phase_review_required && compact_dsl_output) user.content +=
+            if (parent_method_review && compact_dsl_output) user.content +=
                 "DSL phase verdict: phase phase_id=\"issued phase handle\" status=\"remaining\" reason=\"specific reason\" "
                 "Describe the remaining need in reason. Include evidence_ids only for known observations.\n";
             // Review the same host-approved synthesis context and complete draft
@@ -2886,7 +2968,7 @@ public:
                 "A blocked stop must not request activation, retry, reset, new steps or replacements. "
                 "The host already records completed steps; omit completion bookkeeping. ";
             if (!restricted_failure_review && !argument_repair_required) {
-                system.content += plan.phase_review_required
+                system.content += parent_method_review
                     ? "Assess the requested outcome and retained method phases. Return phase verdicts, the assurance action "
                       "and at most four concise revision_guidance entries for remaining needs. "
                       "Do not choose the next execution phase or return step mutations; the ordinary planner owns that choice. "
@@ -2904,7 +2986,7 @@ public:
             }
         }
         const bool ordinary_answer_review = compact_dsl_output && !restricted_failure_review &&
-            !argument_repair_required && !plan.phase_review_required && !request.reflection_method_work_review &&
+            !argument_repair_required && !parent_method_review && !request.reflection_method_work_review &&
             request.review_checklist.blocking.empty();
         if (ordinary_answer_review) {
             system.content = "Check the draft against the user request and the returned evidence. "
@@ -2922,7 +3004,7 @@ public:
                 "Completed analysis or a concrete proposal in a reasoning observation counts as phase work, not proof of execution. "
                 "Mark earlier phases complete when their own objectives are met; do not require later-phase execution or reporting to close them. "
                 "Request only concrete missing work supported by the available tools; do not repeat inventories without a specific unresolved source or coverage need. ";
-            if (plan.phase_review_required) system.content +=
+            if (parent_method_review) system.content +=
                 " A failed verification may require diagnosis and correction through the same method. "
                 "Keep failed evidence visible; request revise_plan for supported repair and rerun. "
                 "Do not mark a failed mandatory operation complete or silently drop it. "

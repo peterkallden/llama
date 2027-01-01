@@ -121,10 +121,21 @@ bool common_agent_advance_review_checklist(const common_agent_review_checklist &
         return std::any_of(previous.blocking.begin(),previous.blocking.end(),[&](const auto & item){return item.id==id;});
     };
     const auto deny=[&](const std::string & reason){error=reason;return false;};
+    // Validate verdicts against the proposed task outline before persisting
+    // either change. The CLI and runtime share this same review admission.
+    auto phase_plan=plan;
+    if (!review.work_plan.is_null()) {
+        if (budget_finalization || review.next_action!=common_agent_reflection_next_action::revise_plan)
+            return deny("work plan revision requires an active revise_plan review");
+        std::vector<common_plan_operation> revisions;
+        if (!common_agent_method_revise_outline(plan,review.work_plan["phases"],
+                review.work_plan["reason"].get<std::string>(),revisions,error)) return false;
+        for (const auto & operation:revisions) phase_plan.observations.push_back(*operation.observation);
+    }
     nlohmann::ordered_json phase_progress;
-    if (!common_agent_method_review(plan,review.phase_reviews,phase_progress,error)) return false;
-    if (plan.phase_review_required && review.decision==common_reflection_decision::accept) {
-        auto projected=plan;
+    if (!common_agent_method_review(phase_plan,review.phase_reviews,phase_progress,error)) return false;
+    if (plan.phase_review_required && plan.workflow_call_stack.empty() && review.decision==common_reflection_decision::accept) {
+        auto projected=std::move(phase_plan);
         projected.observations.push_back({"projected-phase-review","method_phase_review",
             nlohmann::ordered_json{{"schema","method-phase-review.v1"},{"phases",phase_progress}}.dump(),0.0f});
         if (common_agent_method_has_remaining(projected) && !(budget_finalization && review.task_outcome=="blocked")) return deny("method phases remain unresolved; continue the existing plan or record a bounded limitation for each phase");

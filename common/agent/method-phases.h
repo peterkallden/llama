@@ -5,12 +5,27 @@
 #include <map>
 #include <functional>
 
+// One resolver for the current host-retained task outline. Legacy array
+// observations remain valid; later host revisions supersede earlier outlines.
+nlohmann::ordered_json common_agent_method_outline(const common_plan_state &);
+
+// Validate a task-only outline revision and prepare ordinary journal operations.
+bool common_agent_method_revise_outline(const common_plan_state & plan,
+        const nlohmann::ordered_json & phases, const std::string & reason,
+        std::vector<common_plan_operation> & operations, std::string & error);
+
+// A ready phase may request an authorized workflow through its existing review.
+// This is advisory until the runtime compiles and validates the target route.
+nlohmann::ordered_json common_agent_method_workflow_call(const common_plan_state &);
+
 // Method progress is retained in ordinary plan observations, not a second store.
 // The reviewer interprets completion; the host validates phase order and provenance.
 bool common_agent_method_review(const common_plan_state &,
     const std::vector<common_agent_method_phase_review> &, nlohmann::ordered_json & progress,
     std::string & error);
 std::string common_agent_render_method_progress(const common_plan_state &);
+// State only for planning, drafting and checkpoints; no review commands.
+std::string common_agent_render_method_context(const common_plan_state &);
 bool common_agent_method_has_remaining(const common_plan_state &);
 nlohmann::ordered_json common_agent_method_ready_phases(const common_plan_state &);
 bool common_agent_method_resolve_choice(const common_agent_request &, const std::string & handle,

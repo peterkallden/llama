@@ -295,7 +295,11 @@ int main() {
     assert(common_agent_package_parse_json(starter_file_text.str(), checked_in_starter, error));
     assert(error.empty());
     assert(checked_in_starter.name == "agent-workflows-starter" &&
-        checked_in_starter.version == "v75");
+        checked_in_starter.version == "v87");
+    const auto planned = std::find_if(checked_in_starter.blueprints.begin(), checked_in_starter.blueprints.end(),
+        [](const auto & item) { return item.id == "planned-work-v1"; });
+    assert(planned != checked_in_starter.blueprints.end());
+    assert(planned->phase_review_required && planned->workflow_bindings.empty() && planned->steps.size() == 3);
     const auto has_workflow = [&](const std::string & ref) {
         return std::any_of(checked_in_starter.workflows.begin(), checked_in_starter.workflows.end(),
             [&](const auto & workflow) { return workflow.definition.workflow_ref == ref; });
@@ -548,7 +552,7 @@ int main() {
             return workflow.definition.workflow_ref == "workflow://eurostat/metadata-resolution";
         });
     assert(roundtrip_eurostat_metadata != checked_in_roundtrip.workflows.end());
-    assert(roundtrip_eurostat_metadata->definition.workflow_revision == "v13");
+    assert(roundtrip_eurostat_metadata->definition.workflow_revision == "v15");
     assert(roundtrip_eurostat_metadata->definition.transitions.size() == metadata_definition.transitions.size());
     assert(roundtrip_full_text_workflow->definition.transitions[1].choices.size() == 3);
     assert(roundtrip_full_text_workflow->definition.transitions[2].argument_bindings.size() == 1);
@@ -572,14 +576,14 @@ int main() {
     assert(roundtrip_eurostat_catalog->definition.transitions[1].argument_bindings.size() == 1);
     assert(roundtrip_eurostat_catalog->definition.transitions[2].tool_name == "dataset.schema");
     assert(roundtrip_eurostat_catalog->definition.transitions[2].argument_bindings.size() == 1);
-    assert(roundtrip_eurostat_catalog->definition.continuation_links.front().target_workflow_revision == "v13");
+    assert(roundtrip_eurostat_catalog->definition.continuation_links.front().target_workflow_revision == "v15");
     const auto roundtrip_eurostat_data = std::find_if(
         checked_in_roundtrip.workflows.begin(), checked_in_roundtrip.workflows.end(),
         [](const auto & workflow) {
             return workflow.definition.workflow_ref == "workflow://eurostat/data-retrieval";
         });
     assert(roundtrip_eurostat_data != checked_in_roundtrip.workflows.end());
-    assert(roundtrip_eurostat_data->definition.workflow_revision == "v10");
+    assert(roundtrip_eurostat_data->definition.workflow_revision == "v12");
     assert(roundtrip_eurostat_data->definition.preferred_thinking_mode == "deliberate");
     assert(roundtrip_eurostat_data->definition.require_declared_claims);
     assert(roundtrip_eurostat_data->definition.verification_checks.size() == 6);
@@ -589,7 +593,7 @@ int main() {
     assert(roundtrip_eurostat_data->definition.transitions[1].argument_bindings.front().source_transition_id ==
         "request-observations");
     assert(roundtrip_eurostat_data->definition.continuation_workflow_targets.empty());
-    assert(roundtrip_eurostat_data->definition.continuation_links.size() == 3);
+    assert(roundtrip_eurostat_data->definition.continuation_links.size() == 4);
     assert(std::all_of(roundtrip_eurostat_data->definition.continuation_links.begin(),
         roundtrip_eurostat_data->definition.continuation_links.end(), [](const auto & link) {
             return link.source_transition_id == "materialize-json-stat" &&
@@ -618,9 +622,9 @@ int main() {
     (*search_json)["transitions"][0]["max_pages"] = uint64_t(4294967301ULL);
     assert(!common_agent_package_parse_json(
         over_budget_package_json.dump(), over_budget_package, error));
-    assert(checked_in_starter.procedures.size() == 39 &&
-        checked_in_starter.blueprints.size() == 32);
-    assert(checked_in_starter.workflows.size() == 22);
+    assert(checked_in_starter.procedures.size() == 41 &&
+        checked_in_starter.blueprints.size() == 37);
+    assert(checked_in_starter.workflows.size() == 25);
     const auto code_overview_blueprint = std::find_if(checked_in_starter.blueprints.begin(),
         checked_in_starter.blueprints.end(), [](const auto & blueprint) {
             return blueprint.id == "code-overview-v2";
@@ -647,7 +651,7 @@ int main() {
         std::vector<std::string>({"dataset.resolve", "dataset.inspect", "data.query",
             "data.filter", "data.aggregate", "data.transform", "statistics.describe",
             "statistics.outliers", "statistics.value_counts", "dataset.schema", "dataset.sample"}));
-    assert(dataset_analysis_workflow->definition.workflow_revision == "v5");
+    assert(dataset_analysis_workflow->definition.workflow_revision == "v6");
     assert(dataset_analysis_workflow->definition.resource_read_policy ==
         common_plan_workflow_resource_read_policy::single_range);
     assert(checked_in_starter.workflows[0].definition.optional_capabilities ==
@@ -741,14 +745,13 @@ int main() {
     };
     assert(!common_agent_package_to_json(invalid_graph_package, package_json, error));
     assert(error.find("terminal path") != std::string::npos);
-    for (const auto & workflow : checked_in_starter.workflows) {
-        if (workflow.definition.family == "dataset" ||
-                workflow.definition.family == "resource" ||
-                workflow.definition.family == "web") {
-            assert(std::find(workflow.definition.optional_capabilities.begin(),
-                workflow.definition.optional_capabilities.end(), "artifact.export") !=
-                workflow.definition.optional_capabilities.end());
-        }
+    for (const auto * ref : {"workflow://dataset/analysis", "workflow://dataset/quality", "workflow://dataset/join",
+            "workflow://resource/document-analysis", "workflow://web/research", "workflow://eurostat/catalog-discovery"}) {
+        const auto workflow=std::find_if(checked_in_starter.workflows.begin(),checked_in_starter.workflows.end(),
+            [&](const auto & item){return item.definition.workflow_ref==ref;});
+        assert(workflow!=checked_in_starter.workflows.end());
+        assert(std::find(workflow->definition.optional_capabilities.begin(),
+            workflow->definition.optional_capabilities.end(),"artifact.export")!=workflow->definition.optional_capabilities.end());
     }
     const auto resource_workflow = std::find_if(checked_in_starter.workflows.begin(),
         checked_in_starter.workflows.end(), [](const auto & workflow) {
@@ -782,7 +785,7 @@ int main() {
     const auto eurostat_metadata_workflow = std::find_if(checked_in_starter.workflows.begin(), checked_in_starter.workflows.end(),
         [](const auto & workflow) { return workflow.definition.workflow_ref == "workflow://eurostat/metadata-resolution"; });
     assert(eurostat_metadata_workflow != checked_in_starter.workflows.end());
-    assert(eurostat_metadata_workflow->definition.workflow_revision == "v13");
+    assert(eurostat_metadata_workflow->definition.workflow_revision == "v15");
     assert(eurostat_metadata_workflow->definition.transitions.size() == 11);
     assert(eurostat_metadata_workflow->definition.transitions[0].id == "search-catalogue");
     assert(eurostat_metadata_workflow->definition.transitions[0].model_supplies_arguments);
@@ -822,8 +825,12 @@ int main() {
     }
     const auto & inspection_recovery = eurostat_metadata_workflow->definition.transitions[9];
     assert(inspection_recovery.id == "assess-catalogue-inspection");
-    assert(std::none_of(inspection_recovery.choices.begin(),inspection_recovery.choices.end(),
-        [](const auto & choice) { return choice.id == "select"; }));
+    // Inspected rows can already contain the candidate; reuse them without
+    // forcing a new search, but never offer selection on an empty result.
+    for (const auto & choice:inspection_recovery.choices) {
+        assert(common_plan_workflow_choice_available(empty_catalogue,choice)==(choice.id!="select"));
+        assert(common_plan_workflow_choice_available(found_catalogue,choice));
+    }
     // Inspection uses the original catalogue handoff, not an empty derived result.
     const auto & catalogue_bindings = eurostat_catalog_workflow->definition.continuation_links.front().argument_bindings;
     assert(catalogue_bindings.size() == 3);
@@ -836,7 +843,7 @@ int main() {
         });
     assert(eurostat_data_workflow != checked_in_starter.workflows.end());
     assert(eurostat_data_workflow->definition.continuation_workflow_targets.empty());
-    assert(eurostat_data_workflow->definition.continuation_links.size() == 3);
+    assert(eurostat_data_workflow->definition.continuation_links.size() == 4);
     // The checked-in starter is a coherent bundle: links to locally defined
     // workflows must resolve to a revision actually supplied by that bundle.
     // General package parsing still permits externally installed targets.
@@ -873,14 +880,14 @@ int main() {
             return workflow.definition.workflow_ref == "workflow://web/research";
         });
     assert(web_workflow != checked_in_starter.workflows.end());
-    assert(web_workflow->definition.workflow_revision == "v5");
+    assert(web_workflow->definition.workflow_revision == "v6");
     assert(web_workflow->definition.preferred_thinking_mode == "research");
     assert(web_workflow->definition.resource_read_policy ==
         common_plan_workflow_resource_read_policy::chunked);
     assert(web_workflow->definition.optional_capabilities ==
         std::vector<std::string>({"resource.read", "dataset.inspect", "artifact.export"}));
     assert(web_workflow->definition.continuation_workflow_targets ==
-        std::vector<std::string>({"workflow://dataset/analysis", "workflow://dataset/quality", "workflow://dataset/join"}));
+        std::vector<std::string>({"workflow://dataset/analysis", "workflow://dataset/quality", "workflow://dataset/join", "workflow://dataset/group-count"}));
     const auto openapi_workflow = std::find_if(checked_in_starter.workflows.begin(),
         checked_in_starter.workflows.end(), [](const auto & workflow) {
             return workflow.definition.workflow_ref == "workflow://openapi/resource-onboarding";
@@ -905,25 +912,30 @@ int main() {
         });
     assert(openalex_search_workflow != checked_in_starter.workflows.end());
     assert(openalex_search_workflow->definition.required_capabilities ==
-        std::vector<std::string>({"openapi.read"}));
+        std::vector<std::string>({"openapi.read", "dataset.inspect"}));
     assert(openalex_search_workflow->definition.optional_capabilities ==
         std::vector<std::string>({"resource.read", "artifact.export"}));
     assert(openalex_search_workflow->definition.required_context ==
         std::vector<std::string>({"context.openapi.available"}));
-    assert(openalex_search_workflow->definition.workflow_revision == "v7");
-    assert(openalex_search_workflow->definition.continuation_links.size() == 1);
-    const auto & deep_link = openalex_search_workflow->definition.continuation_links.front();
-    assert(deep_link.optional && deep_link.target_workflow_ref == "workflow://openalex/full-text-evidence");
+    assert(openalex_search_workflow->definition.workflow_revision == "v11");
+    assert(openalex_search_workflow->definition.continuation_links.size() == 10);
+    const auto deep_link_it=std::find_if(openalex_search_workflow->definition.continuation_links.begin(),
+        openalex_search_workflow->definition.continuation_links.end(),[](const auto & link){
+            return link.target_workflow_ref=="workflow://openalex/full-text-evidence";
+        });
+    assert(deep_link_it!=openalex_search_workflow->definition.continuation_links.end());
+    const auto & deep_link=*deep_link_it;
+    assert(!deep_link.optional && deep_link.source_terminal_state=="fulltext_requested");
     assert(deep_link.argument_bindings.size() == 1 &&
         deep_link.argument_bindings.front().source_json_pointer == "/result/host_item_candidates" &&
         deep_link.argument_bindings.front().candidate_id_json_pointer == "/id" &&
         deep_link.argument_bindings.front().target_json_pointer == "/id");
     assert(openalex_search_workflow->definition.resource_read_policy ==
         common_plan_workflow_resource_read_policy::chunked);
-    assert(openalex_search_workflow->definition.transitions.size() == 1 &&
-        openalex_search_workflow->definition.transitions.front().max_pages == 0);
-    assert(openalex_search_workflow->definition.continuation_workflow_targets ==
-        std::vector<std::string>({"workflow://dataset/analysis", "workflow://dataset/quality", "workflow://dataset/join"}));
+    assert(openalex_search_workflow->definition.transitions.size() == 9);
+    for (const auto & transition:openalex_search_workflow->definition.transitions)
+        if (transition.tool_name=="openalex.listWorks") assert(transition.max_pages==0);
+    assert(openalex_search_workflow->definition.continuation_workflow_targets.empty());
     const auto openalex_search_blueprint = std::find_if(checked_in_starter.blueprints.begin(),
         checked_in_starter.blueprints.end(), [](const auto & blueprint) {
             return blueprint.id == "openalex-work-search-v4";
@@ -946,7 +958,7 @@ int main() {
                 "workflow://openalex/entity-filtered-work-search";
         });
     assert(openalex_entity_workflow != checked_in_starter.workflows.end());
-    assert(openalex_entity_workflow->definition.workflow_revision == "v2");
+    assert(openalex_entity_workflow->definition.workflow_revision == "v3");
     assert(openalex_entity_workflow->definition.required_capabilities ==
         std::vector<std::string>({"openapi.read"}));
     assert(openalex_entity_workflow->definition.required_context ==
@@ -1018,7 +1030,7 @@ int main() {
         "bootstrap:local:project:project-a:workflow:dataset-analysis-path-v4", error);
     assert(checked_in_workflow && checked_in_workflow->kind == common_plan_kind::workflow &&
         checked_in_workflow->workflow_definition &&
-        checked_in_workflow->workflow_definition->workflow_revision == "v5" &&
+        checked_in_workflow->workflow_definition->workflow_revision == "v6" &&
         checked_in_workflow->workflow_definition->required_capabilities ==
             checked_in_starter.workflows[0].definition.required_capabilities &&
         checked_in_workflow->workflow_definition->optional_capabilities ==
@@ -1051,7 +1063,7 @@ int main() {
     assert(reparsed_eurostat_metadata != reparsed_starter.workflows.end() &&
         reparsed_eurostat_metadata->definition.transitions.front().model_instruction ==
             eurostat_metadata_workflow->definition.transitions.front().model_instruction);
-    assert(reparsed_starter.workflows.size() == 22 &&
+    assert(reparsed_starter.workflows.size() == 25 &&
         reparsed_dataset_blueprint->workflow_bindings.size() == 3 &&
         reparsed_starter.workflows[0].definition.required_capabilities ==
             checked_in_starter.workflows[0].definition.required_capabilities &&

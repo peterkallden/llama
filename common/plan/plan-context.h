@@ -19,6 +19,10 @@ std::string common_plan_render_tool_observations(
 std::string common_plan_render_step_context(const common_plan_state & plan, const common_plan_step & step, const common_plan_context_config & config = {});
 
 // Retain the complete original method outline as provenance, never evidence.
+// Shared current task outline and retained decisions, including legacy journals.
+nlohmann::ordered_json common_plan_method_outline(const common_plan_state & plan);
+nlohmann::ordered_json common_plan_method_progress(const common_plan_state & plan);
+
 common_plan_observation common_plan_make_blueprint_outline(
     const common_plan_state & blueprint, const std::string & instance_id);
 

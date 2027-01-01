@@ -29,6 +29,7 @@ template <typename SerializeDefinition>
 nlohmann::ordered_json common_plan_workflow_call_to_json(
         const common_plan_workflow_call_frame & frame, SerializeDefinition serialize_definition) {
     nlohmann::ordered_json value = {{"call_id", frame.call_id}, {"return_state", frame.return_state},
+        {"caller_method_phase_id", frame.caller_method_phase_id},
         {"caller_required_capabilities", frame.caller_required_capabilities},
         {"caller_procedure_refs", frame.caller_procedure_refs},
         {"child_step_start_index", frame.child_step_start_index}};
@@ -44,6 +45,7 @@ common_plan_workflow_call_frame common_plan_workflow_call_from_json(
     common_plan_workflow_call_frame frame;
     frame.call_id = value.value("call_id", std::string{});
     frame.return_state = value.value("return_state", std::string{});
+    frame.caller_method_phase_id = value.value("caller_method_phase_id", std::string{});
     frame.caller_required_capabilities = value.value("caller_required_capabilities", std::vector<std::string>{});
     frame.caller_procedure_refs = value.value("caller_procedure_refs", std::vector<std::string>{});
     frame.child_step_start_index = value.value("child_step_start_index", size_t(0));

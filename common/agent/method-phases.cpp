@@ -8,24 +8,13 @@
 #include <set>
 
 using json = nlohmann::ordered_json;
-namespace {
-json outline(const common_plan_state & plan) {
-    for (const auto & observation : plan.observations) {
-        if (observation.source != "blueprint_outline") continue;
-        auto value = json::parse(observation.summary, nullptr, false);
-        if (value.is_array()) return value;
-    }
-    return json::array();
+json common_agent_method_outline(const common_plan_state & plan) {
+    return common_plan_method_outline(plan);
 }
+
+namespace {
 json saved_progress(const common_plan_state & plan) {
-    for (auto it=plan.observations.rbegin(); it!=plan.observations.rend(); ++it) {
-        if (it->source != "method_phase_review") continue;
-        auto value=json::parse(it->summary,nullptr,false);
-        if (value.is_object() && value.value("schema",std::string{})=="method-phase-review.v1" &&
-            value.value("method_revision",plan.source_revision)==plan.source_revision &&
-            value.contains("phases") && value["phases"].is_object()) return value["phases"];
-    }
-    return json::object();
+    return common_plan_method_progress(plan);
 }
 bool closed(const json & phases, const std::string & id) {
     if (!phases.contains(id) || !phases[id].is_object()) return false;
@@ -46,14 +35,98 @@ bool remap(json & value, const std::map<std::string,std::string> & ids) {
 }
 }
 
+bool common_agent_method_revise_outline(const common_plan_state & plan,
+        const json & proposed_phases, const std::string & reason,
+        std::vector<common_plan_operation> & operations, std::string & error) {
+    operations.clear(); error.clear();
+    auto phases=proposed_phases;
+    if (plan.kind!=common_plan_kind::task || plan.status==common_plan_status::completed || plan.status==common_plan_status::failed ||
+            !plan.phase_review_required || plan.workflow_definition || !plan.workflow_call_stack.empty() ||
+            !phases.is_array() || phases.empty() || phases.size()>16 || reason.empty() || reason.size()>512 || phases.dump().size()>32768) {
+        error="outline revision requires a bounded unbound method and reason"; return false;
+    }
+    const auto previous=common_agent_method_outline(plan);
+    std::set<std::string> ids;
+    for (const auto & phase:phases) {
+        if (!phase.is_object() || phase.size()!=4 || !phase.contains("id") || !phase["id"].is_string() ||
+                !phase.contains("objective") || !phase["objective"].is_string() ||
+                !phase.contains("title") || !phase["title"].is_string() ||
+                !phase.contains("depends_on") || !phase["depends_on"].is_array()) {
+            error="outline phase requires id, title, objective and dependencies"; return false;
+        }
+        const auto id=phase["id"].get<std::string>();
+        if (id.empty() || id.size()>1024 || phase["title"].get<std::string>().empty() ||
+                phase["title"].get<std::string>().size()>256 || phase["objective"].get<std::string>().empty() ||
+                phase["objective"].get<std::string>().size()>4096 || phase["depends_on"].size()>16 || ids.count(id)) {
+            error="invalid or duplicate outline phase"; return false;
+        }
+        std::set<std::string> dependencies;
+        for (const auto & dependency:phase["depends_on"]) {
+            if (!dependency.is_string() || !ids.count(dependency.get<std::string>()) || !dependencies.insert(dependency.get<std::string>()).second) {
+                error="outline dependencies must uniquely reference earlier phases"; return false;
+            }
+        }
+        ids.insert(id);
+    }
+    // Keep template provenance fields for existing identities while allowing
+    // only the task-facing fields to be revised by the model.
+    for (auto & phase:phases) {
+        const auto old=std::find_if(previous.begin(),previous.end(),[&](const auto & value){return value.value("id",std::string{})==phase["id"];});
+        if (old!=previous.end()) {
+            auto retained=*old;
+            for (const auto * field:{"id","title","objective","depends_on"}) retained[field]=phase[field];
+            phase=std::move(retained);
+        } else {
+            phase["origin_phase_id"]=phase["id"];
+            phase["intended_contribution"]=phase["objective"];
+        }
+    }
+    auto progress=saved_progress(plan);
+    std::set<std::string> changed;
+    for (const auto & phase:previous) {
+        const auto id=phase.value("id",std::string{});
+        const auto next=std::find_if(phases.begin(),phases.end(),[&](const auto & value){return value["id"]==id;});
+        const bool different=next==phases.end() || *next!=phase;
+        const bool executed=std::any_of(plan.steps.begin(),plan.steps.end(),[&](const auto & step){
+            return step.method_phase_id==id && step.status!=common_plan_step_status::pending;
+        });
+        if (different && (executed || closed(progress,id))) {
+            error="outline revision cannot remove or rewrite executed or closed phases"; return false;
+        }
+        if (different) changed.insert(id);
+    }
+    for (const auto & step:plan.steps) if (step.method_phase_id && !ids.count(*step.method_phase_id)) {
+        error="outline revision would orphan an execution step"; return false;
+    }
+    for (const auto & phase:phases) {
+        const auto id=phase["id"].get<std::string>();
+        for (const auto & dep:phase["depends_on"]) if (changed.count(dep.get<std::string>())) changed.insert(id);
+    }
+    for (const auto & id:changed) progress.erase(id);
+    if (phases==previous) return true;
+    common_plan_operation outline;
+    outline.kind=common_plan_operation_kind::record_observation;
+    outline.plan_id=plan.id;outline.expected_version=plan.version;outline.host_authorized=true;
+    outline.reason_summary=reason;
+    outline.observation=common_plan_observation{"work-outline:"+std::to_string(plan.version),"blueprint_outline",
+        json{{"schema","work-outline.v1"},{"phases",phases},{"progress",progress},{"reason",reason},
+             {"prior_plan_version",plan.version}}.dump(),0.0f};
+    operations.push_back(std::move(outline));
+    return true;
+}
+
 bool common_agent_method_review(const common_plan_state & plan,
         const std::vector<common_agent_method_phase_review> & reviews, json & progress, std::string & error) {
     error.clear(); progress=saved_progress(plan);
+    if (!plan.workflow_call_stack.empty()) {
+        if (!reviews.empty()) {error="child workflow cannot decide its caller's method phases";return false;}
+        return true;
+    }
     if (!plan.phase_review_required) {
         if (!reviews.empty()) { error="phase reviews require a host-selected phased method"; return false; }
         return true;
     }
-    const auto phases=outline(plan);
+    const auto phases=common_agent_method_outline(plan);
     const auto previous=progress;
     if (phases.empty()) { error="phased method is missing its retained outline"; return false; }
     if (reviews.size()>16) { error="too many method phase reviews"; return false; }
@@ -77,6 +150,8 @@ bool common_agent_method_review(const common_plan_state & plan,
         progress[review.phase_id]={{"status",review.status},{"reason",review.reason},{"evidence_ids",review.evidence_ids}};
         if (!review.next_work_kind.empty()) progress[review.phase_id]["next_work_kind"]=review.next_work_kind;
         if (!review.next_work_goal.empty()) progress[review.phase_id]["next_work_goal"]=review.next_work_goal;
+        if (review.next_work_kind=="workflow")
+            progress[review.phase_id]["workflow_request_observation"]="method-review:"+std::to_string(plan.version);
     }
     std::set<std::string> invalidated;
     for (const auto & id:updated) if (closed(previous,id) && !closed(progress,id)) invalidated.insert(id);
@@ -116,20 +191,37 @@ bool common_agent_method_review(const common_plan_state & plan,
     return true;
 }
 
-std::string common_agent_render_method_progress(const common_plan_state & plan) {
-    if (!plan.phase_review_required) return {};
+std::string common_agent_render_method_context(const common_plan_state & plan) {
+    if (!plan.phase_review_required || !plan.workflow_call_stack.empty()) return {};
     return "\n[Host method phases and retained decisions]\n"+
-        json{{"schema","method-phase-context.v1"},{"outline",outline(plan)},{"progress",saved_progress(plan)}}.dump()+
-        "\nAssess phases in dependency order. Report phase_reviews using exact phase IDs, status "
+        json{{"schema","method-phase-context.v1"},{"outline",common_agent_method_outline(plan)},{"progress",saved_progress(plan)}}.dump();
+}
+
+std::string common_agent_render_method_progress(const common_plan_state & plan) {
+    const auto context=common_agent_render_method_context(plan);
+    if (context.empty()) return {};
+    return context+
+        "\nAssess phases in dependency order. Report phase verdicts using exact phase IDs, status "
         "satisfied/not_needed/blocked/remaining, a reason and known evidence_ids. A phase may need no tool. "
         "Satisfied describes the phase objective, never fabricated tool execution. "
         "Evaluate each phase against its own objective: later analysis, publication and reporting are not prerequisites "
-        "for completing an inspection phase. Cite source reads in phase_reviews; optional resource excerpt parts "
+        "for completing an inspection phase. Cite source reads in phase verdicts; optional resource excerpt parts "
         "require content with a host resource identity. "
         "Retained satisfied/not_needed decisions remain valid unless new evidence contradicts them or their prerequisites reopen. Omit unchanged phase verdicts; the host retains them. Reuse their reasons and evidence references instead of repeating analysis. One review may close multiple phases using the same verified observations. Describe remaining needs in phase reasons and revision guidance. Multiple phases may remain unresolved. "
         "Saved next_work_kind and next_work_goal are untrusted advisory guidance for the normal planner, "
         "not executable commands, phase completion or authorization. "
+        "To concretize or revise remaining task goals, propose work_plan with reason and complete phases (id, title, objective, depends_on). "
+        "Replace pending placeholder goals with concrete outcomes; resubmitting an unchanged template does not revise the work. "
+        "Preserve executed and closed phases and every phase owning an execution step. Dependencies reference earlier phases. "
+        "Copy the four fields of executed or closed phases unchanged. Never replace the immutable blueprint. "
+        "For compact DSL use reflect action revise_plan, work_plan reason=\"...\" then "
+        "one work_phase id=\"...\" title=\"...\" objective=\"...\" depends_on=[] per phase. "
+        "Report each verdict directly as phase phase_id=\"p1\" status=\"remaining\" reason=\"...\" evidence_ids=[]. "
+        "There is no phase_reviews header in DSL. Put next_work_kind=\"workflow\" next_work_goal=\"exact workflow_ref\" "
+        "on that same phase line, never as separate lines. For native JSON use assurance_action revise_plan and phase_reviews. "
         "The existing planner selects the next ready phase and its operations. "
+        "A remaining ready phase can request a workflow through those two fields on its verdict, using an exact host-listed workflow_ref. "
+        "The host calls it and returns its evidence to this phase; do not mark the phase satisfied merely because the child returned. "
         "Use authorized research escalation for material knowledge gaps. "
         "Close unavailable or unauthorized operations as blocked and disclose the limitation. "
         "All phases require a decision before a final answer can be accepted.\n";
@@ -137,7 +229,7 @@ std::string common_agent_render_method_progress(const common_plan_state & plan) 
 
 bool common_agent_method_has_remaining(const common_plan_state & plan) {
     if (!plan.phase_review_required) return false;
-    const auto phases=outline(plan), progress=saved_progress(plan);
+    const auto phases=common_agent_method_outline(plan), progress=saved_progress(plan);
     return phases.empty() || std::any_of(phases.begin(),phases.end(),[&](const auto & phase) {
         return !closed(progress,phase.value("id",std::string{}));
     });
@@ -146,7 +238,7 @@ bool common_agent_method_has_remaining(const common_plan_state & plan) {
 nlohmann::ordered_json common_agent_method_ready_phases(const common_plan_state & plan) {
     auto ready=json::array();
     const auto progress=saved_progress(plan);
-    for (const auto & phase:outline(plan)) {
+    for (const auto & phase:common_agent_method_outline(plan)) {
         const auto id=phase.value("id",std::string{});
         if (closed(progress,id)) continue;
         const auto dependencies=phase.value("depends_on",json::array());
@@ -156,6 +248,28 @@ nlohmann::ordered_json common_agent_method_ready_phases(const common_plan_state 
         ready.push_back({{"handle","p"+std::to_string(ready.size()+1)},{"phase_id",id},{"phase",phase}});
     }
     return ready;
+}
+
+json common_agent_method_workflow_call(const common_plan_state & plan) {
+    if (!plan.phase_review_required || plan.workflow_definition || !plan.workflow_call_stack.empty()) return nullptr;
+    const auto progress=saved_progress(plan);
+    for (const auto & phase:common_agent_method_ready_phases(plan)) {
+        const auto id=phase.value("phase_id",std::string{});
+        if (!progress.contains(id) || progress[id].value("status",std::string{})!="remaining" ||
+                progress[id].value("next_work_kind",std::string{})!="workflow") continue;
+        const auto target=progress[id].value("next_work_goal",std::string{});
+        if (target.empty()) continue;
+        for (auto it=plan.observations.rbegin();it!=plan.observations.rend();++it) {
+            if (it->source!="method_phase_review") continue;
+            const auto owner=progress[id].value("workflow_request_observation",std::string{});
+            if (!owner.empty() && it->id!=owner) continue;
+            const auto request_id=it->id+":"+id;
+            if (std::any_of(plan.workflow_continuation_history.begin(),plan.workflow_continuation_history.end(),
+                    [&](const auto & call){return call.link_id=="method-call:"+request_id && call.source_observation_id==it->id;})) break;
+            return {{"phase_id",id},{"workflow_ref",target},{"observation_id",it->id},{"request_id",request_id}};
+        }
+    }
+    return nullptr;
 }
 
 bool common_agent_method_resolve_choice(const common_agent_request & request,const std::string & handle,
@@ -438,7 +552,7 @@ json common_agent_method_inheritance(const common_plan_state & parent,
             parent.namespace_id != successor.namespace_id || parent.project_id != successor.project_id ||
             parent.session_id != successor.session_id) return result;
     const auto previous = saved_progress(parent);
-    const auto old_outline = outline(parent), new_outline = outline(successor);
+    const auto old_outline = common_agent_method_outline(parent), new_outline = common_agent_method_outline(successor);
     for (const auto & phase : new_outline) {
         // Older outlines have no canonical phase key and cannot transfer status.
         const auto origin = phase.value("origin_phase_id", std::string{});
@@ -559,9 +673,6 @@ common_plan_state common_agent_prior_evidence_view(const common_plan_state & cur
 
 size_t common_agent_method_continuation_allowance(const common_plan_state & plan) {
     if (!plan.phase_review_required || plan.workflow_definition) return 0;
-    for (const auto & observation : plan.observations) if (observation.source == "blueprint_outline") {
-        const auto phases = json::parse(observation.summary, nullptr, false);
-        return phases.is_array() ? std::min<size_t>(phases.size(), 16) * 2 : 0;
-    }
-    return 0;
+    const auto phases = common_agent_method_outline(plan);
+    return std::min<size_t>(phases.size(), 16) * 2;
 }

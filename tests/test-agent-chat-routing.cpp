@@ -749,6 +749,42 @@ static void check_method_handoff_contracts() {
     common_chat_tool tool{"repository.read","Read project source",
         R"({"type":"object","required":["path"],"properties":{"path":{"type":"string"}}})"};
     {
+        common_plan_state parent;
+        parent.id="parent";parent.goal="PARENT_GOAL";parent.success_criteria="PARENT_CRITERIA";
+        parent.phase_review_required=true;parent.workflow_call_stack.push_back({});
+        auto child_request=request;
+        child_request.method_phase_choices.clear();
+        child_request.tool_output_format=common_agent_tool_output_format::native;
+        child_request.blueprint_definition=common_plan_state{};
+        child_request.blueprint_definition->goal="CHILD_GOAL";
+        child_request.blueprint_definition->success_criteria="CHILD_CRITERIA";
+        planner_prompt_inference model;model.replies={"Bounded child findings."};
+        std::string error;
+        const auto draft=make_llama_cli_action_executor(model,config)->generate_draft_result(child_request,parent,{},error);
+        require(error.empty() && draft.content=="Bounded child findings." && model.requests.size()==1,
+            "child draft could not be generated: "+error);
+        const auto & prompt=model.requests.front().messages.back().content;
+        require(prompt.find("Goal: CHILD_GOAL")!=std::string::npos && prompt.find("PARENT_CRITERIA")==std::string::npos &&
+            parent.goal=="PARENT_GOAL","child model view inherited or mutated its caller's completion target");
+    }
+    for (const bool with_tools:{false,true}) {
+        auto initial=request;
+        initial.method_phase_choices.clear();
+        initial.tool_output_format=common_agent_tool_output_format::compact_dsl;
+        initial.blueprint_definition=common_plan_state{};
+        initial.blueprint_definition->phase_review_required=true;
+        planner_prompt_inference model;
+        model.replies={"plan goal=\"Establish concrete goals\"\nstep | reason\nsummary: \"Planning output does not belong here\"",
+            "plan goal=\"Establish concrete goals\"\nstep | reason"};
+        std::string error;
+        const auto proposal=make_llama_cli_planner(model,config,with_tools ? std::vector<common_chat_tool>{tool} :
+            std::vector<common_chat_tool>{})->create_plan_result(initial,error);
+        require(error.empty() && !proposal.operations.empty() && proposal.operations.front().step &&
+            proposal.operations.front().step->mode==common_plan_step_mode::reasoning && model.requests.size()==2 &&
+            model.requests.back().messages.back().content.find("bare line")!=std::string::npos,
+            "initial phased method could not plan reasoning before task instantiation: "+error);
+    }
+    {
         struct rejected_plan_inference final : common_agent_inference {
             std::vector<common_agent_generation_request> requests;
             bool generate(const common_agent_generation_request & input, common_agent_generation_result & result) override {

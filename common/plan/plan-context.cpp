@@ -569,6 +569,35 @@ std::string common_plan_render_step_context(const common_plan_state & plan, cons
     return rendered;
 }
 
+nlohmann::ordered_json common_plan_method_outline(const common_plan_state & plan) {
+    using json=nlohmann::ordered_json;
+    for (auto it = plan.observations.rbegin(); it != plan.observations.rend(); ++it) {
+        if (it->source != "blueprint_outline") continue;
+        auto value = json::parse(it->summary, nullptr, false);
+        if (value.is_array()) return value;
+        if (value.is_object() && value.value("schema",std::string{})=="work-outline.v1" &&
+                value.contains("phases") && value["phases"].is_array()) return value["phases"];
+    }
+    return json::array();
+}
+
+nlohmann::ordered_json common_plan_method_progress(const common_plan_state & plan) {
+    using json=nlohmann::ordered_json;
+    for (auto it=plan.observations.rbegin(); it!=plan.observations.rend(); ++it) {
+        if (it->source=="blueprint_outline") {
+            const auto revision=json::parse(it->summary,nullptr,false);
+            if (revision.is_object() && revision.value("schema",std::string{})=="work-outline.v1" &&
+                    revision.contains("progress") && revision["progress"].is_object()) return revision["progress"];
+        }
+        if (it->source != "method_phase_review") continue;
+        auto value=json::parse(it->summary,nullptr,false);
+        if (value.is_object() && value.value("schema",std::string{})=="method-phase-review.v1" &&
+            value.value("method_revision",plan.source_revision)==plan.source_revision &&
+            value.contains("phases") && value["phases"].is_object()) return value["phases"];
+    }
+    return json::object();
+}
+
 common_plan_observation common_plan_make_blueprint_outline(
         const common_plan_state & blueprint, const std::string & instance_id) {
     nlohmann::ordered_json outline = nlohmann::ordered_json::array();
@@ -577,15 +606,10 @@ common_plan_observation common_plan_make_blueprint_outline(
     // Instantiated methods already carry the original blueprint phase keys.
     // Preserve those keys when producing another runtime outline.
     std::map<std::string, std::string> origins;
-    for (const auto & observation : blueprint.observations) {
-        if (observation.source != "blueprint_outline") continue;
-        const auto saved = nlohmann::ordered_json::parse(observation.summary, nullptr, false);
-        if (!saved.is_array()) continue;
-        for (const auto & item : saved) {
-            if (item.is_object() && item.contains("id") && item["id"].is_string() &&
-                    item.contains("origin_phase_id") && item["origin_phase_id"].is_string())
-                origins[item["id"].get<std::string>()] = item["origin_phase_id"].get<std::string>();
-        }
+    for (const auto & item : common_plan_method_outline(blueprint)) {
+        if (item.is_object() && item.contains("id") && item["id"].is_string() &&
+                item.contains("origin_phase_id") && item["origin_phase_id"].is_string())
+            origins[item["id"].get<std::string>()] = item["origin_phase_id"].get<std::string>();
     }
     for (const auto & phase : blueprint.steps) {
         std::vector<std::string> dependencies;
@@ -633,6 +657,24 @@ bool common_plan_read_projection(const common_plan_state & plan, size_t budget_c
     if (plan.next_action) output["next_action"] = bounded(*plan.next_action, 512);
     const auto fits = [&] { return output.dump().size() <= budget_chars; };
     if (!fits()) { error = "Plan metadata exceeds budget_chars; increase the budget."; return false; }
+    if (plan.phase_review_required) {
+        const auto phases=common_plan_method_outline(plan), progress=common_plan_method_progress(plan);
+        output["work_plan"]={{"phase_count",phases.size()},{"phases",json::array()},{"truncated",true},
+            {"workflow_call_depth",plan.workflow_call_stack.size()}};
+        if (!fits()) output.erase("work_plan");
+        else {
+            for (const auto & phase:phases) {
+                const auto id=phase.value("id",std::string{});
+                output["work_plan"]["phases"].push_back({{"id",id},{"title",bounded(phase.value("title",std::string{}),128)},
+                    {"objective",bounded(phase.value("objective",std::string{}),256)},
+                    {"status",progress.contains(id)?progress[id].value("status",std::string("remaining")):"remaining"}});
+                if (!fits() || output["work_plan"].dump().size()>budget_chars/3) {
+                    output["work_plan"]["phases"].erase(output["work_plan"]["phases"].end()-1);break;
+                }
+            }
+            output["work_plan"]["truncated"]=output["work_plan"]["phases"].size()!=phases.size();
+        }
+    }
     size_t steps = step_offset, observations = observation_offset;
     for (; steps < plan.steps.size() && steps - step_offset < 8; ++steps) {
         const auto & step = plan.steps[steps];
@@ -664,7 +706,8 @@ bool common_plan_read_projection(const common_plan_state & plan, size_t budget_c
     output["step_page"]["next_offset"] = steps < plan.steps.size() ? json(steps) : json(nullptr);
     output["observation_page"]["next_offset"] = observations < plan.observations.size() ? json(observations) : json(nullptr);
     output["text_truncated"] = text_truncated;
-    output["complete"] = step_offset == 0 && observation_offset == 0 && steps == plan.steps.size() && observations == plan.observations.size() && !text_truncated;
+    output["complete"] = step_offset == 0 && observation_offset == 0 && steps == plan.steps.size() && observations == plan.observations.size() && !text_truncated &&
+        (!plan.phase_review_required || (output.contains("work_plan") && !output["work_plan"]["truncated"].get<bool>()));
     output["truncated"] = !output["complete"].get<bool>();
     if (!fits()) { error = "Plan metadata exceeds budget_chars; increase the budget."; return false; }
     if ((steps == step_offset && steps < plan.steps.size()) ||
@@ -685,19 +728,30 @@ std::string common_plan_render_reasoning_observations(
     bool truncated = false;
     bool present = false;
     for (auto it = plan.observations.rbegin(); it != plan.observations.rend(); ++it) {
-        if (it->source != "reasoning") continue;
-        const auto step = std::find_if(plan.steps.begin(), plan.steps.end(), [&](const common_plan_step & candidate) {
-            return it->id == "reasoning:" + candidate.id &&
-                common_plan_step_effective_mode(candidate) == common_plan_step_mode::reasoning &&
-                candidate.status == common_plan_step_status::completed;
-        });
-        if (step == plan.steps.end()) continue;
-        present = true;
-        const auto value = plan_context_json::parse(it->summary, nullptr, false);
-        if (!value.is_object() || !value.contains("summary") || !value["summary"].is_string()) continue;
-        const auto line = "id=" + common_plan_escape_context_text(it->id) +
-            " objective=" + common_plan_escape_context_text(step->objective) +
-            "\nsummary=" + common_plan_escape_context_text(value["summary"].get<std::string>()) + "\n";
+        const auto value=plan_context_json::parse(it->summary,nullptr,false);
+        std::string objective,summary;
+        if (it->source=="workflow_return" && value.is_object() && value.contains("result") && value["result"].is_object()) {
+            const auto & result=value["result"];
+            if (!result.contains("model_authored") || !result["model_authored"].is_boolean() ||
+                    !result["model_authored"].get<bool>() || !result.contains("summary") || !result["summary"].is_string()) continue;
+            objective="Reviewed child workflow result";
+            if (result.contains("workflow_ref") && result["workflow_ref"].is_string()) objective+=" "+result["workflow_ref"].get<std::string>();
+            if (value.contains("method_phase_id") && value["method_phase_id"].is_string()) objective+=" for phase "+value["method_phase_id"].get<std::string>();
+            if (result.contains("truncated") && result["truncated"].is_boolean() && result["truncated"].get<bool>()) objective+=" (truncated)";
+            summary=result["summary"].get<std::string>();
+        } else if (it->source=="reasoning") {
+            const auto step=std::find_if(plan.steps.begin(),plan.steps.end(),[&](const common_plan_step & candidate) {
+                return it->id=="reasoning:"+candidate.id &&
+                    common_plan_step_effective_mode(candidate)==common_plan_step_mode::reasoning &&
+                    candidate.status==common_plan_step_status::completed;
+            });
+            if (step==plan.steps.end() || !value.is_object() || !value.contains("summary") || !value["summary"].is_string()) continue;
+            objective=step->objective;summary=value["summary"].get<std::string>();
+        } else continue;
+        present=true;
+        const auto line="id="+common_plan_escape_context_text(it->id)+
+            " objective="+common_plan_escape_context_text(objective)+
+            "\nsummary="+common_plan_escape_context_text(summary)+"\n";
         if (used + line.size() > char_budget) { truncated = true; continue; }
         selected.push_back(line); used += line.size();
     }

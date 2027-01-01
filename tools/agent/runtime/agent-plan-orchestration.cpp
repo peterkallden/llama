@@ -337,7 +337,7 @@ bool maybe_auto_select_plan(
                     {"source_plan_version",selected->version},{"goal",selected->goal},
                     {"context",common_plan_render_context(*selected,{8192,true})},
                     {"evidence_fingerprint",common_agent_synthesis_evidence_fingerprint(*selected)}};
-                checkpoint["method_progress"] = common_agent_render_method_progress(*selected);
+                checkpoint["method_progress"] = common_agent_render_method_context(*selected);
                 checkpoint["method"] = {{"blueprint_id", selected->derived_from_plan_id.value_or(std::string{})},
                     {"revision", selected->source_revision}, {"phase_review_required", selected->phase_review_required}};
                 for (const auto & observation : selected->observations) {

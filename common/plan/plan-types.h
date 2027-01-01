@@ -417,6 +417,7 @@ struct common_plan_workflow_continuation_record {
 // budget, but may neither widen capabilities nor replace the caller's method.
 struct common_plan_workflow_call_frame {
     std::string call_id;
+    std::string caller_method_phase_id;
     std::string return_state;
     std::optional<common_plan_workflow_binding> caller_workflow;
     std::optional<common_plan_workflow_definition> caller_definition;

@@ -47,6 +47,8 @@ struct common_reflection_result {
     // Empty preserves compatibility with existing reviewers.
     std::string task_outcome; // satisfied, remaining, blocked
     std::vector<common_agent_method_phase_review> phase_reviews;
+    nlohmann::ordered_json work_plan; // Optional task-outline revision, never an executable command.
+
     std::vector<common_agent_review_part> parts;
 };
 

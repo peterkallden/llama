@@ -318,6 +318,10 @@ bool common_parse_compact_dsl_plan(
             return false;
         }
         const std::string call_text = step_line.substr(separator + 3);
+        if (allow_reasoning && call_text.rfind("reason\n",0)==0) {
+            error = "a reasoning plan step must be the bare line `step | reason`; summary and next_action are execution outputs, not planning fields";
+            return false;
+        }
         if (allow_reasoning && call_text == "reason") {
             if (!repair.empty()) {
                 error = "a reasoning step cannot repair a tool operation";

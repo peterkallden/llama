@@ -175,6 +175,9 @@ reasoning work products against individual phase objectives. Their draft is a
 host control notice, not a candidate final answer. Earlier phases can complete
 without satisfying later execution or reporting objectives. Final review clears
 this flag and assesses the actual response against the full request.
+The generic [`planned-work-v1` method](planned-work.md) retains task-specific
+phase revisions in this same plan journal and can call registered workflows
+for bounded work before returning to the parent phase.
 Reasoning steps must record their requested analysis, options or concrete
 proposal in the existing summary observation; `next_action` describes only work
 that remains. Neither a proposal nor completed analysis proves execution.

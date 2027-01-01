@@ -1,3 +1,4 @@
+#include "agent/method-phases.h"
 #include "agent/grounding/workflow-grounding.h"
 #include "agent/context/observation-projection.h"
 #include "agent/interaction-native.h"
@@ -189,6 +190,20 @@ bool restore_and_validate_bound_route(
                 route.blueprint_persisted_id = member.second;
         }
     }
+    if (route.blueprint_persisted_id.empty()) {
+        const auto candidate=std::find_if(execution.installed_blueprint_candidates.begin(),execution.installed_blueprint_candidates.end(),
+            [&](const auto & item){return item.logical_id==route.blueprint_logical_id && item.source_revision==route.blueprint_revision;});
+        if (candidate!=execution.installed_blueprint_candidates.end()) route.blueprint_persisted_id=candidate->persisted_id;
+    }
+    if (!route.blueprint_persisted_id.empty()) {
+        std::string metadata_error;
+        const auto definition=common_agent_template_definition(execution.plan_store,route.blueprint_persisted_id,
+            execution.tooling.template_libraries.get(),metadata_error);
+        if (definition && definition->source_revision==route.blueprint_revision) {
+            route.blueprint_definition=*definition;
+            route.description=definition->selection_description.empty() ? definition->purpose : definition->selection_description;
+        }
+    }
     route.graph_revision = plan->route_binding->graph_revision;
     route.required_capabilities = plan->required_capabilities;
     route.procedure_refs = plan->procedure_refs;
@@ -204,6 +219,9 @@ bool restore_and_validate_bound_route(
             error = "route binding is stale: persisted workflow identity changed";
             return false;
         }
+        // Resume needs the validated graph as well as its identity; otherwise
+        // the driver never installs the normal transition continuation.
+        route.workflow_definition=plan->workflow_definition;
         for (const auto & capability : plan->workflow_definition->required_capabilities) {
             if (std::find(route.required_capabilities.begin(), route.required_capabilities.end(),
                     capability) == route.required_capabilities.end()) {
@@ -1163,6 +1181,33 @@ static void apply_workflow_thinking_preference(common_agent_runtime_driver_execu
         " resolved=" + common_agent_thinking_mode_name(execution.policy.deliberation_policy.mode)});
 }
 
+static std::vector<common_blueprint_candidate> method_route_candidates(
+        const common_agent_runtime_driver_execution & execution, const common_plan_state & plan) {
+    auto candidates = execution.installed_blueprint_candidates;
+    if (execution.tooling.template_libraries) {
+        const auto & libraries = *execution.tooling.template_libraries;
+        if (const auto * origin = libraries.find(plan.derived_from_plan_id.value_or(plan.id))) {
+            candidates.clear();
+            for (const auto & member : origin->blueprints) {
+                const auto definition = libraries.definitions.find(member.second);
+                if (definition != libraries.definitions.end()) candidates.push_back(
+                    common_agent_template_candidate(origin->library_id + ":" + member.first, definition->second));
+            }
+        } else {
+            candidates.erase(std::remove_if(candidates.begin(), candidates.end(),
+                [](const auto & candidate) { return candidate.persisted_id.rfind("library:", 0) == 0; }),
+                candidates.end());
+        }
+    }
+    return candidates;
+}
+
+static bool workflow_supports_call_return(const common_plan_workflow_definition & workflow) {
+    return workflow.continuation_workflow_targets.empty() &&
+        std::all_of(workflow.continuation_links.begin(),workflow.continuation_links.end(),
+            [](const auto & link){return link.returns_to_caller;});
+}
+
 common_agent_request make_agent_runtime_driver_request(
     const common_agent_runtime_driver_execution & execution) {
     common_agent_request request;
@@ -1175,17 +1220,47 @@ common_agent_request make_agent_runtime_driver_request(
     request.memory_scope = execution.memory_scope;
     request.plan_scope = execution.scope.plan_scope;
     request.prompt = execution.orchestration_config.prompt;
+    std::optional<common_plan_state> active;
     if (!execution.current_plan_id.empty()) {
         std::string scope_error;
-        const auto active = execution.plan_store.get(execution.current_plan_id, scope_error);
-        if (active && !active->workflow_call_stack.empty()) {
-            request.prompt += "\n[Host workflow call scope]\n"
-                "This is a called child workflow. Assess completion only for the observations and cleanup "
-                "assigned to this child. Returning to the caller, parent synthesis and subsequent repair "
-                "are host-controlled work after this child reaches its terminal state; they are not "
-                "missing child evidence and must not cause another child inspection. Preserve any "
-                "unresolved child-specific requirement or concrete limitation.";
+        active = execution.plan_store.get(execution.current_plan_id, scope_error);
+    }
+    // The first request precedes task instantiation. Expose the same choices
+    // from its selected template as on subsequent requests from the saved task.
+    const auto * method = active ? &*active :
+        (execution.selected_route.blueprint_definition ? &*execution.selected_route.blueprint_definition : nullptr);
+    if (method && method->phase_review_required && !method->workflow_definition) {
+        json methods=json::array();
+        std::set<std::pair<std::string,std::string>> seen;
+        common_agent_route_catalog catalog;
+        std::string catalog_error;
+        auto discovery_request=request;
+        common_agent_scope_apply(execution.scope,discovery_request);
+        discovery_request.input_resources=execution.input_resources;
+        discovery_request.available_datasets=execution.tooling.available_datasets;
+        if (compile_agent_route_catalog(discovery_request,execution.plan_store,execution.scope,
+                method_route_candidates(execution,*method),execution.tooling,{},catalog,catalog_error)) {
+            for (const auto & candidate:catalog.candidates) {
+                if (!candidate.workflow || !candidate.workflow_definition ||
+                        !workflow_supports_call_return(*candidate.workflow_definition) || methods.size()>=32 ||
+                        !seen.emplace(candidate.workflow->workflow_ref,candidate.workflow->workflow_revision).second) continue;
+                methods.push_back({{"workflow_ref",candidate.workflow->workflow_ref},{"revision",candidate.workflow->workflow_revision},
+                    {"purpose",candidate.description.substr(0,512)}});
+            }
         }
+        request.prompt += "\n[Registered workflow choices; route authority still checked at call time]\n"+methods.dump()+
+            "\nUse ordinary tools or reasoning when no listed workflow fits. Unlisted workflows are unavailable for this call scope.";
+    }
+    if (active && !active->workflow_call_stack.empty()) {
+        request.prompt="[Parent assignment; background, not this child's completion target]\n"+request.prompt;
+        request.prompt += "\n[Host workflow call scope]\n"
+            "Current workflow: "+(active->workflow_definition ? active->workflow_definition->workflow_ref : std::string{})+
+            "\nPurpose: "+execution.selected_route.description+"\n"
+            "This is a called child workflow. Assess completion only for the observations and cleanup "
+            "assigned to this child. Returning to the caller, parent synthesis and subsequent repair "
+            "are host-controlled work after this child reaches its terminal state; they are not "
+            "missing child evidence and must not cause another child inspection. Preserve any "
+            "unresolved child-specific requirement or concrete limitation.";
     }
 
     request.project_graph_context = execution.project_graph_context;
@@ -1694,13 +1769,33 @@ static bool transition_to_workflow(
         std::string & error, json & capacity_pending) {
     error.clear();
     resolution = common_agent_continuation_outcome::failed;
-    if (!plan.workflow_definition ||
-            (plan.workflow_definition->continuation_workflow_targets.empty() &&
-             plan.workflow_definition->continuation_links.empty())) {
+    const auto method_call=common_agent_method_workflow_call(plan);
+    const bool calling_method=!method_call.is_null();
+    // Method calls reuse the continuation admission and materialization path.
+    // Only the source descriptor differs: no workflow graph is installed for the parent.
+    common_plan_workflow_definition method_source;
+    if (calling_method) {
+        method_source.workflow_ref="method:"+plan.derived_from_plan_id.value_or(plan.id);
+        method_source.workflow_revision=plan.source_revision;
+        method_source.continuation_workflow_targets={method_call["workflow_ref"].get<std::string>()};
+    }
+    const auto * source_definition=calling_method ? &method_source :
+        (plan.workflow_definition ? &*plan.workflow_definition : nullptr);
+    if (!source_definition ||
+            (source_definition->continuation_workflow_targets.empty() &&
+             source_definition->continuation_links.empty())) {
         error = "workflow handoff has no declared continuation targets";
         return false;
     }
-    const common_plan_observation * legacy_trigger_observation =
+    common_plan_observation method_trigger;
+    if (calling_method) {
+        const auto observation=std::find_if(plan.observations.begin(),plan.observations.end(),[&](const auto & item){
+            return item.id==method_call["observation_id"].get<std::string>();
+        });
+        if (observation==plan.observations.end()) {error="method call lost its source review";return false;}
+        method_trigger=*observation;
+    }
+    const common_plan_observation * legacy_trigger_observation = calling_method ? &method_trigger :
         successful_workflow_observation(plan, {}, true);
     std::vector<common_agent_dataset_descriptor> produced;
     for (const auto & observation : plan.observations) {
@@ -1715,8 +1810,8 @@ static bool transition_to_workflow(
             produced.push_back(std::move(descriptor));
         }
     }
-    const std::string source_state = plan.workflow_definition
-        ? common_plan_workflow_completed_state(plan, *plan.workflow_definition) : std::string{};
+    const std::string source_state = calling_method ? method_call["phase_id"].get<std::string>() :
+        common_plan_workflow_completed_state(plan, *source_definition);
     const auto finish_resolution = [&](common_agent_continuation_outcome outcome, const std::string & reason) {
         resolution=outcome;
         common_plan_operation record;
@@ -1726,16 +1821,16 @@ static bool transition_to_workflow(
         record.observation=common_plan_observation{"workflow_resolution:"+std::to_string(plan.version),
             "workflow_continuation_resolution",json{{"outcome",outcome==common_agent_continuation_outcome::not_applicable ? "not_applicable" :
                 outcome==common_agent_continuation_outcome::transitioned ? "transitioned" : "failed"},
-                {"reason",reason},{"workflow",plan.workflow_definition->workflow_ref},
-                {"revision",plan.workflow_definition->workflow_revision},{"terminal_state",source_state},
+                {"reason",reason},{"workflow",source_definition->workflow_ref},
+                {"revision",source_definition->workflow_revision},{"terminal_state",source_state},
                 {"segment",plan.route_binding ? plan.route_binding->workflow_step_start_index : 0},
                 {"evidence_fingerprint",common_agent_workflow_evidence_fingerprint(plan)}}.dump(),1.0f};
         common_plan_state saved;
         return execution.plan_store.apply(record,saved,error);
     };
-    const bool source_graph_terminal = !plan.workflow_definition->transitions.empty() &&
-        std::find(plan.workflow_definition->terminal_states.begin(), plan.workflow_definition->terminal_states.end(),
-            source_state) != plan.workflow_definition->terminal_states.end();
+    const bool source_graph_terminal = !source_definition->transitions.empty() &&
+        std::find(source_definition->terminal_states.begin(), source_definition->terminal_states.end(),
+            source_state) != source_definition->terminal_states.end();
     const std::string default_transition_id = [&]() {
         const auto * terminal = workflow_continuation_observation(plan, {}, false);
         if (terminal && terminal->source == "workflow_terminal_choice") {
@@ -1784,29 +1879,14 @@ static bool transition_to_workflow(
     auto request = make_agent_runtime_driver_request(execution);
     request.prompt = original_prompt;
     common_agent_route_catalog catalog;
-    auto continuation_candidates = execution.installed_blueprint_candidates;
-    if (tooling.template_libraries) {
-        const auto & libraries = *tooling.template_libraries;
-        if (const auto * origin = libraries.find(plan.derived_from_plan_id.value_or(std::string{}))) {
-            continuation_candidates.clear();
-            for (const auto & member : origin->blueprints) {
-                const auto definition = libraries.definitions.find(member.second);
-                if (definition != libraries.definitions.end()) continuation_candidates.push_back(
-                    common_agent_template_candidate(origin->library_id + ":" + member.first, definition->second));
-            }
-        } else {
-            continuation_candidates.erase(std::remove_if(continuation_candidates.begin(), continuation_candidates.end(),
-                [](const auto & candidate) { return candidate.persisted_id.rfind("library:", 0) == 0; }),
-                continuation_candidates.end());
-        }
-    }
+    auto continuation_candidates = method_route_candidates(execution, plan);
     if (!compile_agent_route_catalog(request, execution.plan_store, execution.scope,
             continuation_candidates, tooling, {}, catalog, error)) {
         error = "workflow continuation route compilation failed: " + error;
         return false;
     }
-    const auto & targets = plan.workflow_definition->continuation_workflow_targets;
-    const auto & links = plan.workflow_definition->continuation_links;
+    const auto & targets = source_definition->continuation_workflow_targets;
+    const auto & links = source_definition->continuation_links;
     std::set<std::string> eligible_link_ids;
     std::map<std::string, const common_plan_observation *> link_observations;
     std::map<std::string, std::string> link_fingerprints;
@@ -1819,9 +1899,9 @@ static bool transition_to_workflow(
         const bool state_matches = link.source_terminal_state.empty() || link.source_terminal_state == source_state;
         const bool transition_matches = link.source_transition_id.empty() || link.source_transition_id == default_transition_id;
         const bool declared_terminal = link.source_terminal_state.empty() ||
-            std::find(plan.workflow_definition->terminal_states.begin(), plan.workflow_definition->terminal_states.end(),
-                link.source_terminal_state) != plan.workflow_definition->terminal_states.end();
-        const bool actual_terminal = plan.workflow_definition->transitions.empty() || source_graph_terminal;
+            std::find(source_definition->terminal_states.begin(), source_definition->terminal_states.end(),
+                link.source_terminal_state) != source_definition->terminal_states.end();
+        const bool actual_terminal = source_definition->transitions.empty() || source_graph_terminal;
         bool bindings_present = true;
         std::string missing_binding;
         std::vector<std::string> supporting_values;
@@ -1889,8 +1969,8 @@ static bool transition_to_workflow(
         const auto uses = std::count_if(plan.workflow_continuation_history.begin(),
             plan.workflow_continuation_history.end(), [&](const auto & record) {
                 return record.link_id == link_id &&
-                    record.source_workflow_ref == plan.workflow_definition->workflow_ref &&
-                    record.source_workflow_revision == plan.workflow_definition->workflow_revision;
+                    record.source_workflow_ref == source_definition->workflow_ref &&
+                    record.source_workflow_revision == source_definition->workflow_revision;
             });
         if (!bindings_present) continuation_gaps.push_back(link.target_workflow_ref +
             " missing source binding " + missing_binding);
@@ -1938,10 +2018,11 @@ static bool transition_to_workflow(
                 return link_applies_to_candidate(link, candidate);
             });
             const bool legacy_applicable = legacy_target && legacy_trigger_observation != nullptr &&
-                !produced.empty() && (plan.workflow_definition->transitions.empty() || source_graph_terminal);
+                (calling_method || !produced.empty()) && (source_definition->transitions.empty() || source_graph_terminal);
             return !legacy_applicable && !linked_target;
         }), catalog.candidates.end());
     if (catalog.candidates.empty()) {
+        if (calling_method) {error="requested method workflow is unavailable or outside authority";return false;}
         const bool required_target_missing = std::any_of(links.begin(), links.end(), [&](const auto & link) {
             return !link.optional && eligible_link_ids.count(continuation_link_identity(link));
         });
@@ -2093,10 +2174,10 @@ static bool transition_to_workflow(
     std::vector<common_agent_tool_argument_binding> route_bindings;
     for (const auto & binding : execution.tool_argument_bindings) {
         if (binding.lifetime == common_agent_tool_argument_binding_lifetime::workflow_route) continue;
-        if (std::find(selected.resolved_tools.begin(), selected.resolved_tools.end(),
-                binding.tool_name) != selected.resolved_tools.end()) {
-            route_bindings.push_back(binding);
-        }
+        // Execution-scoped host constraints remain valid for later child
+        // routes, even when this particular route does not expose their tool.
+        // Argument binding never grants tool authority; the envelope does.
+        route_bindings.push_back(binding);
     }
     if (target_transition != nullptr) {
         const auto graph_tool = std::find_if(route_tools.begin(), route_tools.end(), [&](const auto & tool) {
@@ -2201,7 +2282,7 @@ static bool transition_to_workflow(
         }
         for (auto & item : bound_by_tool) {
             route_bindings.push_back({item.first, item.second.dump(),
-                "workflow-continuation:" + plan.workflow_definition->workflow_ref, false,
+                "workflow-continuation:" + source_definition->workflow_ref, false,
                 common_agent_tool_argument_binding_lifetime::workflow_route});
         }
     }
@@ -2351,6 +2432,10 @@ static bool transition_to_workflow(
     binding.graph_revision = selected.graph_revision;
     binding.execution_envelope_fingerprint = envelope.fingerprint;
     binding.policy_revision = envelope.policy_revision;
+    if (calling_method) {
+        binding.continuation_link_id="method-call:"+method_call["request_id"].get<std::string>();
+        binding.continuation_source_fingerprint=source_fingerprint;
+    }
     if (selected_link != nullptr) {
         binding.continuation_link_id = continuation_link_identity(*selected_link);
         binding.continuation_source_fingerprint = source_fingerprint;
@@ -2358,8 +2443,11 @@ static bool transition_to_workflow(
     std::optional<common_plan_workflow_continuation_record> continuation_record;
     if (selected_link != nullptr) continuation_record = common_plan_workflow_continuation_record{
         continuation_link_identity(*selected_link), source_fingerprint,
-        plan.workflow_definition->workflow_ref, plan.workflow_definition->workflow_revision,
+        source_definition->workflow_ref, source_definition->workflow_revision,
         source_state, selected.workflow->workflow_ref, selected.workflow->workflow_revision};
+    if (calling_method) continuation_record=common_plan_workflow_continuation_record{
+        binding.continuation_link_id,source_fingerprint,method_source.workflow_ref,method_source.workflow_revision,
+        source_state,selected.workflow->workflow_ref,selected.workflow->workflow_revision};
     if (continuation_record) continuation_record->source_observation_id = trigger_observation->id;
     common_plan_state transitioned;
     const std::string reason = "verified workflow output selected a declared continuation link";
@@ -2368,17 +2456,18 @@ static bool transition_to_workflow(
             return step.tool_call && (step.status == common_plan_step_status::completed ||
                 common_plan_workflow_failure_handled(plan, step));
         });
-    if (prior_tool_step == plan.steps.rend()) {
+    if (!calling_method && prior_tool_step == plan.steps.rend()) {
         error = "workflow transition has no completed or host-handled source tool step";
         return false;
     }
-    const std::string prior_tool_step_id = prior_tool_step->id;
+    const std::string prior_tool_step_id = prior_tool_step==plan.steps.rend() ? std::string{} : prior_tool_step->id;
     for (size_t index = 0; index < dataset_steps.size(); ++index) {
         auto & step = dataset_steps[index];
         step.status = common_plan_step_status::pending;
-        if (index == 0) {
-            step.depends_on.push_back(prior_tool_step_id);
-        }
+        if (calling_method) step.method_phase_id=source_state;
+        else if (!plan.workflow_call_stack.empty() && !plan.workflow_call_stack.back().caller_method_phase_id.empty())
+            step.method_phase_id=plan.workflow_call_stack.back().caller_method_phase_id;
+        if (index == 0 && !prior_tool_step_id.empty()) step.depends_on.push_back(prior_tool_step_id);
     }
     std::optional<common_plan_observation> handoff;
     if (trigger_observation != nullptr) {
@@ -2406,22 +2495,20 @@ static bool transition_to_workflow(
         handoff->summary = snapshot.dump();
     }
     std::optional<common_plan_workflow_call_frame> call_frame;
-    if (selected_link != nullptr && selected_link->returns_to_caller) {
+    if (calling_method || (selected_link != nullptr && selected_link->returns_to_caller)) {
         if (plan.workflow_call_stack.size() >= 8) {
             error = "workflow call depth limit reached";
             return false;
         }
-        if (!selected.workflow_definition->continuation_workflow_targets.empty() ||
-                std::any_of(selected.workflow_definition->continuation_links.begin(),
-                    selected.workflow_definition->continuation_links.end(), [](const auto & link) {
-                        return !link.returns_to_caller;
-                    })) {
+        if (!workflow_supports_call_return(*selected.workflow_definition)) {
             error = "called workflow must return from its continuations";
             return false;
         }
         call_frame = common_plan_workflow_call_frame{};
-        call_frame->call_id = continuation_link_identity(*selected_link);
-        call_frame->return_state = selected_link->return_state;
+        call_frame->call_id = binding.continuation_link_id;
+        call_frame->return_state = calling_method ? source_state : selected_link->return_state;
+        call_frame->caller_method_phase_id=calling_method ? source_state :
+            (!plan.workflow_call_stack.empty() ? plan.workflow_call_stack.back().caller_method_phase_id : std::string{});
         call_frame->caller_workflow = plan.selected_workflow;
         call_frame->caller_definition = plan.workflow_definition;
         call_frame->caller_route = plan.route_binding;
@@ -2456,7 +2543,7 @@ static bool transition_to_workflow(
     execution.orchestration_config.prompt = original_prompt;
     execution.pre_turn_events.push_back({common_agent_event_type::route_selection_evaluated,
         nlohmann::ordered_json{{"type", "workflow_continuation"},
-            {"from_workflow", plan.workflow_definition->workflow_ref},
+            {"from_workflow", source_definition->workflow_ref},
             {"to_workflow", execution.selected_route.workflow->workflow_ref},
             {"source_terminal_state", source_state},
             {"link_id", binding.continuation_link_id},
