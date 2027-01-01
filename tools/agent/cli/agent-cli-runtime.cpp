@@ -1852,7 +1852,7 @@ public:
         if (phased_method) system.content += "Do not emit work_plan, work_phase or phase verdicts in a planner reply; those belong to reflection. Plan executable or reasoning steps only.\n";
         if (method_dsl_reasoning) system.content +=
             "For a reasoning-only slice, make plan goal the current phase's concrete reasoning objective. "
-            "The host retains the complete user assignment; later phases handle source inspection and execution.\n";
+            "For an analysis or review phase with sufficient retained evidence, plan one bare `step | reason` with that phase objective as plan goal; do not answer the user in a planner reply. The host retains the complete user assignment and performs final synthesis.\n";
         if (request.method_remaining_new_steps) system.content +=
             "The existing durable plan has capacity for only " + std::to_string(*request.method_remaining_new_steps) +
             " new work steps. Repairs replace existing failed steps; they do not consume a new slot. "
@@ -2890,7 +2890,8 @@ public:
                 "Reassess factual objections if the evidence fingerprint changed. Never invent issue or evidence identities.\n";
             if(compact_dsl_output && !excerpt_handles.empty()) user.content +=
                 "Eligible excerpt observation handles: " + json(excerpt_handles).dump() + "\n" +
-                "DSL excerpt assessment: part observation_id=\"eN\" excerpt=\"exact inspected text\" status=\"reviewed\" reason=\"assessment\" evidence_ids=[\"eN\"]. "
+                "DSL excerpt assessment: part observation_id=\"eN\" excerpt=\"exact inspected text\" status=\"reviewed\" reason=\"assessment\" evidence_ids=[\"eN\"].\n";
+            if(compact_dsl_output) user.content +=
                 "DSL checklist: issue description=\"blocking defect\" correction=\"specific correction\" previous_issue_id=\"prior ID\" "
                 "(omit previous_issue_id for new defects; optional evidence_ids=[\"host evidence ID\"]); "
                 "resolved \"prior ID\"; advisory \"nonblocking suggestion\".\n";
@@ -2936,7 +2937,7 @@ public:
                     "Compare the draft with the request and verified evidence. "
                     "When the draft satisfies the request, return `reflect action accept` and `task_outcome satisfied`; include any required phase verdicts, but no guidance or explanation of a nonexistent defect. "
                     "Otherwise return `reflect action revise_response` "
-                    "or `reflect action revise_plan`. For a revision, write `guidance \"actual defect and correction\"`, citing the affected finding or evidence. "
+                    "or `reflect action revise_plan`. For a revision, write `guidance \"actual defect and correction\"`, citing the affected finding or evidence. Use at most four guidance lines, each at most 512 characters. "
                     "Use revise_response for wording or synthesis with sufficient evidence; use revise_plan "
                     "when evidence or an operation is missing. Only if further work is impossible, return "
                     "`reflect action fail_bounded`, then `task_outcome blocked`, then guidance explaining the obstacle.\n";

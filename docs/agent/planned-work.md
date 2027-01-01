@@ -105,9 +105,48 @@ python3 scripts/test-agent-planned-work.py --build build-merge \
   --model-config /path/to/agent-host-config.json --output /path/to/new-results
 ```
 
-It creates isolated stores and a read-only source fixture, runs development
-diagnosis and CSV analysis sequentially, and retains protocol and generation
-traces. Acceptance requires a concrete saved outline, closed phases and the
-expected answer. This fixture does not establish autonomous code modification
+It creates a separate daemon, stores and resource inventory for each read-only
+assignment, runs development diagnosis and CSV analysis sequentially, and retains
+protocol and generation traces. Use `--case development` or `--case data` to run
+one assignment. Repository reads and the standard `resource.read` path are
+available; no file mutations or network tools are authorized. Project-scoped
+read receipts remain reusable in production, so separate session IDs alone do
+not isolate these experiments. Acceptance requires a concrete saved outline, closed phases, an empty
+workflow call stack, actual source-read and calculation observations, and the
+expected answer. The fixture explicitly sets `limits.max_continuations` to eight;
+putting this field under `runtime` would leave the default limit of two active. This fixture does not establish autonomous code modification
 or recovery from a process crash during a real model run; those are distinct
 from the scripted driver cancellation and durable-store tests.
+
+
+### Validation snapshot: 2027-01-01
+
+The affected binaries compile and all twelve focused CTest cases pass, including
+DSL checklist resolution without resource excerpts, phased methods, direct and
+nested workflow calls, checkpoint recovery and durable plan stores.
+
+Real Luna HTTP execution has demonstrated both assignments separately:
+
+- Development: concrete phases were saved, the code overview returned to its
+  caller, source reads established `left - right`, the reported correction was
+  `left + right`, and `math.calculate` verified `2 + 3 = 5`. All phases closed.
+- CSV: source reads established `a=3, b=5, c=7`, `math.calculate` verified 15,
+  and all phases closed.
+
+These are successful individual runs, not evidence of reliable repeated
+execution. Earlier paired runs shared project-scoped resource receipts; the
+current fixture now isolates each daemon and resource store. Its first fully
+isolated run failed both assignments at the planning/review contract boundary:
+the development review omitted an earlier phase, then emitted malformed
+`evidence_ids[]`; the data review attempted to revise a phase after reasoning
+had already executed within it. No successful outcome is claimed for that run.
+The host retained the pending plan and rejected the invalid revisions rather
+than changing executed identities or accepting unsupported completion.
+
+Remaining validation work is reliable initial outline refinement before work
+starts, and consistently valid review output under the HTTP backend's locally
+validated compact DSL. The backend does not enforce the supplied GBNF. The
+current implementation is therefore not yet established as reliable autonomous
+planned work, despite passing the deterministic integration tests and individual
+model demonstrations. Do not remove the outline or checklist safeguards to make
+a model smoke pass.

@@ -7,6 +7,7 @@ from pathlib import Path
 import secrets
 import socket
 import subprocess
+import sys
 import time
 
 
@@ -15,9 +16,29 @@ def main():
     parser.add_argument('--build', type=Path, required=True)
     parser.add_argument('--model-config', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--case', choices=('all', 'development', 'data'), default='all')
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(mode=0o700)
+    if args.case == 'all':
+        # Project-scoped workspace read receipts are intentionally reusable in
+        # production. Independent experiments must not share their resource store.
+        reports = []
+        for name in ('development', 'data'):
+            output = root / name
+            with (root / (name + '.log')).open('w') as stream:
+                completed = subprocess.run([sys.executable, str(Path(__file__).resolve()),
+                    '--build', str(args.build.resolve()), '--model-config', str(args.model_config.resolve()),
+                    '--output', str(output), '--case', name], stdout=stream, stderr=stream)
+            result = output / 'result.json'
+            if result.exists():
+                reports.extend(json.loads(result.read_text()))
+            else:
+                reports.append({'case': name, 'passed': False, 'error': 'Case did not produce a result; inspect its log',
+                                'exit_code': completed.returncode})
+        (root / 'result.json').write_text(json.dumps(reports, indent=2))
+        print(json.dumps(reports))
+        return 0 if all(report['passed'] for report in reports) else 1
     repository = Path(__file__).resolve().parents[1]
     package = json.loads((repository / 'docs/examples/agent-bootstrap-workflows-v1.json').read_text())
     template = next(item for item in package['blueprints'] if item['id'] == 'planned-work-v1')
@@ -32,14 +53,14 @@ def main():
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
-    tools = ['repository.list', 'repository.read', 'repository.search', 'code.inspect', 'code.symbols', 'math.calculate']
+    tools = ['repository.list', 'repository.read', 'repository.search', 'code.inspect', 'code.symbols', 'math.calculate', 'resource.read']
     tokens = {name: secrets.token_hex(32) for name in ('development', 'data')}
     config = {
         'schema_version': 1, 'model': source['model'], 'models': source['models'],
         'bootstrap': {'package': str(repository / 'docs/examples/agent-bootstrap-workflows-v1.json')},
         'runtime': {'context_size': 32768, 'n_predict': 4096, 'n_threads': 8, 'n_gpu_layers': 99,
                     'memory_learn': 'off', 'agent_trace': True, 'generation_trace': True,
-                    'max_reflection_rounds': 8, 'max_plan_revisions': 6, 'max_continuations': 20},
+                    'max_reflection_rounds': 8, 'max_plan_revisions': 6},
         'stores': {name: {'backend': 'cozo', 'path': str(root / (name + '.cozo'))} for name in ('memory', 'plan', 'data')},
         'resources': {'blob_backend': 'fs', 'blob_root': str(root / 'resources'),
                       'metadata_backend': 'cozo', 'metadata_db': str(root / 'resources.cozo')},
@@ -53,7 +74,7 @@ def main():
                                        'namespace': 'local', 'project': 'planned', 'tool_profile': 'fixture', 'allow_writes': False}
                                       for name in tokens]}},
         'limits': {'worker_count': 1, 'inference_max_active': 1, 'max_tool_rounds': 16,
-                   'max_turn_seconds': 240, 'turn_timeout_ms': 240000},
+                   'max_continuations': 8, 'max_turn_seconds': 240, 'turn_timeout_ms': 240000},
         'jsonl': {'unix_socket': {'enabled': True, 'path': str(root / 'agent.sock'), 'mode': 384}},
     }
     path = root / 'config.json'
@@ -80,6 +101,8 @@ def main():
             ('data', 'Use planned-work-v1 to analyze counts.csv. Establish concrete saved work phases, read the actual rows, verify the total with math.calculate, then review the complete result. Reuse inspected evidence and do not edit files. Report the total 15.', '15'),
         ]
         for name, task, expected in cases:
+            if args.case != name:
+                continue
             output = root / name
             command = ['python3', str(repository / 'scripts/agent-codex-runtime-smoke.py'),
                        '--url', 'http://127.0.0.1:' + str(port) + '/mcp', '--output', str(output), '--delegate',
@@ -122,4 +145,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

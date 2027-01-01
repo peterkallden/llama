@@ -557,6 +557,20 @@ static void check_method_recovery_contracts() {
     const auto dsl_verdict=make_llama_cli_reflection_engine(dsl_review,config)->evaluate_result(request,plan,"draft",error);
     require(error.empty() && dsl_verdict.issues.size()==1 && dsl_verdict.issues[0].evidence_ids==std::vector<std::string>{evidence_id},
         "DSL review lost evidence provenance: "+error);
+    {
+        auto resolved_request=request;
+        resolved_request.review_checklist.round=1;
+        resolved_request.review_checklist.blocking.push_back({"review-1-1", "Missing qualification", "Qualify the result", {evidence_id}});
+        planner_prompt_inference resolved_review;
+        resolved_review.replies={"reflect action accept\ntask_outcome satisfied\nresolved \"review-1-1\""};
+        const auto accepted=make_llama_cli_reflection_engine(resolved_review,config)->evaluate_result(
+            resolved_request,plan,"Qualified result",error);
+        const auto & prompt=resolved_review.requests.front().messages.back().content;
+        require(error.empty() && accepted.resolved_issue_ids==std::vector<std::string>{"review-1-1"} &&
+            prompt.find("No resource text excerpts are eligible")!=std::string::npos &&
+            prompt.find("resolved \"prior ID\"")!=std::string::npos,
+            "DSL checklist resolution depended on resource excerpt eligibility: "+error);
+    }
     request.tool_output_format=common_agent_tool_output_format::native;
     auto unknown=review;unknown.replace(unknown.find("e1"),2,"e999");
     planner_prompt_inference invalid_review;invalid_review.replies={unknown,unknown};
