@@ -1849,7 +1849,9 @@ public:
             ? "Choose one supplied ready phase. The first line is `phase " + phase_handles.front() +
               "` (or another listed phase handle), then a newline and `plan goal=\"...\"`. Do not emit placeholder tokens.\n"
             : "Select one supplied ready method phase in the top-level method_phase field. Plan its concrete work.\n";
-        if (phased_method) system.content += "Do not emit work_plan, work_phase or phase verdicts in a planner reply; those belong to reflection. Plan executable or reasoning steps only.\n";
+        if (phased_method) system.content += "Do not emit work_plan, work_phase or phase verdicts in a planner reply; those belong to reflection. Plan executable or reasoning steps only. "
+            "Method review requests workflow calls and the host runs them; workflows are not planner tools. "
+            "Use available ordinary tools, or a reasoning step to identify a needed workflow for the next method review. Do not invent a workflow-call tool or answer that planning is impossible because it is absent.\n";
         if (method_dsl_reasoning) system.content +=
             "For a reasoning-only slice, make plan goal the current phase's concrete reasoning objective. "
             "For an analysis or review phase with sufficient retained evidence, plan one bare `step | reason` with that phase objective as plan goal; do not answer the user in a planner reply. The host retains the complete user assignment and performs final synthesis.\n";
@@ -2845,6 +2847,14 @@ public:
             user.content += common_agent_render_result_requirements(plan);
             user.content += evidence_references.project_method(common_agent_render_method_progress(plan));
             if (parent_method_review) {
+                auto choices=json::array();
+                for (const auto & choice:request.method_workflow_choices) {
+                    if (choices.size()>=32) break;
+                    choices.push_back({{"workflow_ref",choice.workflow_ref},{"revision",choice.revision},{"purpose",choice.purpose}});
+                }
+                user.content += "\n[Registered workflow choices; route authority still checked at call time]\n"+choices.dump()+
+                    "\nOnly method review requests these calls through next_work_kind and next_work_goal on a remaining phase. "
+                    "The operation planner does not call workflows. Use ordinary tools or reasoning when none fits; unlisted workflows are unavailable.\n";
                 user.content += "\n[Available registered operations for this review]\n";
                 for (const auto & tool : scoped_tools) user.content += tool.name + "\n";
                 user.content += "These names identify available contracts, not permission to bypass their prerequisites. "
@@ -3085,7 +3095,7 @@ public:
                     : "\n[Regeneration]\nThe previous reflection was incomplete or structurally invalid. "
                       "Regenerate one complete JSON object from the beginning. Do not continue partial JSON "
                       "or include commentary.";
-                if (!error.empty()) attempt.content += "\n[Host validation error]\n" + evidence_references.project(error.substr(0, 1024));
+                if (!error.empty()) attempt.content += "\n[Host validation error]\n" + evidence_references.project_method(evidence_references.project(error.substr(0, 1024)));
             }
             const auto make_attempt = [&] {
                 return make_agent_runtime_generation_request(request,

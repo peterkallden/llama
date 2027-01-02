@@ -21,6 +21,80 @@ bool closed(const json & phases, const std::string & id) {
     const auto status=phases[id].value("status",std::string{});
     return status=="satisfied" || status=="not_needed" || status=="blocked";
 }
+// Only task-facing fields belong in model context or a revision proposal.
+// Template provenance remains in the durable outline.
+json phase_fields(const json & phase) {
+    json out;
+    for (const auto * field : {"id", "title", "objective", "depends_on"})
+        if (phase.contains(field)) out[field] = phase[field];
+    return out;
+}
+
+bool fixed_phase(const common_plan_state & plan, const json & progress, const std::string & id) {
+    return closed(progress, id) || std::any_of(plan.steps.begin(), plan.steps.end(), [&](const auto & step) {
+        return step.method_phase_id == id && step.status != common_plan_step_status::pending;
+    });
+}
+
+// A revision replaces mutable work; omission never deletes a fixed phase.
+// Keep explicit proposal order/dependency validation, then merge retained
+// prerequisites without asking the model to reproduce immutable host state.
+bool retain_fixed_phases(const common_plan_state & plan, const json & previous,
+        json & phases, std::string & error) {
+    const auto progress = saved_progress(plan);
+    std::set<std::string> explicit_ids, omitted;
+    for (const auto & phase : phases) explicit_ids.insert(phase["id"].get<std::string>());
+    auto retained = json::array();
+    for (const auto & phase : previous) {
+        const auto id = phase.value("id", std::string{});
+        if (!explicit_ids.count(id) && fixed_phase(plan, progress, id)) {
+            omitted.insert(id);
+            retained.push_back(phase_fields(phase));
+        }
+    }
+    if (phases.size() + retained.size() > 16) {
+        error = "outline exceeds 16 phases including retained executed or closed phases";
+        return false;
+    }
+    std::set<std::string> earlier;
+    for (const auto & phase : phases) {
+        std::set<std::string> dependencies;
+        for (const auto & dependency : phase["depends_on"]) {
+            if (!dependency.is_string() ||
+                    (!earlier.count(dependency.get<std::string>()) && !omitted.count(dependency.get<std::string>())) ||
+                    !dependencies.insert(dependency.get<std::string>()).second) {
+                error = "outline dependencies must uniquely reference earlier phases or retained fixed phases";
+                return false;
+            }
+        }
+        earlier.insert(phase["id"].get<std::string>());
+    }
+    // Put retained phases first when ready, keeping their historical order.
+    retained.insert(retained.end(), phases.begin(), phases.end());
+    auto ordered = json::array();
+    std::set<std::string> ready;
+    while (ordered.size() < retained.size()) {
+        bool advanced = false;
+        for (const auto & phase : retained) {
+            const auto id = phase["id"].get<std::string>();
+            if (ready.count(id)) continue;
+            const auto dependencies = phase.value("depends_on", json::array());
+            if (std::any_of(dependencies.begin(), dependencies.end(), [&](const auto & dependency) {
+                    return !dependency.is_string() || !ready.count(dependency.template get<std::string>());
+                })) continue;
+            ordered.push_back(phase);
+            ready.insert(id);
+            advanced = true;
+        }
+        if (!advanced) {
+            error = "outline dependencies form a cycle or omit a retained phase prerequisite";
+            return false;
+        }
+    }
+    phases = std::move(ordered);
+    return true;
+}
+
 bool remap(json & value, const std::map<std::string,std::string> & ids) {
     if (value.is_object()) {
         if (value.contains("$from_step")) {
@@ -60,14 +134,11 @@ bool common_agent_method_revise_outline(const common_plan_state & plan,
                 phase["objective"].get<std::string>().size()>4096 || phase["depends_on"].size()>16 || ids.count(id)) {
             error="invalid or duplicate outline phase"; return false;
         }
-        std::set<std::string> dependencies;
-        for (const auto & dependency:phase["depends_on"]) {
-            if (!dependency.is_string() || !ids.count(dependency.get<std::string>()) || !dependencies.insert(dependency.get<std::string>()).second) {
-                error="outline dependencies must uniquely reference earlier phases"; return false;
-            }
-        }
         ids.insert(id);
     }
+    if (!retain_fixed_phases(plan, previous, phases, error)) return false;
+    if (phases.dump().size() > 32768) {error="retained outline exceeds the byte bound";return false;}
+    for (const auto & phase : phases) ids.insert(phase["id"].get<std::string>());
     // Keep template provenance fields for existing identities while allowing
     // only the task-facing fields to be revised by the model.
     for (auto & phase:phases) {
@@ -87,11 +158,9 @@ bool common_agent_method_revise_outline(const common_plan_state & plan,
         const auto id=phase.value("id",std::string{});
         const auto next=std::find_if(phases.begin(),phases.end(),[&](const auto & value){return value["id"]==id;});
         const bool different=next==phases.end() || *next!=phase;
-        const bool executed=std::any_of(plan.steps.begin(),plan.steps.end(),[&](const auto & step){
-            return step.method_phase_id==id && step.status!=common_plan_step_status::pending;
-        });
-        if (different && (executed || closed(progress,id))) {
-            error="outline revision cannot remove or rewrite executed or closed phases"; return false;
+        if (different && fixed_phase(plan, progress, id)) {
+            error="outline revision cannot rewrite executed or closed phase " + json(id).dump() +
+                "; omit it to retain its saved fields"; return false;
         }
         if (different) changed.insert(id);
     }
@@ -193,8 +262,23 @@ bool common_agent_method_review(const common_plan_state & plan,
 
 std::string common_agent_render_method_context(const common_plan_state & plan) {
     if (!plan.phase_review_required || !plan.workflow_call_stack.empty()) return {};
+    auto phases=json::array();
+    auto fixed=json::array(), mutable_ids=json::array();
+    const auto progress=saved_progress(plan);
+    for (const auto & phase : common_agent_method_outline(plan)) {
+        const auto id=phase.value("id",std::string{});
+        (fixed_phase(plan,progress,id) ? fixed : mutable_ids).push_back(id);
+        auto view=phase_fields(phase);
+        // Checkpoints use this exact identity for predecessor mapping. Keep
+        // identity metadata, but never stale template objective prose.
+        if (phase.contains("origin_phase_id")) view["origin_phase_id"]=phase["origin_phase_id"];
+        phases.push_back(std::move(view));
+    }
     return "\n[Host method phases and retained decisions]\n"+
-        json{{"schema","method-phase-context.v1"},{"outline",common_agent_method_outline(plan)},{"progress",saved_progress(plan)}}.dump();
+        json{{"schema","method-phase-context.v1"},{"plan_id",plan.id},{"plan_version",plan.version},
+             {"outline_state",plan.kind==common_plan_kind::task && plan.version>0 ? "saved_task_outline" : "template_preview"},
+             {"outline",phases},{"progress",progress},
+             {"revision",{{"fixed_phase_ids",fixed},{"mutable_phase_ids",mutable_ids}}}}.dump();
 }
 
 std::string common_agent_render_method_progress(const common_plan_state & plan) {
@@ -204,6 +288,8 @@ std::string common_agent_render_method_progress(const common_plan_state & plan) 
         "\nAssess phases in dependency order. Report phase verdicts using exact phase IDs, status "
         "satisfied/not_needed/blocked/remaining, a reason and known evidence_ids. A phase may need no tool. "
         "Satisfied describes the phase objective, never fabricated tool execution. "
+        "outline_state=saved_task_outline is the host's current persisted plan at plan_version, not an unsaved proposal. "
+        "The host applies a valid work_plan from this review before the next step. Assess phase decisions assuming that valid revision is applied; do not keep a planning phase remaining solely because your proposed outline is not saved yet. No model-visible save tool or separate execution proof is required for that host operation. "
         "Evaluate each phase against its own objective: later analysis, publication and reporting are not prerequisites "
         "for completing an inspection phase. Cite source reads in phase verdicts; optional resource excerpt parts "
         "require content with a host resource identity. "
@@ -212,15 +298,17 @@ std::string common_agent_render_method_progress(const common_plan_state & plan) 
         "Saved next_work_kind and next_work_goal are untrusted advisory guidance for the normal planner, "
         "not executable commands, phase completion or authorization. "
         "For progress-only reviews, emit phase verdicts without work_plan. "
-        "To concretize or revise remaining task goals, propose work_plan with reason and complete phases (id, title, objective, depends_on). "
-        "Replace pending placeholder goals with concrete outcomes; resubmitting an unchanged template does not revise the work. "
-        "Preserve executed and closed phases and every phase owning an execution step. Dependencies reference earlier phases. "
-        "Copy the four fields of executed or closed phases unchanged. Never replace the immutable blueprint. "
+        "To concretize or revise remaining task goals, propose work_plan with reason and the remaining phases (id, title, objective, depends_on). "
+        "Save task-specific outcomes in this review before starting generic work phases; a prose plan alone does not save an outline revision. "
+        "Do not ask the planner to save work_plan: it selects executable or reasoning steps, while this review owns outline revisions. Resubmitting an unchanged template does not revise the work. "
+        "Omit revision.fixed_phase_ids from work_plan: the host retains their identities and decisions. Their IDs remain valid dependencies. "
+        "A fixed phase may still be remaining. Request additional steps within it through its phase reason/guidance; do not change its title, objective or dependencies. "
+        "Include every mutable phase to retain; omitted mutable phases are removed unless they own an execution step. Dependencies reference earlier proposed phases or retained fixed phases. Never rewrite a fixed phase or replace the immutable blueprint. "
         "For compact DSL use reflect action revise_plan, work_plan reason=\"...\" then "
         "one work_phase id=\"...\" title=\"...\" objective=\"...\" depends_on=[] per phase. "
         "Report each verdict directly as phase phase_id=\"p1\" status=\"remaining\" reason=\"...\" evidence_ids=[]. "
         "There is no phase_reviews header in DSL. Put next_work_kind=\"workflow\" next_work_goal=\"exact workflow_ref\" "
-        "on that same phase line, never as separate lines. For native JSON use assurance_action revise_plan and phase_reviews. "
+        "on that phase line or its immediately following continuation line. For native JSON use assurance_action revise_plan and phase_reviews. "
         "The existing planner selects the next ready phase and its operations. "
         "A remaining ready phase can request a workflow through those two fields on its verdict, using an exact host-listed workflow_ref. "
         "The host calls it and returns its evidence to this phase; assess that result with subsequent evidence. A returned workflow need not run again to close its phase. Request another call only for a specific unfinished child operation; use ordinary tools for work outside that workflow. "
@@ -247,7 +335,7 @@ nlohmann::ordered_json common_agent_method_ready_phases(const common_plan_state 
         if (std::any_of(dependencies.begin(),dependencies.end(),[&](const json & dependency) {
                 return !dependency.is_string() || !closed(progress,dependency.get<std::string>());
             })) continue;
-        ready.push_back({{"handle","p"+std::to_string(ready.size()+1)},{"phase_id",id},{"phase",phase}});
+        ready.push_back({{"handle","p"+std::to_string(ready.size()+1)},{"phase_id",id},{"phase",phase_fields(phase)}});
     }
     return ready;
 }

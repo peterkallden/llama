@@ -207,6 +207,43 @@ bool parse_reflection_dsl_tool(const std::string & source, nlohmann::json & outp
     return true;
 }
 
+// Outline directives have named fields and quoted text. Whitespace between
+// consecutive work_phase directives is a delimiter, never part of a field.
+// Keep quoted content and structured values byte-for-byte unchanged.
+std::string split_outline_directives(const std::string & text) {
+    std::istringstream input(text);
+    std::string line, output;
+    while (std::getline(input,line)) {
+        line=trim_reflection_text(line);
+        const bool outline_line=line.rfind("work_plan ",0)==0 || line.rfind("work_phase ",0)==0;
+        bool quoted=false, escaped=false;
+        size_t depth=0;
+        for (size_t i=0;i<line.size();++i) {
+            const char ch=line[i];
+            if (quoted) {
+                if (escaped) escaped=false;
+                else if (ch=='\\') escaped=true;
+                else if (ch=='\"') quoted=false;
+            } else if (ch=='\"') quoted=true;
+            else if (ch=='[' || ch=='{') ++depth;
+            else if ((ch==']' || ch=='}') && depth) --depth;
+            else if (outline_line && depth==0 && i>0 &&
+                    std::isspace(static_cast<unsigned char>(line[i-1])) &&
+                    line.compare(i,10,"work_phase")==0 && i+10<line.size() &&
+                    std::isspace(static_cast<unsigned char>(line[i+10]))) {
+                const auto preceding=line.find_last_not_of(" \t\r",i-1);
+                if (preceding!=std::string::npos && line[preceding]!='=') {
+                    while (!output.empty() && (output.back()==' ' || output.back()=='\t')) output.pop_back();
+                    output+='\n';
+                }
+            }
+            output+=ch;
+        }
+        output+='\n';
+    }
+    return output;
+}
+
 bool parse_reflection_dsl_fields(const std::string & source, nlohmann::json & output, std::string & error) {
     common_agent_tool_call call;
     if (!common_parse_model_tool_call(
@@ -624,17 +661,20 @@ bool common_reflection_parse_compact_dsl(
             break;
         }
     }
-    std::istringstream input(review_text);
+    std::istringstream input(split_outline_directives(review_text));
     std::string line;
     bool have_decision = false;
     size_t operation_count = 0;
     size_t line_number = 0;
+    bool phase_fields_open = false;
     std::string repair_arguments;
     while (std::getline(input, line)) {
         ++line_number;
         if (!line.empty() && line.back() == '\r') line.pop_back();
         line = trim_reflection_text(line);
         if (line.empty()) continue;
+        const bool follows_phase = phase_fields_open;
+        phase_fields_open = false;
         // A bounded quoted explanation following guidance is the same advisory
         // text, never an operation. Unrelated prose still fails the contract.
         if (have_decision && !guidance.empty() && line.front()=='"' &&
@@ -781,11 +821,31 @@ bool common_reflection_parse_compact_dsl(
                 return false;
             }
             ++operation_count;
+        } else if (verb == "next_work_kind" || verb == "next_work_goal") {
+            if (!follows_phase || !normalized.contains("phase_reviews")) {
+                error = "phase continuation fields require an immediately preceding phase";
+                return false;
+            }
+            json fields;
+            if (!parse_reflection_dsl_fields(line,fields,error)) return false;
+            auto & phase=normalized["phase_reviews"].back();
+            for (const auto & field:fields.items()) {
+                if ((field.key()!="next_work_kind" && field.key()!="next_work_goal") || phase.contains(field.key())) {
+                    error="invalid or duplicate phase continuation field: "+field.key();return false;
+                }
+                phase[field.key()]=field.value();
+            }
+            phase_fields_open=true;
         } else if (verb == "phase") {
             json fields;
-            if (!parse_reflection_dsl_fields(argument,fields,error)) return false;
+            if (!parse_reflection_dsl_fields(argument,fields,error)) {
+                error = "phase DSL line " + std::to_string(line_number) + ": " + error +
+                    "; use key=value fields, including evidence_ids=[]";
+                return false;
+            }
             if (!normalized.contains("phase_reviews")) normalized["phase_reviews"]=json::array();
             normalized["phase_reviews"].push_back(std::move(fields));
+            phase_fields_open=true;
         } else if (verb == "part") {
             json fields;
             if(!parse_reflection_dsl_fields(argument,fields,error)) return false;
@@ -952,13 +1012,14 @@ bool common_reflection_parse_compact_dsl(
 std::string common_reflection_review_grammar() {
     return R"gbnf(root ::= (stop | ("reflect action accept" | revision) ("\ntask_outcome " ("satisfied" | "remaining" | "blocked"))?) followup{0,24}
 stop ::= "reflect action fail_bounded" "\ntask_outcome blocked" ("\nguidance " text | issue)
-revision ::= "reflect action " action ("\nguidance " text | issue)
+revision ::= "reflect action " action ("\nguidance " text | issue)?
 followup ::= "\nresolved " text | "\nadvisory " text | issue | phase | work-plan | part
 part ::= "\npart observation_id=" text " excerpt=" text " status=" part-status " reason=" text " evidence_ids=[" (text (", " text){0,7})? "]"
 part-status ::= "\"reviewed\"" | "\"requires_work\"" | "\"unreviewed\""
-phase ::= "\nphase phase_id=" text " status=" text " reason=" text (" evidence_ids=[" text (", " text){0,7} "]")? (" next_work_kind=" work-kind " next_work_goal=" text)?
+phase ::= "\nphase phase_id=" text " status=" text " reason=" text (" evidence_ids=[" (text (", " text){0,7})? "]")? (phase-separator "next_work_kind=" work-kind phase-separator "next_work_goal=" text)?
+phase-separator ::= " " | "\n"
 work-plan ::= "\nwork_plan reason=" text work-phase{1,16}
-work-phase ::= "\nwork_phase id=" text " title=" text " objective=" text " depends_on=[" (text (", " text){0,15})? "]"
+work-phase ::= phase-separator "work_phase id=" text " title=" text " objective=" text " depends_on=[" (text (", " text){0,15})? "]"
 work-kind ::= "\"workflow\"" | "\"inspect_source\"" | "\"external_lookup\"" | "\"reason\""
 issue ::= "\nissue description=" text " correction=" text (" previous_issue_id=" text)? (" evidence_ids=[" text (", " text){0,7} "]")?
 action ::= "revise_response" | "revise_plan" | "escalate_deliberate" | "escalate_research"

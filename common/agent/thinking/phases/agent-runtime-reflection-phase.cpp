@@ -325,18 +325,7 @@ static bool prepare_reflection_plan_repair_attempt(
         if (!method) request.prompt += "\n[Host repair request]\nPropose only the additional read operations needed to correct the evidence. "
             "Keep the selected route, source permissions and host argument bindings. "
             "Do not repeat writes or declare the previous response accepted.\n";
-        if (method) {
-            // The general plan projection is prefix-bounded and can omit the
-            // latest reasoning after several turns. Preserve its explicit
-            // unresolved work before projecting the older journal.
-            for (auto it=plan.observations.rbegin();it!=plan.observations.rend();++it) {
-                if (it->source!="reasoning") continue;
-                request.prompt += "\n[Latest model reasoning; interpretation, not execution evidence]\n"+
-                    common_plan_escape_context_text(it->summary.substr(0,4096));
-                if (it->summary.size()>4096) request.prompt += "\nprojection: truncated\n";
-                break;
-            }
-        }
+        if (method) request.prompt += common_plan_render_reasoning_observations(plan);
         if (method) request.prompt += common_agent_render_method_context(plan)+
             "\nThis is a method continuation, not a read-only answer repair. "
             "Plan a bounded chain starting at one model-selected dependency-ready unresolved phase. Include dependent work when earlier step results can supply its inputs through bindings. "
@@ -345,7 +334,7 @@ static bool prepare_reflection_plan_repair_attempt(
             "A supported correction to an inadequate persisted result is new work, not a replay. "
             "A failed verification remains failed until corrected and rerun with fresh source arguments. "
             "Never skip mandatory failed operations or invent a passed verification.\n"+
-            common_plan_render_context(plan,{8192,true});
+            common_plan_render_context(plan,{8192,false});
         if (method) {
             const auto ready=common_agent_method_ready_phases(plan);
             if (ready.empty()) { context.error="method has no dependency-ready unresolved phase";return false; }

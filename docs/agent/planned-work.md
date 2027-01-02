@@ -22,10 +22,12 @@ the revised phases, preserved progress, reason and prior plan version. All phase
 selection and reflection projections read the latest outline through the shared
 method resolver. No separate work-plan database or Markdown authority is used.
 
-A review proposes `work_plan` with `reason` and a complete `phases` array. Each
-phase has `id`, `title`, `objective` and `depends_on`. Objectives include the
-outcome and how to assess it. Dependencies name earlier phases; the existing
-bounds limit the outline to 16 phases. The host rejects orphaned execution
+A review proposes `work_plan` with `reason` and the mutable remaining `phases`.
+The host merges omitted executed/closed phases from the same saved outline;
+the model need not copy immutable text. Each proposed phase has `id`, `title`, `objective` and `depends_on`. Objectives include the
+outcome and how to assess it. Dependencies name earlier proposed phases or
+retained fixed phases. The merged outline is ordered by its dependencies, and
+the existing bounds limit the complete outline, including retained phases, to 16. The host rejects orphaned execution
 steps, rewritten executed/closed phases and revisions while a child is active.
 Use a new phase for additional work discovered after an earlier phase completed.
 Untouched generic phases may be replaced by task-specific outcomes.
@@ -40,15 +42,56 @@ work_phase id="inspect" title="Inspect" objective="Identify the responsible impl
 work_phase id="verify" title="Verify" objective="Compare the result with the request" depends_on=["inspect"]
 ```
 
-Include the exact existing phase identities where work or retained decisions
-already exist. Host-issued phase handles are restored through the ordinary
-reflection reference projection before revision validation.
+Use the exact existing phase identities when refining mutable work. Omit fixed
+phases; their identities and decisions remain valid dependencies. Explicitly
+rewriting a fixed phase is rejected. Omitted mutable phases may be removed, but
+no revision may orphan an existing execution step. Complete legacy proposals
+that include unchanged fixed phases remain valid. Host-issued phase handles
+are restored through the ordinary reflection reference projection before
+revision validation. Consecutive `work_phase` directives may follow `work_plan`
+on the same line or separate lines. The decoder splits only top-level outline
+directives; quoted text, escaped quotes and lists remain unchanged. The same
+field, identity, dependency and total-outline bounds apply to both forms.
+
+Model-facing context identifies the saved task outline with `plan_id`,
+`plan_version` and `outline_state`; template previews are labelled separately.
+A valid revision in the current review is applied by the host before execution,
+so phase decisions may account for that operation without inventing a save tool
+or requiring a second model-side persistence operation.
+
+Model-facing method context contains current task fields, stable origin
+identities for checkpoint recovery, and retained decisions. Historical template
+objective prose remains in the journal. `revision.fixed_phase_ids` and
+`revision.mutable_phase_ids` expose the same mutability decision used by the
+validator. A remaining phase can already be fixed because a step has executed;
+additional steps remain possible within its saved objective. Repair planning receives
+that current view and a separate verified evidence projection, not raw historical
+outline/review observations that can contradict the current state.
+
+The durable task goal and purpose come from the caller's original objective,
+before host method guidance is appended. The initial planner's slice goal is
+used for that slice's steps; it does not replace the complete assignment.
+
+The initial planning phase identifies outcomes through reasoning. Method review
+saves the structured outline; no plan-saving tool is needed or advertised to the
+operation planner. Source inspection and verification belong to subsequent work.
+
+For flat tool argument lines, explicitly string-typed fields also accept bare
+text such as `expression: 3+5+7`. Quoting remains the preferred generated form.
+Reserved structured/quoted/reference prefixes retain their syntax, and other
+field types still follow their declared contracts. Argument repair uses the
+same decoder as normal tool calls.
 
 ## Workflow calls are bounded moments
 
-A remaining ready phase can propose `next_work_kind: workflow` and an exact
+The host-compiled workflow choice catalog is review-only context. Operation
+planning sees its tool catalog and ready phase choices; it does not receive
+workflow routes as if they were tools. Method review can propose
+`next_work_kind: workflow` for a remaining ready phase and an exact
 host-listed workflow reference in `next_work_goal`. This is a request, not
-authority. The runtime compiles the target with the existing route catalog,
+authority. Advisory `next_work_kind` and `next_work_goal` fields may share the
+phase line or immediately continue it on the next line. Orphaned, duplicate or
+interrupted continuation fields are rejected by the same parser. The runtime compiles the target with the existing route catalog,
 validates its envelope and materializes its entry through the continuation path.
 The normal call frame retains the caller and its method phase. Child workflows
 share the remaining budgets and return through the existing stack.
@@ -119,7 +162,7 @@ or recovery from a process crash during a real model run; those are distinct
 from the scripted driver cancellation and durable-store tests.
 
 
-### Validation snapshot: 2027-01-01
+### Initial validation snapshot: 2027-01-01 (before the follow-up corrections)
 
 The affected binaries compile and all twelve focused CTest cases pass, including
 DSL checklist resolution without resource excerpts, phased methods, direct and
@@ -143,10 +186,10 @@ had already executed within it. No successful outcome is claimed for that run.
 The host retained the pending plan and rejected the invalid revisions rather
 than changing executed identities or accepting unsupported completion.
 
-Remaining validation work is reliable initial outline refinement before work
-starts, and consistently valid review output under the HTTP backend's locally
+At this snapshot, remaining validation work was reliable initial outline
+refinement before work starts, and consistently valid review output under the HTTP backend's locally
 validated compact DSL. The backend does not enforce the supplied GBNF. The
-current implementation is therefore not yet established as reliable autonomous
+implementation was therefore not yet established as reliable autonomous
 planned work, despite passing the deterministic integration tests and individual
 model demonstrations. Do not remove the outline or checklist safeguards to make
 a model smoke pass.

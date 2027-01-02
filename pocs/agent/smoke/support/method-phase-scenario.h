@@ -35,6 +35,10 @@ public:
                 "continuation planner is still restricted to one phase");
             require(request.prompt.find("\"progress\"")!=std::string::npos,
                 "continuation lost retained phase reuse instructions");
+            require(request.prompt.find("Observation blueprint-outline:")==std::string::npos &&
+                request.prompt.find("Observation method-review:")==std::string::npos &&
+                request.prompt.find("Observation response_review:")==std::string::npos,
+                "continuation mixed current method state with historical control observations");
             require(request.method_phase_choices.size()==1,"planner did not receive the dependency-ready phase frontier");
             proposal.selected_method_phase=request.method_phase_choices.front().second;
         }

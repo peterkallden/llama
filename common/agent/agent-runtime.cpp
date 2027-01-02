@@ -242,7 +242,9 @@ static bool apply_request_objective(const common_agent_request & request, common
     // proposal. A planner may refine the executable goal, but cannot replace
     // why the turn was requested.
     plan.purpose = purpose;
-    if (plan.goal.empty()) plan.goal = outcome;
+    const bool phased_task = request.blueprint_definition && request.blueprint_definition->phase_review_required &&
+        !request.blueprint_definition->workflow_definition && !request.workflow_definition;
+    if (plan.goal.empty() || phased_task) plan.goal = outcome;
     if (request.objective && !request.objective->success_criteria.empty()) {
         plan.success_criteria.clear();
         for (const auto & criterion : request.objective->success_criteria) {
@@ -1212,7 +1214,8 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
             const auto & method = *request.blueprint_definition;
             proposal.plan.source_revision = method.source_revision;
             proposal.plan.phase_review_required = method.phase_review_required;
-            proposal.plan.purpose = method.purpose.empty() ? method.goal : method.purpose;
+            if (!method.phase_review_required || method.workflow_definition || request.workflow_definition)
+                proposal.plan.purpose = method.purpose.empty() ? method.goal : method.purpose;
             if (proposal.plan.success_criteria.empty()) proposal.plan.success_criteria = method.success_criteria;
             else if (!method.success_criteria.empty() && proposal.plan.success_criteria != method.success_criteria)
                 proposal.plan.success_criteria += "\nBlueprint criteria: " + method.success_criteria;

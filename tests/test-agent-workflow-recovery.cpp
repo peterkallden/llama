@@ -404,9 +404,9 @@ public:
             return fallback.generate(request,result);
         }
         if (request.purpose==common_agent_generation_purpose::planner) {
-            check(std::any_of(request.messages.begin(),request.messages.end(),[](const auto & message){
+            check(std::none_of(request.messages.begin(),request.messages.end(),[](const auto & message){
                 return message.content.find("Registered workflow choices")!=std::string::npos;
-            }),"initial method request lacks the registered workflow choices");
+            }),"workflow call catalog leaked into the operation planner");
             result.content=R"({"method_phase":"p1","goal":"Inspect selected work","steps":[{"tool":"catalog.list","args":{"query":"green space"}}]})";
         } else if (request.purpose==common_agent_generation_purpose::tool_family_selection) {
             result.content="TOOLS: catalog";
@@ -424,6 +424,10 @@ public:
                 result.content=R"({"decision":"accept","assurance_action":"accept","task_outcome":"satisfied","ready_to_answer":true})";
                 return true;
             }
+            check(std::any_of(request.messages.begin(),request.messages.end(),[](const auto & message){
+                return message.content.find("Registered workflow choices")!=std::string::npos &&
+                    message.content.find("workflow://test/child")!=std::string::npos;
+            }),"parent method review lacks its registered workflow call catalog");
             result.content=view.lookups.empty()
                 ? R"({"decision":"revise","assurance_action":"revise_plan","task_outcome":"remaining","revision_guidance":["Inspect the selected work"],"issues":[],"phase_reviews":[{"phase_id":"p1","status":"remaining","reason":"Discovery is complete; inspect the work","evidence_ids":[],"next_work_kind":"workflow","next_work_goal":"workflow://test/child"}]})"
                 : R"({"decision":"accept","assurance_action":"accept","task_outcome":"satisfied","ready_to_answer":true,"phase_reviews":[{"phase_id":"p1","status":"satisfied","reason":"Child returned the inspected work","evidence_ids":[]},{"phase_id":"p2","status":"satisfied","reason":"Parent reviewed the complete returned result","evidence_ids":[]}]})";
@@ -536,7 +540,11 @@ void run_workflow_call_return(bool restart, bool method = false, bool nested = f
     check(saved && saved->workflow_call_stack.empty() && saved->workflow_continuation_history.size() == (nested ? 2u : 1u) &&
         saved->route_binding && saved->route_binding->workflow_ref == (method ? "" : "workflow://test/caller"),
         "called workflow did not restore its original route exactly once");
-    if (method) check(!common_agent_method_has_remaining(*saved),"parent phases did not close after reviewing the returned evidence");
+    if (method) {
+        check(!common_agent_method_has_remaining(*saved),"parent phases did not close after reviewing the returned evidence");
+        check(saved->goal==orchestration.prompt && saved->purpose==orchestration.prompt,
+            "caller task objective was replaced by a slice goal or augmented method prompt");
+    }
     if (legacy) check(common_plan_render_reasoning_observations(*saved).find("The selected work was inspected.")!=std::string::npos,
         "reviewed advisory child result was not retained as model-authored work for its caller");
     plans.close();

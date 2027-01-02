@@ -531,6 +531,28 @@ void test_nested_arguments_and_multistep_plan() {
         proposal, error));
 }
 
+void test_schema_typed_bare_text_lines() {
+    const common_chat_tool tool{"fixture.input","Typed input",
+        R"({"type":"object","properties":{"text":{"type":"string"},"limit":{"type":"integer"},"items":{"type":"array","items":{"type":"string"}}}})","{}"};
+    common_agent_tool_call call;std::string error;
+    for (const auto & text : {"3+5+7", "(left + right)", "A descriptive sentence.", "A/B & C", "Ångström + 2"}) {
+        assert(common_parse_model_tool_call(common_agent_tool_output_format::compact_dsl,
+            std::string("open! fixture.input\ntext: ")+text,{tool},call,error));
+        assert(nlohmann::json::parse(call.arguments_json)["text"]==text);
+    }
+    for (const auto & text : {"\"unterminated", "[broken", "{broken", "$broken["}) {
+        assert(!common_parse_model_tool_call(common_agent_tool_output_format::compact_dsl,
+            std::string("open! fixture.input\ntext: ")+text,{tool},call,error));
+    }
+    assert(!common_parse_model_tool_call(common_agent_tool_output_format::compact_dsl,
+        "open! fixture.input\nlimit: 3+5",{tool},call,error));
+    assert(!common_parse_model_tool_call(common_agent_tool_output_format::compact_dsl,
+        "open! fixture.input\nitems: alpha + beta",{tool},call,error));
+    assert(common_parse_model_tool_call(common_agent_tool_output_format::compact_dsl,
+        "open! fixture.input\ntext: null",{tool},call,error));
+    assert(!nlohmann::json::parse(call.arguments_json).contains("text"));
+}
+
 void test_invalid_compact_output() {
     common_agent_tool_call call;
     std::string error;
@@ -640,6 +662,7 @@ int main() {
     test_flat_paths_and_multiline_plan();
     test_nested_scalar_lists();
     test_nested_arguments_and_multistep_plan();
+    test_schema_typed_bare_text_lines();
     test_invalid_compact_output();
     test_compact_single_workflow_action();
     test_nested_tool_argument_schema_validation();

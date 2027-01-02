@@ -1221,6 +1221,7 @@ common_agent_request make_agent_runtime_driver_request(
     request.memory_scope = execution.memory_scope;
     request.plan_scope = execution.scope.plan_scope;
     request.prompt = execution.orchestration_config.prompt;
+    request.original_user_prompt = request.prompt;
     std::optional<common_plan_state> active;
     if (!execution.current_plan_id.empty()) {
         std::string scope_error;
@@ -1231,7 +1232,6 @@ common_agent_request make_agent_runtime_driver_request(
     const auto * method = active ? &*active :
         (execution.selected_route.blueprint_definition ? &*execution.selected_route.blueprint_definition : nullptr);
     if (method && method->phase_review_required && !method->workflow_definition) {
-        json methods=json::array();
         std::set<std::pair<std::string,std::string>> seen;
         common_agent_route_catalog catalog;
         std::string catalog_error;
@@ -1243,14 +1243,12 @@ common_agent_request make_agent_runtime_driver_request(
                 method_route_candidates(execution,*method),execution.tooling,{},catalog,catalog_error)) {
             for (const auto & candidate:catalog.candidates) {
                 if (!candidate.workflow || !candidate.workflow_definition ||
-                        !workflow_supports_call_return(*candidate.workflow_definition) || methods.size()>=32 ||
+                        !workflow_supports_call_return(*candidate.workflow_definition) || request.method_workflow_choices.size()>=32 ||
                         !seen.emplace(candidate.workflow->workflow_ref,candidate.workflow->workflow_revision).second) continue;
-                methods.push_back({{"workflow_ref",candidate.workflow->workflow_ref},{"revision",candidate.workflow->workflow_revision},
-                    {"purpose",candidate.description.substr(0,512)}});
+                request.method_workflow_choices.push_back({candidate.workflow->workflow_ref,
+                    candidate.workflow->workflow_revision,candidate.description.substr(0,512)});
             }
         }
-        request.prompt += "\n[Registered workflow choices; route authority still checked at call time]\n"+methods.dump()+
-            "\nUse ordinary tools or reasoning when no listed workflow fits. Unlisted workflows are unavailable for this call scope.";
     }
     if (active && !active->workflow_call_stack.empty()) {
         const auto child = common_agent_model_plan_view(*active,

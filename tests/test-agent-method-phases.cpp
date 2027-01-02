@@ -36,11 +36,16 @@ int main() {
         std::vector<common_plan_operation> operations;
         require(common_agent_method_revise_outline(plan,revised,"Concretize task",operations,error),error);
         require(operations.size()==1,"revision did not atomically retain outline and progress in the existing journal");
+        const auto complete=json::parse(operations.front().observation->summary)["phases"];
+        auto remaining=revised;remaining.erase(remaining.begin());
+        require(common_agent_method_revise_outline(plan,remaining,"Concretize task",operations,error),error);
+        require(json::parse(operations.front().observation->summary)["phases"]==complete,
+            "omitting a closed prerequisite did not retain the same canonical task outline");
         common_reflection_result revision_review;
         revision_review.decision=common_reflection_decision::revise;
         revision_review.next_action=common_agent_reflection_next_action::revise_plan;
         revision_review.task_outcome="remaining";revision_review.structured_review=true;
-        revision_review.work_plan={{"reason","Concretize task"},{"phases",revised}};
+        revision_review.work_plan={{"reason","Concretize task"},{"phases",remaining}};
         revision_review.phase_reviews={{"inspect","remaining","Inspect source",{}}};
         common_agent_review_checklist admitted;
         require(common_agent_advance_review_checklist({},revision_review,plan,"Method work review",admitted,error),error);
@@ -81,7 +86,56 @@ int main() {
         require(common_agent_render_method_progress(plan).empty(),"child received its caller's phase review instructions");
     }
     {
+        common_plan_state plan;plan.id="retained";plan.phase_review_required=true;plan.version=7;
+        auto original=json::parse(R"([{"id":"a","title":"A","objective":"Original A","depends_on":[]},{"id":"b","title":"B","objective":"Original B","depends_on":["a"]},{"id":"c","title":"C","objective":"Original C","depends_on":["a"]}])");
+        original[1]["origin_phase_id"]="template-b";
+        original[1]["intended_contribution"]="Template-only provenance";
+        plan.observations.push_back({"outline","blueprint_outline",original.dump(),0.0f});
+        plan.observations.push_back({"review","method_phase_review",R"({"schema":"method-phase-review.v1","phases":{"a":{"status":"satisfied"},"b":{"status":"remaining"},"c":{"status":"satisfied"}}})",0.0f});
+        const auto proposal=json::parse(R"([{"id":"b","title":"B","objective":"Refined B","depends_on":["a"]},{"id":"d","title":"D","objective":"New work","depends_on":["b","c"]}])");
+        std::vector<common_plan_operation> operations;
+        require(common_agent_method_revise_outline(plan,proposal,"Refine remaining work",operations,error),error);
+        const auto merged=json::parse(operations.front().observation->summary)["phases"];
+        require(merged.size()==4 && merged[0]==original[0] && merged[1]==original[2] &&
+            merged[2]["objective"]=="Refined B" && merged[2]["origin_phase_id"]=="template-b",
+            "non-prefix closed phases or template provenance were lost");
+        require(common_agent_method_outline(plan)==original,"revision validation mutated the stored parent");
+        const auto display=common_agent_render_method_context(plan);
+        require(display.find("Original B")!=std::string::npos && display.find("Template-only provenance")==std::string::npos &&
+            common_agent_method_ready_phases(plan)[0]["phase"].size()==4,
+            "model context mixed task objectives and template provenance");
+        common_plan_step performed;performed.id="execution";performed.status=common_plan_step_status::completed;
+        performed.method_phase_id="b";plan.steps.push_back(performed);
+        const auto context=common_agent_render_method_context(plan);
+        const auto context_state=json::parse(context.substr(context.find("\n{")+1));
+        require(context_state["outline_state"]=="saved_task_outline" && context_state["plan_version"]==7 &&
+            context_state["progress"]["b"]["status"]=="remaining" &&
+            context_state["revision"]["fixed_phase_ids"]==json::array({"a","b","c"}) &&
+            context_state["revision"]["mutable_phase_ids"].empty(),
+            "model could not distinguish unfinished work from an immutable phase definition");
+        auto preview=plan;preview.kind=common_plan_kind::blueprint;
+        const auto preview_text=common_agent_render_method_context(preview);
+        require(json::parse(preview_text.substr(preview_text.find("\n{")+1))["outline_state"]=="template_preview",
+            "template preview was presented as a persisted task revision");
+        const auto next=json::parse(R"([{"id":"d","title":"D","objective":"Follow executed work","depends_on":["b","c"]}])");
+        require(common_agent_method_revise_outline(plan,next,"Additional work",operations,error),error);
+        const auto retained=json::parse(operations.front().observation->summary)["phases"];
+        require(retained.size()==4 && retained[1]==original[1],"executed but unresolved phase was not preserved");
+        require(!common_agent_method_revise_outline(plan,proposal,"Rewrite execution",operations,error) &&
+            error.find("\"b\"")!=std::string::npos && operations.empty(),
+            "explicitly rewritten executed phase was admitted or not identified");
+        auto too_many=json::array();
+        for (size_t i=0;i<16;++i) too_many.push_back({{"id","new"+std::to_string(i)},{"title","New"},
+            {"objective","Additional work"},{"depends_on",json::array()}});
+        require(!common_agent_method_revise_outline(plan,too_many,"Too much work",operations,error) &&
+            error.find("including retained")!=std::string::npos,"fixed phases bypassed the total phase bound");
+    }
+    {
         common_reflection_result result;
+        require(!common_reflection_parse_compact_dsl(
+            "reflect action revise_plan\nphase phase_id=\"p1\" status=\"remaining\" reason=\"Need evidence\" evidence_ids[]",result,error) &&
+            error.find("phase DSL line 2")!=std::string::npos && error.find("evidence_ids=[]")!=std::string::npos,
+            "invalid phase syntax did not identify its line and expected field form");
         require(common_reflection_parse_compact_dsl(
             "reflect action revise_plan\nrevision_guidance=\"Concretize work\"\nGuidance: Keep executed work\n\"Retain the source evidence\"\nwork_plan reason=\"New findings\"\n"
             "work_phase id=\"inspect\" title=\"Inspect\" objective=\"Read the source\" depends_on=[]",result,error),error);
@@ -94,6 +148,9 @@ int main() {
             "malformed phase reached reference restoration");
     }
     const auto initial_method=run(false,false,false,12,2,16,true);
+    require(initial_method.goal=="Inspect local code and documentation" &&
+        initial_method.purpose=="Inspect local code and documentation",
+        "phased task objective was replaced by its initial executable slice or generic blueprint purpose");
     require(initial_method.steps.front().method_phase_id==initial_method.id+":orient",
         "initial execution did not retain the selected method phase");
     run(false,false,false,12,2,16,true,true);

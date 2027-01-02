@@ -1,5 +1,8 @@
 #include "plan/plan-goal.h"
 
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
 
 int main() {

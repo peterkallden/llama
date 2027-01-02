@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "agent-workflows-starter",
-  "version": "v87",
+  "version": "v88",
   "procedures": [
     {
       "id": "user-clarification-v1",
@@ -287,7 +287,7 @@
     {
       "id": "planned-work-v1",
       "summary": "Maintain one task-specific work plan while using registered methods for bounded work.",
-      "content": "Establish the user goal, success criteria and constraints. Use the existing plan as the sole work journal. During the planning phase propose a complete work_plan revision with concrete outcome-based phases, dependencies and a reason. Keep the planning phase and executed identities intact; replace untouched generic work with task-specific goals and a final outcome review. Execute one ready goal at a time using ordinary tools, deliberate reasoning, research escalation or registered workflows. For a workflow request retain the phase as remaining and set next_work_kind to workflow and next_work_goal to its exact host-listed workflow_ref. A child returns evidence, not proof that the user goal is complete. Review that evidence, revise remaining work when new facts require it, and continue without replaying completed writes. On interruption resume from the saved plan. Finish only when every required outcome is established or explicitly blocked with the limitation disclosed.",
+      "content": "Establish the user goal, success criteria and constraints. Use the existing plan as the sole work journal. First use reasoning to identify task-specific outcomes, dependencies and verification needs. In method review save a work_plan revision containing the remaining concrete phases, dependencies and a reason; the planner does not save outline revisions. Omit executed and closed phases because the host retains them unchanged; replace untouched generic work with task-specific goals and a final outcome review. Execute one ready goal at a time using ordinary tools, deliberate reasoning, research escalation or registered workflows. Method review can request a workflow by retaining the phase as remaining and setting next_work_kind to workflow and next_work_goal to its exact host-listed workflow_ref. A child returns evidence, not proof that the user goal is complete. Review that evidence, revise remaining work when new facts require it, and continue without replaying completed writes. On interruption resume from the saved plan. Finish only when every required outcome is established or explicitly blocked with the limitation disclosed.",
       "importance": 0.8,
       "confidence": 1.0
     }
@@ -5604,13 +5604,13 @@
         {
           "id": "plan",
           "title": "Establish the work plan",
-          "objective": "Reason about the user objective, success criteria and constraints, then propose concrete work_plan phases through review. Keep this phase identity and its fields unchanged. Source inspection and calculations belong in the resulting concrete work phases, after this plan has been saved.",
+          "objective": "Identify task-specific outcomes, dependencies, success criteria and constraints from the user request. Source inspection and calculations belong in later work phases.",
           "depends_on": []
         },
         {
           "id": "work",
           "title": "Carry out the work",
-          "objective": "Replace this untouched generic phase with concrete task goals before execution.",
+          "objective": "Carry out the task-specific investigation, changes or calculations needed for the requested outcome, and verify the result.",
           "depends_on": [
             "plan"
           ]

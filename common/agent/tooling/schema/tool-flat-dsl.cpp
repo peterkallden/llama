@@ -341,7 +341,16 @@ bool parse_flat_compact(
             // Exact host-declared enum values such as >= need no quoting.
             // Other unquoted punctuation still follows the strict codec.
             value = source;
-        } else if (!parse_flat_value(source, value, error)) return false;
+        } else if (!parse_flat_value(source, value, error)) {
+            // A flat field owns the rest of its line. For an explicitly
+            // string-typed field, bare text is unambiguous. Preserve strict
+            // syntax for quoted values, structures and deferred references.
+            const bool declared_string = declared_value && declared_value->is_object() &&
+                declared_value->value("type",json()) == "string";
+            if (!declared_string || source.empty() || source.find_first_of("\"[{$") == 0) return false;
+            value=source;
+            error.clear();
+        }
         if (value.is_array()) {
             std::vector<std::variant<std::string, size_t>> array_path;
             const auto * field_schema = split_flat_path(field, array_path)

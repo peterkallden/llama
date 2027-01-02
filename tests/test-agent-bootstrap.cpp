@@ -295,7 +295,7 @@ int main() {
     assert(common_agent_package_parse_json(starter_file_text.str(), checked_in_starter, error));
     assert(error.empty());
     assert(checked_in_starter.name == "agent-workflows-starter" &&
-        checked_in_starter.version == "v87");
+        checked_in_starter.version == "v88");
     const auto planned = std::find_if(checked_in_starter.blueprints.begin(), checked_in_starter.blueprints.end(),
         [](const auto & item) { return item.id == "planned-work-v1"; });
     assert(planned != checked_in_starter.blueprints.end());

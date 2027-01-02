@@ -138,6 +138,12 @@ using common_agent_workflow_continuation_provider = std::function<bool(
 inline constexpr char common_agent_workflow_review_source[] = "workflow_review";
 
 class common_agent_interaction_state;
+// Review-only presentation of the existing host-compiled route catalog.
+// This grants no authority and is never an operation planner tool catalog.
+struct common_agent_method_workflow_choice {
+    std::string workflow_ref, revision, purpose;
+};
+
 struct common_agent_request {
     std::shared_ptr<common_agent_interaction_state> interaction;
     std::vector<common_chat_msg> messages;
@@ -154,6 +160,7 @@ struct common_agent_request {
     std::vector<std::pair<std::string, std::string>> plan_repair_targets;
     // Host-issued choices for one dependency-ready method phase, handle -> durable ID.
     std::vector<std::pair<std::string, std::string>> method_phase_choices;
+    std::vector<common_agent_method_workflow_choice> method_workflow_choices;
     // Remaining durable add_step capacity for this method continuation.
     // Absent for ordinary planning and workflow proposals.
     std::optional<size_t> method_remaining_new_steps;

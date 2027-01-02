@@ -106,12 +106,17 @@ measure: function=sum column=amount as=total_amount
 For scalar array fields, either a comma-separated list such as
 `group_by: region, amount` or a bracketed list such as
 `group_by: [region, amount]` is valid. Repeating the field on separate lines
-also remains valid. For scalar string fields, quote values containing commas,
-for example `select: "id, display_name"`. For
+also remains valid. Prefer quoting scalar string values containing punctuation
+or whitespace, for example `select: "id, display_name"`. For
 unannotated nested schemas, use dotted/indexed field paths such as
 `operations[0].column: amount`; object-array directives keep their declared
-slot syntax. Quote values containing whitespace. Omit unset fields rather than
-writing an empty value. The shared schema-aware parser normalizes flat input to the same
+slot syntax. A flat field whose schema explicitly declares `type: string` also
+accepts its unquoted remaining line as literal text, such as
+`expression: 3+5+7`; this is not available for untyped, numeric or array fields.
+Quoted, structured and deferred-reference prefixes retain their strict syntax,
+and `null` retains its existing unset meaning for optional fields. The legacy
+one-line command form still requires quoting ambiguous values. Omit unset
+fields rather than writing an empty value. The shared schema-aware parser normalizes flat input to the same
 canonical `{tool,args}` object used by JSON/native calls, and ordinary host
 schema validation remains authoritative. The previous nested one-line DSL is
 still accepted for compatibility but is no longer the generated prompt form.

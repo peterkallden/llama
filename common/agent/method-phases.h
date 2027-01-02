@@ -9,7 +9,8 @@
 // observations remain valid; later host revisions supersede earlier outlines.
 nlohmann::ordered_json common_agent_method_outline(const common_plan_state &);
 
-// Validate a task-only outline revision and prepare ordinary journal operations.
+// Revise mutable task phases through ordinary journal operations. Omitted
+// executed/closed phases are retained; explicitly rewriting them is rejected.
 bool common_agent_method_revise_outline(const common_plan_state & plan,
         const nlohmann::ordered_json & phases, const std::string & reason,
         std::vector<common_plan_operation> & operations, std::string & error);
