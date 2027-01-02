@@ -16,6 +16,8 @@ if not shutil.which(args.system):
     print('Toolchain unavailable: ' + args.system)
     sys.exit(77)
 root = Path(tempfile.mkdtemp(prefix='agent-lifecycle-'))
+if args.system == 'dotnet':
+    os.environ['DOTNET_CLI_HOME'] = str(root / 'dotnet-home')
 source = root / 'source'
 source.mkdir()
 if args.system == 'cmake':

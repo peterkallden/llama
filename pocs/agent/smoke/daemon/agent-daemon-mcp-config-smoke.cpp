@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -245,6 +246,12 @@ int main(int argc, char ** argv) {
 
     const auto config_root = std::filesystem::temp_directory_path() / "llama-agent-daemon-mcp-config-smoke";
     std::filesystem::create_directories(config_root);
+    const auto cache = (config_root / "cache").string();
+#ifdef _WIN32
+    _putenv_s("LLAMA_CACHE", cache.c_str());
+#else
+    setenv("LLAMA_CACHE", cache.c_str(), 1);
+#endif
     const auto config_path = config_root / "daemon-config.json";
     {
         std::ofstream out(config_path);

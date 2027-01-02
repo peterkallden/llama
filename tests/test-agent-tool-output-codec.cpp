@@ -553,6 +553,22 @@ void test_schema_typed_bare_text_lines() {
     assert(!nlohmann::json::parse(call.arguments_json).contains("text"));
 }
 
+void test_flat_string_enum_membership() {
+    common_chat_tool tool{"fixture.enum", "Enum fixture",
+        R"({"type":"object","properties":{"operator":{"type":"string","enum":[">=","contains"]}}})", "{}"};
+    common_agent_tool_call call; std::string error;
+    for (const auto & value : {">=", "contains", "\">=\""}) {
+        assert(common_parse_model_tool_call(common_agent_tool_output_format::compact_dsl,
+            std::string("open! fixture.enum\noperator: ")+value,{tool},call,error));
+    }
+    for (const auto & value : {"=>", "\"=>\"", "other", "42"}) {
+        assert(!common_parse_model_tool_call(common_agent_tool_output_format::compact_dsl,
+            std::string("open! fixture.enum\noperator: ")+value,{tool},call,error));
+    }
+    assert(common_parse_model_tool_call(common_agent_tool_output_format::compact_dsl,
+        "open! fixture.enum\noperator: null",{tool},call,error));
+}
+
 void test_invalid_compact_output() {
     common_agent_tool_call call;
     std::string error;
@@ -663,6 +679,7 @@ int main() {
     test_nested_scalar_lists();
     test_nested_arguments_and_multistep_plan();
     test_schema_typed_bare_text_lines();
+    test_flat_string_enum_membership();
     test_invalid_compact_output();
     test_compact_single_workflow_action();
     test_nested_tool_argument_schema_validation();

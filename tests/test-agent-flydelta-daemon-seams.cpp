@@ -306,7 +306,7 @@ int main() {
             auto observer=factory(turn,tooling);answer_backend.text=raw;
             common_agent_generation_config config;config.n_predict=128;config.learning_producer=observer;
             auto executor=make_llama_cli_action_executor(answer_backend,config);
-            const auto produced=executor->generate_draft_result(turn,saved,{},error);if(produced.content!=raw)return false;
+            const auto produced=executor->generate_draft_result(turn,saved,{},error);if(produced.content!=common_agent_attach_grounded_evidence(raw,handles))return false;
             common_agent_result result;result.response=accepted;
             observer->completed(saved,&result);observer->completed(saved,&result);
             return true;
@@ -317,7 +317,7 @@ int main() {
         CHECK(run_answer(draft,answer_plan,"Unrelated accepted text"));CHECK(count_sources()==answer_start);
         auto no_claim_proof=answer_plan;no_claim_proof.observations.erase(no_claim_proof.observations.end()-2);
         CHECK(run_answer(draft,no_claim_proof,answer_text));CHECK(count_sources()==answer_start);
-        CHECK(run_answer(draft,answer_plan,answer_text));CHECK(count_sources()==answer_start+1);
+        CHECK(run_answer(draft,answer_plan,common_agent_attach_grounded_evidence(draft,handles)));CHECK(count_sources()==answer_start+1);
         if(const char * path=std::getenv("ALC_NATIVE_GENERAL_EXPORT")) {
             std::vector<agent_resource_descriptor> descriptors;CHECK(resources.list(provider->authority,descriptors,error));
             flydelta_json values=flydelta_json::object();

@@ -2186,6 +2186,9 @@ set(AGENT_TEST_PACK_CTEST_TARGETS
 # their executables before CTest runs. Keep this list in sync with the agent
 # CTest registrations rather than relying on binaries left in a reused build.
 list(APPEND AGENT_TEST_PACK_CTEST_TARGETS
+    llama-agent-storage-sqlite-smoke
+    llama-agent-plan-storage-sqlite-smoke
+    llama-agent-data-storage-sqlite-smoke
     test-agent-http-host-transport
     test-agent-artifact
     test-agent-artifact-sources

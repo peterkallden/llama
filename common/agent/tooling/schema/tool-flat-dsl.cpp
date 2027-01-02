@@ -351,6 +351,12 @@ bool parse_flat_compact(
             value=source;
             error.clear();
         }
+        if (declared_value && declared_value->is_object() && declared_value->contains("enum") &&
+                (*declared_value)["enum"].is_array() && !value.is_object() && !value.is_null() &&
+                std::find((*declared_value)["enum"].begin(), (*declared_value)["enum"].end(), value) == (*declared_value)["enum"].end()) {
+            error = "flat DSL value is outside the declared tool schema enum: " + field;
+            return false;
+        }
         if (value.is_array()) {
             std::vector<std::variant<std::string, size_t>> array_path;
             const auto * field_schema = split_flat_path(field, array_path)

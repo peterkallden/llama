@@ -256,7 +256,8 @@ public:
             for(const auto & pending:answers) {
                 if(pending.handles!=current_handles)continue;
                 std::string answer,error;json claims;
-                if(!common_agent_parse_grounded_draft(pending.generation.generated.content,false,answer,claims,error) || answer!=result->response)continue;
+                if(!common_agent_parse_grounded_draft(pending.generation.generated.content,false,answer,claims,error) || (answer!=result->response &&
+                        common_agent_attach_grounded_evidence(pending.generation.generated.content,pending.handles)!=result->response))continue;
                 json required=json::array();for(const auto & claim:claims)required.push_back(claim.at("handle"));
                 json spec{{"schema","alc-grounded-claims-contract.v1"},{"semantic_kind","grounded_answer"},
                     {"handles",pending.handles},{"required_handles",required},
