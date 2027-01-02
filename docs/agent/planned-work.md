@@ -32,6 +32,13 @@ steps, rewritten executed/closed phases and revisions while a child is active.
 Use a new phase for additional work discovered after an earlier phase completed.
 Untouched generic phases may be replaced by task-specific outcomes.
 
+If a proposed outline fails review admission, the existing bounded regeneration
+retry retains the saved outline and requests phase verdicts/guidance only. The
+effective JSON schema or DSL grammar omits outline mutation for that retry, and
+local admission enforces the same restriction. The rejected proposal is never
+applied. A later normal review may propose another revision; additional steps
+can still complete an unfinished fixed phase within its original goal.
+
 The same reflection parser accepts compact DSL:
 
 ```text
@@ -81,6 +88,17 @@ text such as `expression: 3+5+7`. Quoting remains the preferred generated form.
 Reserved structured/quoted/reference prefixes retain their syntax, and other
 field types still follow their declared contracts. Argument repair uses the
 same decoder as normal tool calls.
+
+Typed phase verdicts are structured review. Their guidance does not also create
+legacy free-text checklist blockers for the same unfinished work. Explicit
+issues and previously retained blockers still require explicit resolution.
+
+When an intermediate work review closes every phase, declares the task
+satisfied, has no blockers and proposes no executable mutations, the host
+advances to synthesis even if the review action is `revise_plan`. This accepts
+completed work, not a user-visible answer: the actual response is still
+generated and independently reviewed. It must not invoke a planner with an
+empty phase frontier merely to produce that response.
 
 ## Workflow calls are bounded moments
 
@@ -193,3 +211,34 @@ implementation was therefore not yet established as reliable autonomous
 planned work, despite passing the deterministic integration tests and individual
 model demonstrations. Do not remove the outline or checklist safeguards to make
 a model smoke pass.
+
+
+### Follow-up validation: 2027-01-02
+
+All fifteen focused CTest cases pass after rebuilding the affected components.
+Coverage includes both ordinary work acceptance and a satisfied `revise_plan`
+work review proceeding to answer generation, followed by a separate final-answer
+review. Older accept reviews without an explicit task outcome remain supported.
+Typed phase guidance does not create duplicate legacy checklist blockers;
+explicit issues and existing blockers still require explicit resolution.
+
+The isolated Luna HTTP compact-DSL run `planned-work-20270102f` completed both
+assignments with concrete saved phases, all phases closed, and no outstanding
+workflow call frames:
+
+- CSV passed every harness criterion: `repository.read` retrieved `a=3, b=5,
+  c=7`, `math.calculate` returned 15, and the reviewed answer reported 15.
+- Development returned the correct diagnosis (`left - right` should become
+  `left + right`), calculated `2 + 3 = 5`, and returned from code overview to
+  its parent. It used `repository.search` rather than `repository.read`, so
+  the harness's explicit-read criterion failed. The complete run therefore
+  remains a failed test, despite the correct reported result and closed plan.
+  The answer disclosed that semantic analysis was unavailable.
+
+This is evidence that the revised orchestration can complete these assignments,
+not evidence of reliable repeated execution. Earlier runs still document invalid
+model outline revisions and malformed or undeclared DSL references. No acceptance
+criterion, immutable-phase rule, evidence gate or production model profile was
+relaxed for this result. The separate JSON diagnostic exposed the completed-work
+empty-frontier transition bug; its native format was confined to a temporary test
+profile and is not compact-DSL validation.

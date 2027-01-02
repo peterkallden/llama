@@ -781,6 +781,47 @@ static void check_method_handoff_contracts() {
         require(prompt.find("Goal: CHILD_GOAL")!=std::string::npos && prompt.find("PARENT_CRITERIA")==std::string::npos &&
             parent.goal=="PARENT_GOAL","child model view inherited or mutated its caller's completion target");
     }
+    for (const auto format:{common_agent_tool_output_format::native,common_agent_tool_output_format::compact_dsl}) {
+        common_plan_state saved;saved.id="saved";saved.version=4;saved.phase_review_required=true;saved.goal="Complete the caller's task";
+        saved.observations.push_back({"outline","blueprint_outline",
+            R"([{"id":"locked","title":"Locked","objective":"Original goal","depends_on":[]}])",0.0f});
+        common_plan_step performed;performed.id="performed";performed.method_phase_id="locked";
+        performed.mode=common_plan_step_mode::reasoning;performed.status=common_plan_step_status::completed;
+        saved.steps.push_back(performed);
+        auto reviewing=request;reviewing.method_phase_choices.clear();reviewing.tool_output_format=format;
+        planner_prompt_inference model;
+        if (format==common_agent_tool_output_format::compact_dsl) {
+            model.replies={
+                "reflect action revise_plan\ntask_outcome remaining\nwork_plan reason=\"Change goal\" work_phase id=\"p1\" title=\"Changed\" objective=\"Original goal\" depends_on=[]",
+                "reflect action revise_plan\ntask_outcome remaining\nwork_plan reason=\"Keep goal\" work_phase id=\"p1\" title=\"Locked\" objective=\"Original goal\" depends_on=[]",
+                "reflect action revise_plan\ntask_outcome remaining\nphase phase_id=\"p1\" status=\"remaining\" reason=\"Additional analysis is needed within the saved goal\" evidence_ids=[]"};
+        } else {
+            model.replies={
+                R"({"assurance_action":"revise_plan","task_outcome":"remaining","work_plan":{"reason":"Change goal","phases":[{"id":"p1","title":"Changed","objective":"Original goal","depends_on":[]}]}})",
+                R"({"assurance_action":"revise_plan","task_outcome":"remaining","work_plan":{"reason":"Keep goal","phases":[{"id":"p1","title":"Locked","objective":"Original goal","depends_on":[]}]}})",
+                R"({"assurance_action":"revise_plan","task_outcome":"remaining","phase_reviews":[{"phase_id":"p1","status":"remaining","reason":"Additional analysis is needed within the saved goal","evidence_ids":[]}]})"};
+        }
+        const auto forbidden_retry=model.replies[1];
+        model.replies.erase(model.replies.begin()+1);
+        std::string error;
+        const auto result=make_llama_cli_reflection_engine(model,config)->evaluate_result(reviewing,saved,"Review current work",error);
+        require(error.empty() && model.requests.size()==2 && result.work_plan.is_null() &&
+            result.phase_reviews.size()==1 && result.phase_reviews[0].phase_id=="locked" &&
+            saved.version==4 && saved.observations.size()==1,
+            "rejected outline revision did not use the bounded unchanged-outline retry: "+error);
+        require(std::any_of(model.requests[1].messages.begin(),model.requests[1].messages.end(),[](const auto & message) {
+                return message.content.find("retain the saved outline")!=std::string::npos;
+            }),"bounded retry did not disclose its restricted operation scope");
+        if (format==common_agent_tool_output_format::native)
+            require(!nlohmann::json::parse(model.requests[1].json_schema)["properties"].contains("work_plan"),
+                "native retry still advertised rejected outline mutation");
+        else require(model.requests[1].grammar.find(" | work-plan")==std::string::npos,
+            "DSL retry still advertised rejected outline mutation");
+        planner_prompt_inference rejected;rejected.replies={model.replies.front(),forbidden_retry};
+        make_llama_cli_reflection_engine(rejected,config)->evaluate_result(reviewing,saved,"Review current work",error);
+        require(!error.empty() && rejected.requests.size()==2 && error.find("unavailable in this bounded retry")!=std::string::npos,
+            "locally validated retry accepted an outline mutation excluded by its contract");
+    }
     for (const bool with_tools:{false,true}) {
         auto initial=request;
         initial.method_phase_choices.clear();

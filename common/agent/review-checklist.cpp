@@ -90,6 +90,9 @@ bool common_agent_advance_review_checklist(const common_agent_review_checklist &
         const common_reflection_result & review,const common_plan_state & plan,const std::string & draft,
         common_agent_review_checklist & next,std::string & error, bool budget_finalization) {
     error.clear();
+    // Typed phase verdicts already describe unfinished work. They must not
+    // also create legacy free-text blockers from the same guidance.
+    const bool structured_review=review.structured_review || !review.phase_reviews.empty();
     if(previous.round==std::numeric_limits<size_t>::max()) {error="invalid saved review round";return false;}
     common_agent_review_checklist candidate;
     candidate.round=previous.round+1;
@@ -162,7 +165,7 @@ bool common_agent_advance_review_checklist(const common_agent_review_checklist &
         if(!issue.previous_issue_id.empty() && (!known(issue.previous_issue_id) || !accounted.insert(issue.previous_issue_id).second))
             return deny("unknown or duplicate previous issue ID");
         if(issue.description.empty() || issue.description.size()>512 || issue.correction.size()>512 ||
-            (review.structured_review && issue.correction.empty()) || issue.evidence_ids.size()>8)
+            (structured_review && issue.correction.empty()) || issue.evidence_ids.size()>8)
             return deny("blocking issue is empty or exceeds its bounds");
         for(const auto & id:issue.evidence_ids)
             if(std::none_of(plan.observations.begin(),plan.observations.end(),[&](const auto & observation){return observation.id==id;}))
@@ -177,7 +180,7 @@ bool common_agent_advance_review_checklist(const common_agent_review_checklist &
         if (!accounted.count(issue.id)) candidate.blocking.push_back(issue);
     if(review.decision==common_reflection_decision::accept && !candidate.blocking.empty())
         return deny("accept cannot retain blockers; resolve prior issues explicitly");
-    if(review.structured_review) {
+    if(structured_review) {
         if(review.next_action==common_agent_reflection_next_action::revise_response && candidate.blocking.empty())
             return deny("revise_response requires a blocking correction, not advisory preferences");
     } else if(review.decision!=common_reflection_decision::accept) {

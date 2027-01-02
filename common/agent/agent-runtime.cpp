@@ -3896,10 +3896,15 @@ common_agent_result common_agent_runtime::run(const common_agent_request & input
         if (method_continuation_requested && current_review_count) --current_review_count;
         // Closing the remaining phases accepts the work, not the compact
         // review placeholder. Generate and review the actual answer next.
+        const bool work_assessed_complete =
+            (reflection.decision==common_reflection_decision::accept &&
+             reflection.next_action==common_agent_reflection_next_action::accept) ||
+            (reflection.decision==common_reflection_decision::revise &&
+             reflection.next_action==common_agent_reflection_next_action::revise_plan &&
+             reflection.task_outcome=="satisfied");
         if (method_work_review && !common_agent_method_has_remaining(plan) &&
                 !common_agent_resolve_synthesis_state(plan,request.synthesis_state).mandatory_remaining &&
-                checklist.blocking.empty() && reflection.decision == common_reflection_decision::accept &&
-                reflection.next_action == common_agent_reflection_next_action::accept &&
+                checklist.blocking.empty() && work_assessed_complete &&
                 reflection.proposed_plan_operations.empty()) {
             if (current_review_count) --current_review_count;
             append_trace(result, common_runtime_trace_stage::reflection, common_runtime_trace_kind::decided,

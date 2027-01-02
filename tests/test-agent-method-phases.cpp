@@ -154,6 +154,8 @@ int main() {
     require(initial_method.steps.front().method_phase_id==initial_method.id+":orient",
         "initial execution did not retain the selected method phase");
     run(false,false,false,12,2,16,true,true);
+    run(false,false,false,12,2,16,true,false,work_closure::revision_tag);
+    run(false,false,false,12,2,16,true,false,work_closure::legacy_accept);
     {
         common_plan_state plan; plan.id="phased"; plan.phase_review_required=true;
         common_plan_policy_config limits; limits.max_observations=1;

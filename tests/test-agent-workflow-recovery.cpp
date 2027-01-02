@@ -566,7 +566,7 @@ public:
             ++reviews;
             result.content=reject_partial
                 ? R"({"decision":"abort","assurance_action":"fail_bounded","task_outcome":"blocked","revision_guidance":["Unsupported claims remain"]})"
-                : R"({"decision":"accept","assurance_action":"accept","task_outcome":"blocked","ready_to_answer":true,"resolved_issue_ids":["review-1-1"],"phase_reviews":[{"phase_id":"p1","status":"satisfied","reason":"First source inspected","evidence_ids":["e2"]},{"phase_id":"p2","status":"remaining","reason":"Budget prevents inspection","evidence_ids":[]}]})";
+                : R"({"decision":"accept","assurance_action":"accept","task_outcome":"blocked","ready_to_answer":true,"phase_reviews":[{"phase_id":"p1","status":"satisfied","reason":"First source inspected","evidence_ids":["e2"]},{"phase_id":"p2","status":"remaining","reason":"Budget prevents inspection","evidence_ids":[]}]})";
             return true;
         }
         if (closing && request.purpose==common_agent_generation_purpose::draft) {

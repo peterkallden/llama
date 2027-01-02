@@ -79,9 +79,11 @@ public:
         executed.push_back(call.name);return common_tool_execution_result::success(R"({"content":"verified host source"})");
     }
 };
+enum class work_closure { accept, revision_tag, legacy_accept };
 class phase_reviewer final:public common_reflection_engine {
 public:
     bool close_all_after_local=false;
+    work_closure closure=work_closure::accept;
     size_t work_reviews=0;
     size_t answer_reviews=0;
     common_reflection_result evaluate(const common_agent_request & request,const common_plan_state & plan,
@@ -113,16 +115,25 @@ public:
             result.decision=common_reflection_decision::accept;result.task_outcome="satisfied";
             result.phase_reviews={{plan.id+":knowledge","satisfied","Applicable primary source inspected",{external}}};
         }
+        if (request.reflection_method_work_review && closure==work_closure::revision_tag && result.task_outcome=="satisfied") {
+            result.decision=common_reflection_decision::revise;
+            result.next_action=common_agent_reflection_next_action::revise_plan;
+            result.revision_guidance={"The work outcomes are established; generate the final response."};
+        }
+        if (request.reflection_method_work_review && closure==work_closure::legacy_accept)
+            result.task_outcome.clear();
         return result;
     }
 };
 inline common_plan_state run(bool reject_first_continuation=false,bool reject_all_continuations=false,bool fail_continuation_transport=false,
-        size_t execution_limit=12, size_t tool_limit=2, size_t storage_limit=16, bool close_all_after_local=false, bool connected_chain=false) {
+        size_t execution_limit=12, size_t tool_limit=2, size_t storage_limit=16, bool close_all_after_local=false, bool connected_chain=false,
+        work_closure closure=work_closure::accept) {
     std::string error;
     common_plan_policy_config storage; storage.max_steps=storage_limit;
     common_plan_in_memory_store store{common_plan_policy(storage)};require(store.open("",error),error);
     phase_planner planner;phase_executor executor;phase_reviewer reviewer;phase_tools tools;
     reviewer.close_all_after_local=close_all_after_local;
+    reviewer.closure=closure;
     planner.connected_chain=connected_chain;
     planner.reject_first_continuation=reject_first_continuation;
     planner.reject_all_continuations=reject_all_continuations;

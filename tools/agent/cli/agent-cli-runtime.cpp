@@ -3086,8 +3086,23 @@ public:
             "Keep unfinished phases remaining and require disclosure of budget limits and unanswered questions. "
             "Do not require unavailable inspection or mark the full task satisfied. Use revise_response for factual "
             "corrections or missing material limitations; reject unsupported claims if they cannot be corrected.";
+        bool keep_outline_on_regeneration=false;
         auto generate_reflection = [&](bool regeneration) {
             common_chat_msg attempt = user;
+            auto attempt_system=system;
+            auto attempt_schema=reflection_schema;
+            if (regeneration && keep_outline_on_regeneration) {
+                attempt_system.content += "\n[Bounded review retry: retain the saved outline]\n"
+                    "The previous review was not admitted; the saved outline is unchanged. "
+                    "Do not emit work_plan or work_phase in this retry. Report phase verdicts for the current issued phase IDs "
+                    "and concise guidance for additional operations within those saved goals. "
+                    "A fixed phase may remain incomplete and receive more steps. Further outline changes may be proposed in a later review.\n";
+                if (!compact_dsl_output) {
+                    auto schema=json::parse(attempt_schema);
+                    schema["properties"].erase("work_plan");
+                    attempt_schema=schema.dump();
+                }
+            }
             if (regeneration) {
                 attempt.content +=
                     compact_dsl_output
@@ -3099,9 +3114,9 @@ public:
             }
             const auto make_attempt = [&] {
                 return make_agent_runtime_generation_request(request,
-                    common_agent_generation_purpose::reflection, {system, attempt},
+                    common_agent_generation_purpose::reflection, {attempt_system, attempt},
                     make_agent_runtime_generation_options(generation_config, reflection_output_tokens),
-                    compact_dsl_output ? std::string{} : reflection_schema);
+                    compact_dsl_output ? std::string{} : attempt_schema);
             };
             auto generation_request = make_attempt();
             if (!restricted_failure_review && !argument_repair_required) {
@@ -3171,6 +3186,11 @@ character ::= [^"\\\n\r] | "\\" ["\\/bfnrt]
                     }
                 }
             }
+            if (keep_outline_on_regeneration && !generation_request.grammar.empty()) {
+                const std::string branch=" | work-plan";
+                const auto position=generation_request.grammar.find(branch);
+                if (position!=std::string::npos) generation_request.grammar.erase(position,branch.size());
+            }
             const auto generated = inference.generate_result(std::move(generation_request));
             if (generated.output_schema_rejected) {
                 error = generated.error_message;
@@ -3179,9 +3199,9 @@ character ::= [^"\\\n\r] | "\\" ["\\/bfnrt]
             if (generation_config.generation_trace) {
                 reflection_attempts.push_back({
                     regeneration ? "regeneration" : "initial",
-                    system.content,
+                    attempt_system.content,
                     attempt.content,
-                    compact_dsl_output ? std::string{} : reflection_schema,
+                    compact_dsl_output ? std::string{} : attempt_schema,
                     generated.content,
                     generated.error_message,
                 });
@@ -3201,6 +3221,10 @@ character ::= [^"\\\n\r] | "\\" ["\\/bfnrt]
                     : common_reflection_parse_json(
                         candidate.content, result, error, 8, inferred_replace_step_id,
                         reflection_authorized_step_ids);
+            if (parsed && keep_outline_on_regeneration && !result.work_plan.is_null()) {
+                parsed=false;
+                error="outline revisions are unavailable in this bounded retry; retain the saved outline and report phase verdicts/guidance";
+            }
             if (parsed) parsed=common_reflection_validate_bounded_stop(result,plan,error);
             if (parsed) parsed=evidence_references.restore(result,error);
             if (parsed) {
@@ -3213,6 +3237,8 @@ character ::= [^"\\\n\r] | "\\" ["\\/bfnrt]
                 parsed=common_agent_advance_review_checklist(request.review_checklist,result,plan,draft,checked,error,
                     request.synthesis_state && request.synthesis_state->partial_allowed &&
                         request.synthesis_state->stop_reason=="execution_budget_exhausted");
+                if (!parsed && parent_method_review && !argument_repair_required && !result.work_plan.is_null())
+                    keep_outline_on_regeneration=true;
             }
             const bool bounded_stop = result.next_action == common_agent_reflection_next_action::fail_bounded &&
                 result.task_outcome == "blocked" &&
